@@ -1,0 +1,129 @@
+{
+  "version": "0.1",
+  "project": "ShopyLine (exemple)",
+  "tokens": {
+    "color": {
+      "primary": "#FF6B00",
+      "onPrimary": "#FFFFFF",
+      "surface": "#FFFFFF",
+      "background": "#F5F5F7",
+      "text": "#111827",
+      "muted": "#6B7280",
+      "border": "#E5E7EB"
+    },
+    "space": [0, 4, 8, 12, 16, 24, 32],
+    "radius": { "sm": 8, "md": 12, "lg": 20, "full": 999 },
+    "font": {
+      "family": "Inter",
+      "variants": {
+        "title": { "size": 24, "weight": 700, "lineHeight": 32 },
+        "subtitle": { "size": 17, "weight": 600 },
+        "body": { "size": 15, "weight": 400, "lineHeight": 22 },
+        "caption": { "size": 12, "weight": 500 }
+      }
+    },
+    "dark": { "color": { "surface": "#1F2937", "background": "#111827", "text": "#F9FAFB" } }
+  },
+  "screens": [
+    {
+      "id": "home",
+      "name": "Accueil",
+      "device": "iphone-15",
+      "root": {
+        "id": "page",
+        "type": "column",
+        "style": { "bg": "color.background", "height": "fill" },
+        "children": [
+          { "id": "top", "type": "header", "title": "ShopyLine", "actions": ["search", "cart"] },
+          {
+            "id": "content",
+            "type": "column",
+            "scroll": true,
+            "gap": "space.4",
+            "style": { "padding": "space.4", "flex": 1 },
+            "children": [
+              { "id": "hello", "type": "text", "variant": "font.title", "content": "Bonjour Hadi", "style": { "color": "color.text" } },
+              { "id": "search", "type": "input", "kind": "search", "placeholder": "Rechercher un produit", "style": { "radius": "radius.full", "bg": "color.surface" } },
+              {
+                "id": "promo",
+                "type": "card",
+                "role": "bannière promotionnelle",
+                "gap": "space.2",
+                "style": { "bg": "color.primary", "radius": "radius.lg", "padding": "space.5" },
+                "children": [
+                  { "id": "promo-title", "type": "text", "variant": "font.subtitle", "content": "-30 % ce week-end", "style": { "color": "color.onPrimary" } },
+                  { "id": "promo-cta", "type": "button", "variant": "secondary", "label": "Voir les offres", "role": "appel à l'action de la bannière", "style": { "radius": "radius.md" } }
+                ]
+              },
+              { "id": "section-title", "type": "text", "variant": "font.subtitle", "content": "Nouveautés" },
+              {
+                "id": "products",
+                "type": "row",
+                "role": "carrousel horizontal de cartes produit",
+                "scroll": true,
+                "gap": "space.3",
+                "children": [
+                  {
+                    "id": "product-1",
+                    "type": "card",
+                    "role": "carte produit",
+                    "gap": "space.2",
+                    "style": { "bg": "color.surface", "radius": "radius.md", "padding": "space.3", "width": 160, "shadow": "sm" },
+                    "children": [
+                      { "id": "product-1-img", "type": "image", "alt": "Photo du produit", "fit": "cover", "style": { "height": 120, "radius": "radius.sm" } },
+                      { "id": "product-1-name", "type": "text", "variant": "font.body", "content": "Sneakers Urban" },
+                      { "id": "product-1-price", "type": "text", "variant": "font.subtitle", "content": "59,90 €", "style": { "color": "color.primary" } }
+                    ]
+                  },
+                  {
+                    "id": "product-2",
+                    "type": "card",
+                    "role": "carte produit",
+                    "gap": "space.2",
+                    "style": { "bg": "color.surface", "radius": "radius.md", "padding": "space.3", "width": 160, "shadow": "sm" },
+                    "children": [
+                      { "id": "product-2-img", "type": "image", "alt": "Photo du produit", "fit": "cover", "style": { "height": 120, "radius": "radius.sm" } },
+                      { "id": "product-2-name", "type": "text", "variant": "font.body", "content": "Sac Weekend" },
+                      { "id": "product-2-price", "type": "text", "variant": "font.subtitle", "content": "89,00 €", "style": { "color": "color.primary" } }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "tabs",
+            "type": "tabbar",
+            "active": 0,
+            "tabs": [
+              { "label": "Accueil", "icon": "home" },
+              { "label": "Catégories", "icon": "grid" },
+              { "label": "Panier", "icon": "cart" },
+              { "label": "Profil", "icon": "user" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "login",
+      "name": "Connexion",
+      "device": "pixel-8",
+      "root": {
+        "id": "page",
+        "type": "column",
+        "justify": "center",
+        "gap": "space.4",
+        "style": { "bg": "color.surface", "padding": "space.6", "height": "fill" },
+        "children": [
+          { "id": "logo", "type": "icon", "name": "shopping-bag", "size": 48, "style": { "color": "color.primary" } },
+          { "id": "title", "type": "text", "variant": "font.title", "content": "Content de te revoir" },
+          { "id": "email", "type": "input", "kind": "email", "label": "E-mail", "placeholder": "toi@exemple.com", "style": { "radius": "radius.md", "borderWidth": 1, "borderColor": "color.border" } },
+          { "id": "password", "type": "input", "kind": "password", "label": "Mot de passe", "style": { "radius": "radius.md", "borderWidth": 1, "borderColor": "color.border" } },
+          { "id": "submit", "type": "button", "variant": "primary", "label": "Se connecter", "role": "bouton principal", "style": { "bg": "color.primary", "color": "color.onPrimary", "radius": "radius.md", "width": "fill" } },
+          { "id": "signup", "type": "button", "variant": "ghost", "label": "Créer un compte" }
+        ]
+      }
+    }
+  ]
+}

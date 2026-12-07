@@ -1,1 +1,48 @@
 # WordMobile
+
+Un bac à sable visuel pour écrans mobiles, pensé pour les développeurs et pour Claude Code.
+
+On conçoit un écran hors de son projet (à la main ou avec l'IA), puis on demande à Claude Code de l'appliquer dans le vrai code. Le projet principal reste propre : rien n'y est écrit avant cette étape.
+
+## État
+
+Étape 1 sur 5 du prototype : **le format de design**.
+
+| Étape | Contenu | État |
+| --- | --- | --- |
+| 1 | Schéma JSON du design + exemples | ✅ |
+| 2 | Éditeur manuel (canevas, palette, propriétés) | à venir |
+| 3 | Serveur MCP pour Claude Code | à venir |
+| 4 | Génération et restyle par l'IA | à venir |
+| 5 | Démo sur une vraie app | à venir |
+
+## Le format
+
+Un design est un fichier `.wordmobile.json` avec :
+
+- **`tokens`** : couleurs, espacements, rayons, typographie (et surcharges sombres).
+- **`screens`** : un arbre d'éléments par écran. Les styles pointent vers les tokens (`"bg": "color.primary"`), pas vers des valeurs en dur, pour que Claude Code puisse les mapper sur le thème du projet.
+- **`brief`** : un résumé en langage naturel, généré automatiquement.
+
+Éléments disponibles : `column`, `row`, `card`, `list` (conteneurs Flexbox), `text`, `button`, `input`, `image`, `icon`, `header`, `tabbar`. Chaque élément peut porter un `role` (« bouton principal », « carte produit ») qui donne l'intention à Claude Code.
+
+Exemple complet : [`examples/shopyline.wordmobile.json`](examples/shopyline.wordmobile.json) (écran d'accueil + écran de connexion).
+
+JSON Schema généré : [`schema/wordmobile.schema.json`](schema/wordmobile.schema.json).
+
+## Développement
+
+```bash
+pnpm install
+pnpm test        # tests du schéma
+pnpm typecheck
+pnpm --filter @wordmobile/schema json-schema   # régénère schema/wordmobile.schema.json
+```
+
+Structure :
+
+```
+packages/schema   Schéma Zod, validation (ids uniques, tokens résolus), export JSON Schema
+examples/         Designs d'exemple
+schema/           JSON Schema généré
+```
