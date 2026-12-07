@@ -1,0 +1,92 @@
+import { z } from "zod";
+import { ColorValue, SizeValue, TokenRef } from "./tokens.js";
+
+const Spacing = z.union([
+  SizeValue,
+  z.object({ x: SizeValue.optional(), y: SizeValue.optional(), top: SizeValue.optional(), right: SizeValue.optional(), bottom: SizeValue.optional(), left: SizeValue.optional() }),
+]);
+
+/** Style visuel commun à tous les éléments. Les valeurs pointent de préférence vers des tokens. */
+export const Style = z
+  .object({
+    bg: ColorValue,
+    color: ColorValue,
+    radius: SizeValue,
+    padding: Spacing,
+    margin: Spacing,
+    borderWidth: z.number().nonnegative(),
+    borderColor: ColorValue,
+    width: z.union([SizeValue, z.literal("fill"), z.literal("hug")]),
+    height: z.union([SizeValue, z.literal("fill"), z.literal("hug")]),
+    flex: z.number().nonnegative(),
+    opacity: z.number().min(0).max(1),
+    shadow: z.enum(["none", "sm", "md", "lg"]),
+  })
+  .partial();
+export type Style = z.infer<typeof Style>;
+
+/** Mise en page Flexbox des conteneurs. */
+const Layout = {
+  gap: SizeValue.optional(),
+  align: z.enum(["start", "center", "end", "stretch"]).optional(),
+  justify: z.enum(["start", "center", "end", "between", "around"]).optional(),
+  scroll: z.boolean().optional(),
+};
+
+const Base = {
+  id: z.string().min(1).regex(/^[A-Za-z0-9_-]+$/, "id : lettres, chiffres, _ et - uniquement"),
+  /** Intention lisible par Claude Code, ex. "bouton principal", "carte produit". */
+  role: z.string().optional(),
+  style: Style.optional(),
+};
+
+const TextVariant = z.union([TokenRef, z.string().min(1)]);
+
+export const TextEl = z.object({ ...Base, type: z.literal("text"), content: z.string(), variant: TextVariant.optional() });
+export const ButtonEl = z.object({ ...Base, type: z.literal("button"), label: z.string(), variant: z.enum(["primary", "secondary", "ghost"]).optional(), icon: z.string().optional() });
+export const InputEl = z.object({ ...Base, type: z.literal("input"), placeholder: z.string().optional(), label: z.string().optional(), kind: z.enum(["text", "email", "password", "number", "search"]).optional() });
+export const ImageEl = z.object({ ...Base, type: z.literal("image"), src: z.string().optional(), alt: z.string(), fit: z.enum(["cover", "contain"]).optional() });
+export const IconEl = z.object({ ...Base, type: z.literal("icon"), name: z.string().min(1), size: SizeValue.optional() });
+export const HeaderEl = z.object({ ...Base, type: z.literal("header"), title: z.string(), back: z.boolean().optional(), actions: z.array(z.string()).optional() });
+export const TabBarEl = z.object({
+  ...Base,
+  type: z.literal("tabbar"),
+  tabs: z.array(z.object({ label: z.string(), icon: z.string() })).min(2).max(6),
+  active: z.number().int().nonnegative().optional(),
+});
+
+export type Element =
+  | z.infer<typeof TextEl>
+  | z.infer<typeof ButtonEl>
+  | z.infer<typeof InputEl>
+  | z.infer<typeof ImageEl>
+  | z.infer<typeof IconEl>
+  | z.infer<typeof HeaderEl>
+  | z.infer<typeof TabBarEl>
+  | Container;
+
+export interface Container {
+  id: string;
+  role?: string;
+  style?: Style;
+  type: "column" | "row" | "card" | "list";
+  gap?: z.infer<typeof SizeValue>;
+  align?: "start" | "center" | "end" | "stretch";
+  justify?: "start" | "center" | "end" | "between" | "around";
+  scroll?: boolean;
+  children: Element[];
+}
+
+export const Element: z.ZodType<Element> = z.lazy(() =>
+  z.discriminatedUnion("type", [TextEl, ButtonEl, InputEl, ImageEl, IconEl, HeaderEl, TabBarEl, ContainerEl]),
+);
+
+export const ContainerEl = z.object({
+  ...Base,
+  ...Layout,
+  type: z.enum(["column", "row", "card", "list"]),
+  children: z.array(Element),
+});
+
+export const ELEMENT_TYPES = ["column", "row", "card", "list", "text", "button", "input", "image", "icon", "header", "tabbar"] as const;
+export type ElementType = (typeof ELEMENT_TYPES)[number];
