@@ -30,6 +30,10 @@ Exemple complet : [`examples/shopyline.wordmobile.json`](examples/shopyline.word
 
 JSON Schema généré : [`schema/wordmobile.schema.json`](schema/wordmobile.schema.json).
 
+## Documentation
+
+La documentation technique complète (architecture, diagrammes, référence du code, guide du nouveau développeur) est dans [`docs/`](docs/README.md).
+
 ## Développement
 
 ```bash
