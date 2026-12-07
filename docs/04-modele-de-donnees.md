@@ -1,0 +1,129 @@
+# 4. Modèle de données
+
+## Il n'y a pas de base de données
+
+WordMobile n'utilise **aucune base de données**, ni aujourd'hui ni dans le plan du MVP. Les designs sont des **fichiers JSON locaux** (`*.wordmobile.json`). Le plan prévoit de les ranger dans `~/WordMobile/` (🔜), hors de tout dépôt Git. Une synchronisation cloud est envisagée pour plus tard, sans choix technique à ce jour.
+
+Le « modèle de données » est donc le **format du fichier**, défini en Zod dans `packages/schema/src/`.
+
+## Diagramme du format
+
+```mermaid
+classDiagram
+    direction LR
+    class Design {
+        version: "0.1"
+        project: string
+        tokens: Tokens
+        screens: Screen[], au moins 1
+        brief?: string
+    }
+    class Tokens {
+        color: map nom → hex
+        space: number[], au moins 1
+        radius: map nom → number
+        font: family + variants
+        dark?: color map
+    }
+    class FontVariant {
+        size: number
+        weight: 100..900
+        lineHeight?: number
+    }
+    class Screen {
+        id: string
+        name: string
+        device: "iphone-15" | "pixel-8"
+        theme?: "light" | "dark"
+        root: Element
+    }
+    class Element {
+        <<union discriminée par type>>
+        id: string
+        role?: string
+        style?: Style
+    }
+    class Container {
+        type: column | row | card | list
+        gap? align? justify? scroll?
+        children: Element[]
+    }
+    class Feuilles {
+        text · button · input · image
+        icon · header · tabbar
+    }
+    class Style {
+        bg? color? borderColor?: ColorValue
+        radius? padding? margin?: SizeValue
+        width? height?: SizeValue | fill | hug
+        flex? opacity? borderWidth? shadow?
+    }
+
+    Design "1" *-- "1" Tokens
+    Design "1" *-- "1..*" Screen
+    Tokens "1" *-- "*" FontVariant : font.variants
+    Screen "1" *-- "1" Element : root
+    Element <|-- Container
+    Element <|-- Feuilles
+    Container "1" *-- "*" Element : children
+    Element ..> Style
+    Style ..> Tokens : références "color.x", "space.n"…
+```
+
+La relation clé est la dernière : un `Style` ne contient pas de valeurs, il **référence** des tokens. C'est `validateDesign` qui vérifie que ces références existent (voir [Référence du code](05-reference-code.md#validatets)).
+
+## Les tokens et leurs références
+
+Fichier : `packages/schema/src/tokens.ts`.
+
+| Groupe | Forme dans `tokens` | Forme d'une référence | Exemple réel (ShopyLine) |
+| --- | --- | --- | --- |
+| `color` | objet nom → hex | `color.<nom>` | `color.primary` → `#FF6B00` |
+| `space` | **tableau** de nombres | `space.<index>` | `space.4` → `16` (5ᵉ valeur de `[0, 4, 8, 12, 16, 24, 32]`) |
+| `radius` | objet nom → nombre | `radius.<nom>` | `radius.md` → `12` |
+| `font` | `family` + `variants` | `font.<variante>` | `font.title` → 24 / 700 / 32 |
+
+Attention au piège de `space` : c'est un **index** dans un tableau, pas un nom. `space.4` vaut 16, pas 4.
+
+Une valeur de style peut aussi être littérale : un hex (`"#123456"`) pour une couleur, un nombre pour une taille. Les références sont préférées, car elles se relient au thème du projet.
+
+## Les 11 types d'éléments
+
+Fichier : `packages/schema/src/elements.ts`. Tous partagent `id` (lettres, chiffres, `_`, `-`), `role` et `style` optionnels.
+
+| Type | Champs propres | Exemple dans `examples/shopyline.wordmobile.json` |
+| --- | --- | --- |
+| `column`, `row`, `card`, `list` | `children`, `gap`, `align`, `justify`, `scroll` | `page`, `content`, `promo`, `products` |
+| `text` | `content`, `variant` | `hello` (« Bonjour Hadi », `font.title`) |
+| `button` | `label`, `variant` (primary / secondary / ghost), `icon` | `submit`, `promo-cta` |
+| `input` | `placeholder`, `label`, `kind` (text / email / password / number / search) | `search`, `email`, `password` |
+| `image` | `alt` (obligatoire), `src`, `fit` | `product-1-img` |
+| `icon` | `name`, `size` | `logo` |
+| `header` | `title`, `back`, `actions` | `top` |
+| `tabbar` | `tabs` (2 à 6, `label` + `icon`), `active` | `tabs` |
+
+`alt` est obligatoire sur `image` : chaque image a un texte alternatif dès la conception.
+
+## Appareils
+
+Fichier : `packages/schema/src/design.ts`, constante `DEVICES`.
+
+| Valeur de `device` | Largeur × hauteur (points) |
+| --- | --- |
+| `iphone-15` | 393 × 852 |
+| `pixel-8` | 412 × 915 |
+
+## Règles de cohérence
+
+Le schéma Zod ne peut pas tout exprimer. `validateDesign` ajoute ces règles :
+
+| Règle | Portée | Message |
+| --- | --- | --- |
+| Ids d'écran uniques | tout le design | `id d'écran en double : <id>` |
+| Ids d'élément uniques | **par écran** (deux écrans peuvent avoir chacun un élément `page`) | `id en double dans l'écran "<écran>" : <id>` |
+| Références de tokens résolues | tous les champs de chaque élément, sauf `id`, `role` et `children` | `token inconnu : <référence>` |
+| Onglet actif existant | `tabbar.active` | `onglet actif <n> hors limites (<total> onglets)` |
+
+## Versionnement du format
+
+`version` vaut exactement `"0.1"` (`SCHEMA_VERSION` dans `design.ts`). Tout autre valeur est refusée. Aucune migration entre versions n'existe encore : voir [améliorations](07-qualite-tests-securite.md#améliorations-possibles).

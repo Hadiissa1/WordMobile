@@ -1,0 +1,30 @@
+# Documentation technique de WordMobile
+
+Cette documentation explique ce que fait WordMobile, comment le code est organisé et comment y contribuer. Elle est écrite pour un développeur qui arrive dans l'équipe.
+
+> **À lire d'abord : ce qui existe et ce qui est prévu.**
+> Le dépôt en est à l'**étape 1 sur 5** du prototype. Le seul code qui existe aujourd'hui est le **format de design** (`packages/schema`) : son schéma, sa validation, un exemple et ses tests. L'éditeur, le serveur MCP et l'IA sont **prévus** mais pas encore écrits.
+> Dans toute la documentation, chaque élément est marqué **✅ Existe** ou **🔜 Prévu**. Les diagrammes dessinent le prévu en pointillés.
+
+## Sommaire
+
+Les documents sont rangés du plus important au plus détaillé.
+
+| # | Document | Ce qu'on y apprend |
+| --- | --- | --- |
+| 1 | [Vue d'ensemble](01-vue-d-ensemble.md) | Le problème, le fonctionnement, l'état du projet |
+| 2 | [Architecture](02-architecture.md) | Architecture globale, composants, parcours des données |
+| 3 | [Diagrammes de séquence](03-sequences.md) | Les fonctionnalités principales pas à pas |
+| 4 | [Modèle de données](04-modele-de-donnees.md) | Le format `.wordmobile.json` (il n'y a pas de base de données) |
+| 5 | [Référence du code](05-reference-code.md) | Chaque fichier, type et fonction importants |
+| 6 | [Technologies](06-technologies.md) | Les choix techniques et leurs raisons |
+| 7 | [Qualité, tests et sécurité](07-qualite-tests-securite.md) | Tests, problèmes connus, sécurité, améliorations |
+| 8 | [Guide du nouveau développeur](08-guide-developpeur.md) | Installer, comprendre, modifier : un exemple complet |
+
+## En une phrase
+
+On dessine un écran mobile dans WordMobile, il est enregistré dans un fichier JSON validé, puis Claude Code lit ce fichier et l'applique dans le vrai projet mobile.
+
+## Sources
+
+Tout ce qui est décrit comme existant vient du code de ce dépôt (branche `step-1-schema`). Ce qui est prévu vient du document de conception du projet (spec produit et plan technique, décembre 2026).

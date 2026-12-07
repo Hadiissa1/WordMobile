@@ -1,0 +1,69 @@
+# 1. Vue d'ensemble
+
+## Le problème
+
+En développant l'application mobile ShopyLine, tester un style ou une mise en page imposait deux mauvaises options :
+
+- **Décrire le design par écrit à l'IA** : lent et imprécis.
+- **Faire des essais dans le projet** : le code se remplit de tentatives à nettoyer.
+
+Les outils de maquette comme Figma sont trop lourds pour un essai rapide et ne parlent pas directement à Claude Code.
+
+## La solution
+
+WordMobile est un « Word visuel » pour écrans mobiles :
+
+1. On part d'une page vierge au format téléphone.
+2. On ajoute des éléments à la main, ou on demande à l'IA de générer le style et la mise en page.
+3. Quand le rendu plaît, on dit à Claude Code : « applique l'écran Accueil de WordMobile ».
+4. Claude Code lit le design et l'écrit dans le projet, avec les composants et le thème existants.
+
+Le projet principal n'est jamais touché avant l'étape 4.
+
+## L'idée centrale : un format commun
+
+Tout tourne autour d'**un seul format de fichier**, `.wordmobile.json`. L'éditeur l'écrit, l'IA le produit, Claude Code le lit. Parce que les trois parlent le même format :
+
+- un écran généré par l'IA reste **modifiable à la main** ;
+- Claude Code reçoit une **structure précise** au lieu d'une description vague ;
+- le format est **vérifié automatiquement** avant d'être utilisé.
+
+Exemple réel, extrait de [`examples/shopyline.wordmobile.json`](../examples/shopyline.wordmobile.json) :
+
+```json
+{
+  "id": "submit",
+  "type": "button",
+  "variant": "primary",
+  "label": "Se connecter",
+  "role": "bouton principal",
+  "style": { "bg": "color.primary", "color": "color.onPrimary", "radius": "radius.md", "width": "fill" }
+}
+```
+
+Le bouton ne dit pas « orange #FF6B00 » : il dit `color.primary`. Claude Code peut ainsi relier ce token à la couleur principale du thème du projet. Le champ `role` lui donne l'intention (« bouton principal »).
+
+## État du projet
+
+| Étape | Contenu | État | Où |
+| --- | --- | --- | --- |
+| 1 | Format de design : schéma, validation, exemple, tests | ✅ Existe | `packages/schema`, `examples/`, `schema/` |
+| 2 | Éditeur manuel : canevas, palette, propriétés | 🔜 Prévu | `apps/editor` (à créer) |
+| 3 | Serveur MCP pour Claude Code | 🔜 Prévu | `packages/mcp-server` (à créer) |
+| 4 | Génération et restyle par l'IA | 🔜 Prévu | `packages/ai` (à créer) |
+| 5 | Démo sur ShopyLine | 🔜 Prévu | — |
+
+Le serveur MCP passe avant l'IA : c'est la connexion avec Claude Code qui distingue WordMobile d'un outil de maquette classique.
+
+## Glossaire
+
+| Terme | Définition |
+| --- | --- |
+| **Design** | Un fichier `.wordmobile.json` : des tokens, un ou plusieurs écrans, un brief |
+| **Écran** (`Screen`) | Une page mobile, avec un appareil cible et un arbre d'éléments |
+| **Élément** (`Element`) | Un nœud de l'arbre : texte, bouton, conteneur… (11 types) |
+| **Conteneur** | Un élément qui a des enfants : `column`, `row`, `card`, `list` |
+| **Token** | Une valeur nommée du thème : couleur, espacement, rayon, police |
+| **Référence de token** | Une chaîne comme `color.primary` ou `space.4` qui pointe vers un token |
+| **Brief** | Résumé en langage naturel du design, pour Claude Code (🔜 généré automatiquement plus tard) |
+| **MCP** | Model Context Protocol : le standard qui permet à Claude Code d'appeler des outils externes |
