@@ -1,0 +1,299 @@
+# 10. Architecture cible (20 étapes)
+
+> **Ce document décrit une cible, pas du code existant.** Seul `packages/schema` existe aujourd'hui (✅). Tout le reste est 🔜 Prévu : c'est une **proposition d'architecture** pour accueillir les 20 étapes de la [feuille de route](09-feuille-de-route.md). Chaque choix pourra être revu au début de l'étape concernée.
+
+L'architecture actuelle (étape 1) est décrite dans [Architecture](02-architecture.md). Ce document montre où chaque fonction future vivra, comment les données circuleront et quelles frontières de sécurité il faudra tenir.
+
+## Trois principes qui ne changent pas
+
+1. **WordMobile n'écrit jamais dans le projet mobile.** Seul Claude Code le fait, à la demande du développeur. C'est aussi Claude Code qui **lit** le projet (couleurs, composants, données, captures) et les **envoie** à WordMobile par MCP. WordMobile n'a donc jamais besoin d'accès au dépôt du projet.
+2. **Un seul format, toujours validé.** Toute donnée qui entre (éditeur, IA, MCP, téléphone) passe par `validateDesign` avant d'être enregistrée.
+3. **Tout est local.** Les designs, l'historique et les préférences restent sur la machine du développeur. Le seul service externe est l'API Claude.
+
+## Architecture globale
+
+```mermaid
+flowchart TB
+    subgraph DEV["Machine du développeur"]
+        direction TB
+        subgraph APPS["Interfaces"]
+            direction LR
+            EDITOR["apps/editor 🔜<br/>Éditeur web<br/>(étapes 2, 8, 9, 10, 12, 13, 19)"]
+            PREVIEW["apps/preview 🔜<br/>Page mobile<br/>(étapes 11, 18)"]
+        end
+
+        subgraph SERVER["packages/server 🔜 — processus local"]
+            direction LR
+            HTTP["Entrée HTTP + WebSocket<br/>wordmobile serve"]
+            MCPE["Entrée MCP (stdio)<br/>wordmobile mcp"]
+        end
+
+        subgraph LIBS["Bibliothèques partagées"]
+            direction LR
+            CORE["packages/core 🔜<br/>stockage, versions, diff,<br/>brief, vérifications"]
+            AI["packages/ai 🔜<br/>client Claude, prompts,<br/>mémoire du style"]
+            SCHEMA["packages/schema ✅<br/>format + validation"]
+        end
+
+        STORE[("~/WordMobile/ 🔜<br/>designs, captures, versions,<br/>préférences, données")]
+        CC["Claude Code"]
+        APP["Projet mobile<br/>(ex. ShopyLine)"]
+    end
+
+    PHONE["Téléphone<br/>(même réseau Wi-Fi)"]
+    CLAUDE["API Claude<br/>(Anthropic)"]
+
+    EDITOR <-->|"HTTP / WebSocket"| HTTP
+    PREVIEW <-->|"WebSocket"| HTTP
+    PHONE -->|"ouvre via QR code"| PREVIEW
+    CC <-->|"outils MCP"| MCPE
+    CC -->|"lit et écrit le code"| APP
+    HTTP --> CORE
+    HTTP --> AI
+    MCPE --> CORE
+    AI -->|"HTTPS"| CLAUDE
+    AI --> SCHEMA
+    CORE --> SCHEMA
+    CORE <--> STORE
+
+    style SCHEMA stroke-width:3px
+```
+
+### Changement par rapport au plan initial
+
+Le plan initial parlait d'un « serveur MCP » et d'un « petit serveur local » dans le même processus. Il y a une contrainte : Claude Code **lance lui-même** le serveur MCP (en stdio) quand il en a besoin, alors que l'éditeur a besoin d'un serveur qui tourne en continu. La proposition est donc **un seul package `packages/server` avec deux points d'entrée** qui partagent `packages/core` :
+
+| Commande | Lancée par | Rôle |
+| --- | --- | --- |
+| `wordmobile serve` | Le développeur | Sert l'éditeur et la page mobile, appelle l'IA, garde la clé API |
+| `wordmobile mcp` | Claude Code | Expose les outils MCP, lit et écrit `~/WordMobile/` |
+
+Les deux lisent et écrivent les mêmes fichiers. L'éditeur surveille le dossier, donc un changement envoyé par Claude Code (import de tokens, capture réelle) apparaît sans recharger.
+
+## Les modules et leurs responsabilités
+
+| Module | État | Responsabilités | Étapes |
+| --- | --- | --- | --- |
+| `packages/schema` | ✅ (v0.1) | Format, validation, JSON Schema. Évoluera en v0.2 (voir plus bas) | 1, puis 8, 9, 10, 13, 19, 20 |
+| `packages/core` | 🔜 | Lire et écrire `~/WordMobile/` ; versions et variantes ; **diff d'arbres** (entre versions, entre proposition IA et écran, entre design et écran réel) ; génération du brief ; **moteur de vérifications** (contrastes, taille des zones tactiles, mode sombre, tailles d'écran) ; migrations de format | 2, 3, 7, 8, 12, 13, 20 |
+| `packages/ai` | 🔜 | Client Claude ; un prompt par fonction ; sortie structurée validée par le schéma, avec boucle de correction ; profil de style | 4, 14, 15, 16, 17, 18 |
+| `packages/server` | 🔜 | Entrées HTTP, WebSocket et MCP ; seul endroit où vit la clé API ; sert la page mobile sur le réseau local | 3, 4, 6, 7, 11, 18, 19, 20 |
+| `apps/editor` | 🔜 | Canevas, palette, propriétés, annuler / rétablir ; vues : historique, comparaison, révisions, commentaires, parcours, vérifications, données | 2, 8, 9, 10, 12, 13, 19 |
+| `apps/preview` | 🔜 | Page web légère pour le téléphone : rendu en direct, navigation entre écrans, micro pour la dictée | 11, 18 |
+
+### Où vit chaque fonction
+
+| Étape | Fonction | Interface | Logique | Données |
+| --- | --- | --- | --- | --- |
+| 2 | Éditeur manuel | editor | core | design |
+| 3 | Serveur MCP | — | server (mcp), core | design, captures |
+| 4 | IA + IA ciblée | editor | ai, server | design |
+| 5 | Démo ShopyLine | — | — | — |
+| 6 | Import du vrai projet | editor (affiche) | server (mcp) : Claude Code envoie | tokens, composants |
+| 7 | Aller-retour avec le code | editor (vue diff) | core (diff), server (mcp) | captures réelles |
+| 8 | Historique et variantes | editor | core (versions) | versions |
+| 9 | Commentaires et notes | editor | schema (champ notes), server (mcp) | design |
+| 10 | Parcours entre écrans | editor, preview | schema (actions) | design |
+| 11 | Aperçu sur téléphone | preview | server (HTTP local, QR) | — |
+| 12 | Sombre, tailles, accessibilité | editor (panneau) | core (vérifications) | — |
+| 13 | Mode révisions | editor | core (diff), ai | propositions |
+| 14 | États oubliés | editor | ai | design |
+| 15 | Mémoire du style | — | ai | préférences |
+| 16 | Capture → écran | editor | ai (image), server | design |
+| 17 | Prompt importé | editor | ai, server | design (+ prompt d'origine) |
+| 18 | Dictée vocale | preview (micro) | transcription à choisir, puis ai | design |
+| 19 | Données réelles | editor | server (mcp) : Claude Code envoie | jeux de données |
+| 20 | Contrat de design | — | server (mcp), core | captures de référence |
+
+## Outils MCP
+
+Le serveur MCP passe de 4 outils (étape 3) à des outils **dans les deux sens** : Claude Code lit les designs, et envoie ce qu'il trouve dans le projet.
+
+| Outil | Sens | Étape | Rôle |
+| --- | --- | --- | --- |
+| `list_screens` | WordMobile → Claude Code | 3 | Projets et écrans disponibles |
+| `get_screen` | WordMobile → Claude Code | 3, 9 | Arbre JSON + brief + notes à appliquer |
+| `get_tokens` | WordMobile → Claude Code | 3 | Couleurs, espacements, rayons, polices |
+| `get_screenshot` | WordMobile → Claude Code | 3, 20 | Capture du design (référence) |
+| `push_project_theme` | Claude Code → WordMobile | 6 | Tokens lus dans le projet |
+| `push_project_components` | Claude Code → WordMobile | 6 | Liste des composants du projet et de leurs props |
+| `push_implementation_screenshot` | Claude Code → WordMobile | 7 | Capture de l'écran réel après application |
+| `push_sample_data` | Claude Code → WordMobile | 19 | Exemples de données réelles (produits) |
+| `get_contract` | WordMobile → Claude Code | 20 | Écrans validés et captures de référence, pour écrire les tests dans le projet |
+
+Les noms sont des propositions. Tout ce qui entre par un outil `push_*` est validé avant d'être enregistré.
+
+## Stockage local
+
+```
+~/WordMobile/
+└── shopyline/                       un dossier par projet
+    ├── design.wordmobile.json       le design courant (tokens + écrans)        étapes 1-2
+    ├── screenshots/                 captures du design, par écran              étape 3
+    ├── versions/                    versions et variantes                      étape 8
+    ├── proposals/                   changements de l'IA en attente             étape 13
+    ├── project/                     thème et composants envoyés par Claude Code  étape 6
+    ├── implementation/              captures de l'écran réel                   étape 7
+    ├── samples/                     données réelles                            étape 19
+    └── contract/                    écrans validés + captures de référence     étape 20
+~/WordMobile/preferences.json        mémoire du style, commune aux projets       étape 15
+```
+
+Garder les versions, propositions et données **dans des fichiers séparés** évite que `design.wordmobile.json` grossisse et garde le diff Git lisible si l'utilisateur versionne ce dossier.
+
+## Évolution du format (v0.1 → v0.2)
+
+| Ajout | Où dans le schéma | Étape |
+| --- | --- | --- |
+| `notes` : liste de consignes sur un élément | `Base` (tous les éléments) | 9 |
+| `action: { navigate: "<id d'écran>" }` | `ButtonEl` (puis autres éléments cliquables) | 10 |
+| Règle : l'écran cible d'une action existe | `validateDesign` | 10 |
+| `bind` : champ de données lié à un texte ou une image | `TextEl`, `ImageEl` | 19 |
+| `source` : prompt ou capture d'origine | `Screen` | 16, 17 |
+| `SCHEMA_VERSION = "0.2"` + fonction `migrate()` | `design.ts`, `core` | — |
+
+Les versions (8), propositions (13) et contrats (20) restent **hors du format de design**, dans `core`, pour que Claude Code lise toujours un fichier simple.
+
+## Parcours des données : quatre flux clés
+
+### Import du vrai projet (étape 6)
+
+Claude Code lit le projet, WordMobile ne fait que recevoir.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Dev as Développeur
+    participant CC as Claude Code
+    participant P as Projet mobile
+    participant M as wordmobile mcp
+    participant C as core
+    participant E as Éditeur
+
+    Dev->>CC: « Envoie le thème et les composants de ShopyLine à WordMobile »
+    CC->>P: lit le thème, les polices, les composants
+    CC->>M: push_project_theme(tokens)
+    M->>C: valider puis enregistrer project/theme
+    CC->>M: push_project_components(liste)
+    M->>C: enregistrer project/components
+    C-->>E: le dossier a changé
+    E-->>Dev: palette et tokens du vrai projet disponibles
+```
+
+### Aller-retour avec le code (étape 7)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Dev as Développeur
+    participant CC as Claude Code
+    participant M as wordmobile mcp
+    participant C as core
+    participant E as Éditeur
+
+    Dev->>CC: « Applique l'écran Accueil »
+    CC->>M: get_screen + get_tokens + get_screenshot
+    CC->>CC: écrit le code, lance l'app, prend une capture
+    CC->>M: push_implementation_screenshot("home", png)
+    M->>C: enregistrer implementation/home.png
+    C->>C: comparer à screenshots/home.png
+    C-->>E: différences détectées
+    E-->>Dev: vue côte à côte, zones différentes surlignées
+```
+
+Comparer deux captures est le point le plus incertain de l'architecture : les polices et le rendu diffèrent entre le navigateur et le téléphone. Il faudra fixer une tolérance au moment de l'étape 7.
+
+### Mode révisions (étape 13)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Dev as Développeur
+    participant E as Éditeur
+    participant S as wordmobile serve
+    participant A as ai
+    participant C as core
+
+    Dev->>E: sélectionne une zone, « rends-la plus moderne »
+    E->>S: demande + sous-arbre sélectionné
+    S->>A: restyle ciblé (étape 4)
+    A-->>S: nouveau sous-arbre validé
+    S->>C: diff(ancien, nouveau) → liste de changements
+    C-->>E: changements « proposés »
+    E-->>Dev: barré / surligné, comme dans Word
+    loop pour chaque changement
+        Dev->>E: accepter ou refuser
+    end
+    E->>S: décisions
+    S->>C: appliquer les acceptés
+    S->>A: mémoriser acceptés / refusés (étape 15)
+```
+
+Le mode révisions réutilise le même moteur de diff que l'historique (8) et l'aller-retour (7). C'est la pièce la plus partagée de `core`.
+
+### Aperçu et dictée sur téléphone (étapes 11 et 18)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Dev as Développeur
+    participant E as Éditeur
+    participant S as wordmobile serve
+    participant T as Téléphone (apps/preview)
+    participant A as ai
+
+    Dev->>E: « Aperçu sur téléphone »
+    E->>S: ouvrir une session d'aperçu
+    S-->>E: QR code (adresse locale + jeton)
+    Dev->>T: scanne le QR code
+    T->>S: connexion WebSocket avec le jeton
+    loop à chaque modification
+        E->>S: design modifié
+        S-->>T: nouvel écran
+    end
+    Dev->>T: dicte « ajoute un bouton de partage »
+    T->>T: transcription (méthode à choisir)
+    T->>S: texte
+    S->>A: modification demandée
+    A-->>S: écran mis à jour
+    S-->>E: écran mis à jour
+    S-->>T: écran mis à jour
+```
+
+## Frontières de sécurité
+
+| Frontière | Risque | Règle |
+| --- | --- | --- |
+| Navigateur ↔ serveur local | Une page web malveillante appelle `localhost` | Écouter sur `127.0.0.1` ; jeton de session ; vérifier l'origine |
+| Téléphone ↔ serveur local (11, 18) | Quelqu'un d'autre sur le Wi-Fi | Aperçu désactivé par défaut ; jeton dans le QR code ; expiration de la session |
+| Serveur ↔ API Claude | Fuite de la clé | Clé uniquement dans `wordmobile serve`, jamais envoyée à l'éditeur ni au téléphone |
+| Claude Code ↔ `push_*` | Données mal formées ou énormes | Validation par le schéma, limites de taille et de profondeur |
+| Texte importé (prompt 17, capture 16, notes 9) ↔ Claude Code | Injection de prompt | Traité comme du contenu à dessiner, jamais comme des ordres ; le développeur relit le code produit |
+| Données réelles (19) | Données privées dans un dépôt public | Stockées dans `~/WordMobile/`, jamais dans ce dépôt |
+| Photos et voix (16, 18) | Envoi à un service externe | Le dire clairement dans l'interface avant l'envoi |
+
+## Ordre de construction
+
+Les dépendances imposent cet ordre de création des modules :
+
+```mermaid
+flowchart LR
+    S["schema ✅"] --> C["core"]
+    C --> SV["server<br/>(mcp puis serve)"]
+    SV --> E["editor"]
+    S --> A["ai"]
+    A --> SV
+    E --> P["preview"]
+```
+
+`core` vient juste après le schéma : l'éditeur et le serveur MCP en dépendent tous les deux. Proposition : le créer pendant l'étape 2 avec le stockage, puis y ajouter le brief à l'étape 3.
+
+## Décisions encore ouvertes
+
+| Question | À trancher à l'étape |
+| --- | --- |
+| Techno de ShopyLine (React Native, Flutter, autre) | 3 |
+| App web locale ou app bureau (Tauri) | 2 |
+| Méthode de comparaison de captures et tolérance | 7 |
+| Méthode de transcription de la voix | 18 |
+| Forme exacte des changements « proposés » | 13 |
