@@ -3,7 +3,7 @@
 Cette documentation explique ce que fait WordMobile, comment le code est organisé et comment y contribuer. Elle est écrite pour un développeur qui arrive dans l'équipe.
 
 > **À lire d'abord : ce qui existe et ce qui est prévu.**
-> Le dépôt en est à l'**étape 1 sur 5** du prototype. Le seul code qui existe aujourd'hui est le **format de design** (`packages/schema`) : son schéma, sa validation, un exemple et ses tests. L'éditeur, le serveur MCP et l'IA sont **prévus** mais pas encore écrits.
+> Le dépôt en est à l'**étape 1 sur 12** (le prototype couvre les étapes 1 à 5). Le seul code qui existe aujourd'hui est le **format de design** (`packages/schema`) : son schéma, sa validation, un exemple et ses tests. L'éditeur, le serveur MCP et l'IA sont **prévus** mais pas encore écrits.
 > Dans toute la documentation, chaque élément est marqué **✅ Existe** ou **🔜 Prévu**. Les diagrammes dessinent le prévu en pointillés.
 
 ## Sommaire
@@ -20,6 +20,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 6 | [Technologies](06-technologies.md) | Les choix techniques et leurs raisons |
 | 7 | [Qualité, tests et sécurité](07-qualite-tests-securite.md) | Tests, problèmes connus, sécurité, améliorations |
 | 8 | [Guide du nouveau développeur](08-guide-developpeur.md) | Installer, comprendre, modifier : un exemple complet |
+| 9 | [Feuille de route](09-feuille-de-route.md) | Les étapes 6 à 12 après le prototype (🔜 tout est prévu) |
 
 ## En une phrase
 
