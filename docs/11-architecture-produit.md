@@ -1,7 +1,7 @@
 # 11. Architecture produit : multi-utilisateurs et sécurité forte
 
 > **Ce document remplace l'[architecture cible locale](10-architecture-cible.md) pour la version produit.** Décision du 11 décembre 2026 : WordMobile devient un **produit utilisé par beaucoup de personnes**, qui doit résister aux attaques, à la charge et aux pannes.
-> Tout ici est 🔜 **Prévu**. Seul `packages/schema` (TypeScript) existe aujourd'hui. Le choix du langage serveur (Rust recommandé, Go en alternative) attend la confirmation de Hadi.
+> Tout ici est 🔜 **Prévu**. Seul `packages/schema` (TypeScript) existe aujourd'hui. Le serveur sera en **Rust** (choix confirmé par Hadi le 11 décembre 2026).
 
 ## En une phrase
 
@@ -27,7 +27,7 @@ Règle suivie : **le langage le plus sûr là où il y a du risque** (serveur, d
 
 | Partie | Choix | Pourquoi | Alternative écartée et pourquoi |
 | --- | --- | --- | --- |
-| Serveur (API, MCP, temps réel) | **Rust**, avec Tokio et Axum | Pas de failles mémoire possibles dans le code sûr (débordements, use-after-free) ; très rapide ; consomme peu, donc tient beaucoup d'utilisateurs par machine ; le compilateur refuse beaucoup d'erreurs avant la production | **Go** : plus simple et rapide à écrire, très solide aussi, mais moins de garanties à la compilation, et ne permet pas de partager le validateur avec le navigateur et l'app bureau. **Node/TypeScript** : écarté pour le serveur, car plus fragile sous forte charge et plus exposé aux dépendances npm |
+| Serveur (API, MCP, temps réel) | **Rust**, avec Tokio et Axum (décidé) | Pas de failles mémoire possibles dans le code sûr (débordements, use-after-free) ; très rapide ; consomme peu, donc tient beaucoup d'utilisateurs par machine ; le compilateur refuse beaucoup d'erreurs avant la production | **Go** : plus simple et rapide à écrire, très solide aussi, mais moins de garanties à la compilation, et ne permet pas de partager le validateur avec le navigateur et l'app bureau. **Node/TypeScript** : écarté pour le serveur, car plus fragile sous forte charge et plus exposé aux dépendances npm |
 | Validation du format | **Une bibliothèque Rust unique**, compilée aussi en **WebAssembly** pour le navigateur | Une seule implémentation des règles, au lieu de deux qui divergent | Garder Zod côté navigateur et réécrire les règles en Rust : deux codes à maintenir |
 | Éditeur web | **TypeScript + React** | Le navigateur n'exécute que JavaScript ou WebAssembly ; TypeScript strict est le choix le plus sûr pour une interface riche | Interface en Rust (Leptos, Yew) : écosystème d'interface beaucoup plus petit |
 | App bureau | **Tauri 2** (Rust + la même interface web) | Même langage que le serveur ; système de permissions fin ; mises à jour signées ; léger | Electron : embarque un navigateur entier, plus lourd, surface d'attaque plus large |
@@ -219,7 +219,6 @@ flowchart LR
 
 | Question | Quand |
 | --- | --- |
-| Rust (recommandé) ou Go pour le serveur | Maintenant |
 | Hébergeur et région (UE ?) | F5 |
 | Fournisseur d'identité géré ou auto-hébergé | F3 |
 | Garder un mode local hors ligne en plus du produit hébergé | F2 |
