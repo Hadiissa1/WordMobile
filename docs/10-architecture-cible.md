@@ -1,5 +1,7 @@
 # 10. Architecture cible (20 étapes)
 
+> **Mise à jour du 11 décembre 2026 :** WordMobile devient un produit multi-utilisateurs. Pour la version produit (serveur Rust, base PostgreSQL, sécurité, montée en charge), voir [Architecture produit](11-architecture-produit.md). Ce document reste valable pour la répartition des fonctions entre modules et les flux de données.
+
 > **Ce document décrit une cible, pas du code existant.** Seul `packages/schema` existe aujourd'hui (✅). Tout le reste est 🔜 Prévu : c'est une **proposition d'architecture** pour accueillir les 20 étapes de la [feuille de route](09-feuille-de-route.md). Chaque choix pourra être revu au début de l'étape concernée.
 
 L'architecture actuelle (étape 1) est décrite dans [Architecture](02-architecture.md). Ce document montre où chaque fonction future vivra, comment les données circuleront et quelles frontières de sécurité il faudra tenir.
