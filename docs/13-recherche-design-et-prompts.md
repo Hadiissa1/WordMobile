@@ -1,4 +1,4 @@
-# 11. Recherche : styles, composants, animations et prompts
+# 13. Recherche : styles, composants, animations et prompts
 
 > **Document de recherche, tout est 🔜 Prévu.** Rien ici n'a de code. Ce sont des idées tirées de sites externes (visités le 11 décembre 2026), à reprendre au moment de coder chaque étape.
 > Les prompts de la [bibliothèque](#bibliothèque-de-prompts-wordmobile) ont été **écrits pour WordMobile** (inspirés des bonnes pratiques observées, pas copiés). Pour les prompts des autres sites, on donne seulement le lien et la licence.
@@ -251,6 +251,16 @@ contraste AA (clair et sombre), cibles tactiles < 44 pt, texte tronqué sur la p
 | 15 Mémoire du style | Règles en langage simple, éditables et testées sur un écran d'essai ; enregistrées comme un DESIGN.md personnel | Gabster, DESIGN.md |
 | 16 Capture → écran | Prompt P5 ; ne jamais copier marque ni textes | awesome-ios-design-md |
 | 17 Prompt importé | Prompt P4 ; jeux d'essai : prompts de 21st.dev, Prompt Motion, ui-prompt-library, DESIGN.md d'apps | 21st.dev, Prompt Motion, MotionSites |
+
+## Alignement avec l'architecture produit (docs 11 et 12)
+
+Depuis cette recherche, l'architecture de référence est un **produit hébergé** ([doc 11](11-architecture-produit.md)) qui vise **toutes les technos** par des profils de cible, **React Native et Flutter d'abord** ([doc 12](12-universel-cibles-et-adaptateurs.md)). Conséquences sur les recommandations ci-dessus :
+
+- **Animations nommées** : chaque profil de cible dit comment traduire `fadeUp`, `spring`, `sheetIn`… Côté React Native : Reanimated ou Moti. Côté Flutter : `AnimatedSlide`/`AnimatedOpacity`, `SpringSimulation`, `showModalBottomSheet`. Motion reste pour la prévisualisation dans l'éditeur web.
+- **DESIGN.md** : devient une sortie générique, indépendante de la techno. L'outil proposé à l'étape 3 (`get_design_md`) s'ajoute aux outils MCP du doc 12 (`get_screen(id, cible)`, `get_target_profile`), servis par le MCP distant.
+- **awesome-ios-design-md** : ses variantes Expo (React Native) et Android sont utiles comme jeux d'essai pour les deux premiers profils de cible.
+- **Préréglages de style** : ils ne dépendent que des tokens, donc valables pour toutes les cibles.
+- **Prompts P1 à P8** : les `{tokens}` et `{composants}` viennent du profil de projet, et P7 reçoit la cible (`{cible}`) au lieu de supposer une stack.
 
 ## Licences : ce qu'on peut reprendre
 

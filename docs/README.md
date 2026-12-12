@@ -24,6 +24,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 10 | [Architecture cible](10-architecture-cible.md) | Où vivra chaque fonction des 20 étapes : modules, outils MCP, stockage, flux, sécurité (🔜 proposition) |
 | 11 | [Architecture produit](11-architecture-produit.md) | **Version multi-utilisateurs** : stack Rust + TypeScript, PostgreSQL, sécurité en profondeur, stabilité sous charge (🔜 remplace le doc 10 pour le produit) |
 | 12 | [Un outil universel](12-universel-cibles-et-adaptateurs.md) | Tous les projets, toutes les technos : profils de cible et de projet, import générique (🔜) |
+| 13 | [Recherche design et prompts](13-recherche-design-et-prompts.md) | Idées tirées de 11 sites et de GitHub : préréglages de style, animations nommées, bibliothèque de prompts, licences (🔜 recherche) |
 
 ## En une phrase
 
