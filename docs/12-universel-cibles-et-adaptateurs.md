@@ -1,7 +1,7 @@
 # 12. Un outil universel : cibles et adaptateurs
 
 > **Décision du 12 décembre 2026 :** WordMobile n'est pas lié à ShopyLine. C'est un produit **pour tous les projets, tous les langages et tous les développeurs**. ShopyLine devient un exemple parmi d'autres.
-> Tout ce document est 🔜 **Prévu** : c'est une proposition. Le choix des deux premières technos à prendre en charge attend la réponse de Hadi.
+> Tout ce document est 🔜 **Prévu** : c'est une proposition. Les deux premières technos prises en charge seront **React Native et Flutter** (choix de Hadi, 12 décembre 2026).
 
 ## Le principe
 
@@ -97,7 +97,7 @@ Ces changements rejoignent la version 0.2 du format, déjà prévue.
 
 | Étape | Avant | Maintenant |
 | --- | --- | --- |
-| 3 | Serveur MCP | Serveur MCP **+ format des profils de cible + 2 premiers profils** |
+| 3 | Serveur MCP | Serveur MCP **+ format des profils de cible + profils React Native et Flutter** |
 | 5 | Démo ShopyLine | **Démo sur deux projets de technos différentes** (ShopyLine peut en être un) |
 | 6 | Import de ShopyLine | **Import de n'importe quel projet** : détection de la techno + profil de projet |
 | 7, 20 | Captures et tests | Méthode de capture et de test **fournie par chaque profil de cible** |
@@ -108,6 +108,5 @@ Ces changements rejoignent la version 0.2 du format, déjà prévue.
 
 | Question | Proposition |
 | --- | --- |
-| Quelles technos en premier ? | React Native + Flutter (en attente du choix de Hadi) |
 | Ajouter tablette, web et bureau comme surfaces ? | Oui, après le mobile ; garder le nom WordMobile ou non est une décision produit |
 | Qui peut publier un profil de cible ? | L'équipe d'abord ; la communauté ensuite, avec relecture |

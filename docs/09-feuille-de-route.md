@@ -130,7 +130,7 @@ Trois éléments du format actuel (✅ étape 1) préparent déjà ces fonctions
 
 Ces questions n'ont pas encore de réponse. Elles seront décidées au début de l'étape concernée :
 
-- **Étape 3** : quelles technos prendre en charge en premier ? Voir [Un outil universel](12-universel-cibles-et-adaptateurs.md).
+- **Étape 3** : premières technos décidées : React Native et Flutter. Voir [Un outil universel](12-universel-cibles-et-adaptateurs.md).
 - **Étape 8** : les versions vivent-elles dans le fichier `.wordmobile.json`, ou dans des fichiers séparés ?
 - **Étape 11** : comment servir l'aperçu au téléphone (réseau local, app compagnon) ? Aucun choix n'est fait.
 - **Étapes 13 et 15** : où ranger les changements proposés et les préférences apprises ?
