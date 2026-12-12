@@ -23,10 +23,11 @@ Les documents sont rangés du plus important au plus détaillé.
 | 9 | [Feuille de route](09-feuille-de-route.md) | Les étapes 6 à 20 après le prototype (🔜 tout est prévu) |
 | 10 | [Architecture cible](10-architecture-cible.md) | Où vivra chaque fonction des 20 étapes : modules, outils MCP, stockage, flux, sécurité (🔜 proposition) |
 | 11 | [Architecture produit](11-architecture-produit.md) | **Version multi-utilisateurs** : stack Rust + TypeScript, PostgreSQL, sécurité en profondeur, stabilité sous charge (🔜 remplace le doc 10 pour le produit) |
+| 12 | [Un outil universel](12-universel-cibles-et-adaptateurs.md) | Tous les projets, toutes les technos : profils de cible et de projet, import générique (🔜) |
 
 ## En une phrase
 
-On dessine un écran mobile dans WordMobile, il est enregistré dans un fichier JSON validé, puis Claude Code lit ce fichier et l'applique dans le vrai projet mobile.
+On dessine un écran dans WordMobile, il est enregistré dans un fichier JSON validé, puis Claude Code lit ce fichier et l'applique dans le vrai projet, quelle que soit sa techno.
 
 ## Sources
 

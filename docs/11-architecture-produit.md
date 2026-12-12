@@ -1,6 +1,7 @@
 # 11. Architecture produit : multi-utilisateurs et sécurité forte
 
 > **Ce document remplace l'[architecture cible locale](10-architecture-cible.md) pour la version produit.** Décision du 11 décembre 2026 : WordMobile devient un **produit utilisé par beaucoup de personnes**, qui doit résister aux attaques, à la charge et aux pannes.
+> Mise à jour du 12 décembre 2026 : WordMobile vise **tous les projets et toutes les technos** ; voir [Un outil universel](12-universel-cibles-et-adaptateurs.md) pour les profils de cible.
 > Tout ici est 🔜 **Prévu**. Seul `packages/schema` (TypeScript) existe aujourd'hui. Le serveur sera en **Rust** (choix confirmé par Hadi le 11 décembre 2026).
 
 ## En une phrase

@@ -1,6 +1,6 @@
 # WordMobile
 
-Un bac à sable visuel pour écrans mobiles, pensé pour les développeurs et pour Claude Code.
+Un bac à sable visuel pour écrans d'applications, pensé pour **tous les développeurs, quelle que soit leur techno** (React Native, Flutter, SwiftUI, Jetpack Compose, web…), et pour Claude Code.
 
 On conçoit un écran hors de son projet (à la main ou avec l'IA), puis on demande à Claude Code de l'appliquer dans le vrai code. Le projet principal reste propre : rien n'y est écrit avant cette étape.
 
