@@ -1,0 +1,175 @@
+//! Projets : un projet appartient à une équipe et porte un design.
+
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::Json;
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+use super::access::{org_role, project_role, Need};
+use crate::auth::AuthUser;
+use crate::error::{ApiError, ApiResult};
+use crate::extract::{self, clean_name, Path, Query};
+use crate::AppState;
+
+#[derive(Serialize, sqlx::FromRow)]
+pub struct Project {
+    pub id: Uuid,
+    pub org_id: Uuid,
+    pub name: String,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+    /// Révision du design courant, absente si le projet n'a pas encore de design.
+    pub design_revision: Option<i64>,
+}
+
+const SELECT_PROJECT: &str = "SELECT p.id, p.org_id, p.name, p.created_at, p.updated_at,
+        d.revision AS design_revision
+   FROM projects p
+   LEFT JOIN designs d ON d.project_id = p.id";
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ListParams {
+    /// Entre 1 et 100 (50 par défaut).
+    pub limit: Option<i64>,
+    /// Id du dernier projet de la page précédente.
+    pub after: Option<Uuid>,
+}
+
+#[derive(Serialize)]
+pub struct Page<T> {
+    pub items: Vec<T>,
+    /// À passer dans `after` pour la page suivante ; absent à la fin.
+    pub next: Option<Uuid>,
+}
+
+pub async fn list(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(org_id): Path<Uuid>,
+    Query(params): Query<ListParams>,
+) -> ApiResult<Json<Page<Project>>> {
+    org_role(&state.db, user.user_id, org_id, Need::Read).await?;
+    let limit = params.limit.unwrap_or(50);
+    if !(1..=100).contains(&limit) {
+        return Err(ApiError::bad_request("limit : entre 1 et 100"));
+    }
+    // Pagination par clé (et non par décalage) : rapide même loin dans la
+    // liste, et stable quand des projets sont ajoutés pendant la lecture.
+    let items: Vec<Project> = sqlx::query_as(&format!(
+        "{SELECT_PROJECT}
+          WHERE p.org_id = $1
+            AND ($2::uuid IS NULL OR (p.created_at, p.id) <
+                 (SELECT created_at, id FROM projects WHERE id = $2 AND org_id = $1))
+          ORDER BY p.created_at DESC, p.id DESC
+          LIMIT $3"
+    ))
+    .bind(org_id)
+    .bind(params.after)
+    .bind(limit)
+    .fetch_all(&state.db)
+    .await?;
+    let next = (items.len() as i64 == limit)
+        .then(|| items.last().map(|p| p.id))
+        .flatten();
+    Ok(Json(Page { items, next }))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CreateProject {
+    pub name: String,
+}
+
+pub async fn create(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(org_id): Path<Uuid>,
+    extract::Json(body): extract::Json<CreateProject>,
+) -> ApiResult<(StatusCode, Json<Project>)> {
+    org_role(&state.db, user.user_id, org_id, Need::Write).await?;
+    let name = clean_name(&body.name, "nom du projet")?;
+    let mut tx = state.db.begin().await?;
+    // Verrou sur l'équipe : le quota tient même avec des créations simultanées.
+    sqlx::query("SELECT 1 FROM organizations WHERE id = $1 FOR UPDATE")
+        .bind(org_id)
+        .execute(&mut *tx)
+        .await?;
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM projects WHERE org_id = $1")
+        .bind(org_id)
+        .fetch_one(&mut *tx)
+        .await?;
+    if count >= state.config.max_projects_per_org {
+        return Err(ApiError::conflict(
+            "quota_exceeded",
+            format!(
+                "au plus {} projets par équipe",
+                state.config.max_projects_per_org
+            ),
+        ));
+    }
+    let project: Project = sqlx::query_as(
+        "INSERT INTO projects (org_id, name, created_by) VALUES ($1, $2, $3)
+         RETURNING id, org_id, name, created_at, updated_at, NULL::bigint AS design_revision",
+    )
+    .bind(org_id)
+    .bind(&name)
+    .bind(user.user_id)
+    .fetch_one(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok((StatusCode::CREATED, Json(project)))
+}
+
+pub async fn get(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(project_id): Path<Uuid>,
+) -> ApiResult<Json<Project>> {
+    project_role(&state.db, user.user_id, project_id, Need::Read).await?;
+    let project: Project = sqlx::query_as(&format!("{SELECT_PROJECT} WHERE p.id = $1"))
+        .bind(project_id)
+        .fetch_optional(&state.db)
+        .await?
+        .ok_or_else(|| ApiError::not_found("projet introuvable"))?;
+    Ok(Json(project))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RenameProject {
+    pub name: String,
+}
+
+pub async fn rename(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(project_id): Path<Uuid>,
+    extract::Json(body): extract::Json<RenameProject>,
+) -> ApiResult<Json<Project>> {
+    project_role(&state.db, user.user_id, project_id, Need::Write).await?;
+    let name = clean_name(&body.name, "nom du projet")?;
+    sqlx::query("UPDATE projects SET name = $2, updated_at = now() WHERE id = $1")
+        .bind(project_id)
+        .bind(&name)
+        .execute(&state.db)
+        .await?;
+    get(State(state), user, Path(project_id)).await
+}
+
+/// Supprime le projet, son design et tout son historique. Réservé au
+/// propriétaire de l'équipe.
+pub async fn delete(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(project_id): Path<Uuid>,
+) -> ApiResult<StatusCode> {
+    project_role(&state.db, user.user_id, project_id, Need::Admin).await?;
+    sqlx::query("DELETE FROM projects WHERE id = $1")
+        .bind(project_id)
+        .execute(&state.db)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}

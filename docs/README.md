@@ -3,7 +3,7 @@
 Cette documentation explique ce que fait WordMobile, comment le code est organisé et comment y contribuer. Elle est écrite pour un développeur qui arrive dans l'équipe.
 
 > **À lire d'abord : ce qui existe et ce qui est prévu.**
-> Le dépôt en est à l'**étape 1 sur 21** et à la **fondation F1 sur 5** (le prototype couvre les étapes 1 à 5). Le code qui existe aujourd'hui : le **format de design** (`packages/schema`, en TypeScript) et son **validateur Rust** (`crates/validator`), compilé aussi en WebAssembly, avec des tests partagés et du fuzzing. L'éditeur, le serveur Rust (API), la base de données et l'IA sont **prévus** mais pas encore écrits. L'architecture de référence est dans les documents 11 et 12.
+> Le dépôt en est à l'**étape 1 sur 21** et à la **fondation F2 sur 5** (le prototype couvre les étapes 1 à 5). Le code qui existe aujourd'hui : le **format de design** (`packages/schema`, en TypeScript) et son **validateur Rust** (`crates/validator`), compilé aussi en WebAssembly, avec des tests partagés et du fuzzing, et le **serveur Rust** (`crates/server`) : une API sur PostgreSQL qui enregistre les designs validés (en local, pas encore déployé). L'éditeur, la connexion OIDC, le serveur MCP et l'IA sont **prévus** mais pas encore écrits. L'architecture de référence est dans les documents 11 et 12.
 > Dans toute la documentation, chaque élément est marqué **✅ Existe** ou **🔜 Prévu**. Les diagrammes dessinent le prévu en pointillés.
 
 ## Sommaire
@@ -15,7 +15,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 1 | [Vue d'ensemble](01-vue-d-ensemble.md) | Le problème, le fonctionnement, l'état du projet |
 | 2 | [Architecture](02-architecture.md) | Architecture globale, composants, parcours des données |
 | 3 | [Diagrammes de séquence](03-sequences.md) | Les fonctionnalités principales pas à pas |
-| 4 | [Modèle de données](04-modele-de-donnees.md) | Le format `.wordmobile.json` (il n'y a pas de base de données) |
+| 4 | [Modèle de données](04-modele-de-donnees.md) | Le format `.wordmobile.json` (la base PostgreSQL est décrite dans le doc 15) |
 | 5 | [Référence du code](05-reference-code.md) | Chaque fichier, type et fonction importants |
 | 6 | [Technologies](06-technologies.md) | Les choix techniques et leurs raisons |
 | 7 | [Qualité, tests et sécurité](07-qualite-tests-securite.md) | Tests, problèmes connus, sécurité, améliorations |
@@ -25,6 +25,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 11 | [Architecture produit](11-architecture-produit.md) | **Version multi-utilisateurs** : stack Rust + TypeScript, PostgreSQL, sécurité en profondeur, stabilité sous charge (🔜 remplace le doc 10 pour le produit) |
 | 12 | [Un outil universel](12-universel-cibles-et-adaptateurs.md) | Tous les projets, toutes les technos : profils de cible et de projet, import générique (🔜) |
 | 14 | [Le validateur Rust](14-validateur-rust.md) | Fondation F1 : règles, codes d'erreur, limites anti-fichiers piégés, WebAssembly, tests (✅) |
+| 15 | [Le serveur et l'API](15-serveur-api.md) | Fondation F2 : lancer en local, routes, erreurs, révisions, base PostgreSQL, sécurité, tests (✅) |
 
 ## En une phrase
 

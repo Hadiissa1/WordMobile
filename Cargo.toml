@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/validator", "crates/validator-wasm"]
+members = ["crates/validator", "crates/validator-wasm", "crates/server"]
 exclude = ["fuzz"]
 
 [workspace.package]

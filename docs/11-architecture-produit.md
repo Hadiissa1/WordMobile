@@ -2,7 +2,7 @@
 
 > **Ce document remplace l'[architecture cible locale](10-architecture-cible.md) pour la version produit.** Décision du 11 décembre 2026 : WordMobile devient un **produit utilisé par beaucoup de personnes**, qui doit résister aux attaques, à la charge et aux pannes.
 > Mise à jour du 12 décembre 2026 : WordMobile vise **tous les projets et toutes les technos** ; voir [Un outil universel](12-universel-cibles-et-adaptateurs.md) pour les profils de cible.
-> Tout ici est 🔜 **Prévu**. Seul `packages/schema` (TypeScript) existe aujourd'hui. Le serveur sera en **Rust** (choix confirmé par Hadi le 11 décembre 2026).
+> Sauf mention ✅, tout ici est 🔜 **Prévu**. Existent : `packages/schema` (TypeScript), le validateur Rust (F1, [doc 14](14-validateur-rust.md)) et le serveur Rust sur PostgreSQL (F2, [doc 15](15-serveur-api.md)). Le serveur sera en **Rust** (choix confirmé par Hadi le 11 décembre 2026).
 
 ## En une phrase
 
@@ -200,7 +200,7 @@ La version produit demande un **socle** avant les fonctions. Proposition : cinq 
 ```mermaid
 flowchart LR
     S1["1 Schéma ✅<br/>(TypeScript)"] --> F1["F1 Validateur Rust<br/>+ WASM, parité ✅"]
-    F1 --> F2["F2 API Rust<br/>+ PostgreSQL"]
+    F1 --> F2["F2 API Rust<br/>+ PostgreSQL ✅"]
     F2 --> F3["F3 Comptes, équipes,<br/>droits"]
     F3 --> F4["F4 Sécurité de base<br/>limites, audit, secrets"]
     F4 --> F5["F5 Déploiement,<br/>observabilité, sauvegardes"]
@@ -211,7 +211,7 @@ flowchart LR
 | Étape | Contenu | Pourquoi maintenant |
 | --- | --- | --- |
 | F1 ✅ | Bibliothèque Rust de validation, compilée en WebAssembly ; les tests actuels deviennent les tests de parité ; fuzzing. **Fait** : voir [le validateur Rust](14-validateur-rust.md) | Toutes les données passent par elle |
-| F2 | API Rust (Axum), schéma PostgreSQL, migrations | L'éditeur a besoin d'un endroit où enregistrer |
+| F2 ✅ | API Rust (Axum), schéma PostgreSQL, migrations. **Fait** : voir [le serveur et l'API](15-serveur-api.md) | L'éditeur a besoin d'un endroit où enregistrer |
 | F3 | Connexion OIDC, organisations, rôles, sécurité au niveau des lignes | Impossible à ajouter proprement après coup |
 | F4 | Limites de débit, journal d'audit, gestion des secrets, en-têtes de sécurité | Avant le premier utilisateur externe |
 | F5 | Déploiement automatisé, OpenTelemetry, sauvegardes testées, CI avec audits de sécurité | Pour voir et réparer vite |

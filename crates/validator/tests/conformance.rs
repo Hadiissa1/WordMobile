@@ -2,7 +2,7 @@
 //! trouver exactement les problèmes attendus (chemin et code).
 
 use serde_json::Value;
-use wordmobile_validator::{parse_design, validate_json};
+use wordmobile_validator::{parse_design, parse_valid_value_with, validate_json, Limits};
 
 fn root() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -98,6 +98,14 @@ fn cas_de_conformance() {
             failures.push(format!(
                 "« {name} »\n  attendu : {want:?}\n  obtenu  : {got:?}"
             ));
+        }
+        // La fonction utilisée par le serveur donne exactement le même verdict.
+        match parse_valid_value_with(&text, &Limits::default()) {
+            Ok(v) => {
+                assert!(report.ok, "« {name} » : verdicts différents");
+                assert_eq!(v, doc, "« {name} » : valeur relue différente");
+            }
+            Err(issues) => assert_eq!(issues, report.issues, "« {name} »"),
         }
         // Un design valide se convertit toujours en types Rust.
         if report.ok {
