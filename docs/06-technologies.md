@@ -23,22 +23,26 @@ Le format décrit une **intention** (une colonne, un bouton principal, la couleu
 
 ## Prévues 🔜
 
-Choix du plan technique, pas encore installés.
+Choix de la version produit, décidés le 11 et le 12 décembre 2026 et détaillés dans [Architecture produit](11-architecture-produit.md). Rien n'est encore installé.
 
 | Technologie | Pour | Pourquoi |
 | --- | --- | --- |
-| React + Vite | Éditeur (`apps/editor`) | Itération rapide ; peut devenir une app bureau avec Tauri |
-| CSS Flexbox (DOM) | Rendu du canevas | Proche de la mise en page de React Native : le rendu de l'éditeur ressemble à ce que Claude Code produira |
-| dnd-kit | Glisser-déposer | Gère les arbres imbriqués et le clavier |
-| Zustand + zundo | État de l'éditeur | Simple ; zundo ajoute annuler / rétablir |
-| SDK Anthropic TypeScript | Module IA | Appels à Claude avec sortie structurée conforme au JSON Schema |
-| `@modelcontextprotocol/sdk` (stdio) | Serveur MCP | Le standard que Claude Code lit nativement |
-| html-to-image | Captures | PNG de l'écran, envoyé à Claude Code avec le JSON |
-| Tauri | App bureau (plus tard) | Option ouverte, non décidée |
+| **Rust** (Tokio, Axum) | Serveur : API, MCP distant, temps réel, workers IA | Pas de failles mémoire dans le code sûr, très rapide, tient la charge (choix de Hadi) |
+| **Rust compilé en WebAssembly** | Validateur du format, partagé par le serveur, le navigateur et l'app bureau | Une seule implémentation des règles ; le `packages/schema` TypeScript actuel sert de référence de parité |
+| **TypeScript + React** | Éditeur web | Seul choix solide dans le navigateur |
+| **Tauri 2** | App bureau | Même langage que le serveur, permissions fines, mises à jour signées |
+| **PostgreSQL** | Comptes, projets, designs, versions | Fiable, sécurité au niveau des lignes pour isoler les équipes |
+| **Redis** | Limites de débit, files, diffusion temps réel | — |
+| **Stockage d'objets (S3)** | Captures et images | Liens signés, chiffrement |
+| **OpenID Connect** | Connexion (passkeys, double authentification) | Pas de gestion de mots de passe maison |
+| **OpenTelemetry** | Traces, métriques, journaux | Voir les pannes vite |
+| **Profils de cible** (fichiers de données) | Générer pour React Native et Flutter d'abord, puis SwiftUI, Compose, web | Voir [Un outil universel](12-universel-cibles-et-adaptateurs.md) |
 
-## Ce qui n'est pas utilisé
+Le plan initial (Node, Zustand, SDK Anthropic TypeScript, serveur MCP local en stdio) est remplacé par ce tableau.
 
-- **Base de données** : aucune, les designs sont des fichiers (voir [Modèle de données](04-modele-de-donnees.md)).
-- **Serveur distant / hébergement** : aucun dans le MVP, tout tourne sur la machine du développeur.
+## Ce qui n'est pas encore utilisé
+
+- **Base de données** : aucune aujourd'hui ; PostgreSQL est prévu pour la version produit.
+- **Serveur / hébergement** : aucun aujourd'hui ; la version produit sera hébergée (hébergeur à choisir).
 - **Linter / formateur** (ESLint, Prettier) : pas encore configurés.
 - **CI** (GitHub Actions) : pas encore configurée.

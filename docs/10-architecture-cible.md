@@ -1,5 +1,7 @@
 # 10. Architecture cible (20 étapes)
 
+> **Mise à jour du 11 décembre 2026 :** WordMobile devient un produit multi-utilisateurs. Pour la version produit (serveur Rust, base PostgreSQL, sécurité, montée en charge), voir [Architecture produit](11-architecture-produit.md). Ce document reste valable pour la répartition des fonctions entre modules et les flux de données.
+
 > **Ce document décrit une cible, pas du code existant.** Seul `packages/schema` existe aujourd'hui (✅). Tout le reste est 🔜 Prévu : c'est une **proposition d'architecture** pour accueillir les 20 étapes de la [feuille de route](09-feuille-de-route.md). Chaque choix pourra être revu au début de l'étape concernée.
 
 L'architecture actuelle (étape 1) est décrite dans [Architecture](02-architecture.md). Ce document montre où chaque fonction future vivra, comment les données circuleront et quelles frontières de sécurité il faudra tenir.
@@ -37,7 +39,7 @@ flowchart TB
 
         STORE[("~/WordMobile/ 🔜<br/>designs, captures, versions,<br/>préférences, données")]
         CC["Claude Code"]
-        APP["Projet mobile<br/>(ex. ShopyLine)"]
+        APP["Projet du développeur<br/>(toute techno)"]
     end
 
     PHONE["Téléphone<br/>(même réseau Wi-Fi)"]
@@ -88,7 +90,7 @@ Les deux lisent et écrivent les mêmes fichiers. L'éditeur surveille le dossie
 | 2 | Éditeur manuel | editor | core | design |
 | 3 | Serveur MCP | — | server (mcp), core | design, captures |
 | 4 | IA + IA ciblée | editor | ai, server | design |
-| 5 | Démo ShopyLine | — | — | — |
+| 5 | Démo sur deux technos | — | — | — |
 | 6 | Import du vrai projet | editor (affiche) | server (mcp) : Claude Code envoie | tokens, composants |
 | 7 | Aller-retour avec le code | editor (vue diff) | core (diff), server (mcp) | captures réelles |
 | 8 | Historique et variantes | editor | core (versions) | versions |
@@ -170,7 +172,7 @@ sequenceDiagram
     participant C as core
     participant E as Éditeur
 
-    Dev->>CC: « Envoie le thème et les composants de ShopyLine à WordMobile »
+    Dev->>CC: « Envoie le thème et les composants de ce projet à WordMobile »
     CC->>P: lit le thème, les polices, les composants
     CC->>M: push_project_theme(tokens)
     M->>C: valider puis enregistrer project/theme
@@ -292,7 +294,7 @@ flowchart LR
 
 | Question | À trancher à l'étape |
 | --- | --- |
-| Techno de ShopyLine (React Native, Flutter, autre) | 3 |
+| Premières technos prises en charge (voir doc 12) | 3 |
 | App web locale ou app bureau (Tauri) | 2 |
 | Méthode de comparaison de captures et tolérance | 7 |
 | Méthode de transcription de la voix | 18 |

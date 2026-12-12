@@ -1,6 +1,6 @@
 # 2. Architecture
 
-> Ce document décrit l'architecture **actuelle et du prototype**. Pour l'architecture complète des 20 étapes, voir [Architecture cible](10-architecture-cible.md).
+> Ce document décrit **le code actuel (étape 1)** et le **plan initial local** du prototype. L'architecture de référence est désormais : [Architecture produit](11-architecture-produit.md) (serveur Rust, PostgreSQL, sécurité), [Un outil universel](12-universel-cibles-et-adaptateurs.md) (toutes les technos) et [Architecture cible](10-architecture-cible.md) (où vit chaque fonction).
 
 ## Principe
 
@@ -46,7 +46,7 @@ Points clés :
 
 - **Rien n'écrit dans le projet mobile sauf Claude Code**, et seulement quand le développeur le lui demande.
 - **Tout passe par `packages/schema`** : l'éditeur, l'IA et le serveur MCP valident les designs avec la même fonction `validateDesign`.
-- **Pas de serveur distant, pas de base de données.** Les designs sont des fichiers locaux. Le seul service externe est l'API Claude (🔜).
+- **Plan initial : pas de serveur distant, pas de base de données.** Ce choix est remplacé par la version produit hébergée (PostgreSQL, serveur Rust), décrite dans [Architecture produit](11-architecture-produit.md).
 
 ## Diagramme des composants
 

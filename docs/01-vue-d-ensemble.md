@@ -2,7 +2,7 @@
 
 ## Le problème
 
-En développant l'application mobile ShopyLine, tester un style ou une mise en page imposait deux mauvaises options :
+L'idée est née en développant l'application mobile ShopyLine, mais le besoin est le même dans tous les projets. Tester un style ou une mise en page imposait deux mauvaises options :
 
 - **Décrire le design par écrit à l'IA** : lent et imprécis.
 - **Faire des essais dans le projet** : le code se remplit de tentatives à nettoyer.
@@ -10,6 +10,8 @@ En développant l'application mobile ShopyLine, tester un style ou une mise en p
 Les outils de maquette comme Figma sont trop lourds pour un essai rapide et ne parlent pas directement à Claude Code.
 
 ## La solution
+
+WordMobile s'adresse à **tous les développeurs, quelle que soit la techno** de leur projet (React Native, Flutter, SwiftUI, Jetpack Compose, web…). Voir [Un outil universel](12-universel-cibles-et-adaptateurs.md).
 
 WordMobile est un « Word visuel » pour écrans mobiles :
 
@@ -48,10 +50,11 @@ Le bouton ne dit pas « orange #FF6B00 » : il dit `color.primary`. Claude Code 
 | Étape | Contenu | État | Où |
 | --- | --- | --- | --- |
 | 1 | Format de design : schéma, validation, exemple, tests | ✅ Existe | `packages/schema`, `examples/`, `schema/` |
+| F1 à F5 | Fondations produit : validateur Rust + WASM, API Rust + PostgreSQL, comptes et droits, sécurité de base, déploiement et observabilité | 🔜 Prévu | voir [Architecture produit](11-architecture-produit.md#impact-sur-la-feuille-de-route) |
 | 2 | Éditeur manuel : canevas, palette, propriétés | 🔜 Prévu | `apps/editor` (à créer) |
-| 3 | Serveur MCP pour Claude Code | 🔜 Prévu | `packages/mcp-server` (à créer) |
-| 4 | Génération et restyle par l'IA, sur tout l'écran ou sur une zone sélectionnée (IA ciblée) | 🔜 Prévu | `packages/ai` (à créer) |
-| 5 | Démo sur ShopyLine | 🔜 Prévu | — |
+| 3 | Serveur MCP distant pour Claude Code + profils React Native et Flutter | 🔜 Prévu | serveur Rust (à créer) |
+| 4 | Génération et restyle par l'IA, sur tout l'écran ou sur une zone sélectionnée (IA ciblée) | 🔜 Prévu | workers IA du serveur Rust (à créer) |
+| 5 | Démo sur deux projets de technos différentes | 🔜 Prévu | — |
 | 6 | Import du vrai projet (couleurs, polices, composants) | 🔜 Prévu | — |
 | 7 | Aller-retour avec le code : comparer le design et l'écran réel | 🔜 Prévu | — |
 | 8 | Historique et variantes d'un écran | 🔜 Prévu | — |
@@ -65,8 +68,9 @@ Le bouton ne dit pas « orange #FF6B00 » : il dit `color.primary`. Claude Code 
 | 16 | Capture → écran : recréer une app photographiée avec ton thème | 🔜 Prévu | — |
 | 17 | Prompt importé d'une autre plateforme, généré avec ton thème | 🔜 Prévu | — |
 | 18 | Dictée vocale depuis le téléphone | 🔜 Prévu | — |
-| 19 | Données réelles ShopyLine pour voir les cas limites | 🔜 Prévu | — |
+| 19 | Données réelles du projet pour voir les cas limites | 🔜 Prévu | — |
 | 20 | Contrat de design : tests de captures pour protéger les écrans validés | 🔜 Prévu | — |
+| 21 | Catalogue ouvert de profils de cible : ajouter d'autres technos | 🔜 Prévu | — |
 
 Les étapes 1 à 5 forment le prototype ; les étapes 6 à 20 sont détaillées dans la [feuille de route](09-feuille-de-route.md). Le serveur MCP passe avant l'IA : c'est la connexion avec Claude Code qui distingue WordMobile d'un outil de maquette classique.
 

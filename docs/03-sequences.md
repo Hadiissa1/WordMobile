@@ -71,27 +71,27 @@ L'option `reused: "ref"` factorise les sous-schémas répétés (comme `Style`) 
 
 ## 3.3 Appliquer un écran avec Claude Code 🔜
 
-Comportement visé à l'étape 3. Aucun code n'existe encore pour cette séquence.
+Comportement visé à l'étape 3. Aucun code n'existe encore pour cette séquence. Dans la version produit, `get_screen` renvoie aussi le profil de la techno visée (React Native ou Flutter d'abord) et le profil du projet : voir [Un outil universel](12-universel-cibles-et-adaptateurs.md).
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor Dev as Développeur
     participant CC as Claude Code
-    participant M as Serveur MCP WordMobile 🔜
-    participant F as Fichiers .wordmobile.json
-    participant P as Projet mobile
+    participant M as Serveur MCP distant WordMobile 🔜<br/>(Rust, HTTP + OAuth)
+    participant F as Designs enregistrés
+    participant P as Projet (toute techno)
 
-    Note over Dev,CC: Une seule fois : claude mcp add wordmobile -- npx wordmobile-mcp
+    Note over Dev,CC: Une fois : claude mcp add --transport http, puis /mcp
     Dev->>CC: « Applique l'écran Accueil de WordMobile »
     CC->>M: list_screens()
     M->>F: lit les designs
     M-->>CC: projets et écrans disponibles
     CC->>M: get_screen("home")
-    M->>F: lit le fichier
+    M->>F: lit le design
     M->>M: validateDesign ✅
     M-->>CC: arbre JSON + brief
-    CC->>M: get_tokens("ShopyLine")
+    CC->>M: get_tokens(projet)
     M-->>CC: couleurs, espacements, rayons, polices
     CC->>M: get_screenshot("home")
     M-->>CC: image PNG de l'écran
@@ -110,13 +110,13 @@ sequenceDiagram
     autonumber
     actor Dev as Développeur
     participant E as Éditeur 🔜
-    participant L as Serveur local 🔜
+    participant L as Serveur WordMobile 🔜<br/>(API + workers IA, Rust)
     participant A as API Claude
     participant V as validateDesign ✅
 
     Dev->>E: « Génère un écran de panier »
     E->>L: demande + design actuel (tokens)
-    Note over L: La clé API reste dans le serveur local,<br/>jamais dans le navigateur
+    Note over L: La clé API reste côté serveur,<br/>jamais dans le navigateur, l'appel passe par une file
     L->>A: prompt + JSON Schema (sortie structurée)
     A-->>L: JSON
     L->>V: validateDesign(JSON)

@@ -3,7 +3,7 @@
 Cette documentation explique ce que fait WordMobile, comment le code est organisé et comment y contribuer. Elle est écrite pour un développeur qui arrive dans l'équipe.
 
 > **À lire d'abord : ce qui existe et ce qui est prévu.**
-> Le dépôt en est à l'**étape 1 sur 20** (le prototype couvre les étapes 1 à 5). Le seul code qui existe aujourd'hui est le **format de design** (`packages/schema`) : son schéma, sa validation, un exemple et ses tests. L'éditeur, le serveur MCP et l'IA sont **prévus** mais pas encore écrits.
+> Le dépôt en est à l'**étape 1 sur 21** (plus les fondations F1 à F5) (le prototype couvre les étapes 1 à 5). Le seul code qui existe aujourd'hui est le **format de design** (`packages/schema`) : son schéma, sa validation, un exemple et ses tests. L'éditeur, le serveur Rust, la base de données et l'IA sont **prévus** mais pas encore écrits. L'architecture de référence est dans les documents 11 et 12.
 > Dans toute la documentation, chaque élément est marqué **✅ Existe** ou **🔜 Prévu**. Les diagrammes dessinent le prévu en pointillés.
 
 ## Sommaire
@@ -22,10 +22,12 @@ Les documents sont rangés du plus important au plus détaillé.
 | 8 | [Guide du nouveau développeur](08-guide-developpeur.md) | Installer, comprendre, modifier : un exemple complet |
 | 9 | [Feuille de route](09-feuille-de-route.md) | Les étapes 6 à 20 après le prototype (🔜 tout est prévu) |
 | 10 | [Architecture cible](10-architecture-cible.md) | Où vivra chaque fonction des 20 étapes : modules, outils MCP, stockage, flux, sécurité (🔜 proposition) |
+| 11 | [Architecture produit](11-architecture-produit.md) | **Version multi-utilisateurs** : stack Rust + TypeScript, PostgreSQL, sécurité en profondeur, stabilité sous charge (🔜 remplace le doc 10 pour le produit) |
+| 12 | [Un outil universel](12-universel-cibles-et-adaptateurs.md) | Tous les projets, toutes les technos : profils de cible et de projet, import générique (🔜) |
 
 ## En une phrase
 
-On dessine un écran mobile dans WordMobile, il est enregistré dans un fichier JSON validé, puis Claude Code lit ce fichier et l'applique dans le vrai projet mobile.
+On dessine un écran dans WordMobile, il est enregistré dans un fichier JSON validé, puis Claude Code lit ce fichier et l'applique dans le vrai projet, quelle que soit sa techno.
 
 ## Sources
 

@@ -1,8 +1,10 @@
 # 4. Modèle de données
 
-## Il n'y a pas de base de données
+## Le format aujourd'hui, la base de données demain
 
-WordMobile n'utilise **aucune base de données**, ni aujourd'hui ni dans le plan du MVP. Les designs sont des **fichiers JSON locaux** (`*.wordmobile.json`). Le plan prévoit de les ranger dans `~/WordMobile/` (🔜), hors de tout dépôt Git. Une synchronisation cloud est envisagée pour plus tard, sans choix technique à ce jour.
+**Aujourd'hui**, WordMobile n'a **aucune base de données** : seul le format existe. **Dans la version produit** (🔜), les comptes, projets, versions et commentaires seront dans **PostgreSQL**, et chaque design y sera stocké en `jsonb` dans ce même format. Le schéma de la base est dans [Architecture produit](11-architecture-produit.md#modèle-de-données-postgresql).
+
+Le plan initial, remplacé depuis, prévoyait des fichiers locaux : les designs sont des **fichiers JSON locaux** (`*.wordmobile.json`). Le plan prévoit de les ranger dans `~/WordMobile/` (🔜), hors de tout dépôt Git. Une synchronisation cloud est envisagée pour plus tard, sans choix technique à ce jour.
 
 Le « modèle de données » est donc le **format du fichier**, défini en Zod dans `packages/schema/src/`.
 

@@ -7,13 +7,17 @@ Seize fonctions ont été ajoutées au plan le 11 décembre 2026, en deux vagues
 - **Première vague (8)** : l'**IA ciblée** rejoint l'**étape 4** du prototype, car elle prolonge directement le restyle par l'IA. Les sept autres deviennent les **étapes 6 à 12**.
 - **Deuxième vague (8)** : les **étapes 13 à 20**, détaillées [plus bas](#deuxième-vague--étapes-13-à-20).
 
+## Fondations F1 à F5
+
+Depuis la décision « produit multi-utilisateurs » du 11 décembre 2026, cinq étapes de fondation se placent **entre l'étape 1 et l'étape 2** : validateur Rust + WASM, API Rust + PostgreSQL, comptes et droits, sécurité de base, déploiement et observabilité. Elles sont détaillées dans [Architecture produit](11-architecture-produit.md#impact-sur-la-feuille-de-route). La numérotation des étapes 2 à 21 ne change pas.
+
 ## Vue d'ensemble
 
 ```mermaid
 flowchart TB
     subgraph P1["Prototype · étapes 1 à 5"]
         direction LR
-        S1["1 Schéma ✅"] --> S2["2 Éditeur manuel"] --> S3["3 Serveur MCP"] --> S4["4 IA + IA ciblée"] --> S5["5 Démo ShopyLine"]
+        S1["1 Schéma ✅"] --> S2["2 Éditeur manuel"] --> S3["3 Serveur MCP"] --> S4["4 IA + IA ciblée"] --> S5["5 Démo sur 2 technos"]
     end
     subgraph P2["Fidélité au projet · 6 et 7"]
         direction LR
@@ -80,7 +84,7 @@ L'éditeur (étape 2) est la base de presque tout. L'import du projet (6) et l'a
 | Étape | Fonction | Ce qu'elle apporte | Dépend de | Effet sur le format (`packages/schema`) |
 | --- | --- | --- | --- | --- |
 | 4 (ajout) | IA ciblée | « Rends cette zone plus moderne » sur une sélection seulement | 4 | Aucun : l'IA reçoit et renvoie un sous-arbre, validable avec le schéma existant |
-| 6 | Import du vrai projet | Lire couleurs, polices et composants de ShopyLine pour que l'éditeur dessine avec ces briques | 3 | Tokens importés ; nouvelle liste des composants du projet |
+| 6 | Import du vrai projet | Lire couleurs, polices et composants de **n'importe quel projet** pour que l'éditeur dessine avec ces briques | 3 | Tokens importés ; nouvelle liste des composants du projet |
 | 7 | Aller-retour avec le code | Après application par Claude Code, relire l'écran réel et montrer les différences | 3, 6 | Capture de l'écran réel à comparer à celle du design |
 | 8 | Historique et variantes | Comparer plusieurs versions d'un écran côte à côte, comme les révisions de Word | 2 | Versions et variantes par écran |
 | 9 | Commentaires et notes | Une note posée sur un élément, transmise à Claude Code comme consigne | 2, 3 | Nouveau champ de notes sur les éléments |
@@ -100,7 +104,7 @@ Validées le 11 décembre 2026. Comme le reste de ce document, rien n'est encore
 | 16 | Capture → écran | Photo d'une app qui te plaît, recréée par l'IA avec tes couleurs et composants | 4, 6 | Aucun |
 | 17 | Prompt importé d'une autre plateforme | Coller un prompt de design trouvé ailleurs ; WordMobile le génère avec les tokens et composants du projet | 4, 6 | Aucun ; le prompt d'origine peut être gardé avec l'écran |
 | 18 | Dictée vocale | Décrire un écran à voix haute depuis le téléphone | 4, 11 | Aucun |
-| 19 | Données réelles | Remplir les écrans avec de vrais produits ShopyLine (noms longs, prix, images manquantes) pour voir les cas limites | 2, 6 | Jeu de données lié aux éléments |
+| 19 | Données réelles | Remplir les écrans avec de vraies données du projet (noms longs, prix, images manquantes) pour voir les cas limites | 2, 6 | Jeu de données lié aux éléments |
 | 20 | Contrat de design | Des tests de captures comparées pour que Claude Code ne casse jamais un écran validé | 3, 7 | Capture de référence par écran validé |
 
 Les étapes 16 et 17 servent à s'inspirer, pas à copier : le résultat utilise toujours le thème et les composants du projet.
@@ -130,9 +134,9 @@ Trois éléments du format actuel (✅ étape 1) préparent déjà ces fonctions
 
 Ces questions n'ont pas encore de réponse. Elles seront décidées au début de l'étape concernée :
 
-- **Étape 6** : quelle techno utilise ShopyLine (React Native, Flutter, autre) ? Elle décide de la façon de lire ses composants.
+- **Étape 3** : premières technos décidées : React Native et Flutter. Voir [Un outil universel](12-universel-cibles-et-adaptateurs.md).
 - **Étape 8** : les versions vivent-elles dans le fichier `.wordmobile.json`, ou dans des fichiers séparés ?
 - **Étape 11** : comment servir l'aperçu au téléphone (réseau local, app compagnon) ? Aucun choix n'est fait.
 - **Étapes 13 et 15** : où ranger les changements proposés et les préférences apprises ?
-- **Étape 19** : d'où viennent les données réelles (export ShopyLine, API) ?
+- **Étape 19** : d'où viennent les données réelles (export du projet, API) ?
 - **Format** : les étapes 8, 9, 10, 13, 19 et 20 changent le format. Il faudra passer `SCHEMA_VERSION` à `0.2` et écrire une migration pour les fichiers en `0.1`.

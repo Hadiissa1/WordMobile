@@ -71,11 +71,13 @@ Seul point à surveiller : `walk` est **récursive**. Un fichier JSON malveillan
 
 ### À vérifier quand les étapes prévues arriveront 🔜
 
+La version produit ajoute une sécurité en profondeur complète (comptes, isolation des équipes, MCP avec OAuth, isolation de l'IA, fuzzing, protection anti-DDoS) : voir [Architecture produit](11-architecture-produit.md#sécurité--défense-en-profondeur). Le tableau ci-dessous reste valable pour les points propres au format.
+
 | Composant | Risque | Mesure prévue ou recommandée |
 | --- | --- | --- |
-| Module IA | Fuite de la clé API Anthropic | Appels depuis le serveur local uniquement, jamais depuis le navigateur (prévu dans le plan) ; clé hors du dépôt |
+| Module IA | Fuite de la clé API Anthropic | Appels côté serveur uniquement, jamais depuis le navigateur ; clé hors du dépôt |
 | Module IA | Réponse de l'IA malformée | `validateDesign` systématique avant tout usage (prévu) |
-| Serveur MCP | Lecture de fichiers hors du dossier des designs | Résoudre les chemins dans `~/WordMobile/` uniquement ; les ids sont déjà limités à `[A-Za-z0-9_-]` par le schéma, ce qui empêche `../` |
+| Serveur MCP | Lecture de fichiers hors du dossier des designs | Accès limité aux projets autorisés par le jeton OAuth ; les ids sont déjà limités à `[A-Za-z0-9_-]` par le schéma, ce qui empêche `../` |
 | Serveur MCP | **Injection de prompt** : le texte d'un design (`content`, `brief`, `role`) est lu par Claude Code | Présenter ces champs comme des données ; Claude Code doit rester relu par le développeur avant d'accepter les changements |
 | Serveur MCP | Fichiers énormes | Limiter la taille et la profondeur avant `JSON.parse` et `walk` |
 | Éditeur | `image.src` vers une URL externe | Pistage possible à l'affichage ; préférer des images locales ou avertir |
