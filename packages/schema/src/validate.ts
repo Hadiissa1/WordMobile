@@ -21,29 +21,45 @@ const TOKEN_RE = /^(color|space|radius|font)\.([A-Za-z0-9_-]+)$/;
 
 function tokenExists(tokens: Tokens, ref: string): boolean {
   const m = TOKEN_RE.exec(ref);
-  if (!m) return true; // pas une référence (valeur littérale)
+  if (!m) return true; // pas une référence (valeur littérale ou mot-clé fill/hug)
   const [, group, key] = m;
   switch (group) {
     case "color":
-      return key in tokens.color;
+      return Object.hasOwn(tokens.color, key);
     case "radius":
-      return key in tokens.radius;
+      return Object.hasOwn(tokens.radius, key);
     case "font":
-      return key in tokens.font.variants;
-    case "space": {
-      const i = Number(key);
-      return Number.isInteger(i) && i >= 0 && i < tokens.space.length;
-    }
+      return Object.hasOwn(tokens.font.variants, key);
+    case "space":
+      // Index canonique uniquement : "0", "4", "12" (pas "04" ni "1e1").
+      return /^(0|[1-9][0-9]*)$/.test(key) && Number(key) < tokens.space.length;
   }
   return false;
 }
 
-/** Collecte toutes les chaînes d'un objet avec leur chemin (pour vérifier les références de tokens). */
-function strings(value: unknown, path: string, out: Array<[string, string]>): void {
-  if (typeof value === "string") out.push([path, value]);
-  else if (Array.isArray(value)) value.forEach((v, i) => strings(v, `${path}[${i}]`, out));
-  else if (value && typeof value === "object")
-    for (const [k, v] of Object.entries(value)) if (k !== "children") strings(v, `${path}.${k}`, out);
+/**
+ * Collecte les valeurs qui peuvent être des références de token, et seulement
+ * elles : styles, gap, variante de texte, taille d'icône. Le texte affiché
+ * (content, label, role...) n'est jamais pris pour un token (docs/07, problème 1).
+ */
+function tokenFields(el: Element, path: string): Array<[string, string]> {
+  const out: Array<[string, string]> = [];
+  const add = (p: string, v: unknown) => {
+    if (typeof v === "string") out.push([p, v]);
+  };
+  const style = el.style;
+  if (style) {
+    for (const k of ["bg", "color", "borderColor", "radius", "width", "height"] as const) add(`${path}.style.${k}`, style[k]);
+    for (const k of ["padding", "margin"] as const) {
+      const sp = style[k];
+      if (sp && typeof sp === "object") for (const [side, v] of Object.entries(sp)) add(`${path}.style.${k}.${side}`, v);
+      else add(`${path}.style.${k}`, sp);
+    }
+  }
+  if ("gap" in el) add(`${path}.gap`, el.gap);
+  if (el.type === "text") add(`${path}.variant`, el.variant);
+  if (el.type === "icon") add(`${path}.size`, el.size);
+  return out;
 }
 
 function checkScreen(screen: Screen, si: number, tokens: Tokens, issues: Issue[]): void {
@@ -53,32 +69,50 @@ function checkScreen(screen: Screen, si: number, tokens: Tokens, issues: Issue[]
     if (seen.has(el.id)) issues.push({ path: `${path}.id`, message: `id en double dans l'écran "${screen.id}" : ${el.id}` });
     seen.add(el.id);
 
-    const refs: Array<[string, string]> = [];
-    const { id: _id, role: _role, ...rest } = el as Element & { role?: string };
-    strings(rest, path, refs);
-    for (const [p2, s] of refs)
-      if (TOKEN_RE.test(s) && !tokenExists(tokens, s)) issues.push({ path: p2, message: `token inconnu : ${s}` });
+    for (const [p2, s] of tokenFields(el, path))
+      if (!tokenExists(tokens, s)) issues.push({ path: p2, message: `token inconnu : ${s}` });
 
     if (el.type === "tabbar" && el.active !== undefined && el.active >= el.tabs.length)
       issues.push({ path: `${path}.active`, message: `onglet actif ${el.active} hors limites (${el.tabs.length} onglets)` });
   });
 }
 
+/** Chemin Zod (["screens", 1, "root"]) → chemin lisible ("screens[1].root"), comme le validateur Rust. */
+function formatPath(parts: ReadonlyArray<PropertyKey>): string {
+  let out = "";
+  for (const p of parts) {
+    if (typeof p === "number") out += `[${p}]`;
+    else if (/^[A-Za-z0-9_-]+$/.test(String(p))) out += out ? `.${String(p)}` : String(p);
+    else out += `[${JSON.stringify(String(p))}]`;
+  }
+  return out || "(racine)";
+}
+
 /**
  * Valide un design : structure (schéma Zod) puis cohérence
- * (ids uniques, références de tokens résolues).
+ * (ids uniques, références de tokens résolues, couleurs sombres reliées aux claires).
+ * Référence de parité pour le validateur Rust (crates/validator), qui le remplacera.
  */
 export function validateDesign(input: unknown): ValidationResult {
   const parsed = Design.safeParse(input);
   if (!parsed.success) {
     return {
       ok: false,
-      issues: parsed.error.issues.map((i) => ({ path: i.path.map(String).join(".") || "(racine)", message: i.message })),
+      issues: parsed.error.issues.flatMap((i) =>
+        // Champ inconnu : un problème par champ, situé sur le champ lui-même.
+        i.code === "unrecognized_keys"
+          ? i.keys.map((k) => ({ path: formatPath([...i.path, k]), message: `champ inconnu : "${k}"` }))
+          : [{ path: formatPath(i.path), message: i.message }],
+      ),
     };
   }
   const design = parsed.data;
   const issues: Issue[] = [];
   const screenIds = new Set<string>();
+  if (design.tokens.dark)
+    for (const k of Object.keys(design.tokens.dark.color))
+      if (!Object.hasOwn(design.tokens.color, k))
+        issues.push({ path: `tokens.dark.color.${k}`, message: `couleur sombre sans couleur claire correspondante : ${k}` });
   design.screens.forEach((s, i) => {
     if (screenIds.has(s.id)) issues.push({ path: `screens[${i}].id`, message: `id d'écran en double : ${s.id}` });
     screenIds.add(s.id);

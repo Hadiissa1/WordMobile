@@ -2,7 +2,9 @@
 
 ## Tests
 
-Fichier : `packages/schema/test/validate.test.ts`. Lancer avec `pnpm test` à la racine. **10 tests, tous verts.**
+Depuis F1, le gros des tests est côté Rust : **54 cas de conformance partagés**, tests de limites, tests aléatoires et fuzzing. Ils sont décrits dans [le validateur Rust](14-validateur-rust.md#comment-cest-testé). La CI GitHub Actions (`.github/workflows/ci.yml`) les lance à chaque push et PR, avec les tests TypeScript.
+
+Côté TypeScript : `packages/schema/test/validate.test.ts` (10 tests ci-dessous) et `packages/schema/test/conformance.test.ts` (les 54 cas partagés). Lancer avec `pnpm test` à la racine. **64 tests, tous verts.**
 
 | Test | Ce qu'il protège |
 | --- | --- |
@@ -19,17 +21,17 @@ Fichier : `packages/schema/test/validate.test.ts`. Lancer avec `pnpm test` à la
 
 Les tests partent tous de l'exemple réel et modifient **une seule chose**. Un échec désigne donc précisément la règle cassée.
 
-### Tests à ajouter
+### Tests ajoutés avec F1 ✅
 
-- Les trois problèmes connus ci-dessous, d'abord en test qui échoue, puis corrigés.
-- Un design profondément imbriqué (plusieurs centaines de niveaux) pour vérifier le comportement de `walk`, qui est récursive.
-- Un test qui régénère le JSON Schema et vérifie qu'il est identique au fichier commité, pour qu'il ne soit jamais oublié.
+- Les trois problèmes connus ci-dessous ont chacun leurs cas dans `conformance/cases.json`.
+- Les designs très imbriqués (jusqu'à 100 000 niveaux) sont testés côté Rust : refus propre, sans plantage.
+- La CI régénère le JSON Schema et vérifie qu'il est identique au fichier commité.
 
 ## Problèmes connus
 
-Ces trois problèmes ont été **vérifiés en exécutant le code**, pas seulement en le lisant.
+Les problèmes 1 à 3 ont été **vérifiés en exécutant le code**, pas seulement en le lisant. Ils sont **corrigés depuis F1** ✅, en Rust et en TypeScript ; le texte ci-dessous décrit le problème d'origine.
 
-### 1. Faux positif sur le texte qui ressemble à un token
+### 1. Faux positif sur le texte qui ressemble à un token ✅ corrigé
 
 `strings()` (`validate.ts`, ligne 42) collecte **toutes** les chaînes d'un élément, y compris le texte affiché. Un texte dont le contenu est exactement `color.inconnue` est donc signalé comme token inconnu :
 
@@ -38,15 +40,15 @@ Ces trois problèmes ont été **vérifiés en exécutant le code**, pas seuleme
 ```
 → `token inconnu : color.inconnue` sur `screens[1].root.children[1].content`.
 
-Risque faible en pratique, mais réel (un écran de documentation, un libellé technique). **Correction suggérée** : ne vérifier que les champs qui acceptent des tokens (`style.*`, `gap`, `variant` de `text`, `size` d'`icon`).
+Risque faible en pratique, mais réel (un écran de documentation, un libellé technique). **Correction appliquée** : seuls les champs qui acceptent des tokens sont vérifiés (`style.*`, `gap`, `variant` de `text`, `size` d'`icon`).
 
-### 2. `variant` d'un texte accepte n'importe quelle chaîne
+### 2. `variant` d'un texte accepte n'importe quelle chaîne ✅ corrigé
 
-`TextVariant` (`elements.ts`, ligne 43) accepte un `TokenRef` **ou n'importe quelle chaîne**. `"variant": "font.absent"` est bien refusé, mais `"variant": "nimportequoi"` passe sans erreur. **Correction suggérée** : n'accepter que `font.<variante>`, ou vérifier aussi les noms nus dans `font.variants`.
+`TextVariant` (`elements.ts`, ligne 43) accepte un `TokenRef` **ou n'importe quelle chaîne**. `"variant": "font.absent"` est bien refusé, mais `"variant": "nimportequoi"` passe sans erreur. **Correction appliquée** : seul `font.<variante>` est accepté.
 
-### 3. Couleurs sombres non vérifiées
+### 3. Couleurs sombres non vérifiées ✅ corrigé
 
-Dans `Tokens.dark.color` (`tokens.ts`), les valeurs sont `z.string()` sans contrôle de format, alors que `Tokens.color` exige un hex. `"text": "pas-une-couleur"` dans `dark` est accepté. Rien ne vérifie non plus que les clés de `dark.color` existent dans `color`. **Correction suggérée** : réutiliser la même règle hex et contrôler les clés dans `validateDesign`.
+Dans `Tokens.dark.color` (`tokens.ts`), les valeurs sont `z.string()` sans contrôle de format, alors que `Tokens.color` exige un hex. `"text": "pas-une-couleur"` dans `dark` est accepté. Rien ne vérifie non plus que les clés de `dark.color` existent dans `color`. **Correction appliquée** : même règle hex, et chaque clé doit exister dans `color` (code `unknown_dark_color`).
 
 ### 4. Type `Container` écrit en double
 
@@ -67,7 +69,9 @@ L'interface `Container` (`elements.ts`, ligne 68) et le schéma `ContainerEl` (l
 
 Le code existant est une bibliothèque de validation pure : pas de réseau, pas de secret, pas d'écriture sur disque en dehors du script `json-schema`. La surface d'attaque est très faible.
 
-Seul point à surveiller : `walk` est **récursive**. Un fichier JSON malveillant très profondément imbriqué pourrait épuiser la pile. À vérifier avant d'exposer la validation à des fichiers venus de l'extérieur (serveur MCP).
+Le **validateur Rust** (F1) est celui qui recevra les fichiers venus de l'extérieur. Il borne la taille, la profondeur, le nombre d'éléments et la longueur des textes **avant** le travail coûteux, interdit le code `unsafe` et ne peut pas planter sur une entrée (tests aléatoires et fuzzing). Détails : [le validateur Rust](14-validateur-rust.md#limites-contre-les-fichiers-piégés).
+
+La fonction TypeScript `walk` reste **récursive** : elle ne doit pas recevoir de fichiers venus de l'extérieur. Ce rôle revient au validateur Rust.
 
 ### À vérifier quand les étapes prévues arriveront 🔜
 
@@ -76,10 +80,10 @@ La version produit ajoute une sécurité en profondeur complète (comptes, isola
 | Composant | Risque | Mesure prévue ou recommandée |
 | --- | --- | --- |
 | Module IA | Fuite de la clé API Anthropic | Appels côté serveur uniquement, jamais depuis le navigateur ; clé hors du dépôt |
-| Module IA | Réponse de l'IA malformée | `validateDesign` systématique avant tout usage (prévu) |
+| Module IA | Réponse de l'IA malformée | Validateur Rust systématique avant tout usage (prévu) ; les champs inventés par l'IA sont déjà refusés |
 | Serveur MCP | Lecture de fichiers hors du dossier des designs | Accès limité aux projets autorisés par le jeton OAuth ; les ids sont déjà limités à `[A-Za-z0-9_-]` par le schéma, ce qui empêche `../` |
 | Serveur MCP | **Injection de prompt** : le texte d'un design (`content`, `brief`, `role`) est lu par Claude Code | Présenter ces champs comme des données ; Claude Code doit rester relu par le développeur avant d'accepter les changements |
-| Serveur MCP | Fichiers énormes | Limiter la taille et la profondeur avant `JSON.parse` et `walk` |
+| Serveur MCP | Fichiers énormes | ✅ Le validateur Rust limite déjà taille et profondeur ; le serveur devra en plus limiter la taille des requêtes HTTP (🔜 F2/F4) |
 | Éditeur | `image.src` vers une URL externe | Pistage possible à l'affichage ; préférer des images locales ou avertir |
 | Dépôt public | Secrets commités | Le dépôt est public : ne jamais commiter de `.env` ni de clé ; ajouter `.env` au `.gitignore` dès l'étape 4 |
 
@@ -87,10 +91,12 @@ La version produit ajoute une sécurité en profondeur complète (comptes, isola
 
 Par ordre de priorité :
 
-1. Corriger les problèmes connus 1 à 3, avec un test pour chacun.
-2. Ajouter une CI GitHub Actions : `pnpm install`, `pnpm typecheck`, `pnpm test` à chaque push.
+1. ~~Corriger les problèmes connus 1 à 3, avec un test pour chacun.~~ ✅ F1
+2. ~~Ajouter une CI GitHub Actions.~~ ✅ F1 (Rust, WebAssembly et TypeScript)
 3. Ajouter ESLint et Prettier.
-4. Vérifier dans la CI que `schema/wordmobile.schema.json` est à jour.
+4. ~~Vérifier dans la CI que `schema/wordmobile.schema.json` est à jour.~~ ✅ F1
 5. Générer le `brief` automatiquement à partir de l'arbre (prévu dans le plan).
 6. Prévoir une fonction de migration entre versions du format avant de passer à `0.2`.
-7. Rendre `walk` itérative, ou limiter la profondeur.
+7. ~~Limiter la profondeur.~~ ✅ F1, dans le validateur Rust (le `walk` TypeScript reste récursif, voir plus haut).
+8. Lancer le fuzzing régulièrement (par exemple chaque nuit dans la CI) et garder les entrées trouvées comme cas de test.
+9. Décider d'une règle pour `image.src` (schémas d'URL permis), avant que l'éditeur affiche des images.

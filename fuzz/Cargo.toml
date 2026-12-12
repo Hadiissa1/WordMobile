@@ -1,0 +1,23 @@
+[package]
+name = "wordmobile-validator-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+license = "AGPL-3.0-only"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+wordmobile-validator = { path = "../crates/validator" }
+
+# Hors de l'espace de travail principal : demande Rust nightly.
+[workspace]
+
+[[bin]]
+name = "validate_json"
+path = "fuzz_targets/validate_json.rs"
+test = false
+doc = false
+bench = false

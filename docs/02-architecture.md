@@ -93,7 +93,10 @@ Les flèches dans `packages/schema` suivent les imports réels : `elements.ts` i
 
 | Composant | État | Rôle |
 | --- | --- | --- |
-| `packages/schema` | ✅ | Définit le format, le valide, produit le JSON Schema |
+| `crates/validator` | ✅ | Validateur Rust du format (F1) : la source des règles, avec limites contre les fichiers piégés. Voir [le validateur Rust](14-validateur-rust.md) |
+| `crates/validator-wasm` | ✅ | Le même validateur compilé en WebAssembly pour le navigateur |
+| `conformance/` | ✅ | Cas de test partagés par Rust, WebAssembly et TypeScript |
+| `packages/schema` | ✅ | Définit le format en TypeScript (types, JSON Schema), le valide ; référence de parité du validateur Rust |
 | `examples/` | ✅ | Designs de référence, utilisés par les tests |
 | `schema/wordmobile.schema.json` | ✅ | Le format en JSON Schema standard, pour l'IA et les outils externes |
 | `apps/editor` | 🔜 | App React : canevas téléphone, palette d'éléments, panneau de propriétés, annuler/rétablir |

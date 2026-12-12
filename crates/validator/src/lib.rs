@@ -1,0 +1,189 @@
+//! Validateur du format de design WordMobile (version `0.1`).
+//!
+//! Une seule implémentation des règles, utilisée par le serveur Rust, le
+//! navigateur (compilée en WebAssembly, voir `wordmobile-validator-wasm`) et
+//! plus tard l'app bureau.
+//!
+//! Principes :
+//! - **Ne rien croire en entrée** : on part de texte JSON (ou d'une valeur
+//!   JSON quelconque) et on vérifie tout.
+//! - **Limites avant tout** : taille, profondeur, nombre d'éléments et
+//!   longueur des textes sont bornés, pour qu'un fichier piégé ne puisse pas
+//!   épuiser la mémoire ou la pile.
+//! - **Toutes les erreurs d'un coup**, chacune avec un chemin précis
+//!   (`screens[1].root.children[4].style.bg`), un code stable pour les
+//!   machines et un message en français pour les humains.
+//! - **Aucun `panic`** sur une entrée, quelle qu'elle soit (vérifié par des
+//!   tests aléatoires et par fuzzing).
+
+#![forbid(unsafe_code)]
+#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+mod limits;
+pub mod model;
+mod rules;
+
+pub use limits::Limits;
+pub use model::Design;
+
+use serde::Serialize;
+use serde_json::Value;
+
+/// Version du format acceptée par ce validateur.
+pub const SCHEMA_VERSION: &str = "0.1";
+
+/// Appareils connus et leur taille d'écran en points.
+pub const DEVICES: &[(&str, u32, u32)] = &[("iphone-15", 393, 852), ("pixel-8", 412, 915)];
+
+/// Types d'éléments connus.
+pub const ELEMENT_TYPES: &[&str] = &[
+    "column", "row", "card", "list", "text", "button", "input", "image", "icon", "header", "tabbar",
+];
+
+/// Code stable d'un problème, pour les machines (l'éditeur, l'IA, l'API).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Code {
+    /// Le texte n'est pas du JSON valide.
+    InvalidJson,
+    /// Le fichier dépasse la taille maximale.
+    TooLarge,
+    /// L'arbre d'éléments est trop profond.
+    TooDeep,
+    /// Trop d'éléments, d'écrans ou d'entrées dans une liste.
+    TooMany,
+    /// Texte trop long.
+    StringTooLong,
+    /// Mauvais type JSON (ex. un nombre à la place d'un texte).
+    WrongType,
+    /// Champ obligatoire absent.
+    MissingField,
+    /// Champ qui n'existe pas dans le format.
+    UnknownField,
+    /// Valeur hors des valeurs permises (format, liste fermée, bornes).
+    InvalidValue,
+    /// Liste trop courte ou trop longue.
+    InvalidLength,
+    /// Référence vers un token qui n'existe pas.
+    UnknownToken,
+    /// Référence vers un token du mauvais groupe (ex. `space.2` comme couleur).
+    WrongTokenGroup,
+    /// Deux éléments ont le même id dans un écran.
+    DuplicateId,
+    /// Deux écrans ont le même id.
+    DuplicateScreenId,
+    /// Onglet actif hors de la liste des onglets.
+    TabOutOfRange,
+    /// Couleur sombre qui ne surcharge aucune couleur claire.
+    UnknownDarkColor,
+    /// Trop de problèmes : la liste a été coupée.
+    TooManyIssues,
+}
+
+/// Un problème trouvé dans un design.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Issue {
+    /// Chemin JSON de la valeur fautive, ex. `screens[0].root.children[2].active`.
+    /// `(racine)` désigne le document entier.
+    pub path: String,
+    /// Code stable.
+    pub code: Code,
+    /// Explication en français.
+    pub message: String,
+}
+
+/// Résultat d'une validation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Report {
+    /// `true` si et seulement si `issues` est vide.
+    pub ok: bool,
+    pub issues: Vec<Issue>,
+}
+
+impl Report {
+    fn from_issues(issues: Vec<Issue>) -> Self {
+        Report {
+            ok: issues.is_empty(),
+            issues,
+        }
+    }
+}
+
+/// Valide un design donné sous forme de texte JSON, avec les limites par défaut.
+pub fn validate_json(input: &str) -> Report {
+    validate_json_with(input, &Limits::default())
+}
+
+/// Valide un design donné sous forme de texte JSON.
+pub fn validate_json_with(input: &str, limits: &Limits) -> Report {
+    match parse_value(input, limits) {
+        Ok(v) => validate_value_with(&v, limits),
+        Err(issue) => Report::from_issues(vec![issue]),
+    }
+}
+
+/// Valide une valeur JSON déjà lue, avec les limites par défaut.
+pub fn validate_value(value: &Value) -> Report {
+    validate_value_with(value, &Limits::default())
+}
+
+/// Valide une valeur JSON déjà lue.
+pub fn validate_value_with(value: &Value, limits: &Limits) -> Report {
+    Report::from_issues(rules::check(value, limits))
+}
+
+/// Valide puis convertit en types Rust. Seul un design entièrement valide
+/// produit un [`Design`].
+pub fn parse_design(input: &str) -> Result<Design, Vec<Issue>> {
+    parse_design_with(input, &Limits::default())
+}
+
+/// Comme [`parse_design`], avec des limites choisies.
+pub fn parse_design_with(input: &str, limits: &Limits) -> Result<Design, Vec<Issue>> {
+    let value = parse_value(input, limits).map_err(|i| vec![i])?;
+    let issues = rules::check(&value, limits);
+    if !issues.is_empty() {
+        return Err(issues);
+    }
+    // Ne doit jamais échouer : le validateur est plus strict que les types.
+    // Un test aléatoire le vérifie ; on renvoie quand même une erreur propre.
+    serde_json::from_value(value).map_err(|e| {
+        vec![Issue {
+            path: rules::ROOT.into(),
+            code: Code::InvalidValue,
+            message: format!("conversion interne impossible : {e}"),
+        }]
+    })
+}
+
+fn parse_value(input: &str, limits: &Limits) -> Result<Value, Issue> {
+    if input.len() > limits.max_bytes {
+        return Err(Issue {
+            path: rules::ROOT.into(),
+            code: Code::TooLarge,
+            message: format!(
+                "fichier trop volumineux : {} octets (maximum {})",
+                input.len(),
+                limits.max_bytes
+            ),
+        });
+    }
+    // serde_json refuse lui-même une imbrication de plus de 128 niveaux,
+    // ce qui protège la pile pendant la lecture.
+    serde_json::from_str(input).map_err(|e| {
+        let deep = e.to_string().contains("recursion limit");
+        Issue {
+            path: rules::ROOT.into(),
+            code: if deep {
+                Code::TooDeep
+            } else {
+                Code::InvalidJson
+            },
+            message: if deep {
+                "JSON trop imbriqué".into()
+            } else {
+                format!("JSON invalide : {e}")
+            },
+        }
+    })
+}
