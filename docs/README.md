@@ -21,6 +21,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 7 | [Qualité, tests et sécurité](07-qualite-tests-securite.md) | Tests, problèmes connus, sécurité, améliorations |
 | 8 | [Guide du nouveau développeur](08-guide-developpeur.md) | Installer, comprendre, modifier : un exemple complet |
 | 9 | [Feuille de route](09-feuille-de-route.md) | Les étapes 6 à 20 après le prototype (🔜 tout est prévu) |
+| 10 | [Architecture cible](10-architecture-cible.md) | Où vivra chaque fonction des 20 étapes : modules, outils MCP, stockage, flux, sécurité (🔜 proposition) |
 
 ## En une phrase
 

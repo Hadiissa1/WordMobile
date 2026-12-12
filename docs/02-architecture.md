@@ -1,5 +1,7 @@
 # 2. Architecture
 
+> Ce document décrit l'architecture **actuelle et du prototype**. Pour l'architecture complète des 20 étapes, voir [Architecture cible](10-architecture-cible.md).
+
 ## Principe
 
 WordMobile sépare strictement **l'espace d'essai** (l'éditeur et ses fichiers) et **le projet réel** (l'app mobile). Le seul pont entre les deux est Claude Code, qui lit les designs via un serveur MCP local. Le format de design (`packages/schema`) est le contrat partagé par toutes les pièces.
