@@ -1,6 +1,6 @@
 # 5. Référence du code
 
-Tout le code existant est dans `packages/schema/src/` (257 lignes). Ce document le parcourt fichier par fichier, dans l'ordre des dépendances.
+Ce document parcourt le code TypeScript de `packages/schema/src/` (304 lignes), fichier par fichier, dans l'ordre des dépendances. Le validateur Rust (`crates/validator`, fondation F1) est décrit à part dans [le validateur Rust](14-validateur-rust.md) ; ses fichiers sont listés [en fin de document](#validateur-rust-crates).
 
 ## tokens.ts
 
@@ -8,11 +8,16 @@ Les briques de base : les valeurs de thème et les références vers elles.
 
 | Symbole | Ligne | Rôle |
 | --- | --- | --- |
-| `TokenRef` | 4 | Chaîne de la forme `groupe.clé` avec groupe ∈ `color`, `space`, `radius`, `font` |
-| `ColorValue` | 11 | `TokenRef` **ou** hex à 3, 6 ou 8 chiffres |
-| `SizeValue` | 17 | `TokenRef` **ou** nombre ≥ 0 |
-| `FontVariant` | 19 | `size`, `weight` (100 à 900 par pas de 100), `lineHeight` optionnel |
-| `Tokens` | 25 | Le thème complet : `color`, `space`, `radius`, `font`, `dark` optionnel |
+| `TokenName` | 4 | Nom de token : lettres, chiffres, `_` et `-` |
+| `TokenRef` | 7 | Chaîne de la forme `groupe.clé` avec groupe ∈ `color`, `space`, `radius`, `font` |
+| `ColorRef`, `SizeRef`, `FontRef` | 14–18 | Références d'un groupe précis : `color.*` ; `space.*` ou `radius.*` ; `font.*` |
+| `HexColor` | 23 | Hex à 3, 6 ou 8 chiffres |
+| `ColorValue` | 26 | `ColorRef` **ou** `HexColor` |
+| `SizeValue` | 29 | `SizeRef` **ou** nombre ≥ 0 |
+| `FontVariant` | 31 | `size`, `weight` (100 à 900 par pas de 100), `lineHeight` optionnel |
+| `Tokens` | 37 | Le thème complet : `color`, `space`, `radius`, `font`, `dark` optionnel (couleurs hex) |
+
+Tous les objets sont **stricts** (`z.strictObject`) : un champ inconnu est refusé.
 
 `TokenRef` ne vérifie que la **forme** (`color.xyz`). Savoir si `xyz` existe est le travail de `validateDesign`, car il faut connaître les tokens du design.
 
@@ -24,18 +29,19 @@ Les éléments d'interface.
 | --- | --- | --- |
 | `Spacing` (interne) | 4 | Marge ou padding : une valeur unique, ou un objet `x`, `y`, `top`, `right`, `bottom`, `left` |
 | `Style` | 10 | Style visuel commun, tous les champs optionnels (`.partial()`) |
+| `TextVariant` (interne) | 44 | Variante de texte : `FontRef` uniquement |
 | `Layout` (interne) | 29 | Champs Flexbox des conteneurs : `gap`, `align`, `justify`, `scroll` |
 | `Base` (interne) | 36 | Champs communs : `id`, `role`, `style` |
-| `TextEl` … `TabBarEl` | 45–56 | Un schéma Zod par type d'élément feuille |
-| `Element` (type TS) | 58 | Union TypeScript de tous les éléments |
-| `Container` (interface) | 68 | Type TypeScript des conteneurs, écrit à la main |
-| `Element` (schéma Zod) | 80 | Union discriminée par `type`, en `z.lazy` pour permettre la récursion |
-| `ContainerEl` | 84 | Schéma Zod des conteneurs, avec `children: z.array(Element)` |
-| `ELEMENT_TYPES` | 91 | Liste des 11 types, pour l'éditeur (palette) 🔜 |
+| `TextEl` … `TabBarEl` | 46–57 | Un schéma Zod par type d'élément feuille |
+| `Element` (type TS) | 59 | Union TypeScript de tous les éléments |
+| `Container` (interface) | 69 | Type TypeScript des conteneurs, écrit à la main |
+| `Element` (schéma Zod) | 81 | Union discriminée par `type`, en `z.lazy` pour permettre la récursion |
+| `ContainerEl` | 85 | Schéma Zod des conteneurs, avec `children: z.array(Element)` |
+| `ELEMENT_TYPES` | 92 | Liste des 11 types, pour l'éditeur (palette) 🔜 |
 
 ### Pourquoi `z.lazy` et une interface écrite à la main
 
-Un conteneur contient des éléments, qui peuvent être des conteneurs. TypeScript ne peut pas déduire un type récursif d'un schéma Zod. Le code déclare donc le type `Container` à la main (ligne 68), puis annote le schéma `Element: z.ZodType<Element>` (ligne 80). `z.lazy` retarde l'évaluation pour que `ContainerEl`, défini plus bas, soit disponible.
+Un conteneur contient des éléments, qui peuvent être des conteneurs. TypeScript ne peut pas déduire un type récursif d'un schéma Zod. Le code déclare donc le type `Container` à la main (ligne 69), puis annote le schéma `Element: z.ZodType<Element>` (ligne 81). `z.lazy` retarde l'évaluation pour que `ContainerEl`, défini plus bas, soit disponible.
 
 Conséquence : **toute modification de `ContainerEl` doit être reportée dans l'interface `Container`**, sinon les deux divergent. Le compilateur signale la plupart des écarts, pas tous (voir [problèmes connus](07-qualite-tests-securite.md#problèmes-connus)).
 
@@ -63,9 +69,10 @@ La logique métier : tout ce que le schéma seul ne peut pas vérifier.
 | `walk` | 15 | oui | Parcours en profondeur d'un arbre d'éléments, avec le chemin JSON de chaque nœud |
 | `TOKEN_RE` | 20 | non | Expression régulière d'une référence de token |
 | `tokenExists` | 22 | non | Vrai si la référence existe dans les tokens du design |
-| `strings` | 42 | non | Collecte toutes les chaînes d'un élément (sauf `children`) avec leur chemin |
-| `checkScreen` | 49 | non | Applique les règles de cohérence à un écran |
-| `validateDesign` | 71 | oui | Point d'entrée : structure puis cohérence |
+| `tokenFields` | 45 | non | Collecte les seules valeurs qui peuvent être des tokens (styles, `gap`, `variant` de texte, `size` d'icône) avec leur chemin |
+| `checkScreen` | 65 | non | Applique les règles de cohérence à un écran |
+| `formatPath` | 81 | non | Écrit les chemins comme le validateur Rust : `screens[1].root.gap` |
+| `validateDesign` | 96 | oui | Point d'entrée : structure, puis cohérence (dont couleurs sombres reliées) |
 
 ### `validateDesign(input: unknown): ValidationResult`
 
@@ -103,7 +110,7 @@ walk(screen.root, (el, path) => {
 
 ```ts
 tokenExists(tokens, "color.primary") // "primary" in tokens.color
-tokenExists(tokens, "space.4")       // 4 est un entier et 4 < tokens.space.length
+tokenExists(tokens, "space.4")       // "4" est un index simple et 4 < tokens.space.length ("04" refusé)
 tokenExists(tokens, "font.title")    // "title" in tokens.font.variants
 tokenExists(tokens, "#FF6B00")       // true : ce n'est pas une référence
 ```
@@ -117,8 +124,27 @@ Le point d'entrée du package : réexporte les quatre fichiers et ajoute `design
 | Fichier | Rôle |
 | --- | --- |
 | `packages/schema/scripts/export-json-schema.mjs` | Écrit `schema/wordmobile.schema.json` à partir de `dist/` (il faut compiler d'abord ; le script `json-schema` le fait) |
-| `packages/schema/test/validate.test.ts` | Les 10 tests (voir [tests](07-qualite-tests-securite.md#tests)) |
+| `packages/schema/test/validate.test.ts` | Les 10 tests d'origine (voir [tests](07-qualite-tests-securite.md#tests)) |
+| `packages/schema/test/conformance.test.ts` | Joue les 54 cas partagés de `conformance/cases.json` |
 | `packages/schema/package.json` | Scripts `build`, `typecheck`, `test`, `json-schema` ; dépend de `zod` |
 | `examples/shopyline.wordmobile.json` | Design de référence : écran `home` (iPhone 15) et `login` (Pixel 8), thème clair + surcharges sombres |
 | `schema/wordmobile.schema.json` | Généré. Ne pas modifier à la main : relancer le script |
 | `tsconfig.base.json` | `strict: true`, `module: NodeNext`, `target: ES2022` |
+
+## Validateur Rust (crates)
+
+| Fichier | Rôle |
+| --- | --- |
+| `Cargo.toml` (racine) | Espace de travail Rust : `crates/validator` et `crates/validator-wasm` |
+| `crates/validator/src/lib.rs` | API publique : `validate_json`, `validate_value`, `parse_design`, `Issue`, `Code`, `Report` |
+| `crates/validator/src/rules.rs` | Toutes les règles, en une passe sur la valeur JSON |
+| `crates/validator/src/limits.rs` | `Limits` : taille, profondeur, nombre d'éléments, longueur des textes |
+| `crates/validator/src/model.rs` | Types Rust du format (pour le serveur), avec `Element::walk` non récursif |
+| `crates/validator/tests/conformance.rs` | Joue `conformance/cases.json` |
+| `crates/validator/tests/robustness.rs` | Limites et tests aléatoires (proptest) |
+| `crates/validator-wasm/src/lib.rs` | Fonctions `validate` et `schemaVersion` exportées vers JavaScript |
+| `crates/validator-wasm/build.sh` | Compile le module WebAssembly dans `crates/validator-wasm/pkg/` |
+| `crates/validator-wasm/test/conformance.mjs` | Joue les cas partagés sur le module WebAssembly |
+| `conformance/cases.json`, `conformance/cases.mjs` | Les cas partagés et leur chargeur JavaScript |
+| `fuzz/fuzz_targets/validate_json.rs` | Cible de fuzzing (`cargo +nightly fuzz run validate_json`) |
+| `.github/workflows/ci.yml` | CI : Rust, WebAssembly, TypeScript, JSON Schema à jour |

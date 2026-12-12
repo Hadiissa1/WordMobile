@@ -7,7 +7,7 @@ export const DEVICES = {
   "pixel-8": { width: 412, height: 915 },
 } as const;
 
-export const Screen = z.object({
+export const Screen = z.strictObject({
   id: z.string().min(1).regex(/^[A-Za-z0-9_-]+$/),
   name: z.string().min(1),
   device: z.enum(Object.keys(DEVICES) as [keyof typeof DEVICES, ...(keyof typeof DEVICES)[]]),
@@ -18,7 +18,7 @@ export type Screen = z.infer<typeof Screen>;
 
 export const SCHEMA_VERSION = "0.1" as const;
 
-export const Design = z.object({
+export const Design = z.strictObject({
   version: z.literal(SCHEMA_VERSION),
   project: z.string().min(1),
   tokens: Tokens,

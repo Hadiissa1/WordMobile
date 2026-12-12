@@ -1,0 +1,1026 @@
+//! Les règles du format. Tout est vérifié en une passe sur la valeur JSON :
+//! la structure (types, champs, formats) et la cohérence (ids uniques,
+//! tokens résolus, bornes).
+
+use std::collections::HashSet;
+
+use serde_json::{Map, Value};
+
+use crate::{Code, Issue, Limits, DEVICES, ELEMENT_TYPES, SCHEMA_VERSION};
+
+pub(crate) const ROOT: &str = "(racine)";
+
+const TOKEN_GROUPS: &[&str] = &["color", "space", "radius", "font"];
+
+/// Tokens déclarés, pour résoudre les références.
+struct TokenTable {
+    color: HashSet<String>,
+    radius: HashSet<String>,
+    font: HashSet<String>,
+    space_len: usize,
+}
+
+impl TokenTable {
+    fn has(&self, group: &str, key: &str) -> bool {
+        match group {
+            "color" => self.color.contains(key),
+            "radius" => self.radius.contains(key),
+            "font" => self.font.contains(key),
+            "space" => parse_space_index(key).is_some_and(|i| i < self.space_len),
+            _ => false,
+        }
+    }
+}
+
+/// Index de l'échelle d'espacement : chiffres seulement, sans zéro en tête
+/// (`space.0`, `space.4`, `space.12` ; pas `space.04` ni `space.1e1`).
+fn parse_space_index(key: &str) -> Option<usize> {
+    let canonical = !key.is_empty()
+        && key.bytes().all(|b| b.is_ascii_digit())
+        && (key == "0" || !key.starts_with('0'));
+    if canonical {
+        key.parse().ok()
+    } else {
+        None
+    }
+}
+
+/// Lettres ASCII, chiffres, `_` et `-`, au moins un caractère.
+pub(crate) fn is_name(s: &str) -> bool {
+    !s.is_empty()
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+/// `color.primary` → `Some(("color", "primary"))`. Ne reconnaît que la forme
+/// exacte `groupe.nom` avec un groupe connu.
+pub(crate) fn parse_token_ref(s: &str) -> Option<(&str, &str)> {
+    let (group, key) = s.split_once('.')?;
+    (TOKEN_GROUPS.contains(&group) && is_name(key)).then_some((group, key))
+}
+
+pub(crate) fn is_hex_color(s: &str) -> bool {
+    match s.strip_prefix('#') {
+        Some(h) => matches!(h.len(), 3 | 6 | 8) && h.bytes().all(|b| b.is_ascii_hexdigit()),
+        None => false,
+    }
+}
+
+fn kind(v: &Value) -> &'static str {
+    match v {
+        Value::Null => "null",
+        Value::Bool(_) => "booléen",
+        Value::Number(_) => "nombre",
+        Value::String(_) => "texte",
+        Value::Array(_) => "liste",
+        Value::Object(_) => "objet",
+    }
+}
+
+fn join(path: &str, key: &str) -> String {
+    if path == ROOT {
+        key.to_string()
+    } else {
+        format!("{path}.{key}")
+    }
+}
+
+fn index(path: &str, i: usize) -> String {
+    format!("{path}[{i}]")
+}
+
+/// Ce qu'accepte un champ de dimension.
+#[derive(Clone, Copy)]
+enum SizeKind {
+    /// Nombre ≥ 0 ou token `space.*` / `radius.*`.
+    Plain,
+    /// Comme `Plain`, plus les mots-clés `fill` et `hug`.
+    Dimension,
+}
+
+struct Checker<'l> {
+    limits: &'l Limits,
+    issues: Vec<Issue>,
+    truncated: bool,
+    elements: usize,
+    elements_capped: bool,
+    tokens: Option<TokenTable>,
+}
+
+pub(crate) fn check(value: &Value, limits: &Limits) -> Vec<Issue> {
+    let mut c = Checker {
+        limits,
+        issues: Vec::new(),
+        truncated: false,
+        elements: 0,
+        elements_capped: false,
+        tokens: None,
+    };
+    c.design(value);
+    c.issues
+}
+
+impl Checker<'_> {
+    fn push(&mut self, path: impl Into<String>, code: Code, message: impl Into<String>) {
+        if self.issues.len() >= self.limits.max_issues {
+            if !self.truncated {
+                self.truncated = true;
+                self.issues.push(Issue {
+                    path: ROOT.into(),
+                    code: Code::TooManyIssues,
+                    message: format!(
+                        "trop de problèmes : seuls les {} premiers sont listés",
+                        self.limits.max_issues
+                    ),
+                });
+            }
+            return;
+        }
+        self.issues.push(Issue {
+            path: path.into(),
+            code,
+            message: message.into(),
+        });
+    }
+
+    fn wrong_type(&mut self, path: &str, expected: &str, got: &Value) {
+        self.push(
+            path,
+            Code::WrongType,
+            format!("{expected} attendu, reçu : {}", kind(got)),
+        );
+    }
+
+    // ---------- briques génériques ----------
+
+    /// Vérifie qu'on a un objet et qu'il ne contient que des champs connus.
+    fn object<'v>(
+        &mut self,
+        v: &'v Value,
+        path: &str,
+        allowed: &[&str],
+    ) -> Option<&'v Map<String, Value>> {
+        let Value::Object(map) = v else {
+            self.wrong_type(path, "objet", v);
+            return None;
+        };
+        for key in map.keys() {
+            if !allowed.contains(&key.as_str()) {
+                let shown: String = key.chars().take(60).collect();
+                self.push(
+                    field_path(path, key),
+                    Code::UnknownField,
+                    format!(
+                        "champ inconnu : \"{shown}\" (champs permis : {})",
+                        allowed.join(", ")
+                    ),
+                );
+            }
+        }
+        Some(map)
+    }
+
+    /// Champ obligatoire.
+    fn required<'v>(
+        &mut self,
+        map: &'v Map<String, Value>,
+        key: &str,
+        path: &str,
+    ) -> Option<&'v Value> {
+        let v = map.get(key);
+        if v.is_none() {
+            self.push(
+                join(path, key),
+                Code::MissingField,
+                format!("champ obligatoire manquant : {key}"),
+            );
+        }
+        v
+    }
+
+    fn string<'v>(&mut self, v: &'v Value, path: &str, non_empty: bool) -> Option<&'v str> {
+        let Value::String(s) = v else {
+            self.wrong_type(path, "texte", v);
+            return None;
+        };
+        if non_empty && s.is_empty() {
+            self.push(path, Code::InvalidValue, "texte vide interdit");
+            return None;
+        }
+        // Compte rapide : un texte de moins de max octets a moins de max caractères.
+        if s.len() > self.limits.max_string_chars
+            && s.chars().count() > self.limits.max_string_chars
+        {
+            self.push(
+                path,
+                Code::StringTooLong,
+                format!(
+                    "texte trop long (maximum {} caractères)",
+                    self.limits.max_string_chars
+                ),
+            );
+            return None;
+        }
+        Some(s)
+    }
+
+    fn opt_string(&mut self, map: &Map<String, Value>, key: &str, path: &str) {
+        if let Some(v) = map.get(key) {
+            self.string(v, &join(path, key), false);
+        }
+    }
+
+    fn req_string<'v>(
+        &mut self,
+        map: &'v Map<String, Value>,
+        key: &str,
+        path: &str,
+        non_empty: bool,
+    ) -> Option<&'v str> {
+        let v = self.required(map, key, path)?;
+        self.string(v, &join(path, key), non_empty)
+    }
+
+    fn number(&mut self, v: &Value, path: &str) -> Option<f64> {
+        match v.as_f64() {
+            Some(n) if v.is_number() => Some(n),
+            _ => {
+                self.wrong_type(path, "nombre", v);
+                None
+            }
+        }
+    }
+
+    fn non_negative(&mut self, v: &Value, path: &str) -> Option<f64> {
+        let n = self.number(v, path)?;
+        if n < 0.0 {
+            self.push(
+                path,
+                Code::InvalidValue,
+                format!("nombre positif ou nul attendu, reçu : {n}"),
+            );
+            return None;
+        }
+        Some(n)
+    }
+
+    fn positive(&mut self, v: &Value, path: &str) {
+        if let Some(n) = self.number(v, path) {
+            if n <= 0.0 {
+                self.push(
+                    path,
+                    Code::InvalidValue,
+                    format!("nombre strictement positif attendu, reçu : {n}"),
+                );
+            }
+        }
+    }
+
+    fn boolean(&mut self, v: &Value, path: &str) {
+        if !v.is_boolean() {
+            self.wrong_type(path, "booléen (true ou false)", v);
+        }
+    }
+
+    fn one_of(&mut self, v: &Value, path: &str, allowed: &[&str]) -> Option<()> {
+        let s = self.string(v, path, false)?;
+        if allowed.contains(&s) {
+            Some(())
+        } else {
+            self.push(
+                path,
+                Code::InvalidValue,
+                format!("valeur permise : {}", allowed.join(", ")),
+            );
+            None
+        }
+    }
+
+    fn opt_one_of(&mut self, map: &Map<String, Value>, key: &str, path: &str, allowed: &[&str]) {
+        if let Some(v) = map.get(key) {
+            self.one_of(v, &join(path, key), allowed);
+        }
+    }
+
+    fn array<'v>(&mut self, v: &'v Value, path: &str) -> Option<&'v Vec<Value>> {
+        let Value::Array(a) = v else {
+            self.wrong_type(path, "liste", v);
+            return None;
+        };
+        if a.len() > self.limits.max_entries && !path.ends_with("children") {
+            self.push(
+                path,
+                Code::TooMany,
+                format!(
+                    "liste trop longue (maximum {} entrées)",
+                    self.limits.max_entries
+                ),
+            );
+            return None;
+        }
+        Some(a)
+    }
+
+    fn id(&mut self, v: &Value, path: &str) -> Option<String> {
+        let s = self.string(v, path, true)?;
+        if is_name(s) {
+            Some(s.to_string())
+        } else {
+            self.push(
+                path,
+                Code::InvalidValue,
+                "id : lettres, chiffres, _ et - uniquement",
+            );
+            None
+        }
+    }
+
+    /// Dictionnaire dont les clés sont des noms de token.
+    fn record<'v>(&mut self, v: &'v Value, path: &str) -> Option<&'v Map<String, Value>> {
+        let Value::Object(map) = v else {
+            self.wrong_type(path, "objet (dictionnaire)", v);
+            return None;
+        };
+        if map.len() > self.limits.max_entries {
+            self.push(
+                path,
+                Code::TooMany,
+                format!("trop d'entrées (maximum {})", self.limits.max_entries),
+            );
+            return None;
+        }
+        let mut ok = true;
+        for key in map.keys() {
+            if !is_name(key) {
+                ok = false;
+                self.push(
+                    field_path(path, key),
+                    Code::InvalidValue,
+                    "nom de token : lettres, chiffres, _ et - uniquement",
+                );
+            }
+        }
+        ok.then_some(map)
+    }
+
+    // ---------- valeurs de style ----------
+
+    /// Résout une référence de token et vérifie son groupe.
+    fn token(&mut self, path: &str, group: &str, key: &str, allowed_groups: &[&str], raw: &str) {
+        if !allowed_groups.contains(&group) {
+            let expected: Vec<String> = allowed_groups.iter().map(|g| format!("{g}.*")).collect();
+            self.push(
+                path,
+                Code::WrongTokenGroup,
+                format!(
+                    "token du mauvais groupe : {raw} (attendu : {})",
+                    expected.join(" ou ")
+                ),
+            );
+            return;
+        }
+        // Si les tokens eux-mêmes sont invalides, on ne peut pas résoudre :
+        // l'erreur est déjà signalée dans `tokens`.
+        if let Some(t) = &self.tokens {
+            if !t.has(group, key) {
+                self.push(path, Code::UnknownToken, format!("token inconnu : {raw}"));
+            }
+        }
+    }
+
+    fn color_value(&mut self, v: &Value, path: &str) {
+        let Some(s) = self.string(v, path, false) else {
+            return;
+        };
+        if let Some((group, key)) = parse_token_ref(s) {
+            self.token(path, group, key, &["color"], s);
+        } else if !is_hex_color(s) {
+            self.push(
+                path,
+                Code::InvalidValue,
+                "couleur attendue : token color.<nom> ou hex #RGB, #RRGGBB, #RRGGBBAA",
+            );
+        }
+    }
+
+    fn size_value(&mut self, v: &Value, path: &str, size_kind: SizeKind) {
+        match v {
+            Value::Number(_) => {
+                self.non_negative(v, path);
+            }
+            Value::String(s) => {
+                if matches!(size_kind, SizeKind::Dimension) && (s == "fill" || s == "hug") {
+                    return;
+                }
+                if let Some((group, key)) = parse_token_ref(s) {
+                    self.token(path, group, key, &["space", "radius"], s);
+                } else {
+                    let extra = if matches!(size_kind, SizeKind::Dimension) {
+                        ", fill ou hug"
+                    } else {
+                        ""
+                    };
+                    self.push(
+                        path,
+                        Code::InvalidValue,
+                        format!("dimension attendue : nombre ≥ 0, token space.<n> ou radius.<nom>{extra}"),
+                    );
+                }
+            }
+            _ => self.wrong_type(path, "nombre ou token", v),
+        }
+    }
+
+    fn opt_size(&mut self, map: &Map<String, Value>, key: &str, path: &str) {
+        if let Some(v) = map.get(key) {
+            self.size_value(v, &join(path, key), SizeKind::Plain);
+        }
+    }
+
+    fn spacing(&mut self, v: &Value, path: &str) {
+        if v.is_object() {
+            const SIDES: &[&str] = &["x", "y", "top", "right", "bottom", "left"];
+            if let Some(map) = self.object(v, path, SIDES) {
+                for side in SIDES {
+                    self.opt_size(map, side, path);
+                }
+            }
+        } else {
+            self.size_value(v, path, SizeKind::Plain);
+        }
+    }
+
+    fn style(&mut self, v: &Value, path: &str) {
+        const FIELDS: &[&str] = &[
+            "bg",
+            "color",
+            "radius",
+            "padding",
+            "margin",
+            "borderWidth",
+            "borderColor",
+            "width",
+            "height",
+            "flex",
+            "opacity",
+            "shadow",
+        ];
+        let Some(map) = self.object(v, path, FIELDS) else {
+            return;
+        };
+        for key in ["bg", "color", "borderColor"] {
+            if let Some(v) = map.get(key) {
+                self.color_value(v, &join(path, key));
+            }
+        }
+        self.opt_size(map, "radius", path);
+        for key in ["padding", "margin"] {
+            if let Some(v) = map.get(key) {
+                self.spacing(v, &join(path, key));
+            }
+        }
+        for key in ["borderWidth", "flex"] {
+            if let Some(v) = map.get(key) {
+                self.non_negative(v, &join(path, key));
+            }
+        }
+        for key in ["width", "height"] {
+            if let Some(v) = map.get(key) {
+                self.size_value(v, &join(path, key), SizeKind::Dimension);
+            }
+        }
+        if let Some(v) = map.get("opacity") {
+            let p = join(path, "opacity");
+            if let Some(n) = self.number(v, &p) {
+                if !(0.0..=1.0).contains(&n) {
+                    self.push(
+                        p,
+                        Code::InvalidValue,
+                        format!("opacité entre 0 et 1 attendue, reçu : {n}"),
+                    );
+                }
+            }
+        }
+        self.opt_one_of(map, "shadow", path, &["none", "sm", "md", "lg"]);
+    }
+
+    // ---------- tokens ----------
+
+    fn hex(&mut self, v: &Value, path: &str) {
+        if let Some(s) = self.string(v, path, false) {
+            if !is_hex_color(s) {
+                self.push(
+                    path,
+                    Code::InvalidValue,
+                    "couleur hex attendue : #RGB, #RRGGBB ou #RRGGBBAA",
+                );
+            }
+        }
+    }
+
+    fn tokens(&mut self, v: &Value, path: &str) {
+        let before = self.issues.len();
+        let Some(map) = self.object(v, path, &["color", "space", "radius", "font", "dark"]) else {
+            return;
+        };
+        let mut table = TokenTable {
+            color: HashSet::new(),
+            radius: HashSet::new(),
+            font: HashSet::new(),
+            space_len: 0,
+        };
+
+        // Les couleurs claires sont-elles lisibles ? Sinon, on ne vérifie pas
+        // les clés de `dark` (pas d'erreurs en cascade).
+        let mut colors_known = false;
+        if let Some(colors) = self.required(map, "color", path) {
+            let p = join(path, "color");
+            if let Some(colors) = self.record(colors, &p) {
+                colors_known = true;
+                for (k, c) in colors {
+                    self.hex(c, &join(&p, k));
+                    table.color.insert(k.clone());
+                }
+            }
+        }
+
+        if let Some(space) = self.required(map, "space", path) {
+            let p = join(path, "space");
+            if let Some(items) = self.array(space, &p) {
+                if items.is_empty() {
+                    self.push(
+                        &p,
+                        Code::InvalidLength,
+                        "l'échelle d'espacement doit avoir au moins une valeur",
+                    );
+                }
+                for (i, n) in items.iter().enumerate() {
+                    self.non_negative(n, &index(&p, i));
+                }
+                table.space_len = items.len();
+            }
+        }
+
+        if let Some(radius) = self.required(map, "radius", path) {
+            let p = join(path, "radius");
+            if let Some(radius) = self.record(radius, &p) {
+                for (k, r) in radius {
+                    self.non_negative(r, &join(&p, k));
+                    table.radius.insert(k.clone());
+                }
+            }
+        }
+
+        if let Some(font) = self.required(map, "font", path) {
+            let p = join(path, "font");
+            if let Some(font) = self.object(font, &p, &["family", "variants"]) {
+                self.req_string(font, "family", &p, true);
+                if let Some(variants) = self.required(font, "variants", &p) {
+                    let vp = join(&p, "variants");
+                    if let Some(variants) = self.record(variants, &vp) {
+                        for (k, fv) in variants {
+                            self.font_variant(fv, &join(&vp, k));
+                            table.font.insert(k.clone());
+                        }
+                    }
+                }
+            }
+        }
+
+        if let Some(dark) = map.get("dark") {
+            let p = join(path, "dark");
+            if let Some(dark) = self.object(dark, &p, &["color"]) {
+                if let Some(colors) = self.required(dark, "color", &p) {
+                    let cp = join(&p, "color");
+                    if let Some(colors) = self.record(colors, &cp) {
+                        for (k, c) in colors {
+                            let kp = join(&cp, k);
+                            self.hex(c, &kp);
+                            if colors_known && !table.color.contains(k) {
+                                self.push(
+                                    kp,
+                                    Code::UnknownDarkColor,
+                                    format!("couleur sombre sans couleur claire correspondante : {k} (absente de tokens.color)"),
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if self.issues.len() == before {
+            self.tokens = Some(table);
+        }
+    }
+
+    fn font_variant(&mut self, v: &Value, path: &str) {
+        let Some(map) = self.object(v, path, &["size", "weight", "lineHeight"]) else {
+            return;
+        };
+        if let Some(size) = self.required(map, "size", path) {
+            self.positive(size, &join(path, "size"));
+        }
+        if let Some(weight) = self.required(map, "weight", path) {
+            let p = join(path, "weight");
+            if let Some(w) = self.number(weight, &p) {
+                let valid = (100.0..=900.0).contains(&w) && w % 100.0 == 0.0;
+                if !valid {
+                    self.push(
+                        p,
+                        Code::InvalidValue,
+                        "graisse permise : 100, 200, 300, 400, 500, 600, 700, 800 ou 900",
+                    );
+                }
+            }
+        }
+        if let Some(lh) = map.get("lineHeight") {
+            self.positive(lh, &join(path, "lineHeight"));
+        }
+    }
+
+    // ---------- éléments ----------
+
+    fn element(&mut self, v: &Value, path: &str, depth: usize, ids: &mut HashSet<String>) {
+        if self.elements_capped {
+            return;
+        }
+        self.elements += 1;
+        if self.elements > self.limits.max_elements {
+            self.elements_capped = true;
+            self.push(
+                path,
+                Code::TooMany,
+                format!("trop d'éléments (maximum {})", self.limits.max_elements),
+            );
+            return;
+        }
+        if depth > self.limits.max_depth {
+            self.push(
+                path,
+                Code::TooDeep,
+                format!(
+                    "arbre trop profond (maximum {} niveaux)",
+                    self.limits.max_depth
+                ),
+            );
+            return;
+        }
+        let Value::Object(raw) = v else {
+            self.wrong_type(path, "élément (objet)", v);
+            return;
+        };
+        let Some(ty_value) = raw.get("type") else {
+            self.push(
+                join(path, "type"),
+                Code::MissingField,
+                "champ obligatoire manquant : type",
+            );
+            return;
+        };
+        let tp = join(path, "type");
+        let Some(ty) = self.string(ty_value, &tp, false) else {
+            return;
+        };
+        if !ELEMENT_TYPES.contains(&ty) {
+            let shown: String = ty.chars().take(60).collect();
+            self.push(
+                tp,
+                Code::InvalidValue,
+                format!(
+                    "type d'élément inconnu : \"{shown}\" (types permis : {})",
+                    ELEMENT_TYPES.join(", ")
+                ),
+            );
+            return;
+        }
+
+        let specific: &[&str] = match ty {
+            "column" | "row" | "card" | "list" => {
+                &["gap", "align", "justify", "scroll", "children"]
+            }
+            "text" => &["content", "variant"],
+            "button" => &["label", "variant", "icon"],
+            "input" => &["placeholder", "label", "kind"],
+            "image" => &["src", "alt", "fit"],
+            "icon" => &["name", "size"],
+            "header" => &["title", "back", "actions"],
+            _ => &["tabs", "active"], // tabbar
+        };
+        let mut allowed = vec!["id", "type", "role", "style"];
+        allowed.extend_from_slice(specific);
+        let Some(map) = self.object(v, path, &allowed) else {
+            return;
+        };
+
+        // Champs communs.
+        if let Some(idv) = self.required(map, "id", path) {
+            let ip = join(path, "id");
+            if let Some(id) = self.id(idv, &ip) {
+                if ids.contains(&id) {
+                    self.push(
+                        ip,
+                        Code::DuplicateId,
+                        format!("id en double dans l'écran : {id}"),
+                    );
+                } else {
+                    ids.insert(id);
+                }
+            }
+        }
+        self.opt_string(map, "role", path);
+        if let Some(style) = map.get("style") {
+            self.style(style, &join(path, "style"));
+        }
+
+        match ty {
+            "column" | "row" | "card" | "list" => {
+                self.opt_size(map, "gap", path);
+                self.opt_one_of(map, "align", path, &["start", "center", "end", "stretch"]);
+                self.opt_one_of(
+                    map,
+                    "justify",
+                    path,
+                    &["start", "center", "end", "between", "around"],
+                );
+                if let Some(s) = map.get("scroll") {
+                    self.boolean(s, &join(path, "scroll"));
+                }
+                if let Some(children) = self.required(map, "children", path) {
+                    let cp = join(path, "children");
+                    if let Some(children) = self.array(children, &cp) {
+                        for (i, child) in children.iter().enumerate() {
+                            self.element(child, &index(&cp, i), depth + 1, ids);
+                            if self.elements_capped {
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            "text" => {
+                self.req_string(map, "content", path, false);
+                if let Some(variant) = map.get("variant") {
+                    let p = join(path, "variant");
+                    if let Some(s) = self.string(variant, &p, false) {
+                        match parse_token_ref(s) {
+                            Some((group, key)) => self.token(&p, group, key, &["font"], s),
+                            None => self.push(
+                                p,
+                                Code::InvalidValue,
+                                "variante de texte attendue : token font.<nom>, ex. font.title",
+                            ),
+                        }
+                    }
+                }
+            }
+            "button" => {
+                self.req_string(map, "label", path, false);
+                self.opt_one_of(map, "variant", path, &["primary", "secondary", "ghost"]);
+                self.opt_string(map, "icon", path);
+            }
+            "input" => {
+                self.opt_string(map, "placeholder", path);
+                self.opt_string(map, "label", path);
+                self.opt_one_of(
+                    map,
+                    "kind",
+                    path,
+                    &["text", "email", "password", "number", "search"],
+                );
+            }
+            "image" => {
+                self.opt_string(map, "src", path);
+                // `alt` obligatoire : l'accessibilité commence dans le format.
+                self.req_string(map, "alt", path, false);
+                self.opt_one_of(map, "fit", path, &["cover", "contain"]);
+            }
+            "icon" => {
+                self.req_string(map, "name", path, true);
+                self.opt_size(map, "size", path);
+            }
+            "header" => {
+                self.req_string(map, "title", path, false);
+                if let Some(b) = map.get("back") {
+                    self.boolean(b, &join(path, "back"));
+                }
+                if let Some(actions) = map.get("actions") {
+                    let ap = join(path, "actions");
+                    if let Some(actions) = self.array(actions, &ap) {
+                        for (i, a) in actions.iter().enumerate() {
+                            self.string(a, &index(&ap, i), false);
+                        }
+                    }
+                }
+            }
+            _ => self.tabbar(map, path),
+        }
+    }
+
+    fn tabbar(&mut self, map: &Map<String, Value>, path: &str) {
+        let mut count = None;
+        if let Some(tabs) = self.required(map, "tabs", path) {
+            let tp = join(path, "tabs");
+            if let Some(tabs) = self.array(tabs, &tp) {
+                if !(2..=6).contains(&tabs.len()) {
+                    self.push(
+                        &tp,
+                        Code::InvalidLength,
+                        format!("entre 2 et 6 onglets attendus, reçu : {}", tabs.len()),
+                    );
+                } else {
+                    count = Some(tabs.len());
+                }
+                for (i, tab) in tabs.iter().enumerate() {
+                    let p = index(&tp, i);
+                    if let Some(tab) = self.object(tab, &p, &["label", "icon"]) {
+                        self.req_string(tab, "label", &p, false);
+                        self.req_string(tab, "icon", &p, false);
+                    }
+                }
+            }
+        }
+        if let Some(active) = map.get("active") {
+            let ap = join(path, "active");
+            let Some(n) = self.number(active, &ap) else {
+                return;
+            };
+            if n < 0.0 || n.fract() != 0.0 {
+                self.push(
+                    ap,
+                    Code::InvalidValue,
+                    format!("index d'onglet entier ≥ 0 attendu, reçu : {n}"),
+                );
+            } else if let Some(count) = count {
+                if n >= count as f64 {
+                    self.push(
+                        ap,
+                        Code::TabOutOfRange,
+                        format!("onglet actif {n} hors limites ({count} onglets)"),
+                    );
+                }
+            }
+        }
+    }
+
+    // ---------- écrans et document ----------
+
+    fn screen(&mut self, v: &Value, path: &str, screen_ids: &mut HashSet<String>) {
+        let Some(map) = self.object(v, path, &["id", "name", "device", "theme", "root"]) else {
+            return;
+        };
+        if let Some(idv) = self.required(map, "id", path) {
+            let ip = join(path, "id");
+            if let Some(id) = self.id(idv, &ip) {
+                if screen_ids.contains(&id) {
+                    self.push(
+                        ip,
+                        Code::DuplicateScreenId,
+                        format!("id d'écran en double : {id}"),
+                    );
+                } else {
+                    screen_ids.insert(id);
+                }
+            }
+        }
+        self.req_string(map, "name", path, true);
+        if let Some(device) = self.required(map, "device", path) {
+            let names: Vec<&str> = DEVICES.iter().map(|d| d.0).collect();
+            self.one_of(device, &join(path, "device"), &names);
+        }
+        self.opt_one_of(map, "theme", path, &["light", "dark"]);
+        if let Some(root) = self.required(map, "root", path) {
+            let mut ids = HashSet::new();
+            self.element(root, &join(path, "root"), 1, &mut ids);
+        }
+    }
+
+    fn design(&mut self, v: &Value) {
+        let Some(map) = self.object(
+            v,
+            ROOT,
+            &["version", "project", "tokens", "screens", "brief"],
+        ) else {
+            return;
+        };
+
+        if let Some(version) = self.required(map, "version", ROOT) {
+            if let Some(s) = self.string(version, "version", false) {
+                if s != SCHEMA_VERSION {
+                    self.push(
+                        "version",
+                        Code::InvalidValue,
+                        format!(
+                            "version de format non prise en charge (attendue : {SCHEMA_VERSION})"
+                        ),
+                    );
+                }
+            }
+        }
+        self.req_string(map, "project", ROOT, true);
+        if let Some(tokens) = self.required(map, "tokens", ROOT) {
+            self.tokens(tokens, "tokens");
+        }
+        if let Some(screens) = self.required(map, "screens", ROOT) {
+            if let Value::Array(items) = screens {
+                if items.is_empty() {
+                    self.push("screens", Code::InvalidLength, "au moins un écran attendu");
+                } else if items.len() > self.limits.max_screens {
+                    self.push(
+                        "screens",
+                        Code::TooMany,
+                        format!("trop d'écrans (maximum {})", self.limits.max_screens),
+                    );
+                } else {
+                    let mut screen_ids = HashSet::new();
+                    for (i, s) in items.iter().enumerate() {
+                        self.screen(s, &index("screens", i), &mut screen_ids);
+                        if self.elements_capped {
+                            break;
+                        }
+                    }
+                }
+            } else {
+                self.wrong_type("screens", "liste", screens);
+            }
+        }
+        if let Some(brief) = map.get("brief") {
+            self.string(brief, "brief", false);
+        }
+    }
+}
+
+/// Chemin d'une clé arbitraire : `a.b` si c'est un nom simple, sinon
+/// `a["clé bizarre"]`, coupé à 60 caractères.
+fn field_path(path: &str, key: &str) -> String {
+    if is_name(key) {
+        join(path, key)
+    } else {
+        let shown: String = key.chars().take(60).collect();
+        let quoted = Value::String(shown).to_string();
+        if path == ROOT {
+            format!("[{quoted}]")
+        } else {
+            format!("{path}[{quoted}]")
+        }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn couleurs_hex() {
+        for ok in ["#abc", "#ABCDEF", "#11223344"] {
+            assert!(is_hex_color(ok), "{ok}");
+        }
+        for bad in ["abc", "#ab", "#abcd", "#ggg", "#1234567", "", "#", "orange"] {
+            assert!(!is_hex_color(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn references_de_token() {
+        assert_eq!(parse_token_ref("color.primary"), Some(("color", "primary")));
+        assert_eq!(parse_token_ref("space.4"), Some(("space", "4")));
+        for bad in [
+            "color.",
+            ".x",
+            "colour.x",
+            "color.a.b",
+            "color.a b",
+            "color",
+            "Color.x",
+        ] {
+            assert_eq!(parse_token_ref(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn index_d_espacement_canonique() {
+        assert_eq!(parse_space_index("0"), Some(0));
+        assert_eq!(parse_space_index("12"), Some(12));
+        for bad in [
+            "",
+            "04",
+            "1e1",
+            "-1",
+            "+1",
+            "1.0",
+            "x",
+            "99999999999999999999999",
+        ] {
+            assert_eq!(parse_space_index(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn chemins_des_cles_bizarres() {
+        assert_eq!(field_path("a", "b"), "a.b");
+        assert_eq!(field_path(ROOT, "b"), "b");
+        assert_eq!(field_path("a", "x y"), "a[\"x y\"]");
+        assert_eq!(field_path(ROOT, "\"q\""), "[\"\\\"q\\\"\"]");
+    }
+}

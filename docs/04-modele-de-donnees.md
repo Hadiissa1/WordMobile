@@ -117,14 +117,22 @@ Fichier : `packages/schema/src/design.ts`, constante `DEVICES`.
 
 ## Règles de cohérence
 
-Le schéma Zod ne peut pas tout exprimer. `validateDesign` ajoute ces règles :
+Le schéma Zod ne peut pas tout exprimer. `validateDesign` ajoute ces règles, que le [validateur Rust](14-validateur-rust.md) applique aussi (avec un code stable par règle) :
 
 | Règle | Portée | Message |
 | --- | --- | --- |
 | Ids d'écran uniques | tout le design | `id d'écran en double : <id>` |
 | Ids d'élément uniques | **par écran** (deux écrans peuvent avoir chacun un élément `page`) | `id en double dans l'écran "<écran>" : <id>` |
-| Références de tokens résolues | tous les champs de chaque élément, sauf `id`, `role` et `children` | `token inconnu : <référence>` |
+| Références de tokens résolues | uniquement les champs qui acceptent des tokens : `style.*`, `gap`, `variant` de `text`, `size` d'`icon` (le texte affiché n'est jamais vérifié) | `token inconnu : <référence>` |
 | Onglet actif existant | `tabbar.active` | `onglet actif <n> hors limites (<total> onglets)` |
+| Couleurs sombres reliées | chaque clé de `tokens.dark.color` existe dans `tokens.color` | `couleur sombre sans couleur claire correspondante : <nom>` |
+
+Le schéma impose aussi, depuis F1 :
+
+- **Aucun champ inconnu**, à tous les niveaux.
+- **Références du bon groupe** : couleurs → `color.*` ; dimensions (`radius`, `padding`, `margin`, `width`, `height`, `gap`, `size`) → `space.*` ou `radius.*` ; `variant` de texte → `font.*` uniquement.
+- **Couleurs sombres en hex**, comme les couleurs claires.
+- **Noms de tokens** en lettres, chiffres, `_` et `-` ; index d'espacement écrit simplement (`space.4`, pas `space.04`).
 
 ## Versionnement du format
 

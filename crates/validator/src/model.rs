@@ -1,0 +1,352 @@
+//! Types Rust du format, pour le serveur et les outils. On ne les obtient
+//! qu'à travers [`crate::parse_design`], donc toujours après validation :
+//! les règles fines (formats, bornes, tokens) sont garanties par le
+//! validateur, pas par ces types.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Design {
+    pub version: String,
+    pub project: String,
+    pub tokens: Tokens,
+    pub screens: Vec<Screen>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brief: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tokens {
+    pub color: BTreeMap<String, String>,
+    pub space: Vec<f64>,
+    pub radius: BTreeMap<String, f64>,
+    pub font: Font,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dark: Option<DarkTokens>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Font {
+    pub family: String,
+    pub variants: BTreeMap<String, FontVariant>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct FontVariant {
+    pub size: f64,
+    pub weight: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line_height: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DarkTokens {
+    pub color: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Device {
+    #[serde(rename = "iphone-15")]
+    Iphone15,
+    #[serde(rename = "pixel-8")]
+    Pixel8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Theme {
+    Light,
+    Dark,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Screen {
+    pub id: String,
+    pub name: String,
+    pub device: Device,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme: Option<Theme>,
+    pub root: Element,
+}
+
+/// Dimension : nombre en points ou texte (token `space.*`/`radius.*`, ou
+/// `fill`/`hug` pour largeur et hauteur).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Size {
+    Points(f64),
+    Named(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Sides {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x: Option<Size>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y: Option<Size>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top: Option<Size>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub right: Option<Size>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bottom: Option<Size>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left: Option<Size>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Spacing {
+    All(Size),
+    Sides(Sides),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Shadow {
+    None,
+    Sm,
+    Md,
+    Lg,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Style {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bg: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub radius: Option<Size>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub padding: Option<Spacing>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub margin: Option<Spacing>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub border_width: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub border_color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<Size>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height: Option<Size>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flex: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opacity: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shadow: Option<Shadow>,
+}
+
+/// Un élément de l'arbre d'un écran, distingué par son champ `type`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum Element {
+    Column(Container),
+    Row(Container),
+    Card(Container),
+    List(Container),
+    Text(Text),
+    Button(Button),
+    Input(Input),
+    Image(Image),
+    Icon(Icon),
+    Header(Header),
+    #[serde(rename = "tabbar")]
+    TabBar(TabBar),
+}
+
+impl Element {
+    /// Id de l'élément.
+    pub fn id(&self) -> &str {
+        match self {
+            Element::Column(c) | Element::Row(c) | Element::Card(c) | Element::List(c) => &c.id,
+            Element::Text(e) => &e.id,
+            Element::Button(e) => &e.id,
+            Element::Input(e) => &e.id,
+            Element::Image(e) => &e.id,
+            Element::Icon(e) => &e.id,
+            Element::Header(e) => &e.id,
+            Element::TabBar(e) => &e.id,
+        }
+    }
+
+    /// Enfants directs (vide pour une feuille).
+    pub fn children(&self) -> &[Element] {
+        match self {
+            Element::Column(c) | Element::Row(c) | Element::Card(c) | Element::List(c) => {
+                &c.children
+            }
+            _ => &[],
+        }
+    }
+
+    /// Parcourt l'arbre en profondeur, sans récursion (pile explicite), avec
+    /// la profondeur de chaque élément (la racine est au niveau 1).
+    pub fn walk(&self, mut visit: impl FnMut(&Element, usize)) {
+        let mut stack = vec![(self, 1usize)];
+        while let Some((el, depth)) = stack.pop() {
+            visit(el, depth);
+            for child in el.children().iter().rev() {
+                stack.push((child, depth + 1));
+            }
+        }
+    }
+}
+
+macro_rules! element_struct {
+    ($(#[$m:meta])* $name:ident { $($(#[$fm:meta])* $field:ident : $ty:ty),* $(,)? }) => {
+        $(#[$m])*
+        #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+        #[serde(deny_unknown_fields)]
+        pub struct $name {
+            pub id: String,
+            /// Intention lisible par Claude Code, ex. « bouton principal ».
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            pub role: Option<String>,
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            pub style: Option<Style>,
+            $($(#[$fm])* pub $field: $ty,)*
+        }
+    };
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Align {
+    Start,
+    Center,
+    End,
+    Stretch,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Justify {
+    Start,
+    Center,
+    End,
+    Between,
+    Around,
+}
+
+element_struct!(
+    /// Conteneur Flexbox : `column`, `row`, `card` ou `list`.
+    Container {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        gap: Option<Size>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        align: Option<Align>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        justify: Option<Justify>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scroll: Option<bool>,
+        children: Vec<Element>,
+    }
+);
+
+element_struct!(Text {
+    content: String,
+    /// Token `font.<nom>`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    variant: Option<String>,
+});
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ButtonVariant {
+    Primary,
+    Secondary,
+    Ghost,
+}
+
+element_struct!(Button {
+    label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    variant: Option<ButtonVariant>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    icon: Option<String>,
+});
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum InputKind {
+    Text,
+    Email,
+    Password,
+    Number,
+    Search,
+}
+
+element_struct!(Input {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    placeholder: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    kind: Option<InputKind>,
+});
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Fit {
+    Cover,
+    Contain,
+}
+
+element_struct!(Image {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    src: Option<String>,
+    alt: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fit: Option<Fit>,
+});
+
+element_struct!(Icon {
+    name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    size: Option<Size>,
+});
+
+element_struct!(Header {
+    title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    back: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    actions: Option<Vec<String>>,
+});
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tab {
+    pub label: String,
+    pub icon: String,
+}
+
+element_struct!(TabBar {
+    tabs: Vec<Tab>,
+    /// Index de l'onglet actif (`1.0` est accepté comme `1`, comme en JSON).
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "integral_index")]
+    active: Option<u32>,
+});
+
+fn integral_index<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u32>, D::Error> {
+    let n = f64::deserialize(d)?;
+    if n >= 0.0 && n.fract() == 0.0 && n <= f64::from(u32::MAX) {
+        // Conversion exacte : entier positif dans les bornes de u32.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        Ok(Some(n as u32))
+    } else {
+        Err(serde::de::Error::custom("index d'onglet entier attendu"))
+    }
+}

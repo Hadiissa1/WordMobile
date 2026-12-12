@@ -199,7 +199,7 @@ La version produit demande un **socle** avant les fonctions. Proposition : cinq 
 
 ```mermaid
 flowchart LR
-    S1["1 Schéma ✅<br/>(TypeScript)"] --> F1["F1 Validateur Rust<br/>+ WASM, parité"]
+    S1["1 Schéma ✅<br/>(TypeScript)"] --> F1["F1 Validateur Rust<br/>+ WASM, parité ✅"]
     F1 --> F2["F2 API Rust<br/>+ PostgreSQL"]
     F2 --> F3["F3 Comptes, équipes,<br/>droits"]
     F3 --> F4["F4 Sécurité de base<br/>limites, audit, secrets"]
@@ -210,7 +210,7 @@ flowchart LR
 
 | Étape | Contenu | Pourquoi maintenant |
 | --- | --- | --- |
-| F1 | Bibliothèque Rust de validation, compilée en WebAssembly ; les tests actuels deviennent les tests de parité ; fuzzing | Toutes les données passent par elle |
+| F1 ✅ | Bibliothèque Rust de validation, compilée en WebAssembly ; les tests actuels deviennent les tests de parité ; fuzzing. **Fait** : voir [le validateur Rust](14-validateur-rust.md) | Toutes les données passent par elle |
 | F2 | API Rust (Axum), schéma PostgreSQL, migrations | L'éditeur a besoin d'un endroit où enregistrer |
 | F3 | Connexion OIDC, organisations, rôles, sécurité au niveau des lignes | Impossible à ajouter proprement après coup |
 | F4 | Limites de débit, journal d'audit, gestion des secrets, en-têtes de sécurité | Avant le premier utilisateur externe |

@@ -6,12 +6,13 @@ On conçoit un écran hors de son projet (à la main ou avec l'IA), puis on dema
 
 ## État
 
-Étape 1 sur 21, plus les fondations F1 à F5 (prototype : étapes 1 à 5) : **le format de design**.
+Étape 1 sur 21 et fondation F1 sur 5 (prototype : étapes 1 à 5) : **le format de design** et **son validateur Rust**, compilé aussi en WebAssembly pour le navigateur.
 
 | Étape | Contenu | État |
 | --- | --- | --- |
 | 1 | Schéma JSON du design + exemples | ✅ |
-| F1 à F5 | Fondations produit : validateur Rust, API Rust + PostgreSQL, comptes, sécurité, déploiement (voir [architecture produit](docs/11-architecture-produit.md)) | à venir |
+| F1 | Validateur Rust + WebAssembly, tests partagés, fuzzing (voir [le validateur Rust](docs/14-validateur-rust.md)) | ✅ |
+| F2 à F5 | Fondations produit : API Rust + PostgreSQL, comptes, sécurité, déploiement (voir [architecture produit](docs/11-architecture-produit.md)) | à venir |
 | 2 | Éditeur manuel (canevas, palette, propriétés) | à venir |
 | 3 | Serveur MCP distant + profils React Native et Flutter | à venir |
 | 4 | Génération et restyle par l'IA | à venir |
@@ -40,17 +41,25 @@ La documentation technique complète (architecture, diagrammes, référence du c
 
 ```bash
 pnpm install
-pnpm test        # tests du schéma
+pnpm test        # tests du schéma TypeScript (référence de parité)
 pnpm typecheck
 pnpm --filter @wordmobile/schema json-schema   # régénère schema/wordmobile.schema.json
+
+cargo test                                     # validateur Rust
+./crates/validator-wasm/build.sh               # module WebAssembly (voir docs/14)
+node --test crates/validator-wasm/test/conformance.mjs
 ```
 
 Structure :
 
 ```
-packages/schema   Schéma Zod, validation (ids uniques, tokens résolus), export JSON Schema
-examples/         Designs d'exemple
-schema/           JSON Schema généré
+crates/validator       Validateur Rust : la source des règles du format
+crates/validator-wasm  Le même validateur compilé en WebAssembly (navigateur)
+conformance/           Cas de test partagés par Rust, WebAssembly et TypeScript
+fuzz/                  Fuzzing du validateur (cargo-fuzz)
+packages/schema        Schéma Zod (types TS, JSON Schema), référence de parité
+examples/              Designs d'exemple
+schema/                JSON Schema généré
 ```
 
 ## Licence

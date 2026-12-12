@@ -23,12 +23,12 @@ Le format décrit une **intention** (une colonne, un bouton principal, la couleu
 
 ## Prévues 🔜
 
-Choix de la version produit, décidés le 11 et le 12 décembre 2026 et détaillés dans [Architecture produit](11-architecture-produit.md). Rien n'est encore installé.
+Choix de la version produit, décidés le 11 et le 12 décembre 2026 et détaillés dans [Architecture produit](11-architecture-produit.md). Seul le validateur Rust existe (F1) ; le reste n'est pas encore installé.
 
 | Technologie | Pour | Pourquoi |
 | --- | --- | --- |
 | **Rust** (Tokio, Axum) | Serveur : API, MCP distant, temps réel, workers IA | Pas de failles mémoire dans le code sûr, très rapide, tient la charge (choix de Hadi) |
-| **Rust compilé en WebAssembly** | Validateur du format, partagé par le serveur, le navigateur et l'app bureau | Une seule implémentation des règles ; le `packages/schema` TypeScript actuel sert de référence de parité |
+| **Rust compilé en WebAssembly** ✅ | Validateur du format, partagé par le serveur, le navigateur et l'app bureau | Une seule implémentation des règles ; le `packages/schema` TypeScript actuel sert de référence de parité. **Installé depuis F1** : `serde` / `serde_json` (lecture du JSON), `wasm-bindgen` 0.2.130 (WebAssembly), `proptest` (tests aléatoires), `cargo-fuzz` (fuzzing) |
 | **TypeScript + React** | Éditeur web | Seul choix solide dans le navigateur |
 | **Tauri 2** | App bureau | Même langage que le serveur, permissions fines, mises à jour signées |
 | **PostgreSQL** | Comptes, projets, designs, versions | Fiable, sécurité au niveau des lignes pour isoler les équipes |

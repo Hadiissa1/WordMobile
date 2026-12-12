@@ -1,0 +1,887 @@
+{
+ "$comment": "Cas de conformance partagés par le validateur Rust (crates/validator) et la référence TypeScript (packages/schema). Chaque cas part de examples/shopyline.wordmobile.json et applique un patch JSON (RFC 6902 : add, remove, replace).",
+ "base": "../examples/shopyline.wordmobile.json",
+ "cases": [
+  {
+   "name": "l'exemple ShopyLine est valide",
+   "patch": [],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "type d'élément inconnu",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/children/0/type",
+     "value": "slider"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[0].type",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "token inconnu dans un style",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/children/4/style/bg",
+     "value": "color.secondary"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[4].style.bg",
+     "code": "unknown_token"
+    }
+   ]
+  },
+  {
+   "name": "index d'espacement hors de l'échelle",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/gap",
+     "value": "space.42"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.gap",
+     "code": "unknown_token"
+    }
+   ]
+  },
+  {
+   "name": "index d'espacement non canonique (zéro en tête)",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/gap",
+     "value": "space.04"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.gap",
+     "code": "unknown_token"
+    }
+   ]
+  },
+  {
+   "name": "index d'espacement en notation scientifique",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/gap",
+     "value": "space.1e1"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.gap",
+     "code": "unknown_token"
+    }
+   ]
+  },
+  {
+   "name": "deux éléments avec le même id",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/children/5/id",
+     "value": "submit"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[5].id",
+     "code": "duplicate_id"
+    }
+   ]
+  },
+  {
+   "name": "deux écrans avec le même id",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/id",
+     "value": "home"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].id",
+     "code": "duplicate_screen_id"
+    }
+   ]
+  },
+  {
+   "name": "onglet actif hors limites",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/0/root/children/2/active",
+     "value": 9
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[2].active",
+     "code": "tab_out_of_range"
+    }
+   ]
+  },
+  {
+   "name": "onglet actif non entier",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/0/root/children/2/active",
+     "value": 1.5
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[2].active",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "une seule entrée dans la barre d'onglets",
+   "patch": [
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/2/active"
+    },
+    {
+     "op": "replace",
+     "path": "/screens/0/root/children/2/tabs",
+     "value": [
+      {
+       "label": "A",
+       "icon": "a"
+      }
+     ]
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[2].tabs",
+     "code": "invalid_length"
+    }
+   ]
+  },
+  {
+   "name": "couleur hex en dur acceptée",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/children/4/style/bg",
+     "value": "#123456"
+    }
+   ],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "couleur hex courte et avec transparence acceptées",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/children/4/style/bg",
+     "value": "#abc"
+    },
+    {
+     "op": "replace",
+     "path": "/screens/1/root/children/4/style/color",
+     "value": "#11223344"
+    }
+   ],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "couleur mal formée",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/children/4/style/bg",
+     "value": "orange"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[4].style.bg",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "version de format inconnue",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/version",
+     "value": "9.9"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "version",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "bug 1 corrigé : un texte qui ressemble à un token n'est pas vérifié",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/children/1/content",
+     "value": "color.inconnue"
+    }
+   ],
+   "valid": true,
+   "issues": [],
+   "note": "docs/07, problème 1"
+  },
+  {
+   "name": "bug 1 corrigé : un rôle qui ressemble à un token n'est pas vérifié",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/1/role",
+     "value": "space.99"
+    }
+   ],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "bug 2 corrigé : variante de texte libre refusée",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/children/1/variant",
+     "value": "nimportequoi"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[1].variant",
+     "code": "invalid_value"
+    }
+   ],
+   "note": "docs/07, problème 2"
+  },
+  {
+   "name": "bug 2 corrigé : variante de texte sans préfixe font. refusée",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/children/1/variant",
+     "value": "title"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[1].variant",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "variante de texte inconnue",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/children/1/variant",
+     "value": "font.absent"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[1].variant",
+     "code": "unknown_token"
+    }
+   ]
+  },
+  {
+   "name": "variante de texte d'un autre groupe",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/children/1/variant",
+     "value": "color.primary"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[1].variant",
+     "code": "wrong_token_group"
+    }
+   ]
+  },
+  {
+   "name": "bug 3 corrigé : couleur sombre mal formée",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/tokens/dark/color/text",
+     "value": "pas-une-couleur"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "tokens.dark.color.text",
+     "code": "invalid_value"
+    }
+   ],
+   "note": "docs/07, problème 3"
+  },
+  {
+   "name": "bug 3 corrigé : couleur sombre sans couleur claire",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/tokens/dark/color/accent",
+     "value": "#000000"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "tokens.dark.color.accent",
+     "code": "unknown_dark_color"
+    }
+   ]
+  },
+  {
+   "name": "token d'espacement utilisé comme couleur",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/children/4/style/bg",
+     "value": "space.2"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[4].style.bg",
+     "code": "wrong_token_group"
+    }
+   ]
+  },
+  {
+   "name": "token de couleur utilisé comme rayon",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/children/4/style/radius",
+     "value": "color.primary"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[4].style.radius",
+     "code": "wrong_token_group"
+    }
+   ]
+  },
+  {
+   "name": "token de police utilisé comme espacement",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/gap",
+     "value": "font.title"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.gap",
+     "code": "wrong_token_group"
+    }
+   ]
+  },
+  {
+   "name": "rayon utilisé comme espacement accepté",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/gap",
+     "value": "radius.sm"
+    }
+   ],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "champ inconnu sur un élément",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/4/onClick",
+     "value": "alert(1)"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[4].onClick",
+     "code": "unknown_field"
+    }
+   ]
+  },
+  {
+   "name": "champ inconnu à la racine",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/author",
+     "value": "x"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "author",
+     "code": "unknown_field"
+    }
+   ]
+  },
+  {
+   "name": "champ inconnu dans un style",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/4/style/fontSize",
+     "value": 12
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[4].style.fontSize",
+     "code": "unknown_field"
+    }
+   ]
+  },
+  {
+   "name": "image sans texte alternatif",
+   "patch": [
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/4/children/0/children/0/alt"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[4].children[0].children[0].alt",
+     "code": "missing_field"
+    }
+   ]
+  },
+  {
+   "name": "texte sans contenu",
+   "patch": [
+    {
+     "op": "remove",
+     "path": "/screens/1/root/children/1/content"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[1].content",
+     "code": "missing_field"
+    }
+   ]
+  },
+  {
+   "name": "élément sans type",
+   "patch": [
+    {
+     "op": "remove",
+     "path": "/screens/1/root/children/1/type"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[1].type",
+     "code": "missing_field"
+    }
+   ]
+  },
+  {
+   "name": "valeur null refusée",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/1/role",
+     "value": null
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[1].role",
+     "code": "wrong_type"
+    }
+   ]
+  },
+  {
+   "name": "opacité hors bornes",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/4/style/opacity",
+     "value": 1.5
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[4].style.opacity",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "opacité à 1 acceptée",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/4/style/opacity",
+     "value": 1
+    }
+   ],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "largeur fill et hug acceptées",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/children/4/style/width",
+     "value": "hug"
+    },
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/4/style/height",
+     "value": "fill"
+    }
+   ],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "largeur mot-clé inconnu",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/children/4/style/width",
+     "value": "grow"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[4].style.width",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "largeur négative",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/children/4/style/width",
+     "value": -4
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[4].style.width",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "rayon fill refusé (réservé à largeur et hauteur)",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/children/4/style/radius",
+     "value": "fill"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[4].style.radius",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "marge intérieure par côtés acceptée",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/style/padding",
+     "value": {
+      "x": "space.2",
+      "top": 4
+     }
+    }
+   ],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "marge intérieure avec un côté inconnu",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/style/padding",
+     "value": {
+      "z": 1
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.style.padding.z",
+     "code": "unknown_field"
+    }
+   ]
+  },
+  {
+   "name": "graisse de police invalide",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/tokens/font/variants/title/weight",
+     "value": 450
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "tokens.font.variants.title.weight",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "nom de token avec espace refusé",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/tokens/color/my color",
+     "value": "#000000"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "tokens.color[\"my color\"]",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "tokens invalides : pas d'erreurs en cascade sur les références",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/tokens/color/primary",
+     "value": "red"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "tokens.color.primary",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "appareil inconnu",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/device",
+     "value": "galaxy"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].device",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "thème sombre accepté",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/theme",
+     "value": "dark"
+    }
+   ],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "thème inconnu",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/theme",
+     "value": "sepia"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].theme",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "aucun écran",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens",
+     "value": []
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens",
+     "code": "invalid_length"
+    }
+   ]
+  },
+  {
+   "name": "id avec ../ refusé",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/children/1/id",
+     "value": "../etc"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[1].id",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "résumé (brief) accepté",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/brief",
+     "value": "Deux écrans : accueil et connexion."
+    }
+   ],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "document qui n'est pas un objet",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "",
+     "value": 42
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "(racine)",
+     "code": "wrong_type"
+    }
+   ]
+  },
+  {
+   "name": "échelle d'espacement vide",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/tokens/space",
+     "value": []
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "tokens.space",
+     "code": "invalid_length"
+    }
+   ]
+  },
+  {
+   "name": "nom de projet vide",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/project",
+     "value": ""
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "project",
+     "code": "invalid_value"
+    }
+   ]
+  }
+ ]
+}

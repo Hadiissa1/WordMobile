@@ -37,30 +37,36 @@ Exercice pour vérifier sa compréhension : dans l'exemple, remplacer `"gap": "s
 | `pnpm build` | racine | Compile chaque package dans son `dist/` |
 | `pnpm --filter @wordmobile/schema json-schema` | racine | Régénère `schema/wordmobile.schema.json` |
 | `pnpm vitest` | `packages/schema` | Tests en mode surveillance pendant le développement |
+| `cargo test` | racine | Tests du validateur Rust (cas partagés, limites, tests aléatoires) |
+| `cargo clippy --all-targets -- -D warnings` | racine | Vérifications Rust strictes (comme la CI) |
+| `./crates/validator-wasm/build.sh` | racine | Compile le module WebAssembly (voir [le validateur Rust](14-validateur-rust.md#commandes)) |
+| `node --test crates/validator-wasm/test/conformance.mjs` | racine | Joue les cas partagés sur le module WebAssembly |
 
 ## 4. Exemple complet : ajouter un type d'élément
 
-Cas réel : ajouter un interrupteur (`switch`). Cette modification a été essayée sur une copie du dépôt : la compilation passe et 11 tests sur 11 sont verts.
+Cas réel : ajouter un interrupteur (`switch`). Cette modification a été essayée sur une copie du dépôt avant F1 : la compilation passe et 11 tests sur 11 sont verts.
+
+> **Depuis F1**, le format est aussi validé en Rust. Un nouveau type d'élément doit donc **aussi** être ajouté dans `crates/validator` : la liste `ELEMENT_TYPES` (`lib.rs`), les champs permis et leurs règles (`rules.rs`, fonction `element`), et le type Rust (`model.rs`, enum `Element`). Ajouter ensuite un cas dans `conformance/cases.json`. Voir [Ajouter une règle](14-validateur-rust.md#ajouter-une-règle).
 
 **Étape 1 : le schéma** dans `packages/schema/src/elements.ts`, à côté des autres feuilles :
 
 ```ts
-export const SwitchEl = z.object({ ...Base, type: z.literal("switch"), label: z.string(), on: z.boolean().optional() });
+export const SwitchEl = z.strictObject({ ...Base, type: z.literal("switch"), label: z.string(), on: z.boolean().optional() });
 ```
 
-**Étape 2 : le type TypeScript** `Element` (ligne 58), ajouter une ligne :
+**Étape 2 : le type TypeScript** `Element` (ligne 59), ajouter une ligne :
 
 ```ts
   | z.infer<typeof SwitchEl>
 ```
 
-**Étape 3 : l'union Zod** (ligne 80), ajouter `SwitchEl` à la liste :
+**Étape 3 : l'union Zod** (ligne 81), ajouter `SwitchEl` à la liste :
 
 ```ts
 z.discriminatedUnion("type", [TextEl, ButtonEl, InputEl, ImageEl, IconEl, HeaderEl, TabBarEl, SwitchEl, ContainerEl])
 ```
 
-**Étape 4 : la liste** `ELEMENT_TYPES` (ligne 91), ajouter `"switch"`.
+**Étape 4 : la liste** `ELEMENT_TYPES` (ligne 92), ajouter `"switch"`.
 
 **Étape 5 : un test** dans `packages/schema/test/validate.test.ts` :
 
@@ -83,15 +89,15 @@ Oublier l'étape 2 ou 3 provoque une erreur de compilation. Oublier l'étape 4 n
 | Je veux… | Fichier | Attention |
 | --- | --- | --- |
 | Ajouter un appareil | `design.ts`, objet `DEVICES` | Rien d'autre à changer : `Screen.device` lit les clés |
-| Ajouter une propriété de style | `elements.ts`, objet `Style` | Si elle accepte des tokens, utiliser `ColorValue` ou `SizeValue` |
-| Ajouter un groupe de tokens (ex. `shadow`) | `tokens.ts` (`Tokens` et la regex de `TokenRef`) **et** `validate.ts` (`TOKEN_RE` et `tokenExists`) | La regex existe en deux exemplaires : les garder identiques |
-| Ajouter une règle de cohérence | `validate.ts`, fonction `checkScreen` | Toujours remplir `path` pour que l'erreur soit localisable |
+| Ajouter une propriété de style | `elements.ts`, objet `Style`, **et** `crates/validator` (`rules.rs`, fonction `style` ; `model.rs`, `Style`) | Si elle accepte des tokens, utiliser `ColorValue` ou `SizeValue`, et l'ajouter à `tokenFields` dans `validate.ts` |
+| Ajouter un groupe de tokens (ex. `shadow`) | `tokens.ts` (`Tokens` et la regex de `TokenRef`), `validate.ts` (`TOKEN_RE` et `tokenExists`) **et** `crates/validator/src/rules.rs` (`TOKEN_GROUPS`, `TokenTable`) | Les règles existent en plusieurs exemplaires : les cas partagés de `conformance/cases.json` vérifient qu'ils restent d'accord |
+| Ajouter une règle de cohérence | `crates/validator/src/rules.rs` puis `validate.ts` (`checkScreen`) | Toujours remplir `path` (et en Rust un `Code`) pour que l'erreur soit localisable |
 | Changer le format de façon incompatible | `design.ts`, `SCHEMA_VERSION` | Prévoir une migration des fichiers existants |
 
 ## 6. Règles de l'équipe
 
 - **Une branche par changement**, jamais de commit direct sur `main`.
-- **Tests et types verts** avant de pousser : `pnpm test && pnpm typecheck`.
+- **Tests et types verts** avant de pousser : `pnpm test && pnpm typecheck && cargo test`.
 - **Un test par règle** : partir de l'exemple, modifier une seule chose.
 - **Messages d'erreur et documentation en français**, noms de code en anglais (comme le code existant).
 - **Ne jamais modifier `schema/wordmobile.schema.json` à la main.**
@@ -99,4 +105,6 @@ Oublier l'étape 2 ou 3 provoque une erreur de compilation. Oublier l'étape 4 n
 
 ## 7. Où aller ensuite
 
-La prochaine étape est **F1** : réécrire le validateur en Rust, compilé aussi en WebAssembly. Les tests de `packages/schema` et l'exemple `examples/shopyline.wordmobile.json` serviront à vérifier que la version Rust donne exactement les mêmes résultats. Voir [Architecture produit](11-architecture-produit.md).
+La fondation **F1** est faite : le validateur Rust (`crates/validator`), compilé aussi en WebAssembly. Pour changer une règle du format, suivre [Ajouter une règle](14-validateur-rust.md#ajouter-une-règle) : la règle va d'abord en Rust, avec un cas dans `conformance/cases.json`, puis est reportée dans `packages/schema` tant que la référence TypeScript existe.
+
+La prochaine étape est **F2** : l'API Rust et la base PostgreSQL. Voir [Architecture produit](11-architecture-produit.md).

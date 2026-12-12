@@ -1,14 +1,14 @@
 import { z } from "zod";
-import { ColorValue, SizeValue, TokenRef } from "./tokens.js";
+import { ColorValue, FontRef, SizeValue } from "./tokens.js";
 
 const Spacing = z.union([
   SizeValue,
-  z.object({ x: SizeValue.optional(), y: SizeValue.optional(), top: SizeValue.optional(), right: SizeValue.optional(), bottom: SizeValue.optional(), left: SizeValue.optional() }),
+  z.strictObject({ x: SizeValue.optional(), y: SizeValue.optional(), top: SizeValue.optional(), right: SizeValue.optional(), bottom: SizeValue.optional(), left: SizeValue.optional() }),
 ]);
 
 /** Style visuel commun à tous les éléments. Les valeurs pointent de préférence vers des tokens. */
 export const Style = z
-  .object({
+  .strictObject({
     bg: ColorValue,
     color: ColorValue,
     radius: SizeValue,
@@ -40,18 +40,19 @@ const Base = {
   style: Style.optional(),
 };
 
-const TextVariant = z.union([TokenRef, z.string().min(1)]);
+/** Variante de texte : uniquement une référence font.<nom> (docs/07, problème 2). */
+const TextVariant = FontRef;
 
-export const TextEl = z.object({ ...Base, type: z.literal("text"), content: z.string(), variant: TextVariant.optional() });
-export const ButtonEl = z.object({ ...Base, type: z.literal("button"), label: z.string(), variant: z.enum(["primary", "secondary", "ghost"]).optional(), icon: z.string().optional() });
-export const InputEl = z.object({ ...Base, type: z.literal("input"), placeholder: z.string().optional(), label: z.string().optional(), kind: z.enum(["text", "email", "password", "number", "search"]).optional() });
-export const ImageEl = z.object({ ...Base, type: z.literal("image"), src: z.string().optional(), alt: z.string(), fit: z.enum(["cover", "contain"]).optional() });
-export const IconEl = z.object({ ...Base, type: z.literal("icon"), name: z.string().min(1), size: SizeValue.optional() });
-export const HeaderEl = z.object({ ...Base, type: z.literal("header"), title: z.string(), back: z.boolean().optional(), actions: z.array(z.string()).optional() });
-export const TabBarEl = z.object({
+export const TextEl = z.strictObject({ ...Base, type: z.literal("text"), content: z.string(), variant: TextVariant.optional() });
+export const ButtonEl = z.strictObject({ ...Base, type: z.literal("button"), label: z.string(), variant: z.enum(["primary", "secondary", "ghost"]).optional(), icon: z.string().optional() });
+export const InputEl = z.strictObject({ ...Base, type: z.literal("input"), placeholder: z.string().optional(), label: z.string().optional(), kind: z.enum(["text", "email", "password", "number", "search"]).optional() });
+export const ImageEl = z.strictObject({ ...Base, type: z.literal("image"), src: z.string().optional(), alt: z.string(), fit: z.enum(["cover", "contain"]).optional() });
+export const IconEl = z.strictObject({ ...Base, type: z.literal("icon"), name: z.string().min(1), size: SizeValue.optional() });
+export const HeaderEl = z.strictObject({ ...Base, type: z.literal("header"), title: z.string(), back: z.boolean().optional(), actions: z.array(z.string()).optional() });
+export const TabBarEl = z.strictObject({
   ...Base,
   type: z.literal("tabbar"),
-  tabs: z.array(z.object({ label: z.string(), icon: z.string() })).min(2).max(6),
+  tabs: z.array(z.strictObject({ label: z.string(), icon: z.string() })).min(2).max(6),
   active: z.number().int().nonnegative().optional(),
 });
 
@@ -81,7 +82,7 @@ export const Element: z.ZodType<Element> = z.lazy(() =>
   z.discriminatedUnion("type", [TextEl, ButtonEl, InputEl, ImageEl, IconEl, HeaderEl, TabBarEl, ContainerEl]),
 );
 
-export const ContainerEl = z.object({
+export const ContainerEl = z.strictObject({
   ...Base,
   ...Layout,
   type: z.enum(["column", "row", "card", "list"]),
