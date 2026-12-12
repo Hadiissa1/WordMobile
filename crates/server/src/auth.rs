@@ -1,4 +1,4 @@
-//! Authentification par jeton d'accès (`Authorization: Bearer wm_...`).
+//! Authentification (`Authorization: Bearer ...`).
 //!
 //! Un jeton est fait de 32 octets aléatoires (256 bits) tirés d'un générateur
 //! cryptographique initialisé par le système (`rand::rng`). La base ne garde que son empreinte SHA-256 : la recherche se
@@ -6,8 +6,11 @@
 //! une fuite de la base ne donne aucun jeton utilisable. Le jeton en clair
 //! n'est montré qu'une fois, à sa création.
 //!
-//! La connexion des personnes par fournisseur d'identité (OIDC, passkeys)
-//! arrive en F3 ; ces jetons resteront pour les scripts et Claude Code.
+//! Deux sortes de jetons sont acceptées dans `Authorization: Bearer` :
+//!
+//! - les jetons d'API `wm_...`, pour les scripts et Claude Code ;
+//! - les jetons du fournisseur d'identité (OIDC, voir [`crate::oidc`]), pour
+//!   les personnes connectées depuis l'éditeur.
 
 use axum::extract::FromRequestParts;
 use axum::http::header;
@@ -18,7 +21,10 @@ use rand::RngCore;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
+use chrono::{DateTime, Utc};
+
 use crate::error::ApiError;
+use crate::oidc::OidcError;
 use crate::AppState;
 
 pub const TOKEN_PREFIX: &str = "wm_";
@@ -33,12 +39,18 @@ pub struct NewToken {
 }
 
 pub fn generate_token() -> NewToken {
+    generate_secret(TOKEN_PREFIX)
+}
+
+/// Secret de 256 bits avec un préfixe lisible (`wm_` pour les jetons,
+/// `wmi_` pour les invitations). Seule l'empreinte est stockée.
+pub fn generate_secret(prefix: &str) -> NewToken {
     let mut bytes = [0u8; 32];
     rand::rng().fill_bytes(&mut bytes);
-    let plaintext = format!("{TOKEN_PREFIX}{}", URL_SAFE_NO_PAD.encode(bytes));
+    let plaintext = format!("{prefix}{}", URL_SAFE_NO_PAD.encode(bytes));
     NewToken {
         hash: hash_token(&plaintext),
-        prefix: plaintext[..10].to_owned(),
+        prefix: plaintext[..prefix.len() + 7].to_owned(),
         plaintext,
     }
 }
@@ -47,11 +59,20 @@ pub fn hash_token(token: &str) -> Vec<u8> {
     Sha256::digest(token.as_bytes()).to_vec()
 }
 
-/// La personne qui fait la requête, et le jeton utilisé.
+/// Comment la personne s'est authentifiée.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Via {
+    /// Jeton d'API `wm_...` (scripts, Claude Code).
+    ApiToken(Uuid),
+    /// Jeton du fournisseur d'identité (OIDC).
+    Oidc,
+}
+
+/// La personne qui fait la requête.
 #[derive(Debug, Clone)]
 pub struct AuthUser {
     pub user_id: Uuid,
-    pub token_id: Uuid,
+    pub via: Via,
 }
 
 impl FromRequestParts<AppState> for AuthUser {
@@ -65,41 +86,78 @@ impl FromRequestParts<AppState> for AuthUser {
             .and_then(|v| v.strip_prefix("Bearer "))
             .map(str::trim)
             .ok_or_else(ApiError::unauthorized)?;
-        // Forme vérifiée avant tout accès à la base.
-        if token.len() != TOKEN_LEN || !token.starts_with(TOKEN_PREFIX) {
+        let user = if token.starts_with(TOKEN_PREFIX) {
+            api_token(state, token).await?
+        } else {
+            oidc_token(state, token).await?
+        };
+        // Limite de débit par compte, en plus de celle par adresse IP.
+        state.limits.check_user(user.user_id)?;
+        Ok(user)
+    }
+}
+
+async fn api_token(state: &AppState, token: &str) -> Result<AuthUser, ApiError> {
+    // Forme vérifiée avant tout accès à la base.
+    if token.len() != TOKEN_LEN {
+        return Err(ApiError::unauthorized());
+    }
+    let hash = hash_token(token);
+    // Fonction SECURITY DEFINER : on ne sait pas encore qui appelle, donc
+    // les règles par ligne ne peuvent pas encore s'appliquer.
+    let row: Option<(Uuid, Uuid)> =
+        sqlx::query_as("SELECT token_id, user_id FROM wm_auth_api_token($1)")
+            .bind(&hash)
+            .fetch_optional(&state.db)
+            .await?;
+    let (token_id, user_id) = row.ok_or_else(ApiError::unauthorized)?;
+    Ok(AuthUser {
+        user_id,
+        via: Via::ApiToken(token_id),
+    })
+}
+
+async fn oidc_token(state: &AppState, token: &str) -> Result<AuthUser, ApiError> {
+    let Some(verifier) = &state.oidc else {
+        return Err(ApiError::unauthorized());
+    };
+    // Un JWT a trois parties ; tout le reste est refusé sans calcul.
+    if token.split('.').count() != 3 || token.len() > crate::oidc::MAX_JWT_BYTES {
+        return Err(ApiError::unauthorized());
+    }
+    let id = match verifier.verify(token).await {
+        Ok(id) => id,
+        Err(OidcError::KeysUnavailable) => return Err(ApiError::unavailable()),
+        Err(e) => {
+            tracing::debug!(error = %e, "jeton OIDC refusé");
             return Err(ApiError::unauthorized());
         }
-        let hash = hash_token(token);
-        let row: Option<(Uuid, Uuid)> = sqlx::query_as(
-            "SELECT t.id, t.user_id
-               FROM api_tokens t
-               JOIN users u ON u.id = t.user_id
-              WHERE t.token_hash = $1
-                AND t.revoked_at IS NULL
-                AND t.expires_at > now()
-                AND u.disabled_at IS NULL",
-        )
-        .bind(&hash)
-        .fetch_optional(&state.db)
-        .await?;
-        let (token_id, user_id) = row.ok_or_else(ApiError::unauthorized)?;
-
-        // Limite de débit par compte, en plus de celle par adresse IP.
-        state.limits.check_user(user_id)?;
-
-        // Date de dernière utilisation, écrite au plus toutes les 5 minutes
-        // pour ne pas transformer chaque lecture en écriture.
-        sqlx::query(
-            "UPDATE api_tokens SET last_used_at = now()
-              WHERE id = $1
-                AND (last_used_at IS NULL OR last_used_at < now() - interval '5 minutes')",
-        )
-        .bind(token_id)
-        .execute(&state.db)
-        .await?;
-
-        Ok(AuthUser { user_id, token_id })
+    };
+    // Retrouve la personne, ou crée son compte et son équipe personnelle à
+    // la première connexion.
+    let (user_id, disabled, revoked_at): (Uuid, bool, Option<DateTime<Utc>>) = sqlx::query_as(
+        "SELECT user_id, disabled, sessions_revoked_at FROM wm_login_oidc($1, $2, $3, $4)",
+    )
+    .bind(&id.issuer)
+    .bind(&id.subject)
+    .bind(&id.name)
+    .bind(&id.email)
+    .fetch_one(&state.db)
+    .await?;
+    if disabled {
+        return Err(ApiError::unauthorized());
     }
+    // « Déconnecter partout » : les jetons émis avant sont refusés.
+    if let Some(revoked) = revoked_at {
+        match id.issued_at {
+            Some(iat) if iat > revoked.timestamp() => {}
+            _ => return Err(ApiError::unauthorized()),
+        }
+    }
+    Ok(AuthUser {
+        user_id,
+        via: Via::Oidc,
+    })
 }
 
 #[cfg(test)]

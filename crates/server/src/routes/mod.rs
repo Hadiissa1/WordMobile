@@ -3,7 +3,9 @@
 pub mod access;
 pub mod designs;
 pub mod health;
+pub mod invitations;
 pub mod me;
+pub mod members;
 pub mod orgs;
 pub mod projects;
 pub mod tokens;

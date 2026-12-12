@@ -52,6 +52,11 @@ impl ApiError {
             retry_after: None,
         }
     }
+    /// Remplace le code stable (même statut).
+    pub fn with_code(mut self, code: &'static str) -> Self {
+        self.code = code;
+        self
+    }
     pub fn bad_request(message: impl Into<String>) -> Self {
         Self::new(StatusCode::BAD_REQUEST, "bad_request", message)
     }
@@ -140,9 +145,28 @@ impl From<sqlx::Error> for ApiError {
             other => {
                 // Délai SQL dépassé (code 57014) : on répond 503, pas 500.
                 if let sqlx::Error::Database(db) = &other {
-                    if db.code().as_deref() == Some("57014") {
-                        tracing::warn!("requête SQL interrompue (délai dépassé)");
-                        return ApiError::unavailable();
+                    match db.code().as_deref() {
+                        Some("57014") => {
+                            tracing::warn!("requête SQL interrompue (délai dépassé)");
+                            return ApiError::unavailable();
+                        }
+                        // Refus de la sécurité au niveau des lignes ou des
+                        // droits SQL : le code a laissé passer une action que
+                        // la base bloque. C'est un bug, mais la donnée est sûre.
+                        Some("42501") => {
+                            tracing::error!(error = %other, "action bloquée par la base (RLS)");
+                            return ApiError::forbidden("action refusée");
+                        }
+                        _ => {}
+                    }
+                    let hint = db
+                        .try_downcast_ref::<sqlx::postgres::PgDatabaseError>()
+                        .and_then(|e| e.hint());
+                    if hint == Some("wm_last_owner") {
+                        return ApiError::conflict(
+                            "last_owner",
+                            "une équipe doit garder au moins un propriétaire",
+                        );
                     }
                 }
                 tracing::error!(error = %other, "erreur de base de données");
