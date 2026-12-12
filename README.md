@@ -6,7 +6,7 @@ On conçoit un écran hors de son projet (à la main ou avec l'IA), puis on dema
 
 ## État
 
-Étape 1 sur 5 du prototype : **le format de design**.
+Étape 1 sur 20 (prototype : étapes 1 à 5) : **le format de design**.
 
 | Étape | Contenu | État |
 | --- | --- | --- |
@@ -15,6 +15,7 @@ On conçoit un écran hors de son projet (à la main ou avec l'IA), puis on dema
 | 3 | Serveur MCP pour Claude Code | à venir |
 | 4 | Génération et restyle par l'IA | à venir |
 | 5 | Démo sur une vraie app | à venir |
+| 6 à 20 | Import du projet, aller-retour avec le code, variantes, commentaires, parcours, aperçu téléphone, vérifications, mode révisions, IA qui apprend ton style, capture ou prompt importé, dictée, données réelles, contrat de design (voir [feuille de route](docs/09-feuille-de-route.md)) | à venir |
 
 ## Le format
 

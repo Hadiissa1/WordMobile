@@ -1,0 +1,138 @@
+# 9. Feuille de route après le prototype
+
+> **Tout ce document est 🔜 Prévu.** Aucune de ces fonctions n'a de code aujourd'hui. Les choix techniques de chaque étape restent à faire au moment de la commencer.
+
+Seize fonctions ont été ajoutées au plan le 11 décembre 2026, en deux vagues, pour démarquer WordMobile des outils de maquette existants :
+
+- **Première vague (8)** : l'**IA ciblée** rejoint l'**étape 4** du prototype, car elle prolonge directement le restyle par l'IA. Les sept autres deviennent les **étapes 6 à 12**.
+- **Deuxième vague (8)** : les **étapes 13 à 20**, détaillées [plus bas](#deuxième-vague--étapes-13-à-20).
+
+## Vue d'ensemble
+
+```mermaid
+flowchart TB
+    subgraph P1["Prototype · étapes 1 à 5"]
+        direction LR
+        S1["1 Schéma ✅"] --> S2["2 Éditeur manuel"] --> S3["3 Serveur MCP"] --> S4["4 IA + IA ciblée"] --> S5["5 Démo ShopyLine"]
+    end
+    subgraph P2["Fidélité au projet · 6 et 7"]
+        direction LR
+        S6["6 Import du vrai projet"] --> S7["7 Aller-retour avec le code"]
+    end
+    subgraph P3["Itérer · 8 à 10"]
+        direction LR
+        S8["8 Historique et variantes"] ~~~ S9["9 Commentaires et notes"] ~~~ S10["10 Parcours entre écrans"]
+    end
+    subgraph P4["Vérifier · 11 et 12"]
+        direction LR
+        S11["11 Aperçu sur téléphone"] ~~~ S12["12 Sombre, tailles, accessibilité"]
+    end
+    subgraph P5["IA qui collabore · 13 à 15"]
+        direction LR
+        S13["13 Mode révisions"] ~~~ S14["14 États oubliés"] ~~~ S15["15 Mémoire du style"]
+    end
+    subgraph P6["Nouvelles entrées · 16 à 18"]
+        direction LR
+        S16["16 Capture → écran"] ~~~ S17["17 Prompt importé"] ~~~ S18["18 Dictée vocale"]
+    end
+    subgraph P7["Fiabilité · 19 et 20"]
+        direction LR
+        S19["19 Données réelles"] ~~~ S20["20 Contrat de design"]
+    end
+    P1 --> P2 --> P3 --> P4 --> P5 --> P6 --> P7
+```
+
+## Dépendances
+
+Les flèches suivent ce dont chaque étape a besoin pour exister.
+
+```mermaid
+flowchart LR
+    E2["2 Éditeur manuel"]
+    E3["3 Serveur MCP"]
+    E4["4 IA"]
+    E4b["4 IA ciblée"]
+    E6["6 Import du projet"]
+    E7["7 Aller-retour code"]
+    E8["8 Historique, variantes"]
+    E9["9 Commentaires"]
+    E10["10 Parcours"]
+    E11["11 Aperçu téléphone"]
+    E12["12 Sombre, tailles, a11y"]
+
+    E4 --> E4b
+    E3 --> E6 --> E7
+    E3 --> E7
+    E2 --> E8
+    E2 --> E9
+    E3 --> E9
+    E2 --> E10
+    E2 --> E11
+    E2 --> E12
+```
+
+Les dépendances de la deuxième vague sont dans la colonne « Dépend de » du tableau plus bas : elles reposent presque toutes sur l'IA (4) et l'import du projet (6).
+
+L'éditeur (étape 2) est la base de presque tout. L'import du projet (6) et l'aller-retour (7) dépendent du serveur MCP (3), car c'est Claude Code qui lit le vrai projet.
+
+## Les fonctions une par une
+
+| Étape | Fonction | Ce qu'elle apporte | Dépend de | Effet sur le format (`packages/schema`) |
+| --- | --- | --- | --- | --- |
+| 4 (ajout) | IA ciblée | « Rends cette zone plus moderne » sur une sélection seulement | 4 | Aucun : l'IA reçoit et renvoie un sous-arbre, validable avec le schéma existant |
+| 6 | Import du vrai projet | Lire couleurs, polices et composants de ShopyLine pour que l'éditeur dessine avec ces briques | 3 | Tokens importés ; nouvelle liste des composants du projet |
+| 7 | Aller-retour avec le code | Après application par Claude Code, relire l'écran réel et montrer les différences | 3, 6 | Capture de l'écran réel à comparer à celle du design |
+| 8 | Historique et variantes | Comparer plusieurs versions d'un écran côte à côte, comme les révisions de Word | 2 | Versions et variantes par écran |
+| 9 | Commentaires et notes | Une note posée sur un élément, transmise à Claude Code comme consigne | 2, 3 | Nouveau champ de notes sur les éléments |
+| 10 | Parcours entre écrans | Relier un bouton à un écran pour simuler la navigation | 2 | Action « aller à l'écran » sur les boutons, avec une règle de cohérence : l'écran cible doit exister |
+| 11 | Aperçu sur téléphone | Voir l'écran en direct sur son téléphone via un QR code | 2 | Aucun |
+| 12 | Sombre, tailles, accessibilité | Vérifier automatiquement le mode sombre, chaque taille d'écran, les contrastes et la taille des boutons | 2 | Aucun, voir ci-dessous |
+
+## Deuxième vague : étapes 13 à 20
+
+Validées le 11 décembre 2026. Comme le reste de ce document, rien n'est encore codé.
+
+| Étape | Fonction | Ce qu'elle apporte | Dépend de | Effet sur le format (`packages/schema`) |
+| --- | --- | --- | --- | --- |
+| 13 | Mode révisions (comme Word) | Chaque changement proposé par l'IA s'affiche barré ou surligné ; on accepte ou refuse un par un | 4, 8 | Changements « proposés » en attente, forme à décider |
+| 14 | États oubliés | L'IA repère qu'il manque l'écran de chargement, d'erreur ou de panier vide, et le propose | 4, 10 | Aucun : produit des écrans normaux |
+| 15 | Mémoire de ton style | L'IA apprend ce que tu acceptes et refuses, et propose de plus en plus dans ton goût | 4, 13 | Préférences stockées à part du design, emplacement à décider |
+| 16 | Capture → écran | Photo d'une app qui te plaît, recréée par l'IA avec tes couleurs et composants | 4, 6 | Aucun |
+| 17 | Prompt importé d'une autre plateforme | Coller un prompt de design trouvé ailleurs ; WordMobile le génère avec les tokens et composants du projet | 4, 6 | Aucun ; le prompt d'origine peut être gardé avec l'écran |
+| 18 | Dictée vocale | Décrire un écran à voix haute depuis le téléphone | 4, 11 | Aucun |
+| 19 | Données réelles | Remplir les écrans avec de vrais produits ShopyLine (noms longs, prix, images manquantes) pour voir les cas limites | 2, 6 | Jeu de données lié aux éléments |
+| 20 | Contrat de design | Des tests de captures comparées pour que Claude Code ne casse jamais un écran validé | 3, 7 | Capture de référence par écran validé |
+
+Les étapes 16 et 17 servent à s'inspirer, pas à copier : le résultat utilise toujours le thème et les composants du projet.
+
+### Points de sécurité propres à la deuxième vague
+
+| Étape | Point à vérifier |
+| --- | --- |
+| 15 | Les préférences apprises restent sur la machine de l'utilisateur, comme les designs |
+| 16, 18 | Les photos et l'audio partent vers l'API Claude : le dire clairement à l'utilisateur |
+| 17 | Un prompt copié d'ailleurs est du texte non fiable : il ne doit servir qu'à générer un design, jamais à donner des ordres à Claude Code |
+| 19 | Les vraies données produits ne doivent pas être commitées dans ce dépôt public |
+
+## Ce qui existe déjà et servira
+
+Trois éléments du format actuel (✅ étape 1) préparent déjà ces fonctions :
+
+| Existant | Fichier | Servira à |
+| --- | --- | --- |
+| `tokens.dark.color` (surcharges sombres) et `Screen.theme` | `tokens.ts`, `design.ts` | Étape 12, mode sombre. Attention : les couleurs sombres ne sont pas encore validées (problème connu n° 3 de la [page qualité](07-qualite-tests-securite.md#3-couleurs-sombres-non-vérifiées)) |
+| `DEVICES` (iPhone 15, Pixel 8) | `design.ts` | Étape 12, vérification sur chaque taille d'écran |
+| `alt` obligatoire sur `image` | `elements.ts` | Étape 12, accessibilité |
+| `Issue { path, message }` | `validate.ts` | Étapes 9 et 12 : situer une note ou un problème sur un élément précis |
+| `walk` | `validate.ts` | Étapes 4 (ajout) et 10 : trouver un sous-arbre ou tous les boutons d'un écran |
+
+## Points à trancher plus tard
+
+Ces questions n'ont pas encore de réponse. Elles seront décidées au début de l'étape concernée :
+
+- **Étape 6** : quelle techno utilise ShopyLine (React Native, Flutter, autre) ? Elle décide de la façon de lire ses composants.
+- **Étape 8** : les versions vivent-elles dans le fichier `.wordmobile.json`, ou dans des fichiers séparés ?
+- **Étape 11** : comment servir l'aperçu au téléphone (réseau local, app compagnon) ? Aucun choix n'est fait.
+- **Étapes 13 et 15** : où ranger les changements proposés et les préférences apprises ?
+- **Étape 19** : d'où viennent les données réelles (export ShopyLine, API) ?
+- **Format** : les étapes 8, 9, 10, 13, 19 et 20 changent le format. Il faudra passer `SCHEMA_VERSION` à `0.2` et écrire une migration pour les fichiers en `0.1`.

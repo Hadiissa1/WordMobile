@@ -50,10 +50,25 @@ Le bouton ne dit pas « orange #FF6B00 » : il dit `color.primary`. Claude Code 
 | 1 | Format de design : schéma, validation, exemple, tests | ✅ Existe | `packages/schema`, `examples/`, `schema/` |
 | 2 | Éditeur manuel : canevas, palette, propriétés | 🔜 Prévu | `apps/editor` (à créer) |
 | 3 | Serveur MCP pour Claude Code | 🔜 Prévu | `packages/mcp-server` (à créer) |
-| 4 | Génération et restyle par l'IA | 🔜 Prévu | `packages/ai` (à créer) |
+| 4 | Génération et restyle par l'IA, sur tout l'écran ou sur une zone sélectionnée (IA ciblée) | 🔜 Prévu | `packages/ai` (à créer) |
 | 5 | Démo sur ShopyLine | 🔜 Prévu | — |
+| 6 | Import du vrai projet (couleurs, polices, composants) | 🔜 Prévu | — |
+| 7 | Aller-retour avec le code : comparer le design et l'écran réel | 🔜 Prévu | — |
+| 8 | Historique et variantes d'un écran | 🔜 Prévu | — |
+| 9 | Commentaires et notes transmis à Claude Code | 🔜 Prévu | — |
+| 10 | Parcours entre écrans (navigation simulée) | 🔜 Prévu | — |
+| 11 | Aperçu en direct sur téléphone via QR code | 🔜 Prévu | — |
+| 12 | Vérification du mode sombre, des tailles d'écran et de l'accessibilité | 🔜 Prévu | — |
+| 13 | Mode révisions : accepter ou refuser un par un les changements de l'IA | 🔜 Prévu | — |
+| 14 | États oubliés : l'IA propose les écrans de chargement, d'erreur, de panier vide | 🔜 Prévu | — |
+| 15 | Mémoire du style : l'IA apprend tes choix | 🔜 Prévu | — |
+| 16 | Capture → écran : recréer une app photographiée avec ton thème | 🔜 Prévu | — |
+| 17 | Prompt importé d'une autre plateforme, généré avec ton thème | 🔜 Prévu | — |
+| 18 | Dictée vocale depuis le téléphone | 🔜 Prévu | — |
+| 19 | Données réelles ShopyLine pour voir les cas limites | 🔜 Prévu | — |
+| 20 | Contrat de design : tests de captures pour protéger les écrans validés | 🔜 Prévu | — |
 
-Le serveur MCP passe avant l'IA : c'est la connexion avec Claude Code qui distingue WordMobile d'un outil de maquette classique.
+Les étapes 1 à 5 forment le prototype ; les étapes 6 à 20 sont détaillées dans la [feuille de route](09-feuille-de-route.md). Le serveur MCP passe avant l'IA : c'est la connexion avec Claude Code qui distingue WordMobile d'un outil de maquette classique.
 
 ## Glossaire
 
