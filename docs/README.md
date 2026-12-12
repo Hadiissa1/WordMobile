@@ -3,7 +3,7 @@
 Cette documentation explique ce que fait WordMobile, comment le code est organisé et comment y contribuer. Elle est écrite pour un développeur qui arrive dans l'équipe.
 
 > **À lire d'abord : ce qui existe et ce qui est prévu.**
-> Le dépôt en est à l'**étape 1 sur 20** (le prototype couvre les étapes 1 à 5). Le seul code qui existe aujourd'hui est le **format de design** (`packages/schema`) : son schéma, sa validation, un exemple et ses tests. L'éditeur, le serveur MCP et l'IA sont **prévus** mais pas encore écrits.
+> Le dépôt en est à l'**étape 1 sur 21** (plus les fondations F1 à F5) (le prototype couvre les étapes 1 à 5). Le seul code qui existe aujourd'hui est le **format de design** (`packages/schema`) : son schéma, sa validation, un exemple et ses tests. L'éditeur, le serveur Rust, la base de données et l'IA sont **prévus** mais pas encore écrits. L'architecture de référence est dans les documents 11 et 12.
 > Dans toute la documentation, chaque élément est marqué **✅ Existe** ou **🔜 Prévu**. Les diagrammes dessinent le prévu en pointillés.
 
 ## Sommaire

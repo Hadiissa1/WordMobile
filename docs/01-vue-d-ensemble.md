@@ -50,9 +50,10 @@ Le bouton ne dit pas « orange #FF6B00 » : il dit `color.primary`. Claude Code 
 | Étape | Contenu | État | Où |
 | --- | --- | --- | --- |
 | 1 | Format de design : schéma, validation, exemple, tests | ✅ Existe | `packages/schema`, `examples/`, `schema/` |
+| F1 à F5 | Fondations produit : validateur Rust + WASM, API Rust + PostgreSQL, comptes et droits, sécurité de base, déploiement et observabilité | 🔜 Prévu | voir [Architecture produit](11-architecture-produit.md#impact-sur-la-feuille-de-route) |
 | 2 | Éditeur manuel : canevas, palette, propriétés | 🔜 Prévu | `apps/editor` (à créer) |
-| 3 | Serveur MCP pour Claude Code | 🔜 Prévu | `packages/mcp-server` (à créer) |
-| 4 | Génération et restyle par l'IA, sur tout l'écran ou sur une zone sélectionnée (IA ciblée) | 🔜 Prévu | `packages/ai` (à créer) |
+| 3 | Serveur MCP distant pour Claude Code + profils React Native et Flutter | 🔜 Prévu | serveur Rust (à créer) |
+| 4 | Génération et restyle par l'IA, sur tout l'écran ou sur une zone sélectionnée (IA ciblée) | 🔜 Prévu | workers IA du serveur Rust (à créer) |
 | 5 | Démo sur deux projets de technos différentes | 🔜 Prévu | — |
 | 6 | Import du vrai projet (couleurs, polices, composants) | 🔜 Prévu | — |
 | 7 | Aller-retour avec le code : comparer le design et l'écran réel | 🔜 Prévu | — |

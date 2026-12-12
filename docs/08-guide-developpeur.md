@@ -99,4 +99,4 @@ Oublier l'étape 2 ou 3 provoque une erreur de compilation. Oublier l'étape 4 n
 
 ## 7. Où aller ensuite
 
-La prochaine étape est l'éditeur manuel (`apps/editor`). Il importera `@wordmobile/schema` pour valider chaque modification et utilisera `ELEMENT_TYPES` pour sa palette et `DEVICES` pour la taille du canevas.
+La prochaine étape est **F1** : réécrire le validateur en Rust, compilé aussi en WebAssembly. Les tests de `packages/schema` et l'exemple `examples/shopyline.wordmobile.json` serviront à vérifier que la version Rust donne exactement les mêmes résultats. Voir [Architecture produit](11-architecture-produit.md).
