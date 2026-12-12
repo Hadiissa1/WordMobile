@@ -39,7 +39,7 @@ Règle suivie : **le langage le plus sûr là où il y a du risque** (serveur, d
 | Protection en bordure | **CDN + pare-feu applicatif (WAF) + anti-DDoS** | Absorbe les attaques avant qu'elles n'atteignent les serveurs | — |
 | Observabilité | **OpenTelemetry** (traces, métriques, journaux) | Voir en temps réel ce qui ralentit ou casse ; standard ouvert | — |
 
-**Hébergement décidé (12 décembre 2026) : Supabase pour PostgreSQL, Render pour le serveur Rust, avec les offres gratuites au départ.** Supabase fournit un PostgreSQL géré compatible avec la sécurité au niveau des lignes ; Render exécute le serveur Rust. Le fournisseur d'identité et le CDN restent à choisir.
+**Hébergement décidé (12 décembre 2026) : Supabase pour PostgreSQL, Render pour le serveur Rust, avec les offres gratuites au départ.** **Fournisseur d'identité décidé (12 décembre 2026) : Supabase Auth**, branché par les réglages `OIDC_*` au déploiement (le serveur reste compatible avec tout fournisseur OpenID Connect, voir [docs/15](15-serveur-api.md#comptes-et-connexion-f3)). Supabase fournit un PostgreSQL géré compatible avec la sécurité au niveau des lignes ; Render exécute le serveur Rust. Le CDN reste à choisir.
 
 Limites des offres gratuites à connaître, à vérifier avant chaque palier :
 
@@ -227,7 +227,6 @@ flowchart LR
 
 | Question | Quand |
 | --- | --- |
-| Fournisseur d'identité : le serveur accepte n'importe quel fournisseur OpenID Connect (F3, voir [docs/15](15-serveur-api.md#comptes-et-connexion-f3)) ; reste à choisir lequel brancher, Supabase Auth étant recommandé | F5 (déploiement) |
 | Garder un mode local hors ligne en plus du produit hébergé | F2 |
 | Modèle de prix et quotas IA | Avant l'ouverture publique |
 | Passage des offres gratuites Supabase et Render aux offres payantes | Avant les premiers vrais utilisateurs |

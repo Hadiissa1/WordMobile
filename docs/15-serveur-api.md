@@ -16,7 +16,7 @@ flowchart LR
         VAL["Validateur F1<br/>crates/validator ✅"]
         MW --> AUTH --> ACL --> VAL
     end
-    IDP["Fournisseur d'identité OIDC<br/>(Supabase Auth recommandé)"]
+    IDP["Fournisseur d'identité OIDC<br/>(Supabase Auth, choisi)"]
     PG[("PostgreSQL ✅<br/>règles par ligne (RLS) ✅<br/>rôle wordmobile_app")]
     CLIENT -->|"HTTPS 🔜 (F5)<br/>HTTP en local"| MW
     AUTH -.->|"clés publiques (JWKS)"| IDP
@@ -163,7 +163,7 @@ sequenceDiagram
 
 ## Comptes et connexion (F3)
 
-WordMobile ne stocke **aucun mot de passe**. La personne se connecte chez un fournisseur d'identité OpenID Connect (mot de passe, passkey, double authentification), qui lui remet un jeton signé. Le serveur vérifie ce jeton à chaque requête. Il accepte n'importe quel fournisseur standard ; **Supabase Auth** est recommandé, puisque la base est déjà chez Supabase (passkeys en bêta, double authentification, offre gratuite). Le choix se fait par les réglages `OIDC_*`, sans changer le code.
+WordMobile ne stocke **aucun mot de passe**. La personne se connecte chez un fournisseur d'identité OpenID Connect (mot de passe, passkey, double authentification), qui lui remet un jeton signé. Le serveur vérifie ce jeton à chaque requête. Il accepte n'importe quel fournisseur standard ; **Supabase Auth** est le fournisseur choisi (décision du 12 décembre 2026), puisque la base est déjà chez Supabase (passkeys en bêta, double authentification, offre gratuite). Le choix se fait par les réglages `OIDC_*`, sans changer le code.
 
 ```mermaid
 sequenceDiagram
