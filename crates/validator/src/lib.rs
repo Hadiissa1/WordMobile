@@ -138,6 +138,19 @@ pub fn parse_design(input: &str) -> Result<Design, Vec<Issue>> {
     parse_design_with(input, &Limits::default())
 }
 
+/// Valide un texte JSON et renvoie la valeur lue si elle est entièrement
+/// valide. Le texte n'est lu qu'une fois : c'est la fonction qu'utilise le
+/// serveur avant d'enregistrer un design.
+pub fn parse_valid_value_with(input: &str, limits: &Limits) -> Result<Value, Vec<Issue>> {
+    let value = parse_value(input, limits).map_err(|i| vec![i])?;
+    let issues = rules::check(&value, limits);
+    if issues.is_empty() {
+        Ok(value)
+    } else {
+        Err(issues)
+    }
+}
+
 /// Comme [`parse_design`], avec des limites choisies.
 pub fn parse_design_with(input: &str, limits: &Limits) -> Result<Design, Vec<Issue>> {
     let value = parse_value(input, limits).map_err(|i| vec![i])?;

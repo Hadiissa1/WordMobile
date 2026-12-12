@@ -1,0 +1,297 @@
+//! Le design d'un projet, son historique, et la validation seule.
+//!
+//! Écriture avec **contrôle de concurrence optimiste** : chaque écriture
+//! cite la révision qu'elle remplace (`If-Match: "3"`). Si quelqu'un a
+//! enregistré entre-temps, la réponse est 412 avec la révision actuelle, et
+//! rien n'est écrasé. Une requête envoyée deux fois ne crée donc jamais deux
+//! révisions.
+
+use axum::extract::State;
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use uuid::Uuid;
+use wordmobile_validator::Report;
+
+use super::access::{project_role, Need};
+use crate::auth::AuthUser;
+use crate::error::{ApiError, ApiResult};
+use crate::extract::{Path, Query, RawJson};
+use crate::validation;
+use crate::AppState;
+
+#[derive(Serialize, sqlx::FromRow)]
+pub struct DesignOut {
+    pub project_id: Uuid,
+    pub revision: i64,
+    pub schema_version: String,
+    pub size_bytes: i32,
+    pub updated_by: Option<Uuid>,
+    pub updated_at: DateTime<Utc>,
+    pub document: Value,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+pub struct Saved {
+    #[serde(skip)]
+    pub id: Uuid,
+    pub project_id: Uuid,
+    pub revision: i64,
+    pub schema_version: String,
+    pub size_bytes: i32,
+    pub updated_at: DateTime<Utc>,
+}
+
+fn etag(revision: i64) -> HeaderValue {
+    HeaderValue::from_str(&format!("\"{revision}\"")).expect("un nombre est un en-tête valide")
+}
+
+pub async fn get(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(project_id): Path<Uuid>,
+) -> ApiResult<Response> {
+    project_role(&state.db, user.user_id, project_id, Need::Read).await?;
+    let design: DesignOut = sqlx::query_as(
+        "SELECT project_id, revision, schema_version, size_bytes, updated_by, updated_at, document
+           FROM designs WHERE project_id = $1",
+    )
+    .bind(project_id)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or_else(|| {
+        ApiError::new(
+            StatusCode::NOT_FOUND,
+            "no_design",
+            "ce projet n'a pas encore de design",
+        )
+    })?;
+    let tag = etag(design.revision);
+    Ok(([(header::ETAG, tag)], Json(design)).into_response())
+}
+
+/// Lit `If-Match`. Accepte `"3"`, `W/"3"` ou `3`.
+fn if_match(headers: &HeaderMap) -> Result<Option<i64>, ApiError> {
+    let Some(v) = headers.get(header::IF_MATCH) else {
+        return Ok(None);
+    };
+    v.to_str()
+        .ok()
+        .map(|s| s.trim().trim_start_matches("W/").trim_matches('"'))
+        .and_then(|s| s.parse::<i64>().ok())
+        .filter(|n| *n >= 1)
+        .map(Some)
+        .ok_or_else(|| ApiError::bad_request("If-Match : révision attendue, par exemple \"3\""))
+}
+
+fn stale(current: Option<i64>) -> ApiError {
+    let mut e = ApiError::new(
+        StatusCode::PRECONDITION_FAILED,
+        "revision_conflict",
+        "le design a changé depuis votre lecture : relisez-le puis réessayez",
+    );
+    e.current_revision = current;
+    e
+}
+
+pub async fn put(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(project_id): Path<Uuid>,
+    headers: HeaderMap,
+    RawJson(text): RawJson,
+) -> ApiResult<Response> {
+    project_role(&state.db, user.user_id, project_id, Need::Write).await?;
+    let expected = if_match(&headers)?;
+    let size = i32::try_from(text.len()).map_err(|_| crate::extract::payload_too_large())?;
+
+    // Tout design passe par le validateur F1 avant d'approcher la base.
+    let document = validation::validate(text)
+        .await?
+        .map_err(ApiError::invalid_design)?;
+    let schema_version = document
+        .get("version")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+
+    let mut tx = state.db.begin().await?;
+    let current: Option<(Uuid, i64)> =
+        sqlx::query_as("SELECT id, revision FROM designs WHERE project_id = $1 FOR UPDATE")
+            .bind(project_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+
+    let (status, saved) = match (current, expected) {
+        (None, Some(_)) => return Err(stale(None)),
+        (Some((_, rev)), None) => {
+            let mut e = ApiError::new(
+                StatusCode::PRECONDITION_REQUIRED,
+                "revision_required",
+                "ce projet a déjà un design : indiquez la révision remplacée dans If-Match",
+            );
+            e.current_revision = Some(rev);
+            return Err(e);
+        }
+        (Some((_, rev)), Some(exp)) if rev != exp => return Err(stale(Some(rev))),
+        (None, None) => {
+            let row: Result<Saved, _> = sqlx::query_as(
+                "INSERT INTO designs (project_id, document, schema_version, revision, size_bytes, updated_by)
+                 VALUES ($1, $2, $3, 1, $4, $5)
+                 RETURNING id, project_id, revision, schema_version, size_bytes, updated_at",
+            )
+            .bind(project_id)
+            .bind(&document)
+            .bind(&schema_version)
+            .bind(size)
+            .bind(user.user_id)
+            .fetch_one(&mut *tx)
+            .await;
+            match row {
+                Ok(saved) => (StatusCode::CREATED, saved),
+                // Deux premières écritures simultanées : la seconde perd.
+                Err(sqlx::Error::Database(db)) if db.is_unique_violation() => {
+                    return Err(stale(None))
+                }
+                Err(e) => return Err(e.into()),
+            }
+        }
+        (Some((id, _)), Some(exp)) => {
+            let saved: Saved = sqlx::query_as(
+                "UPDATE designs
+                    SET document = $2, schema_version = $3, revision = revision + 1,
+                        size_bytes = $4, updated_by = $5, updated_at = now()
+                  WHERE id = $1 AND revision = $6
+                  RETURNING id, project_id, revision, schema_version, size_bytes, updated_at",
+            )
+            .bind(id)
+            .bind(&document)
+            .bind(&schema_version)
+            .bind(size)
+            .bind(user.user_id)
+            .bind(exp)
+            .fetch_one(&mut *tx)
+            .await?;
+            (StatusCode::OK, saved)
+        }
+    };
+
+    sqlx::query(
+        "INSERT INTO design_versions (design_id, revision, document, schema_version, size_bytes, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6)",
+    )
+    .bind(saved.id)
+    .bind(saved.revision)
+    .bind(&document)
+    .bind(&schema_version)
+    .bind(size)
+    .bind(user.user_id)
+    .execute(&mut *tx)
+    .await?;
+    // On ne garde que les N dernières révisions.
+    sqlx::query("DELETE FROM design_versions WHERE design_id = $1 AND revision <= $2")
+        .bind(saved.id)
+        .bind(saved.revision - state.config.keep_versions)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE projects SET updated_at = now() WHERE id = $1")
+        .bind(project_id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+
+    let tag = etag(saved.revision);
+    Ok((status, [(header::ETAG, tag)], Json(saved)).into_response())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VersionParams {
+    /// Entre 1 et 100 (20 par défaut).
+    pub limit: Option<i64>,
+    /// Ne renvoyer que les révisions plus anciennes que celle-ci.
+    pub before: Option<i64>,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+pub struct VersionMeta {
+    pub revision: i64,
+    pub schema_version: String,
+    pub size_bytes: i32,
+    pub created_by: Option<Uuid>,
+    pub created_at: DateTime<Utc>,
+}
+
+pub async fn list_versions(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(project_id): Path<Uuid>,
+    Query(params): Query<VersionParams>,
+) -> ApiResult<Json<Vec<VersionMeta>>> {
+    project_role(&state.db, user.user_id, project_id, Need::Read).await?;
+    let limit = params.limit.unwrap_or(20);
+    if !(1..=100).contains(&limit) {
+        return Err(ApiError::bad_request("limit : entre 1 et 100"));
+    }
+    let versions: Vec<VersionMeta> = sqlx::query_as(
+        "SELECT v.revision, v.schema_version, v.size_bytes, v.created_by, v.created_at
+           FROM design_versions v
+           JOIN designs d ON d.id = v.design_id
+          WHERE d.project_id = $1
+            AND ($2::bigint IS NULL OR v.revision < $2)
+          ORDER BY v.revision DESC
+          LIMIT $3",
+    )
+    .bind(project_id)
+    .bind(params.before)
+    .bind(limit)
+    .fetch_all(&state.db)
+    .await?;
+    Ok(Json(versions))
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+pub struct VersionOut {
+    pub revision: i64,
+    pub schema_version: String,
+    pub size_bytes: i32,
+    pub created_by: Option<Uuid>,
+    pub created_at: DateTime<Utc>,
+    pub document: Value,
+}
+
+pub async fn get_version(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path((project_id, revision)): Path<(Uuid, i64)>,
+) -> ApiResult<Json<VersionOut>> {
+    project_role(&state.db, user.user_id, project_id, Need::Read).await?;
+    let version: VersionOut = sqlx::query_as(
+        "SELECT v.revision, v.schema_version, v.size_bytes, v.created_by, v.created_at, v.document
+           FROM design_versions v
+           JOIN designs d ON d.id = v.design_id
+          WHERE d.project_id = $1 AND v.revision = $2",
+    )
+    .bind(project_id)
+    .bind(revision)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or_else(|| ApiError::not_found("révision introuvable"))?;
+    Ok(Json(version))
+}
+
+/// Valide un design sans l'enregistrer. Répond toujours 200 avec le
+/// rapport du validateur (`ok` et `issues`).
+pub async fn validate(_user: AuthUser, RawJson(text): RawJson) -> ApiResult<Json<Report>> {
+    let issues = match validation::validate(text).await? {
+        Ok(_) => Vec::new(),
+        Err(issues) => issues,
+    };
+    Ok(Json(Report {
+        ok: issues.is_empty(),
+        issues,
+    }))
+}

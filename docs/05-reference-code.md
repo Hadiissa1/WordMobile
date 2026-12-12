@@ -135,8 +135,8 @@ Le point d'entrée du package : réexporte les quatre fichiers et ajoute `design
 
 | Fichier | Rôle |
 | --- | --- |
-| `Cargo.toml` (racine) | Espace de travail Rust : `crates/validator` et `crates/validator-wasm` |
-| `crates/validator/src/lib.rs` | API publique : `validate_json`, `validate_value`, `parse_design`, `Issue`, `Code`, `Report` |
+| `Cargo.toml` (racine) | Espace de travail Rust : `crates/validator`, `crates/validator-wasm` et `crates/server` |
+| `crates/validator/src/lib.rs` | API publique : `validate_json`, `validate_value`, `parse_design`, `parse_valid_value_with`, `Issue`, `Code`, `Report` |
 | `crates/validator/src/rules.rs` | Toutes les règles, en une passe sur la valeur JSON |
 | `crates/validator/src/limits.rs` | `Limits` : taille, profondeur, nombre d'éléments, longueur des textes |
 | `crates/validator/src/model.rs` | Types Rust du format (pour le serveur), avec `Element::walk` non récursif |
@@ -147,4 +147,8 @@ Le point d'entrée du package : réexporte les quatre fichiers et ajoute `design
 | `crates/validator-wasm/test/conformance.mjs` | Joue les cas partagés sur le module WebAssembly |
 | `conformance/cases.json`, `conformance/cases.mjs` | Les cas partagés et leur chargeur JavaScript |
 | `fuzz/fuzz_targets/validate_json.rs` | Cible de fuzzing (`cargo +nightly fuzz run validate_json`) |
-| `.github/workflows/ci.yml` | CI : Rust, WebAssembly, TypeScript, JSON Schema à jour |
+| `crates/server/` | Serveur Rust (F2) : API Axum sur PostgreSQL. Détail fichier par fichier dans [le serveur et l'API](15-serveur-api.md#organisation-du-code) |
+| `crates/server/migrations/` | Schéma PostgreSQL versionné |
+| `crates/server/tests/api.rs` | 28 tests d'intégration contre un vrai PostgreSQL |
+| `docker-compose.yml` | PostgreSQL local pour développer et tester |
+| `.github/workflows/ci.yml` | CI : Rust, serveur + PostgreSQL, WebAssembly, TypeScript, JSON Schema à jour |

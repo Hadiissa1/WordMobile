@@ -11,7 +11,7 @@ Seize fonctions ont été ajoutées au plan le 11 décembre 2026, en deux vagues
 
 Depuis la décision « produit multi-utilisateurs » du 11 décembre 2026, cinq étapes de fondation se placent **entre l'étape 1 et l'étape 2** : validateur Rust + WASM, API Rust + PostgreSQL, comptes et droits, sécurité de base, déploiement et observabilité. Elles sont détaillées dans [Architecture produit](11-architecture-produit.md#impact-sur-la-feuille-de-route). La numérotation des étapes 2 à 21 ne change pas.
 
-**F1 est faite** ✅ : le validateur Rust, compilé aussi en WebAssembly, avec ses tests partagés et son fuzzing. Voir [le validateur Rust](14-validateur-rust.md). Prochaine fondation : **F2** (API Rust + PostgreSQL).
+**F1 est faite** ✅ : le validateur Rust, compilé aussi en WebAssembly, avec ses tests partagés et son fuzzing. Voir [le validateur Rust](14-validateur-rust.md). **F2 est faite** ✅ : l'API Rust sur PostgreSQL, avec jetons d'accès, équipes, projets, designs validés et révisions. Voir [le serveur et l'API](15-serveur-api.md). Prochaine fondation : **F3** (connexion OIDC, invitations, sécurité au niveau des lignes).
 
 ## Vue d'ensemble
 

@@ -93,6 +93,7 @@ Les flèches dans `packages/schema` suivent les imports réels : `elements.ts` i
 
 | Composant | État | Rôle |
 | --- | --- | --- |
+| `crates/server` | ✅ | Serveur Rust (F2) : API HTTP Axum sur PostgreSQL, jetons, droits par équipe, designs validés et révisions. Voir [le serveur et l'API](15-serveur-api.md) |
 | `crates/validator` | ✅ | Validateur Rust du format (F1) : la source des règles, avec limites contre les fichiers piégés. Voir [le validateur Rust](14-validateur-rust.md) |
 | `crates/validator-wasm` | ✅ | Le même validateur compilé en WebAssembly pour le navigateur |
 | `conformance/` | ✅ | Cas de test partagés par Rust, WebAssembly et TypeScript |

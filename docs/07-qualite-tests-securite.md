@@ -83,7 +83,7 @@ La version produit ajoute une sécurité en profondeur complète (comptes, isola
 | Module IA | Réponse de l'IA malformée | Validateur Rust systématique avant tout usage (prévu) ; les champs inventés par l'IA sont déjà refusés |
 | Serveur MCP | Lecture de fichiers hors du dossier des designs | Accès limité aux projets autorisés par le jeton OAuth ; les ids sont déjà limités à `[A-Za-z0-9_-]` par le schéma, ce qui empêche `../` |
 | Serveur MCP | **Injection de prompt** : le texte d'un design (`content`, `brief`, `role`) est lu par Claude Code | Présenter ces champs comme des données ; Claude Code doit rester relu par le développeur avant d'accepter les changements |
-| Serveur MCP | Fichiers énormes | ✅ Le validateur Rust limite déjà taille et profondeur ; le serveur devra en plus limiter la taille des requêtes HTTP (🔜 F2/F4) |
+| Serveur MCP | Fichiers énormes | ✅ Le validateur Rust limite déjà taille et profondeur ; le serveur limite en plus la taille des requêtes HTTP à 2 Mio (✅ F2, voir [le serveur](15-serveur-api.md#sécurité)) |
 | Éditeur | `image.src` vers une URL externe | Pistage possible à l'affichage ; préférer des images locales ou avertir |
 | Dépôt public | Secrets commités | Le dépôt est public : ne jamais commiter de `.env` ni de clé ; ajouter `.env` au `.gitignore` dès l'étape 4 |
 

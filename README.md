@@ -6,13 +6,14 @@ On conçoit un écran hors de son projet (à la main ou avec l'IA), puis on dema
 
 ## État
 
-Étape 1 sur 21 et fondation F1 sur 5 (prototype : étapes 1 à 5) : **le format de design** et **son validateur Rust**, compilé aussi en WebAssembly pour le navigateur.
+Étape 1 sur 21 et fondation F2 sur 5 (prototype : étapes 1 à 5) : **le format de design** et **son validateur Rust**, compilé aussi en WebAssembly pour le navigateur.
 
 | Étape | Contenu | État |
 | --- | --- | --- |
 | 1 | Schéma JSON du design + exemples | ✅ |
 | F1 | Validateur Rust + WebAssembly, tests partagés, fuzzing (voir [le validateur Rust](docs/14-validateur-rust.md)) | ✅ |
-| F2 à F5 | Fondations produit : API Rust + PostgreSQL, comptes, sécurité, déploiement (voir [architecture produit](docs/11-architecture-produit.md)) | à venir |
+| F2 | API Rust + PostgreSQL : jetons, équipes, projets, designs validés, révisions (voir [le serveur et l'API](docs/15-serveur-api.md)) | ✅ |
+| F3 à F5 | Fondations produit : comptes OIDC, sécurité, déploiement (voir [architecture produit](docs/11-architecture-produit.md)) | à venir |
 | 2 | Éditeur manuel (canevas, palette, propriétés) | à venir |
 | 3 | Serveur MCP distant + profils React Native et Flutter | à venir |
 | 4 | Génération et restyle par l'IA | à venir |

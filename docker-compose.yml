@@ -1,0 +1,21 @@
+# PostgreSQL local pour développer et lancer les tests du serveur.
+#   docker compose up -d
+#   export DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres
+# Ce mot de passe ne sert qu'en local : en production, la chaîne de
+# connexion vient des secrets de l'hébergeur, jamais de ce dépôt.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - wordmobile-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  wordmobile-pg:

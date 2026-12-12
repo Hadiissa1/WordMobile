@@ -107,4 +107,4 @@ Oublier l'étape 2 ou 3 provoque une erreur de compilation. Oublier l'étape 4 n
 
 La fondation **F1** est faite : le validateur Rust (`crates/validator`), compilé aussi en WebAssembly. Pour changer une règle du format, suivre [Ajouter une règle](14-validateur-rust.md#ajouter-une-règle) : la règle va d'abord en Rust, avec un cas dans `conformance/cases.json`, puis est reportée dans `packages/schema` tant que la référence TypeScript existe.
 
-La prochaine étape est **F2** : l'API Rust et la base PostgreSQL. Voir [Architecture produit](11-architecture-produit.md).
+La fondation **F2** est faite : le serveur (`crates/server`). Pour le lancer en local et lancer ses tests (il faut un PostgreSQL, par exemple `docker compose up -d`), voir [le serveur et l'API](15-serveur-api.md#lancer-en-local). La prochaine étape est **F3** : connexion OIDC, invitations et sécurité au niveau des lignes. Voir [Architecture produit](11-architecture-produit.md).
