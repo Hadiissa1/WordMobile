@@ -39,7 +39,14 @@ Règle suivie : **le langage le plus sûr là où il y a du risque** (serveur, d
 | Protection en bordure | **CDN + pare-feu applicatif (WAF) + anti-DDoS** | Absorbe les attaques avant qu'elles n'atteignent les serveurs | — |
 | Observabilité | **OpenTelemetry** (traces, métriques, journaux) | Voir en temps réel ce qui ralentit ou casse ; standard ouvert | — |
 
-Les fournisseurs précis (hébergeur, identité, CDN) restent à choisir. Pour des utilisateurs en Europe, un hébergement dans l'UE simplifie le RGPD.
+**Hébergement décidé (12 décembre 2026) : Supabase pour PostgreSQL, Render pour le serveur Rust, avec les offres gratuites au départ.** Supabase fournit un PostgreSQL géré compatible avec la sécurité au niveau des lignes ; Render exécute le serveur Rust. Le fournisseur d'identité et le CDN restent à choisir.
+
+Limites des offres gratuites à connaître, à vérifier avant chaque palier :
+
+- Render arrête un service web gratuit après **15 minutes sans trafic** ; il redémarre en **environ une minute** à la requête suivante ([Render, offre gratuite](https://render.com/docs/free)).
+- Supabase met en pause un projet gratuit après **7 jours de faible activité** ([Supabase, mise en pause](https://supabase.com/docs/guides/platform/free-project-pausing)).
+
+Ces limites conviennent au développement et aux premiers tests. Avant d'ouvrir à de vrais utilisateurs, il faudra passer à des offres payantes, sinon la promesse de stabilité ne tient pas. Pour des utilisateurs en Europe, un hébergement dans l'UE simplifie le RGPD.
 
 ### Ce qui reste en TypeScript, et pourquoi
 
@@ -220,7 +227,8 @@ flowchart LR
 
 | Question | Quand |
 | --- | --- |
-| Hébergeur et région (UE ?) | F5 |
 | Fournisseur d'identité géré ou auto-hébergé | F3 |
 | Garder un mode local hors ligne en plus du produit hébergé | F2 |
 | Modèle de prix et quotas IA | Avant l'ouverture publique |
+| Passage des offres gratuites Supabase et Render aux offres payantes | Avant les premiers vrais utilisateurs |
+| Accord de contribution (CLA) pour garder la double licence AGPL + commerciale | Avant la première contribution extérieure |
