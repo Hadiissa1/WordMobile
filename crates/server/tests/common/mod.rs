@@ -25,6 +25,10 @@ pub struct TestApp {
     pub db: PgPool,
     /// Connexions de l'API (rôle `wordmobile_app`, règles par ligne actives).
     pub app_db: PgPool,
+    /// Réglages de l'application (pour monter une seconde copie).
+    pub config: Config,
+    /// Limites de débit de la copie principale.
+    pub limits: std::sync::Arc<wordmobile_server::ratelimit::Limits>,
     admin_url: String,
     db_name: String,
 }
@@ -91,11 +95,15 @@ impl TestApp {
         let app_db = db::connect_with(&config, opts)
             .await
             .expect("connexion applicative à la base de test");
-        let app = router(AppState::new(app_db.clone(), config));
+        let state = AppState::new(app_db.clone(), config.clone());
+        let limits = state.limits.clone();
+        let app = router(state);
         TestApp {
             app,
             db: pool,
             app_db,
+            config,
+            limits,
             admin_url,
             db_name,
         }
@@ -110,26 +118,17 @@ impl TestApp {
         }
     }
 
+    /// Une seconde copie du serveur, sur la même base et les mêmes réglages
+    /// (donc le même Redis s'il y en a un), avec ses propres compteurs en
+    /// mémoire.
+    pub fn second_copy(&self) -> (Router, std::sync::Arc<wordmobile_server::ratelimit::Limits>) {
+        let state = AppState::new(self.app_db.clone(), self.config.clone());
+        let limits = state.limits.clone();
+        (router(state), limits)
+    }
+
     pub async fn send(&self, req: Request<Body>) -> Res {
-        let res = self.app.clone().oneshot(req).await.unwrap();
-        let status = res.status();
-        let headers = res.headers().clone();
-        let bytes = res.into_body().collect().await.unwrap().to_bytes();
-        let json = if bytes.is_empty() {
-            Value::Null
-        } else {
-            serde_json::from_slice(&bytes).unwrap_or_else(|_| {
-                panic!(
-                    "réponse non JSON ({status}) : {}",
-                    String::from_utf8_lossy(&bytes)
-                )
-            })
-        };
-        Res {
-            status,
-            headers,
-            json,
-        }
+        send_to(&self.app, req).await
     }
 
     pub async fn call(
@@ -309,4 +308,73 @@ impl TestApp {
         let cfg = idp.config(JwksSource::Static(TestIdp::jwks(&[idp])));
         Self::with(move |c| c.oidc = Some(cfg)).await
     }
+}
+
+/// Envoie une requête à une copie donnée du serveur.
+pub async fn send_to(app: &Router, req: Request<Body>) -> Res {
+    let res = app.clone().oneshot(req).await.unwrap();
+    let status = res.status();
+    let headers = res.headers().clone();
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    let json = if bytes.is_empty() {
+        Value::Null
+    } else {
+        serde_json::from_slice(&bytes).unwrap_or_else(|_| {
+            panic!(
+                "réponse non JSON ({status}) : {}",
+                String::from_utf8_lossy(&bytes)
+            )
+        })
+    };
+    Res {
+        status,
+        headers,
+        json,
+    }
+}
+
+// ---------- Redis ----------
+
+/// Redis de test (`REDIS_URL`). Sans lui, les tests Redis sont sautés,
+/// sauf si `WM_REQUIRE_REDIS=1` (cas de la CI) : ils échouent alors.
+pub fn redis_url() -> Option<String> {
+    match std::env::var("REDIS_URL") {
+        Ok(u) if !u.is_empty() => Some(u),
+        _ => {
+            assert!(
+                std::env::var("WM_REQUIRE_REDIS").as_deref() != Ok("1"),
+                "REDIS_URL manquant alors que WM_REQUIRE_REDIS=1"
+            );
+            eprintln!("REDIS_URL absent : test Redis sauté");
+            None
+        }
+    }
+}
+
+impl TestApp {
+    /// Application branchée sur Redis, avec un préfixe de clés propre au
+    /// test. Attend que Redis soit connecté.
+    pub async fn with_redis(url: &str, tune: impl FnOnce(&mut Config)) -> Self {
+        let prefix = format!("wmtest:{}:", Uuid::new_v4().simple());
+        let url = url.to_owned();
+        let t = Self::with(move |c| {
+            c.redis_url = Some(url);
+            c.redis_prefix = prefix;
+            tune(c);
+        })
+        .await;
+        wait_for_redis(&t.limits).await;
+        t
+    }
+}
+
+pub async fn wait_for_redis(limits: &wordmobile_server::ratelimit::Limits) {
+    use wordmobile_server::ratelimit::Backend;
+    for _ in 0..100 {
+        if limits.backend() == Backend::Redis {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    panic!("Redis ne s'est pas connecté");
 }

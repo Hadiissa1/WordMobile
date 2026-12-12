@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::access::{org_role, Need};
+use crate::audit::{self, Action, Entry};
 use crate::auth::AuthUser;
 use crate::db::begin_as;
 use crate::error::{ApiError, ApiResult};
@@ -85,6 +86,15 @@ pub async fn create(
     .bind(user.user_id)
     .fetch_one(&mut *tx)
     .await?;
+    audit::record(
+        &mut tx,
+        &user,
+        Entry::new(Action::OrgCreated)
+            .org(id)
+            .target("org", id)
+            .details(serde_json::json!({ "name": name })),
+    )
+    .await?;
     tx.commit().await?;
     Ok((StatusCode::CREATED, Json(org)))
 }
@@ -117,11 +127,26 @@ pub async fn rename(
     let name = clean_name(&body.name, "nom de l'équipe")?;
     let mut tx = begin_as(&state.db, user.user_id).await?;
     org_role(&mut tx, user.user_id, org_id, Need::Admin).await?;
-    sqlx::query("UPDATE organizations SET name = $2 WHERE id = $1")
-        .bind(org_id)
-        .bind(&name)
-        .execute(&mut *tx)
-        .await?;
+    let old: String = sqlx::query_scalar(
+        "UPDATE organizations o SET name = $2
+           FROM organizations old
+          WHERE o.id = $1 AND old.id = o.id
+         RETURNING old.name",
+    )
+    .bind(org_id)
+    .bind(&name)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(|| ApiError::not_found("équipe introuvable"))?;
+    audit::record(
+        &mut tx,
+        &user,
+        Entry::new(Action::OrgRenamed)
+            .org(org_id)
+            .target("org", org_id)
+            .details(serde_json::json!({ "from": old, "to": name })),
+    )
+    .await?;
     tx.commit().await?;
     get(State(state), user, Path(org_id)).await
 }
@@ -135,6 +160,22 @@ pub async fn delete(
 ) -> ApiResult<StatusCode> {
     let mut tx = begin_as(&state.db, user.user_id).await?;
     org_role(&mut tx, user.user_id, org_id, Need::Admin).await?;
+    // Écrite avant la suppression (il faut encore être membre) ; la
+    // transaction garantit qu'elle n'existe que si la suppression réussit.
+    // Le journal de l'équipe survit à l'équipe.
+    let name: String = sqlx::query_scalar("SELECT name FROM organizations WHERE id = $1")
+        .bind(org_id)
+        .fetch_one(&mut *tx)
+        .await?;
+    audit::record(
+        &mut tx,
+        &user,
+        Entry::new(Action::OrgDeleted)
+            .org(org_id)
+            .target("org", org_id)
+            .details(serde_json::json!({ "name": name })),
+    )
+    .await?;
     sqlx::query("DELETE FROM organizations WHERE id = $1")
         .bind(org_id)
         .execute(&mut *tx)

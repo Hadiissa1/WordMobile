@@ -1,6 +1,7 @@
-# PostgreSQL local pour développer et lancer les tests du serveur.
+# PostgreSQL et Redis locaux pour développer et lancer les tests du serveur.
 #   docker compose up -d
 #   export DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres
+#   export REDIS_URL=redis://127.0.0.1:6379
 # Ce mot de passe ne sert qu'en local : en production, la chaîne de
 # connexion vient des secrets de l'hébergeur, jamais de ce dépôt.
 services:
@@ -14,6 +15,18 @@ services:
       - wordmobile-pg:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      retries: 10
+
+  # Limites de débit partagées (F4). Sans persistance : ce ne sont que des
+  # compteurs de quelques secondes.
+  redis:
+    image: redis:7
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       retries: 10
 

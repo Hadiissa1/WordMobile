@@ -12,6 +12,8 @@
 //! - les jetons du fournisseur d'identité (OIDC, voir [`crate::oidc`]), pour
 //!   les personnes connectées depuis l'éditeur.
 
+use std::net::IpAddr;
+
 use axum::extract::FromRequestParts;
 use axum::http::header;
 use axum::http::request::Parts;
@@ -73,6 +75,10 @@ pub enum Via {
 pub struct AuthUser {
     pub user_id: Uuid,
     pub via: Via,
+    /// Adresse du client et identifiant de la requête, pour le journal
+    /// d'audit.
+    pub ip: Option<IpAddr>,
+    pub request_id: Option<String>,
 }
 
 impl FromRequestParts<AppState> for AuthUser {
@@ -86,13 +92,25 @@ impl FromRequestParts<AppState> for AuthUser {
             .and_then(|v| v.strip_prefix("Bearer "))
             .map(str::trim)
             .ok_or_else(ApiError::unauthorized)?;
-        let user = if token.starts_with(TOKEN_PREFIX) {
+        let mut user = if token.starts_with(TOKEN_PREFIX) {
             api_token(state, token).await?
         } else {
             oidc_token(state, token).await?
         };
         // Limite de débit par compte, en plus de celle par adresse IP.
-        state.limits.check_user(user.user_id)?;
+        state.limits.check_user(user.user_id).await?;
+        user.ip = state.limits.client_ip(&parts.headers, &parts.extensions);
+        user.request_id = parts
+            .headers
+            .get("x-request-id")
+            .and_then(|v| v.to_str().ok())
+            .filter(|v| {
+                // Peut venir du client : seulement des caractères sûrs.
+                !v.is_empty()
+                    && v.len() <= 64
+                    && v.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+            })
+            .map(str::to_owned);
         Ok(user)
     }
 }
@@ -114,6 +132,8 @@ async fn api_token(state: &AppState, token: &str) -> Result<AuthUser, ApiError> 
     Ok(AuthUser {
         user_id,
         via: Via::ApiToken(token_id),
+        ip: None,
+        request_id: None,
     })
 }
 
@@ -157,6 +177,8 @@ async fn oidc_token(state: &AppState, token: &str) -> Result<AuthUser, ApiError>
     Ok(AuthUser {
         user_id,
         via: Via::Oidc,
+        ip: None,
+        request_id: None,
     })
 }
 

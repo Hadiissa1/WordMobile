@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::access::{org_role, Need, Role};
+use crate::audit::{self, Action, Entry};
 use crate::auth::{generate_secret, hash_token, AuthUser};
 use crate::db::begin_as;
 use crate::error::{ApiError, ApiResult};
@@ -142,6 +143,20 @@ pub async fn create(
     .bind(days as i32)
     .fetch_one(&mut *tx)
     .await?;
+    // Pas d'adresse e-mail dans le journal : seulement s'il y en a une.
+    audit::record(
+        &mut tx,
+        &user,
+        Entry::new(Action::InvitationCreated)
+            .org(org_id)
+            .target("invitation", invitation.id)
+            .details(serde_json::json!({
+                "role": role.as_str(),
+                "email_restricted": email.is_some(),
+                "expires_at": invitation.expires_at,
+            })),
+    )
+    .await?;
     tx.commit().await?;
     Ok((
         StatusCode::CREATED,
@@ -171,6 +186,14 @@ pub async fn revoke(
     if done.rows_affected() == 0 {
         return Err(ApiError::not_found("invitation introuvable"));
     }
+    audit::record(
+        &mut tx,
+        &user,
+        Entry::new(Action::InvitationRevoked)
+            .org(org_id)
+            .target("invitation", invitation_id),
+    )
+    .await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -206,14 +229,27 @@ pub async fn accept(
         return Err(invalid());
     }
     let mut tx = begin_as(&state.db, user.user_id).await?;
-    let (status, org_id, role): (String, Option<Uuid>, Option<String>) =
-        sqlx::query_as("SELECT status, org_id, role FROM wm_accept_invitation($1, $2)")
-            .bind(hash_token(token))
-            .bind(state.config.max_members_per_org as i32)
-            .fetch_one(&mut *tx)
-            .await?;
+    let (status, org_id, role, invitation_id): (
+        String,
+        Option<Uuid>,
+        Option<String>,
+        Option<Uuid>,
+    ) = sqlx::query_as(
+        "SELECT status, org_id, role, invitation_id FROM wm_accept_invitation($1, $2)",
+    )
+    .bind(hash_token(token))
+    .bind(state.config.max_members_per_org as i32)
+    .fetch_one(&mut *tx)
+    .await?;
     match (status.as_str(), org_id, role) {
         ("joined", Some(org_id), Some(role)) => {
+            let mut entry = Entry::new(Action::InvitationAccepted)
+                .org(org_id)
+                .details(serde_json::json!({ "role": role }));
+            if let Some(id) = invitation_id {
+                entry = entry.target("invitation", id);
+            }
+            audit::record(&mut tx, &user, entry).await?;
             tx.commit().await?;
             Ok(Json(Joined { org_id, role }))
         }

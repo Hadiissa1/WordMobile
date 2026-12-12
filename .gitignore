@@ -6,3 +6,12 @@ target/
 crates/validator-wasm/pkg/
 fuzz/artifacts/
 fuzz/corpus/
+
+# Secrets locaux : jamais dans le dépôt (le modèle est crates/server/.env.example).
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# Fichier de sauvegarde de Redis en local.
+dump.rdb

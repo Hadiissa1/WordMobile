@@ -25,7 +25,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 11 | [Architecture produit](11-architecture-produit.md) | **Version multi-utilisateurs** : stack Rust + TypeScript, PostgreSQL, sécurité en profondeur, stabilité sous charge (🔜 remplace le doc 10 pour le produit) |
 | 12 | [Un outil universel](12-universel-cibles-et-adaptateurs.md) | Tous les projets, toutes les technos : profils de cible et de projet, import générique (🔜) |
 | 14 | [Le validateur Rust](14-validateur-rust.md) | Fondation F1 : règles, codes d'erreur, limites anti-fichiers piégés, WebAssembly, tests (✅) |
-| 15 | [Le serveur et l'API](15-serveur-api.md) | Fondations F2 et F3 : lancer en local, routes, comptes OIDC, invitations, erreurs, révisions, base PostgreSQL et sécurité par ligne, tests (✅) |
+| 15 | [Le serveur et l'API](15-serveur-api.md) | Fondations F2, F3 et F4 : lancer en local, routes, comptes OIDC, invitations, erreurs, révisions, base PostgreSQL et sécurité par ligne, limites partagées (Redis), journal d'audit, secrets, tests (✅) |
 
 ## En une phrase
 

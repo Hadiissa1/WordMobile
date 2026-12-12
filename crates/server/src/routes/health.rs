@@ -18,7 +18,15 @@ pub async fn ready(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
         .fetch_one(&state.db)
         .await
     {
-        Ok(_) => (StatusCode::OK, Json(json!({ "status": "ready" }))),
+        // Redis en panne n'empêche pas de servir : les limites passent en
+        // mémoire. On le signale seulement.
+        Ok(_) => (
+            StatusCode::OK,
+            Json(json!({
+                "status": "ready",
+                "rate_limits": state.limits.backend().as_str(),
+            })),
+        ),
         Err(e) => {
             tracing::warn!(error = %e, "base indisponible");
             (

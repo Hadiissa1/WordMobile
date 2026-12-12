@@ -85,7 +85,9 @@ La version produit ajoute une sécurité en profondeur complète (comptes, isola
 | Serveur MCP | **Injection de prompt** : le texte d'un design (`content`, `brief`, `role`) est lu par Claude Code | Présenter ces champs comme des données ; Claude Code doit rester relu par le développeur avant d'accepter les changements |
 | Serveur MCP | Fichiers énormes | ✅ Le validateur Rust limite déjà taille et profondeur ; le serveur limite en plus la taille des requêtes HTTP à 2 Mio (✅ F2, voir [le serveur](15-serveur-api.md#sécurité)) |
 | Éditeur | `image.src` vers une URL externe | Pistage possible à l'affichage ; préférer des images locales ou avertir |
-| Dépôt public | Secrets commités | Le dépôt est public : ne jamais commiter de `.env` ni de clé ; ajouter `.env` au `.gitignore` dès l'étape 4 |
+| Dépôt public | Secrets commités | ✅ F4 : `.env` et fichiers de clés ignorés par git ; secrets lus dans l'environnement ou un fichier, jamais journalisés (voir [le serveur](15-serveur-api.md#secrets)). À activer sur GitHub : *Secret scanning* et *Push protection* |
+| Serveur | Saturation par un client | ✅ F4 : limites par IP et par compte partagées dans Redis entre les copies du serveur (voir [le serveur](15-serveur-api.md#limites-de-débit-partagées-redis)) |
+| Serveur | Action sensible sans trace | ✅ F4 : journal d'audit en ajout seul (voir [le serveur](15-serveur-api.md#journal-daudit)) |
 
 ## Améliorations possibles
 

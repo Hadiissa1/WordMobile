@@ -201,8 +201,8 @@ La version produit demande un **socle** avant les fonctions. Proposition : cinq 
 flowchart LR
     S1["1 Schéma ✅<br/>(TypeScript)"] --> F1["F1 Validateur Rust<br/>+ WASM, parité ✅"]
     F1 --> F2["F2 API Rust<br/>+ PostgreSQL ✅"]
-    F2 --> F3["F3 Comptes, équipes,<br/>droits"]
-    F3 --> F4["F4 Sécurité de base<br/>limites, audit, secrets"]
+    F2 --> F3["F3 Comptes, équipes,<br/>droits ✅"]
+    F3 --> F4["F4 Sécurité de base<br/>limites, audit, secrets ✅"]
     F4 --> F5["F5 Déploiement,<br/>observabilité, sauvegardes"]
     F5 --> S2["2 Éditeur"]
     S2 --> S3["3 MCP distant<br/>+ OAuth"]
@@ -212,8 +212,8 @@ flowchart LR
 | --- | --- | --- |
 | F1 ✅ | Bibliothèque Rust de validation, compilée en WebAssembly ; les tests actuels deviennent les tests de parité ; fuzzing. **Fait** : voir [le validateur Rust](14-validateur-rust.md) | Toutes les données passent par elle |
 | F2 ✅ | API Rust (Axum), schéma PostgreSQL, migrations. **Fait** : voir [le serveur et l'API](15-serveur-api.md) | L'éditeur a besoin d'un endroit où enregistrer |
-| F3 | Connexion OIDC, organisations, rôles, sécurité au niveau des lignes | Impossible à ajouter proprement après coup |
-| F4 | Limites de débit, journal d'audit, gestion des secrets, en-têtes de sécurité | Avant le premier utilisateur externe |
+| F3 ✅ | Connexion OIDC, organisations, rôles, sécurité au niveau des lignes. **Fait** : voir [comptes et connexion](15-serveur-api.md#comptes-et-connexion-f3) | Impossible à ajouter proprement après coup |
+| F4 ✅ | Limites de débit, journal d'audit, gestion des secrets, en-têtes de sécurité. **Fait** : voir [sécurité de base](15-serveur-api.md#sécurité-de-base-f4) | Avant le premier utilisateur externe |
 | F5 | Déploiement automatisé, OpenTelemetry, sauvegardes testées, CI avec audits de sécurité | Pour voir et réparer vite |
 
 ## Le coût de ces choix

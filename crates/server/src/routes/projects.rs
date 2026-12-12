@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::access::{org_role, project_role, Need};
+use crate::audit::{self, Action, Entry};
 use crate::auth::AuthUser;
 use crate::db::begin_as;
 use crate::error::{ApiError, ApiResult};
@@ -122,6 +123,15 @@ pub async fn create(
     .bind(user.user_id)
     .fetch_one(&mut *tx)
     .await?;
+    audit::record(
+        &mut tx,
+        &user,
+        Entry::new(Action::ProjectCreated)
+            .org(org_id)
+            .target("project", project.id)
+            .details(serde_json::json!({ "name": name })),
+    )
+    .await?;
     tx.commit().await?;
     Ok((StatusCode::CREATED, Json(project)))
 }
@@ -157,11 +167,26 @@ pub async fn rename(
     let name = clean_name(&body.name, "nom du projet")?;
     let mut tx = begin_as(&state.db, user.user_id).await?;
     project_role(&mut tx, user.user_id, project_id, Need::Write).await?;
-    sqlx::query("UPDATE projects SET name = $2, updated_at = now() WHERE id = $1")
-        .bind(project_id)
-        .bind(&name)
-        .execute(&mut *tx)
-        .await?;
+    let (org_id, old): (Uuid, String) = sqlx::query_as(
+        "UPDATE projects p SET name = $2, updated_at = now()
+           FROM projects old
+          WHERE p.id = $1 AND old.id = p.id
+         RETURNING p.org_id, old.name",
+    )
+    .bind(project_id)
+    .bind(&name)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(|| ApiError::not_found("projet introuvable"))?;
+    audit::record(
+        &mut tx,
+        &user,
+        Entry::new(Action::ProjectRenamed)
+            .org(org_id)
+            .target("project", project_id)
+            .details(serde_json::json!({ "from": old, "to": name })),
+    )
+    .await?;
     tx.commit().await?;
     get(State(state), user, Path(project_id)).await
 }
@@ -175,10 +200,21 @@ pub async fn delete(
 ) -> ApiResult<StatusCode> {
     let mut tx = begin_as(&state.db, user.user_id).await?;
     project_role(&mut tx, user.user_id, project_id, Need::Admin).await?;
-    sqlx::query("DELETE FROM projects WHERE id = $1")
-        .bind(project_id)
-        .execute(&mut *tx)
-        .await?;
+    let (org_id, name): (Uuid, String) =
+        sqlx::query_as("DELETE FROM projects WHERE id = $1 RETURNING org_id, name")
+            .bind(project_id)
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or_else(|| ApiError::not_found("projet introuvable"))?;
+    audit::record(
+        &mut tx,
+        &user,
+        Entry::new(Action::ProjectDeleted)
+            .org(org_id)
+            .target("project", project_id)
+            .details(serde_json::json!({ "name": name })),
+    )
+    .await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
