@@ -6,6 +6,8 @@ use std::time::Duration;
 
 use thiserror::Error;
 
+use crate::oidc::{parse_algorithms, JwksSource, OidcConfig, DEFAULT_ALGORITHMS};
+
 #[derive(Debug, Error)]
 pub enum ConfigError {
     #[error("variable d'environnement manquante : {0}")]
@@ -44,6 +46,15 @@ pub struct Config {
     pub max_projects_per_org: i64,
     /// Nombre maximum de jetons actifs par compte.
     pub max_tokens_per_user: i64,
+    /// Rôle PostgreSQL pris par chaque connexion de l'API (sans BYPASSRLS),
+    /// pour que la sécurité au niveau des lignes s'applique.
+    pub db_app_role: String,
+    /// Connexion OIDC (absente : seuls les jetons d'API `wm_` sont acceptés).
+    pub oidc: Option<OidcConfig>,
+    /// Nombre maximum de membres par équipe.
+    pub max_members_per_org: i64,
+    /// Nombre maximum d'invitations en attente par équipe.
+    pub max_pending_invitations: i64,
 }
 
 impl std::fmt::Debug for Config {
@@ -53,6 +64,11 @@ impl std::fmt::Debug for Config {
             .field("database_url", &"<secret>")
             .field("db_max_connections", &self.db_max_connections)
             .field("trust_proxy", &self.trust_proxy)
+            .field("db_app_role", &self.db_app_role)
+            .field(
+                "oidc_issuer",
+                &self.oidc.as_ref().map(|o| o.issuer.as_str()),
+            )
             .finish_non_exhaustive()
     }
 }
@@ -75,6 +91,10 @@ impl Config {
             keep_versions: 100,
             max_projects_per_org: 1_000,
             max_tokens_per_user: 20,
+            db_app_role: "wordmobile_app".into(),
+            oidc: None,
+            max_members_per_org: 200,
+            max_pending_invitations: 50,
         }
     }
 
@@ -104,6 +124,13 @@ impl Config {
             std::env::var("TRUST_PROXY").as_deref(),
             Ok("1") | Ok("true")
         );
+        if let Ok(role) = std::env::var("DB_APP_ROLE") {
+            c.db_app_role = role;
+        }
+        if !is_identifier(&c.db_app_role) {
+            return Err(ConfigError::Invalid("DB_APP_ROLE"));
+        }
+        c.oidc = oidc_from_env()?;
         if c.db_max_connections == 0
             || c.ip_rate_per_sec == 0
             || c.ip_burst == 0
@@ -115,6 +142,49 @@ impl Config {
         }
         Ok(c)
     }
+}
+
+/// Nom de rôle PostgreSQL sûr : il est écrit dans `SET ROLE`, qui
+/// n'accepte pas de paramètre lié.
+pub fn is_identifier(s: &str) -> bool {
+    let mut chars = s.chars();
+    matches!(chars.next(), Some(c) if c.is_ascii_lowercase() || c == '_')
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        && s.len() <= 63
+}
+
+/// `OIDC_ISSUER` active la connexion OIDC. `OIDC_AUDIENCE` est alors
+/// obligatoire ; `OIDC_JWKS_URL` vaut par défaut `<émetteur>/.well-known/jwks.json`
+/// (cas de Supabase et d'Auth0).
+fn oidc_from_env() -> Result<Option<OidcConfig>, ConfigError> {
+    let Ok(issuer) = std::env::var("OIDC_ISSUER") else {
+        return Ok(None);
+    };
+    let issuer = issuer.trim().to_owned();
+    if !issuer.starts_with("https://") && !issuer.starts_with("http://localhost") {
+        return Err(ConfigError::Invalid("OIDC_ISSUER (https:// obligatoire)"));
+    }
+    let audience =
+        std::env::var("OIDC_AUDIENCE").map_err(|_| ConfigError::Missing("OIDC_AUDIENCE"))?;
+    let jwks_url = std::env::var("OIDC_JWKS_URL")
+        .unwrap_or_else(|_| format!("{}/.well-known/jwks.json", issuer.trim_end_matches('/')));
+    if !jwks_url.starts_with("https://") && !jwks_url.starts_with("http://localhost") {
+        return Err(ConfigError::Invalid("OIDC_JWKS_URL (https:// obligatoire)"));
+    }
+    let algorithms = match std::env::var("OIDC_ALGORITHMS") {
+        Ok(s) => parse_algorithms(&s).ok_or(ConfigError::Invalid("OIDC_ALGORITHMS"))?,
+        Err(_) => DEFAULT_ALGORITHMS.to_vec(),
+    };
+    Ok(Some(OidcConfig {
+        issuer,
+        audience,
+        jwks: JwksSource::Url(jwks_url),
+        algorithms,
+        trust_email: matches!(
+            std::env::var("OIDC_TRUST_EMAIL").as_deref(),
+            Ok("1") | Ok("true")
+        ),
+    }))
 }
 
 fn num<T: std::str::FromStr>(name: &'static str, default: T) -> Result<T, ConfigError> {

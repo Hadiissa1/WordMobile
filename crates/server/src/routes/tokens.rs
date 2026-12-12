@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::auth::{generate_token, AuthUser};
+use crate::db::begin_as;
 use crate::error::{ApiError, ApiResult};
 use crate::extract::{self, clean_name, Path};
 use crate::AppState;
@@ -32,6 +33,7 @@ pub async fn list(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> ApiResult<Json<Vec<TokenInfo>>> {
+    let mut tx = begin_as(&state.db, user.user_id).await?;
     let tokens: Vec<TokenInfo> = sqlx::query_as(
         "SELECT id, name, prefix, created_at, expires_at, last_used_at
            FROM api_tokens
@@ -39,8 +41,9 @@ pub async fn list(
           ORDER BY created_at DESC",
     )
     .bind(user.user_id)
-    .fetch_all(&state.db)
+    .fetch_all(&mut *tx)
     .await?;
+    tx.commit().await?;
     Ok(Json(tokens))
 }
 
@@ -72,7 +75,7 @@ pub async fn create(
             "expires_in_days : entre 1 et {MAX_TTL_DAYS}"
         )));
     }
-    let mut tx = state.db.begin().await?;
+    let mut tx = begin_as(&state.db, user.user_id).await?;
     sqlx::query("SELECT 1 FROM users WHERE id = $1 FOR UPDATE")
         .bind(user.user_id)
         .execute(&mut *tx)
@@ -122,16 +125,18 @@ pub async fn revoke(
     user: AuthUser,
     Path(token_id): Path<Uuid>,
 ) -> ApiResult<StatusCode> {
+    let mut tx = begin_as(&state.db, user.user_id).await?;
     let done = sqlx::query(
         "UPDATE api_tokens SET revoked_at = now()
           WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL",
     )
     .bind(token_id)
     .bind(user.user_id)
-    .execute(&state.db)
+    .execute(&mut *tx)
     .await?;
     if done.rows_affected() == 0 {
         return Err(ApiError::not_found("jeton introuvable"));
     }
+    tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }

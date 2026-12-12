@@ -20,10 +20,16 @@ use wordmobile_server::{admin, db, router, AppState, Config};
 
 pub struct TestApp {
     pub app: Router,
+    /// Connexion d'administration (propriétaire des tables : contourne la
+    /// sécurité par ligne), pour préparer et inspecter la base.
     pub db: PgPool,
+    /// Connexions de l'API (rôle `wordmobile_app`, règles par ligne actives).
+    pub app_db: PgPool,
     admin_url: String,
     db_name: String,
 }
+
+static MIGRATIONS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 pub struct User {
     pub id: Uuid,
@@ -72,15 +78,24 @@ impl TestApp {
         config.db_max_connections = 5;
         tune(&mut config);
         let pool = sqlx::postgres::PgPoolOptions::new()
-            .max_connections(config.db_max_connections)
-            .connect_with(opts)
+            .max_connections(3)
+            .connect_with(opts.clone())
             .await
             .expect("connexion à la base de test");
-        db::migrate(&pool).await.expect("migrations");
-        let app = router(AppState::new(pool.clone(), config));
+        {
+            // Le rôle `wordmobile_app` est commun au serveur PostgreSQL :
+            // les tests parallèles migrent chacun leur tour.
+            let _guard = MIGRATIONS.lock().await;
+            db::migrate(&pool).await.expect("migrations");
+        }
+        let app_db = db::connect_with(&config, opts)
+            .await
+            .expect("connexion applicative à la base de test");
+        let app = router(AppState::new(app_db.clone(), config));
         TestApp {
             app,
             db: pool,
+            app_db,
             admin_url,
             db_name,
         }
@@ -178,7 +193,7 @@ impl TestApp {
         r.json["id"].as_str().unwrap().parse().unwrap()
     }
 
-    /// Ajoute une personne à une équipe (les invitations arrivent en F3).
+    /// Ajoute directement une personne à une équipe (sans invitation).
     pub async fn add_member(&self, org: Uuid, user: Uuid, role: &str) {
         sqlx::query("INSERT INTO memberships (org_id, user_id, role) VALUES ($1, $2, $3)")
             .bind(org)
@@ -190,6 +205,7 @@ impl TestApp {
     }
 
     pub async fn cleanup(self) {
+        self.app_db.close().await;
         self.db.close().await;
         let mut conn = PgConnection::connect(&self.admin_url).await.unwrap();
         conn.execute(format!("DROP DATABASE IF EXISTS {} WITH (FORCE)", self.db_name).as_str())
@@ -213,4 +229,84 @@ pub fn minimal() -> Value {
         "tokens": { "color": {}, "space": [], "radius": {}, "font": { "family": "Inter", "variants": {} } },
         "screens": []
     })
+}
+
+// ---------- Fournisseur d'identité de test ----------
+
+use jsonwebtoken::jwk::JwkSet;
+use jsonwebtoken::{Algorithm, EncodingKey, Header};
+use p256::ecdsa::SigningKey;
+use p256::pkcs8::EncodePrivateKey;
+use wordmobile_server::oidc::{JwksSource, OidcConfig};
+
+pub const ISSUER: &str = "https://idp.test/auth/v1";
+pub const AUDIENCE: &str = "authenticated";
+
+/// Un faux fournisseur d'identité : une clé ES256 générée pour le test.
+pub struct TestIdp {
+    pub kid: String,
+    key: EncodingKey,
+    pub jwk: Value,
+}
+
+impl TestIdp {
+    pub fn new(kid: &str) -> Self {
+        let sk = SigningKey::random(&mut rand_core::OsRng);
+        let der = sk.to_pkcs8_der().unwrap();
+        let mut jwk: Value =
+            serde_json::from_str(&p256::PublicKey::from(sk.verifying_key()).to_jwk_string())
+                .unwrap();
+        jwk["kid"] = Value::from(kid);
+        jwk["alg"] = Value::from("ES256");
+        jwk["use"] = Value::from("sig");
+        TestIdp {
+            kid: kid.to_owned(),
+            key: EncodingKey::from_ec_der(der.as_bytes()),
+            jwk,
+        }
+    }
+
+    pub fn jwks(idps: &[&TestIdp]) -> JwkSet {
+        serde_json::from_value(serde_json::json!({
+            "keys": idps.iter().map(|i| i.jwk.clone()).collect::<Vec<_>>()
+        }))
+        .unwrap()
+    }
+
+    pub fn config(&self, source: JwksSource) -> OidcConfig {
+        OidcConfig {
+            issuer: ISSUER.into(),
+            audience: AUDIENCE.into(),
+            jwks: source,
+            algorithms: vec![Algorithm::ES256, Algorithm::RS256],
+            trust_email: false,
+        }
+    }
+
+    /// Jeton signé avec des revendications par défaut, modifiables.
+    pub fn token(&self, sub: &str, tune: impl FnOnce(&mut Value)) -> String {
+        let now = chrono::Utc::now().timestamp();
+        let mut claims = serde_json::json!({
+            "iss": ISSUER,
+            "aud": AUDIENCE,
+            "sub": sub,
+            "iat": now,
+            "exp": now + 3600,
+            "email": format!("{sub}@example.com"),
+            "email_verified": true,
+            "name": format!("Personne {sub}"),
+        });
+        tune(&mut claims);
+        let mut header = Header::new(Algorithm::ES256);
+        header.kid = Some(self.kid.clone());
+        jsonwebtoken::encode(&header, &claims, &self.key).unwrap()
+    }
+}
+
+impl TestApp {
+    /// Application avec la connexion OIDC branchée sur `idp` (clés fixes).
+    pub async fn with_idp(idp: &TestIdp) -> Self {
+        let cfg = idp.config(JwksSource::Static(TestIdp::jwks(&[idp])));
+        Self::with(move |c| c.oidc = Some(cfg)).await
+    }
 }

@@ -1,4 +1,5 @@
-//! Serveur WordMobile (fondation F2) : API HTTP en Rust sur PostgreSQL.
+//! Serveur WordMobile (fondations F2 et F3) : API HTTP en Rust sur PostgreSQL,
+//! comptes OIDC, invitations, isolation des équipes par la base.
 //!
 //! - [`app::router`] construit l'application avec toutes ses protections.
 //! - [`db`] ouvre la base et applique les migrations.
@@ -14,6 +15,7 @@ pub mod config;
 pub mod db;
 pub mod error;
 pub mod extract;
+pub mod oidc;
 pub mod ratelimit;
 pub mod routes;
 pub mod validation;

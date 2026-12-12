@@ -14,6 +14,7 @@ use tower_http::timeout::TimeoutLayer;
 use tower_http::trace::TraceLayer;
 
 use crate::error::ApiError;
+use crate::oidc::Verifier;
 use crate::ratelimit::{self, Limits};
 use crate::routes;
 use crate::Config;
@@ -23,15 +24,19 @@ pub struct AppState {
     pub db: PgPool,
     pub config: Arc<Config>,
     pub limits: Arc<Limits>,
+    /// Vérificateur des jetons OIDC (absent si OIDC n'est pas réglé).
+    pub oidc: Option<Arc<Verifier>>,
 }
 
 impl AppState {
     pub fn new(db: PgPool, config: Config) -> Self {
         let limits = Limits::new(&config);
+        let oidc = config.oidc.clone().map(Verifier::new);
         AppState {
             db,
             config: Arc::new(config),
             limits,
+            oidc,
         }
     }
 }
@@ -41,8 +46,29 @@ const REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
 /// L'application complète.
 pub fn router(state: AppState) -> Router {
     let api = Router::new()
-        .route("/me", get(routes::me::me))
+        .route("/me", get(routes::me::me).patch(routes::me::update))
+        .route("/me/logout-all", post(routes::me::logout_all))
         .route("/orgs", get(routes::orgs::list).post(routes::orgs::create))
+        .route(
+            "/orgs/{org_id}",
+            get(routes::orgs::get)
+                .patch(routes::orgs::rename)
+                .delete(routes::orgs::delete),
+        )
+        .route("/orgs/{org_id}/members", get(routes::members::list))
+        .route(
+            "/orgs/{org_id}/members/{user_id}",
+            axum::routing::patch(routes::members::change_role).delete(routes::members::remove),
+        )
+        .route(
+            "/orgs/{org_id}/invitations",
+            get(routes::invitations::list).post(routes::invitations::create),
+        )
+        .route(
+            "/orgs/{org_id}/invitations/{invitation_id}",
+            axum::routing::delete(routes::invitations::revoke),
+        )
+        .route("/invitations/accept", post(routes::invitations::accept))
         .route(
             "/orgs/{org_id}/projects",
             get(routes::projects::list).post(routes::projects::create),

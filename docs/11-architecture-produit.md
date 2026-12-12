@@ -227,7 +227,7 @@ flowchart LR
 
 | Question | Quand |
 | --- | --- |
-| Fournisseur d'identité géré ou auto-hébergé | F3 |
+| Fournisseur d'identité : le serveur accepte n'importe quel fournisseur OpenID Connect (F3, voir [docs/15](15-serveur-api.md#comptes-et-connexion-f3)) ; reste à choisir lequel brancher, Supabase Auth étant recommandé | F5 (déploiement) |
 | Garder un mode local hors ligne en plus du produit hébergé | F2 |
 | Modèle de prix et quotas IA | Avant l'ouverture publique |
 | Passage des offres gratuites Supabase et Render aux offres payantes | Avant les premiers vrais utilisateurs |

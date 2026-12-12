@@ -18,6 +18,7 @@ use wordmobile_validator::Report;
 
 use super::access::{project_role, Need};
 use crate::auth::AuthUser;
+use crate::db::begin_as;
 use crate::error::{ApiError, ApiResult};
 use crate::extract::{Path, Query, RawJson};
 use crate::validation;
@@ -54,13 +55,14 @@ pub async fn get(
     user: AuthUser,
     Path(project_id): Path<Uuid>,
 ) -> ApiResult<Response> {
-    project_role(&state.db, user.user_id, project_id, Need::Read).await?;
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    project_role(&mut tx, user.user_id, project_id, Need::Read).await?;
     let design: DesignOut = sqlx::query_as(
         "SELECT project_id, revision, schema_version, size_bytes, updated_by, updated_at, document
            FROM designs WHERE project_id = $1",
     )
     .bind(project_id)
-    .fetch_optional(&state.db)
+    .fetch_optional(&mut *tx)
     .await?
     .ok_or_else(|| {
         ApiError::new(
@@ -69,6 +71,7 @@ pub async fn get(
             "ce projet n'a pas encore de design",
         )
     })?;
+    tx.commit().await?;
     let tag = etag(design.revision);
     Ok(([(header::ETAG, tag)], Json(design)).into_response())
 }
@@ -104,7 +107,13 @@ pub async fn put(
     headers: HeaderMap,
     RawJson(text): RawJson,
 ) -> ApiResult<Response> {
-    project_role(&state.db, user.user_id, project_id, Need::Write).await?;
+    // Droits vérifiés avant le travail de validation, dans une transaction
+    // courte (la validation peut prendre du temps : on ne garde rien ouvert).
+    {
+        let mut tx = begin_as(&state.db, user.user_id).await?;
+        project_role(&mut tx, user.user_id, project_id, Need::Write).await?;
+        tx.commit().await?;
+    }
     let expected = if_match(&headers)?;
     let size = i32::try_from(text.len()).map_err(|_| crate::extract::payload_too_large())?;
 
@@ -118,7 +127,10 @@ pub async fn put(
         .unwrap_or_default()
         .to_owned();
 
-    let mut tx = state.db.begin().await?;
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    // Revérifié dans la transaction d'écriture : un rôle retiré entre-temps
+    // ne laisse rien passer.
+    project_role(&mut tx, user.user_id, project_id, Need::Write).await?;
     let current: Option<(Uuid, i64)> =
         sqlx::query_as("SELECT id, revision FROM designs WHERE project_id = $1 FOR UPDATE")
             .bind(project_id)
@@ -231,11 +243,12 @@ pub async fn list_versions(
     Path(project_id): Path<Uuid>,
     Query(params): Query<VersionParams>,
 ) -> ApiResult<Json<Vec<VersionMeta>>> {
-    project_role(&state.db, user.user_id, project_id, Need::Read).await?;
     let limit = params.limit.unwrap_or(20);
     if !(1..=100).contains(&limit) {
         return Err(ApiError::bad_request("limit : entre 1 et 100"));
     }
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    project_role(&mut tx, user.user_id, project_id, Need::Read).await?;
     let versions: Vec<VersionMeta> = sqlx::query_as(
         "SELECT v.revision, v.schema_version, v.size_bytes, v.created_by, v.created_at
            FROM design_versions v
@@ -248,8 +261,9 @@ pub async fn list_versions(
     .bind(project_id)
     .bind(params.before)
     .bind(limit)
-    .fetch_all(&state.db)
+    .fetch_all(&mut *tx)
     .await?;
+    tx.commit().await?;
     Ok(Json(versions))
 }
 
@@ -268,7 +282,8 @@ pub async fn get_version(
     user: AuthUser,
     Path((project_id, revision)): Path<(Uuid, i64)>,
 ) -> ApiResult<Json<VersionOut>> {
-    project_role(&state.db, user.user_id, project_id, Need::Read).await?;
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    project_role(&mut tx, user.user_id, project_id, Need::Read).await?;
     let version: VersionOut = sqlx::query_as(
         "SELECT v.revision, v.schema_version, v.size_bytes, v.created_by, v.created_at, v.document
            FROM design_versions v
@@ -277,9 +292,10 @@ pub async fn get_version(
     )
     .bind(project_id)
     .bind(revision)
-    .fetch_optional(&state.db)
+    .fetch_optional(&mut *tx)
     .await?
     .ok_or_else(|| ApiError::not_found("révision introuvable"))?;
+    tx.commit().await?;
     Ok(Json(version))
 }
 

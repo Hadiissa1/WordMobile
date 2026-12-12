@@ -40,14 +40,14 @@ async fn run(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     match args.first().map(String::as_str) {
         Some("serve") | None => serve(config).await,
         Some("migrate") => {
-            let pool = db::connect(&config).await?;
+            let pool = db::connect_admin(&config).await?;
             db::migrate(&pool).await?;
             println!("migrations appliquées");
             Ok(())
         }
         Some("create-user") => {
             let name = args.get(1).ok_or("usage : create-user <nom>")?;
-            let pool = db::connect(&config).await?;
+            let pool = db::connect_admin(&config).await?;
             db::migrate(&pool).await?;
             let b = admin::create_user(&pool, name, 90).await?;
             println!("compte    : {}", b.user_id);
@@ -62,8 +62,14 @@ async fn run(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
 
 async fn serve(config: Config) -> Result<(), Box<dyn std::error::Error>> {
     tracing::info!(?config, "démarrage");
+    // Migrations avec le rôle de connexion, puis l'API avec le rôle
+    // restreint `wordmobile_app` (sécurité au niveau des lignes).
+    {
+        let admin = db::connect_admin(&config).await?;
+        db::migrate(&admin).await?;
+        admin.close().await;
+    }
     let pool = db::connect(&config).await?;
-    db::migrate(&pool).await?;
     let bind = config.bind;
     let state = AppState::new(pool.clone(), config);
     state.limits.spawn_cleanup();

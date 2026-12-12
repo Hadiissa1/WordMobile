@@ -1,5 +1,5 @@
-//! Équipes. En F2 : lister les siennes et en créer une (on en devient
-//! propriétaire). Les invitations et la gestion des membres arrivent en F3.
+//! Équipes : lister les siennes, en créer, renommer, supprimer.
+//! Les membres et les invitations sont dans `members.rs` et `invitations.rs`.
 
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -8,9 +8,11 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use super::access::{org_role, Need};
 use crate::auth::AuthUser;
+use crate::db::begin_as;
 use crate::error::{ApiError, ApiResult};
-use crate::extract::{self, clean_name};
+use crate::extract::{self, clean_name, Path};
 use crate::AppState;
 
 /// Nombre maximum d'équipes qu'une personne peut posséder.
@@ -24,34 +26,35 @@ pub struct Org {
     pub created_at: DateTime<Utc>,
 }
 
+const SELECT_ORG: &str = "SELECT o.id, o.name, m.role, o.created_at
+   FROM memberships m
+   JOIN organizations o ON o.id = m.org_id";
+
 pub async fn list(State(state): State<AppState>, user: AuthUser) -> ApiResult<Json<Vec<Org>>> {
-    let orgs: Vec<Org> = sqlx::query_as(
-        "SELECT o.id, o.name, m.role, o.created_at
-           FROM memberships m
-           JOIN organizations o ON o.id = m.org_id
-          WHERE m.user_id = $1
-          ORDER BY o.created_at, o.id
-          LIMIT 200",
-    )
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    let orgs: Vec<Org> = sqlx::query_as(&format!(
+        "{SELECT_ORG} WHERE m.user_id = $1 ORDER BY o.created_at, o.id LIMIT 200"
+    ))
     .bind(user.user_id)
-    .fetch_all(&state.db)
+    .fetch_all(&mut *tx)
     .await?;
+    tx.commit().await?;
     Ok(Json(orgs))
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct CreateOrg {
+pub struct OrgName {
     pub name: String,
 }
 
 pub async fn create(
     State(state): State<AppState>,
     user: AuthUser,
-    extract::Json(body): extract::Json<CreateOrg>,
+    extract::Json(body): extract::Json<OrgName>,
 ) -> ApiResult<(StatusCode, Json<Org>)> {
     let name = clean_name(&body.name, "nom de l'équipe")?;
-    let mut tx = state.db.begin().await?;
+    let mut tx = begin_as(&state.db, user.user_id).await?;
     // Verrou sur la personne : deux créations simultanées ne peuvent pas
     // dépasser la limite ensemble.
     sqlx::query("SELECT 1 FROM users WHERE id = $1 FOR UPDATE")
@@ -70,24 +73,72 @@ pub async fn create(
             format!("au plus {MAX_OWNED_ORGS} équipes par personne"),
         ));
     }
-    let (id, created_at): (Uuid, DateTime<Utc>) =
-        sqlx::query_as("INSERT INTO organizations (name) VALUES ($1) RETURNING id, created_at")
-            .bind(&name)
-            .fetch_one(&mut *tx)
-            .await?;
-    sqlx::query("INSERT INTO memberships (org_id, user_id, role) VALUES ($1, $2, 'owner')")
-        .bind(id)
-        .bind(user.user_id)
+    // L'équipe et l'adhésion de propriétaire sont créées ensemble par la base.
+    let id: Uuid = sqlx::query_scalar("SELECT wm_create_org($1)")
+        .bind(&name)
+        .fetch_one(&mut *tx)
+        .await?;
+    let org: Org = sqlx::query_as(&format!(
+        "{SELECT_ORG} WHERE m.org_id = $1 AND m.user_id = $2"
+    ))
+    .bind(id)
+    .bind(user.user_id)
+    .fetch_one(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok((StatusCode::CREATED, Json(org)))
+}
+
+pub async fn get(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(org_id): Path<Uuid>,
+) -> ApiResult<Json<Org>> {
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    let org: Org = sqlx::query_as(&format!(
+        "{SELECT_ORG} WHERE m.org_id = $1 AND m.user_id = $2"
+    ))
+    .bind(org_id)
+    .bind(user.user_id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(|| ApiError::not_found("équipe introuvable"))?;
+    tx.commit().await?;
+    Ok(Json(org))
+}
+
+/// Renomme l'équipe (propriétaire).
+pub async fn rename(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(org_id): Path<Uuid>,
+    extract::Json(body): extract::Json<OrgName>,
+) -> ApiResult<Json<Org>> {
+    let name = clean_name(&body.name, "nom de l'équipe")?;
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    org_role(&mut tx, user.user_id, org_id, Need::Admin).await?;
+    sqlx::query("UPDATE organizations SET name = $2 WHERE id = $1")
+        .bind(org_id)
+        .bind(&name)
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    Ok((
-        StatusCode::CREATED,
-        Json(Org {
-            id,
-            name,
-            role: "owner".into(),
-            created_at,
-        }),
-    ))
+    get(State(state), user, Path(org_id)).await
+}
+
+/// Supprime l'équipe, ses projets, ses designs et ses invitations
+/// (propriétaire).
+pub async fn delete(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(org_id): Path<Uuid>,
+) -> ApiResult<StatusCode> {
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    org_role(&mut tx, user.user_id, org_id, Need::Admin).await?;
+    sqlx::query("DELETE FROM organizations WHERE id = $1")
+        .bind(org_id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
 }

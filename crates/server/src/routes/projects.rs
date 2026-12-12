@@ -9,6 +9,7 @@ use uuid::Uuid;
 
 use super::access::{org_role, project_role, Need};
 use crate::auth::AuthUser;
+use crate::db::begin_as;
 use crate::error::{ApiError, ApiResult};
 use crate::extract::{self, clean_name, Path, Query};
 use crate::AppState;
@@ -51,7 +52,8 @@ pub async fn list(
     Path(org_id): Path<Uuid>,
     Query(params): Query<ListParams>,
 ) -> ApiResult<Json<Page<Project>>> {
-    org_role(&state.db, user.user_id, org_id, Need::Read).await?;
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    org_role(&mut tx, user.user_id, org_id, Need::Read).await?;
     let limit = params.limit.unwrap_or(50);
     if !(1..=100).contains(&limit) {
         return Err(ApiError::bad_request("limit : entre 1 et 100"));
@@ -69,8 +71,9 @@ pub async fn list(
     .bind(org_id)
     .bind(params.after)
     .bind(limit)
-    .fetch_all(&state.db)
+    .fetch_all(&mut *tx)
     .await?;
+    tx.commit().await?;
     let next = (items.len() as i64 == limit)
         .then(|| items.last().map(|p| p.id))
         .flatten();
@@ -89,11 +92,11 @@ pub async fn create(
     Path(org_id): Path<Uuid>,
     extract::Json(body): extract::Json<CreateProject>,
 ) -> ApiResult<(StatusCode, Json<Project>)> {
-    org_role(&state.db, user.user_id, org_id, Need::Write).await?;
     let name = clean_name(&body.name, "nom du projet")?;
-    let mut tx = state.db.begin().await?;
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    org_role(&mut tx, user.user_id, org_id, Need::Write).await?;
     // Verrou sur l'équipe : le quota tient même avec des créations simultanées.
-    sqlx::query("SELECT 1 FROM organizations WHERE id = $1 FOR UPDATE")
+    sqlx::query("SELECT wm_lock_org($1)")
         .bind(org_id)
         .execute(&mut *tx)
         .await?;
@@ -128,12 +131,14 @@ pub async fn get(
     user: AuthUser,
     Path(project_id): Path<Uuid>,
 ) -> ApiResult<Json<Project>> {
-    project_role(&state.db, user.user_id, project_id, Need::Read).await?;
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    project_role(&mut tx, user.user_id, project_id, Need::Read).await?;
     let project: Project = sqlx::query_as(&format!("{SELECT_PROJECT} WHERE p.id = $1"))
         .bind(project_id)
-        .fetch_optional(&state.db)
+        .fetch_optional(&mut *tx)
         .await?
         .ok_or_else(|| ApiError::not_found("projet introuvable"))?;
+    tx.commit().await?;
     Ok(Json(project))
 }
 
@@ -149,13 +154,15 @@ pub async fn rename(
     Path(project_id): Path<Uuid>,
     extract::Json(body): extract::Json<RenameProject>,
 ) -> ApiResult<Json<Project>> {
-    project_role(&state.db, user.user_id, project_id, Need::Write).await?;
     let name = clean_name(&body.name, "nom du projet")?;
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    project_role(&mut tx, user.user_id, project_id, Need::Write).await?;
     sqlx::query("UPDATE projects SET name = $2, updated_at = now() WHERE id = $1")
         .bind(project_id)
         .bind(&name)
-        .execute(&state.db)
+        .execute(&mut *tx)
         .await?;
+    tx.commit().await?;
     get(State(state), user, Path(project_id)).await
 }
 
@@ -166,10 +173,12 @@ pub async fn delete(
     user: AuthUser,
     Path(project_id): Path<Uuid>,
 ) -> ApiResult<StatusCode> {
-    project_role(&state.db, user.user_id, project_id, Need::Admin).await?;
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    project_role(&mut tx, user.user_id, project_id, Need::Admin).await?;
     sqlx::query("DELETE FROM projects WHERE id = $1")
         .bind(project_id)
-        .execute(&state.db)
+        .execute(&mut *tx)
         .await?;
+    tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
