@@ -8,6 +8,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::audit::{self, Action, Entry};
 use crate::auth::{generate_token, AuthUser};
 use crate::db::begin_as;
 use crate::error::{ApiError, ApiResult};
@@ -109,6 +110,18 @@ pub async fn create(
     .bind(days as i32)
     .fetch_one(&mut *tx)
     .await?;
+    audit::record(
+        &mut tx,
+        &user,
+        Entry::new(Action::TokenCreated)
+            .target("token", info.id)
+            .details(serde_json::json!({
+                "name": info.name,
+                "prefix": info.prefix,
+                "expires_at": info.expires_at,
+            })),
+    )
+    .await?;
     tx.commit().await?;
     Ok((
         StatusCode::CREATED,
@@ -137,6 +150,12 @@ pub async fn revoke(
     if done.rows_affected() == 0 {
         return Err(ApiError::not_found("jeton introuvable"));
     }
+    audit::record(
+        &mut tx,
+        &user,
+        Entry::new(Action::TokenRevoked).target("token", token_id),
+    )
+    .await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }

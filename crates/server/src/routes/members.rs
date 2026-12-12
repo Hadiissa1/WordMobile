@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::access::{org_role, Need, Role};
+use crate::audit::{self, Action, Entry};
 use crate::auth::AuthUser;
 use crate::db::begin_as;
 use crate::error::{ApiError, ApiResult};
@@ -63,14 +64,29 @@ pub async fn change_role(
         .ok_or_else(|| ApiError::bad_request("role : owner, editor ou viewer"))?;
     let mut tx = begin_as(&state.db, user.user_id).await?;
     org_role(&mut tx, user.user_id, org_id, Need::Admin).await?;
-    let done = sqlx::query("UPDATE memberships SET role = $3 WHERE org_id = $1 AND user_id = $2")
-        .bind(org_id)
-        .bind(member_id)
-        .bind(role.as_str())
-        .execute(&mut *tx)
+    let old: String = sqlx::query_scalar(
+        "UPDATE memberships m SET role = $3
+           FROM memberships old
+          WHERE m.org_id = $1 AND m.user_id = $2
+            AND old.org_id = m.org_id AND old.user_id = m.user_id
+         RETURNING old.role",
+    )
+    .bind(org_id)
+    .bind(member_id)
+    .bind(role.as_str())
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(|| ApiError::not_found("membre introuvable"))?;
+    if old != role.as_str() {
+        audit::record(
+            &mut tx,
+            &user,
+            Entry::new(Action::MemberRoleChanged)
+                .org(org_id)
+                .target("user", member_id)
+                .details(serde_json::json!({ "from": old, "to": role.as_str() })),
+        )
         .await?;
-    if done.rows_affected() == 0 {
-        return Err(ApiError::not_found("membre introuvable"));
     }
     let member: Member = sqlx::query_as(
         "SELECT m.user_id, u.display_name, m.role, m.created_at AS joined_at
@@ -100,6 +116,31 @@ pub async fn remove(
         Need::Admin
     };
     org_role(&mut tx, user.user_id, org_id, need).await?;
+    // Écrite avant le retrait (il faut encore être membre) ; annulée avec la
+    // transaction si le retrait échoue.
+    let role: Option<String> =
+        sqlx::query_scalar("SELECT role FROM memberships WHERE org_id = $1 AND user_id = $2")
+            .bind(org_id)
+            .bind(member_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    let Some(role) = role else {
+        return Err(ApiError::not_found("membre introuvable"));
+    };
+    let action = if member_id == user.user_id {
+        Action::MemberLeft
+    } else {
+        Action::MemberRemoved
+    };
+    audit::record(
+        &mut tx,
+        &user,
+        Entry::new(action)
+            .org(org_id)
+            .target("user", member_id)
+            .details(serde_json::json!({ "role": role })),
+    )
+    .await?;
     let done = sqlx::query("DELETE FROM memberships WHERE org_id = $1 AND user_id = $2")
         .bind(org_id)
         .bind(member_id)

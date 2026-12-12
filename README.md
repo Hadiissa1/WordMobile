@@ -14,7 +14,8 @@ On conçoit un écran hors de son projet (à la main ou avec l'IA), puis on dema
 | F1 | Validateur Rust + WebAssembly, tests partagés, fuzzing (voir [le validateur Rust](docs/14-validateur-rust.md)) | ✅ |
 | F2 | API Rust + PostgreSQL : jetons, équipes, projets, designs validés, révisions (voir [le serveur et l'API](docs/15-serveur-api.md)) | ✅ |
 | F3 | Comptes (connexion OIDC), invitations, membres, isolation des équipes par la base (voir [le serveur et l'API](docs/15-serveur-api.md#comptes-et-connexion-f3)) | ✅ |
-| F4 et F5 | Sécurité de base, déploiement, observabilité (voir [architecture produit](docs/11-architecture-produit.md)) | à venir |
+| F4 | Sécurité de base : limites de débit partagées (Redis), journal d'audit, secrets, en-têtes (voir [le serveur et l'API](docs/15-serveur-api.md#sécurité-de-base-f4)) | ✅ |
+| F5 | Déploiement, observabilité, sauvegardes (voir [architecture produit](docs/11-architecture-produit.md)) | à venir |
 | 2 | Éditeur manuel (canevas, palette, propriétés) | à venir |
 | 3 | Serveur MCP distant + profils React Native et Flutter | à venir |
 | 4 | Génération et restyle par l'IA | à venir |

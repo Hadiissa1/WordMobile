@@ -31,6 +31,9 @@ pub struct AppState {
 impl AppState {
     pub fn new(db: PgPool, config: Config) -> Self {
         let limits = Limits::new(&config);
+        if let Some(url) = &config.redis_url {
+            limits.spawn_redis(url.clone());
+        }
         let oidc = config.oidc.clone().map(Verifier::new);
         AppState {
             db,
@@ -48,6 +51,8 @@ pub fn router(state: AppState) -> Router {
     let api = Router::new()
         .route("/me", get(routes::me::me).patch(routes::me::update))
         .route("/me/logout-all", post(routes::me::logout_all))
+        .route("/me/audit", get(routes::audit::mine))
+        .route("/orgs/{org_id}/audit", get(routes::audit::org))
         .route("/orgs", get(routes::orgs::list).post(routes::orgs::create))
         .route(
             "/orgs/{org_id}",
@@ -149,5 +154,30 @@ async fn security_headers(mut res: Response) -> Response {
     );
     h.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
     h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    // F4. HTTPS obligatoire pendant deux ans pour les navigateurs (ignoré en
+    // HTTP simple, donc sans effet en local).
+    h.insert(
+        header::STRICT_TRANSPORT_SECURITY,
+        HeaderValue::from_static("max-age=63072000; includeSubDomains"),
+    );
+    // Aucune fonction du navigateur (caméra, micro, position...) pour l'API.
+    h.insert(
+        HeaderName::from_static("permissions-policy"),
+        HeaderValue::from_static("camera=(), microphone=(), geolocation=(), payment=(), usb=()"),
+    );
+    // Isolation entre origines : une autre page ne peut ni embarquer ces
+    // réponses ni garder un lien vers cette fenêtre.
+    h.insert(
+        HeaderName::from_static("cross-origin-opener-policy"),
+        HeaderValue::from_static("same-origin"),
+    );
+    h.insert(
+        HeaderName::from_static("cross-origin-resource-policy"),
+        HeaderValue::from_static("same-origin"),
+    );
+    h.insert(
+        HeaderName::from_static("x-permitted-cross-domain-policies"),
+        HeaderValue::from_static("none"),
+    );
     res
 }

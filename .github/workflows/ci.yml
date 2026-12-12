@@ -22,7 +22,7 @@ jobs:
       - run: cargo test --workspace --exclude wordmobile-server
 
   server:
-    name: Serveur Rust + PostgreSQL
+    name: Serveur Rust + PostgreSQL + Redis
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -36,8 +36,20 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      REDIS_URL: redis://localhost:6379
+      # Les tests Redis échouent (au lieu d'être sautés) si Redis manque.
+      WM_REQUIRE_REDIS: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

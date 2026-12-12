@@ -14,6 +14,8 @@ pub enum ConfigError {
     Missing(&'static str),
     #[error("valeur invalide pour {0}")]
     Invalid(&'static str),
+    #[error("fichier illisible pour {0}_FILE")]
+    Unreadable(&'static str),
 }
 
 /// Réglages du serveur.
@@ -55,6 +57,13 @@ pub struct Config {
     pub max_members_per_org: i64,
     /// Nombre maximum d'invitations en attente par équipe.
     pub max_pending_invitations: i64,
+    /// Redis pour les limites de débit partagées (secret : jamais
+    /// journalisé). Absent : compteurs en mémoire, propres à chaque copie.
+    pub redis_url: Option<String>,
+    /// Préfixe des clés Redis (plusieurs environnements sur un même Redis).
+    pub redis_prefix: String,
+    /// Délai maximum d'une demande à Redis ; au-delà, la mémoire prend le relais.
+    pub redis_timeout: Duration,
 }
 
 impl std::fmt::Debug for Config {
@@ -65,6 +74,8 @@ impl std::fmt::Debug for Config {
             .field("db_max_connections", &self.db_max_connections)
             .field("trust_proxy", &self.trust_proxy)
             .field("db_app_role", &self.db_app_role)
+            .field("redis_url", &self.redis_url.as_ref().map(|_| "<secret>"))
+            .field("redis_prefix", &self.redis_prefix)
             .field(
                 "oidc_issuer",
                 &self.oidc.as_ref().map(|o| o.issuer.as_str()),
@@ -95,6 +106,9 @@ impl Config {
             oidc: None,
             max_members_per_org: 200,
             max_pending_invitations: 50,
+            redis_url: None,
+            redis_prefix: "wm:".into(),
+            redis_timeout: Duration::from_millis(250),
         }
     }
 
@@ -103,8 +117,7 @@ impl Config {
     /// `PORT` (fourni par Render) fait écouter sur `0.0.0.0:PORT` ;
     /// sinon `BIND_ADDR`, sinon `127.0.0.1:8080`.
     pub fn from_env() -> Result<Self, ConfigError> {
-        let database_url =
-            std::env::var("DATABASE_URL").map_err(|_| ConfigError::Missing("DATABASE_URL"))?;
+        let database_url = secret("DATABASE_URL")?.ok_or(ConfigError::Missing("DATABASE_URL"))?;
         let mut c = Config::with_database_url(database_url);
         if let Ok(port) = std::env::var("PORT") {
             let port: u16 = port.parse().map_err(|_| ConfigError::Invalid("PORT"))?;
@@ -131,6 +144,23 @@ impl Config {
             return Err(ConfigError::Invalid("DB_APP_ROLE"));
         }
         c.oidc = oidc_from_env()?;
+        c.redis_url = secret("REDIS_URL")?;
+        if let Some(url) = &c.redis_url {
+            if !url.starts_with("redis://") && !url.starts_with("rediss://") {
+                return Err(ConfigError::Invalid("REDIS_URL (redis:// ou rediss://)"));
+            }
+        }
+        if let Ok(prefix) = std::env::var("REDIS_PREFIX") {
+            if prefix.len() > 32 || prefix.chars().any(|c| c.is_whitespace() || c.is_control()) {
+                return Err(ConfigError::Invalid("REDIS_PREFIX"));
+            }
+            c.redis_prefix = prefix;
+        }
+        let redis_ms: u64 = num("REDIS_TIMEOUT_MS", 250)?;
+        if redis_ms == 0 || redis_ms > 5_000 {
+            return Err(ConfigError::Invalid("REDIS_TIMEOUT_MS (1 à 5000)"));
+        }
+        c.redis_timeout = Duration::from_millis(redis_ms);
         if c.db_max_connections == 0
             || c.ip_rate_per_sec == 0
             || c.ip_burst == 0
@@ -187,9 +217,74 @@ fn oidc_from_env() -> Result<Option<OidcConfig>, ConfigError> {
     }))
 }
 
+/// Lit un secret : soit `NOM`, soit le contenu du fichier `NOM_FILE`
+/// (secrets montés en fichier par Docker, Kubernetes ou Render). Les deux à
+/// la fois sont refusés, pour éviter de se tromper de valeur.
+pub fn secret(name: &'static str) -> Result<Option<String>, ConfigError> {
+    let file_var = format!("{name}_FILE");
+    let direct = std::env::var(name).ok().filter(|v| !v.is_empty());
+    let file = std::env::var(&file_var).ok().filter(|v| !v.is_empty());
+    match (direct, file) {
+        (Some(_), Some(_)) => Err(ConfigError::Invalid(name)),
+        (Some(v), None) => Ok(Some(v)),
+        (None, Some(path)) => {
+            let v = std::fs::read_to_string(&path).map_err(|_| ConfigError::Unreadable(name))?;
+            let v = v.trim().to_owned();
+            if v.is_empty() {
+                return Err(ConfigError::Invalid(name));
+            }
+            Ok(Some(v))
+        }
+        (None, None) => Ok(None),
+    }
+}
+
 fn num<T: std::str::FromStr>(name: &'static str, default: T) -> Result<T, ConfigError> {
     match std::env::var(name) {
         Ok(v) => v.parse().map_err(|_| ConfigError::Invalid(name)),
         Err(_) => Ok(default),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Chaque test utilise ses propres noms de variables : les tests tournent
+    // en parallèle dans le même processus.
+
+    #[test]
+    fn secret_from_variable_or_file() {
+        assert_eq!(secret("WM_T1_SECRET").unwrap(), None);
+        std::env::set_var("WM_T2_SECRET", "abc");
+        assert_eq!(secret("WM_T2_SECRET").unwrap().as_deref(), Some("abc"));
+
+        let path = std::env::temp_dir().join(format!("wm-secret-{}", std::process::id()));
+        std::fs::write(&path, "  depuis-un-fichier\n").unwrap();
+        std::env::set_var("WM_T3_SECRET_FILE", &path);
+        assert_eq!(
+            secret("WM_T3_SECRET").unwrap().as_deref(),
+            Some("depuis-un-fichier")
+        );
+        // Les deux à la fois : refusé.
+        std::env::set_var("WM_T3_SECRET", "autre");
+        assert!(secret("WM_T3_SECRET").is_err());
+        std::fs::remove_file(&path).ok();
+
+        std::env::set_var("WM_T4_SECRET_FILE", "/chemin/qui/n/existe/pas");
+        assert!(matches!(
+            secret("WM_T4_SECRET"),
+            Err(ConfigError::Unreadable(_))
+        ));
+    }
+
+    #[test]
+    fn secrets_never_appear_in_debug_output() {
+        let mut c = Config::with_database_url("postgres://u:motdepasse@h/db");
+        c.redis_url = Some("rediss://:cleredis@h:6379".into());
+        let shown = format!("{c:?}");
+        assert!(!shown.contains("motdepasse"), "{shown}");
+        assert!(!shown.contains("cleredis"), "{shown}");
+        assert!(shown.contains("<secret>"));
     }
 }

@@ -47,6 +47,15 @@ pub async fn create_user(pool: &PgPool, name: &str, days: i32) -> Result<Bootstr
         .bind(user_id)
         .execute(&mut *tx)
         .await?;
+    // Journal d'audit : action du système (ligne de commande).
+    sqlx::query(
+        "INSERT INTO audit_log (org_id, action, target_type, target_id, via)
+         VALUES ($1, 'account.created', 'user', $2, 'system')",
+    )
+    .bind(org_id)
+    .bind(user_id)
+    .execute(&mut *tx)
+    .await?;
     let token = generate_token();
     sqlx::query(
         "INSERT INTO api_tokens (user_id, name, token_hash, prefix, expires_at)

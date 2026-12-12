@@ -7,6 +7,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::audit::{self, Action, Entry};
 use crate::auth::{AuthUser, Via};
 use crate::db::begin_as;
 use crate::error::ApiResult;
@@ -73,6 +74,12 @@ pub async fn logout_all(State(state): State<AppState>, user: AuthUser) -> ApiRes
         .bind(user.user_id)
         .execute(&mut *tx)
         .await?;
+    audit::record(
+        &mut tx,
+        &user,
+        Entry::new(Action::SessionsRevoked).target("user", user.user_id),
+    )
+    .await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
