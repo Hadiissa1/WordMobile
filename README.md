@@ -52,3 +52,15 @@ packages/schema   Schéma Zod, validation (ids uniques, tokens résolus), export
 examples/         Designs d'exemple
 schema/           JSON Schema généré
 ```
+
+## Licence
+
+WordMobile est publié sous la licence **GNU Affero General Public License v3.0** ([AGPL-3.0](LICENSE)).
+
+En clair :
+
+- Le code est public : tout le monde peut le lire, l'utiliser, le modifier et le redistribuer.
+- Quiconque modifie WordMobile et le propose comme **service en ligne** doit publier ses modifications sous la même licence. Personne ne peut donc en faire un service concurrent fermé.
+- L'auteur peut proposer plus tard une **licence commerciale** aux entreprises qui ne souhaitent pas appliquer les règles de l'AGPL (double licence).
+
+Pour garder cette possibilité de double licence, les contributions extérieures devront être accompagnées d'un accord de contribution (CLA). Ce point sera précisé avant d'accepter les premières contributions.

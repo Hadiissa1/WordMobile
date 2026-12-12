@@ -32,3 +32,7 @@ On dessine un écran dans WordMobile, il est enregistré dans un fichier JSON va
 ## Sources
 
 Tout ce qui est décrit comme existant vient du code de ce dépôt (branche `step-1-schema`). Ce qui est prévu vient du document de conception du projet (spec produit et plan technique, décembre 2026).
+
+## Licence
+
+Le projet est sous licence [AGPL-3.0](../LICENSE). Voir la section Licence du [README](../README.md#licence).
