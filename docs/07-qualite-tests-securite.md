@@ -81,9 +81,9 @@ La version produit ajoute une sécurité en profondeur complète (comptes, isola
 | --- | --- | --- |
 | Module IA | Fuite de la clé API Anthropic | Appels côté serveur uniquement, jamais depuis le navigateur ; clé hors du dépôt |
 | Module IA | Réponse de l'IA malformée | Validateur Rust systématique avant tout usage (prévu) ; les champs inventés par l'IA sont déjà refusés |
-| Serveur MCP | Lecture de fichiers hors du dossier des designs | Accès limité aux projets autorisés par le jeton OAuth ; les ids sont déjà limités à `[A-Za-z0-9_-]` par le schéma, ce qui empêche `../` |
-| Serveur MCP | **Injection de prompt** : le texte d'un design (`content`, `brief`, `role`) est lu par Claude Code | Présenter ces champs comme des données ; Claude Code doit rester relu par le développeur avant d'accepter les changements |
-| Serveur MCP | Fichiers énormes | ✅ Le validateur Rust limite déjà taille et profondeur ; le serveur limite en plus la taille des requêtes HTTP à 2 Mio (✅ F2, voir [le serveur](15-serveur-api.md#sécurité)) |
+| Serveur MCP | Lecture de projets d'autres équipes | ✅ Étape 3 : mêmes droits et mêmes règles par ligne que l'API ; aucun fichier lu sur le disque ; jetons d'application OAuth limités à `/mcp`, en lecture seule (voir [le serveur MCP](18-serveur-mcp.md#sécurité)) |
+| Serveur MCP | **Injection de prompt** : le texte d'un design (`content`, `brief`, `role`) est lu par Claude Code | ✅ Étape 3 : le brief cite ces champs comme des données, raccourcis, et le rappelle au modèle ; Claude Code reste relu par le développeur avant d'accepter les changements |
+| Serveur MCP | Fichiers énormes | ✅ Le validateur Rust limite déjà taille et profondeur ; le serveur limite la taille des requêtes HTTP à 2 Mio (F2), et à 256 Kio sur `/mcp` (étape 3) |
 | Éditeur | `image.src` vers une URL externe | Pistage possible à l'affichage ; préférer des images locales ou avertir |
 | Dépôt public | Secrets commités | ✅ F4 : `.env` et fichiers de clés ignorés par git ; secrets lus dans l'environnement ou un fichier, jamais journalisés (voir [le serveur](15-serveur-api.md#secrets)). À activer sur GitHub : *Secret scanning* et *Push protection* |
 | Serveur | Saturation par un client | ✅ F4 : limites par IP et par compte partagées dans Redis entre les copies du serveur (voir [le serveur](15-serveur-api.md#limites-de-débit-partagées-redis)) |

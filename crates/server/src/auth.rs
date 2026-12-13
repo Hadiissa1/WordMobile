@@ -11,6 +11,12 @@
 //! - les jetons d'API `wm_...`, pour les scripts et Claude Code ;
 //! - les jetons du fournisseur d'identité (OIDC, voir [`crate::oidc`]), pour
 //!   les personnes connectées depuis l'éditeur.
+//!
+//! Un jeton OIDC donné **à une application tierce** par OAuth (il porte un
+//! `client_id`, par exemple Claude Code connecté par `/mcp`) n'ouvre que le
+//! serveur MCP, en lecture : [`AuthUser`] le refuse sur `/v1` (403
+//! `mcp_only`), seul [`authenticate`] l'accepte. Une application ne peut donc
+//! ni modifier ni supprimer quoi que ce soit avec ce jeton.
 
 use std::net::IpAddr;
 
@@ -79,12 +85,31 @@ pub struct AuthUser {
     /// d'audit.
     pub ip: Option<IpAddr>,
     pub request_id: Option<String>,
+    /// Application tierce (OAuth) à qui ce jeton a été donné, s'il y en a une.
+    pub oauth_client: Option<String>,
 }
 
 impl FromRequestParts<AppState> for AuthUser {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        let user = authenticate(parts, state).await?;
+        if user.oauth_client.is_some() {
+            return Err(ApiError::new(
+                axum::http::StatusCode::FORBIDDEN,
+                "mcp_only",
+                "ce jeton a été donné à une application par OAuth : il ne sert qu'au serveur MCP",
+            ));
+        }
+        Ok(user)
+    }
+}
+
+/// Vérifie le jeton de la requête, quelle que soit sa sorte, et applique la
+/// limite de débit par compte. Accepte aussi les jetons d'application
+/// (OAuth) : à n'utiliser directement que pour le serveur MCP.
+pub async fn authenticate(parts: &Parts, state: &AppState) -> Result<AuthUser, ApiError> {
+    {
         let token = parts
             .headers
             .get(header::AUTHORIZATION)
@@ -134,6 +159,7 @@ async fn api_token(state: &AppState, token: &str) -> Result<AuthUser, ApiError> 
         via: Via::ApiToken(token_id),
         ip: None,
         request_id: None,
+        oauth_client: None,
     })
 }
 
@@ -179,6 +205,7 @@ async fn oidc_token(state: &AppState, token: &str) -> Result<AuthUser, ApiError>
         via: Via::Oidc,
         ip: None,
         request_id: None,
+        oauth_client: id.client_id,
     })
 }
 

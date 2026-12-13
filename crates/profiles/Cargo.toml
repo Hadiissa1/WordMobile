@@ -1,0 +1,14 @@
+[package]
+name = "wordmobile-profiles"
+description = "Profils de cible WordMobile : comment chaque techno (React Native, Flutter...) exprime le format de design. Des données, jamais du code exécuté."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+wordmobile-validator = { path = "../validator" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

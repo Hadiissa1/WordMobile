@@ -6,7 +6,7 @@ On conçoit un écran hors de son projet (à la main ou avec l'IA), puis on dema
 
 ## État
 
-Fondations F1 à F5 terminées, **étape 2 sur 21** en cours (prototype : étapes 1 à 5) : le format de design, son validateur Rust (aussi en WebAssembly), le serveur Rust, et **l'éditeur web**.
+Fondations F1 à F5 terminées, **étapes 2 et 3 sur 21** faites (prototype : étapes 1 à 5) : le format de design, son validateur Rust (aussi en WebAssembly), le serveur Rust, l'éditeur web, et **le serveur MCP** qui permet à Claude Code de lire les designs.
 
 | Étape | Contenu | État |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ Fondations F1 à F5 terminées, **étape 2 sur 21** en cours (prototype : étape
 | F4 | Sécurité de base : limites de débit partagées (Redis), journal d'audit, secrets, en-têtes (voir [le serveur et l'API](docs/15-serveur-api.md#sécurité-de-base-f4)) | ✅ |
 | F5 | Mise en ligne (Docker, Render, Supabase), observabilité, sauvegardes testées, audits de sécurité (voir [mise en ligne](docs/16-mise-en-ligne.md)) | ✅ prêt, à brancher |
 | 2 | Éditeur manuel : canevas mobile, palette de 26 éléments avec recherche et glisser-déposer, propriétés, tokens et préréglages de style, validateur WASM, enregistrement en ligne (voir [l'éditeur](docs/17-editeur.md)) | ✅ première tranche |
-| 3 | Serveur MCP distant + profils React Native et Flutter | à venir |
+| 3 | Serveur MCP distant (lecture seule, jeton ou OAuth) + profils React Native et Flutter (voir [le serveur MCP](docs/18-serveur-mcp.md)) | ✅ prêt, OAuth à brancher |
 | 4 | Génération et restyle par l'IA | à venir |
 | 5 | Démo sur deux technos (React Native et Flutter) | à venir |
 | 6 à 21 | Import du projet, aller-retour avec le code, variantes, commentaires, parcours, aperçu téléphone, vérifications, mode révisions, IA qui apprend ton style, capture ou prompt importé, dictée, données réelles, contrat de design (voir [feuille de route](docs/09-feuille-de-route.md)) | à venir |
@@ -48,7 +48,7 @@ pnpm test        # tests du schéma TypeScript (référence de parité)
 pnpm typecheck
 pnpm --filter @wordmobile/schema json-schema   # régénère schema/wordmobile.schema.json
 
-cargo test                                     # validateur Rust
+cargo test                                     # validateur, profils et serveur Rust
 
 pnpm --filter @wordmobile/editor wasm          # éditeur web : compile le validateur WASM
 pnpm --filter @wordmobile/editor dev           # http://localhost:5173 (voir docs/17)
@@ -57,11 +57,18 @@ pnpm --filter @wordmobile/editor test
 node --test crates/validator-wasm/test/conformance.mjs
 ```
 
+Brancher Claude Code sur un serveur WordMobile (voir [le serveur MCP](docs/18-serveur-mcp.md)) :
+
+```bash
+claude mcp add --transport http wordmobile http://127.0.0.1:8080/mcp --header "Authorization: Bearer wm_..."
+```
+
 Structure :
 
 ```
 apps/editor           Éditeur web (TypeScript + React), étape 2
-crates/server         Serveur Rust (API, comptes, sécurité)
+crates/server         Serveur Rust (API, comptes, sécurité, serveur MCP)
+crates/profiles       Profils de cible (React Native, Flutter) : des données, pas du code
 crates/validator       Validateur Rust : la source des règles du format
 crates/validator-wasm  Le même validateur compilé en WebAssembly (navigateur)
 conformance/           Cas de test partagés par Rust, WebAssembly et TypeScript

@@ -74,6 +74,11 @@ pub struct Config {
     /// Vide : aucun site, seuls les clients hors navigateur (scripts,
     /// Claude Code) peuvent appeler l'API.
     pub cors_origins: Vec<String>,
+    /// Adresse publique du serveur (ex. `https://api.wordmobile.dev`), sans
+    /// barre finale. Sert à annoncer le serveur MCP (`<adresse>/mcp`) aux
+    /// clients OAuth comme Claude Code. Absente : pas de découverte OAuth,
+    /// seuls les jetons donnés à la main fonctionnent.
+    pub public_url: Option<String>,
 }
 
 impl std::fmt::Debug for Config {
@@ -87,6 +92,7 @@ impl std::fmt::Debug for Config {
             .field("redis_url", &self.redis_url.as_ref().map(|_| "<secret>"))
             .field("redis_prefix", &self.redis_prefix)
             .field("cors_origins", &self.cors_origins)
+            .field("public_url", &self.public_url)
             .field(
                 "oidc_issuer",
                 &self.oidc.as_ref().map(|o| o.issuer.as_str()),
@@ -122,6 +128,7 @@ impl Config {
             redis_prefix: "wm:".into(),
             redis_timeout: Duration::from_millis(250),
             cors_origins: Vec::new(),
+            public_url: None,
         }
     }
 
@@ -180,6 +187,15 @@ impl Config {
         c.redis_timeout = Duration::from_millis(redis_ms);
         if let Ok(list) = std::env::var("CORS_ALLOWED_ORIGINS") {
             c.cors_origins = parse_origins(&list)?;
+        }
+        if let Ok(url) = std::env::var("PUBLIC_URL") {
+            let url = url.trim().trim_end_matches('/').to_owned();
+            if !is_origin(&url) {
+                return Err(ConfigError::Invalid(
+                    "PUBLIC_URL (https://hôte[:port], sans chemin ; http:// seulement pour localhost)",
+                ));
+            }
+            c.public_url = Some(url);
         }
         if c.db_max_connections == 0
             || c.ip_rate_per_sec == 0

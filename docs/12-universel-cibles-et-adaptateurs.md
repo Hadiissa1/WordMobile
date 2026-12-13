@@ -1,7 +1,7 @@
 # 12. Un outil universel : cibles et adaptateurs
 
 > **Décision du 12 décembre 2026 :** WordMobile n'est pas lié à ShopyLine. C'est un produit **pour tous les projets, tous les langages et tous les développeurs**. ShopyLine devient un exemple parmi d'autres.
-> Tout ce document est 🔜 **Prévu** : c'est une proposition. Les deux premières technos prises en charge seront **React Native et Flutter** (choix de Hadi, 12 décembre 2026).
+> Ce document était une proposition. **✅ Existe depuis l'étape 3** : le format des profils de cible (`wordmobile-target-profile/1`, `crates/profiles`), les profils **React Native et Flutter** (choix de Hadi, 12 décembre 2026) et les outils `list_targets`, `get_target_profile` et `get_screen` avec sa cible (voir [le serveur MCP](18-serveur-mcp.md)). **🔜 Encore prévu** : le profil de projet et `push_project_profile` (étape 6), les changements du format (v0.2), les autres technos (étape 21).
 
 ## Le principe
 
@@ -54,6 +54,8 @@ Un profil contient aussi :
 - **Quel outil de test visuel** utiliser pour le contrat de design (étape 20). Exemples à valider : tests « golden » en Flutter, Playwright pour le web.
 - **Les limites connues** : ce que la techno ne sait pas faire directement, et le contournement conseillé.
 
+Le format réel (✅ étape 3) suit ce plan : `detect`, `units`, `tokens`, `elements` (avec les variantes), `layout`, `style`, `screenshot`, `visual_tests`, `limits`, `accessibility`, `docs`. Le détail et les règles de vérification sont dans [le serveur MCP](18-serveur-mcp.md#les-profils-de-cible) ; les fichiers sont dans `crates/profiles/targets/`.
+
 ## Pourquoi des profils en données, pas des plugins en code
 
 | Option | Avantage | Problème |
@@ -88,16 +90,16 @@ Ces changements rejoignent la version 0.2 du format, déjà prévue.
 
 | Outil | Sens | Rôle |
 | --- | --- | --- |
-| `list_targets` | WordMobile → Claude Code | Technos prises en charge et version de leur profil |
-| `get_target_profile(cible)` | WordMobile → Claude Code | Le profil d'une techno |
-| `get_screen(id, cible)` | WordMobile → Claude Code | Le design + les profils de cible et de projet en un appel |
-| `push_project_profile` | Claude Code → WordMobile | Techno détectée, thème, composants du projet |
+| `list_targets` ✅ | WordMobile → Claude Code | Technos prises en charge et version de leur profil |
+| `get_target_profile(cible)` ✅ | WordMobile → Claude Code | Le profil d'une techno |
+| `get_screen(id, cible)` ✅ | WordMobile → Claude Code | Le design + le profil de cible (✅) et de projet (🔜 étape 6, `null` pour l'instant) en un appel |
+| `push_project_profile` 🔜 | Claude Code → WordMobile | Techno détectée, thème, composants du projet (étape 6) |
 
 ## Impact sur la feuille de route
 
 | Étape | Avant | Maintenant |
 | --- | --- | --- |
-| 3 | Serveur MCP | Serveur MCP **+ format des profils de cible + profils React Native et Flutter** |
+| 3 ✅ | Serveur MCP | Serveur MCP **+ format des profils de cible + profils React Native et Flutter** (fait) |
 | 5 | Démo ShopyLine | **Démo sur deux projets de technos différentes** (ShopyLine peut en être un) |
 | 6 | Import de ShopyLine | **Import de n'importe quel projet** : détection de la techno + profil de projet |
 | 7, 20 | Captures et tests | Méthode de capture et de test **fournie par chaque profil de cible** |

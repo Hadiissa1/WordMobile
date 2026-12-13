@@ -73,6 +73,10 @@ pub struct Identity {
     pub name: String,
     /// Date d'émission (secondes Unix), si présente.
     pub issued_at: Option<i64>,
+    /// Application tierce à qui la personne a donné ce jeton par OAuth
+    /// (revendication `client_id` de Supabase, par exemple Claude Code).
+    /// Absent pour une connexion directe à l'éditeur.
+    pub client_id: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -91,6 +95,8 @@ struct Claims {
     preferred_username: Option<String>,
     #[serde(default)]
     user_metadata: Option<UserMetadata>,
+    #[serde(default)]
+    client_id: Option<String>,
 }
 
 /// Champs que Supabase range dans `user_metadata`.
@@ -214,12 +220,26 @@ impl Verifier {
         .map(|n| clean_display_name(&n))
         .find(|n| !n.is_empty())
         .unwrap_or_else(|| "Nouvelle personne".to_owned());
+        let client_id = match c.client_id {
+            None => None,
+            Some(id)
+                if !id.is_empty()
+                    && id.len() <= 255
+                    && id.bytes().all(|b| b.is_ascii_graphic()) =>
+            {
+                Some(id)
+            }
+            // Un jeton d'application dont on ne peut pas lire l'application
+            // est refusé, plutôt que pris pour une connexion directe.
+            Some(_) => return Err(OidcError::Rejected("client_id")),
+        };
         Ok(Identity {
             issuer: c.iss,
             subject: c.sub,
             email,
             name,
             issued_at: c.iat,
+            client_id,
         })
     }
 

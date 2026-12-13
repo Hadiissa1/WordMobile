@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiClient, explain, type Me, type Org, type Project } from "../api/client";
 import type { Auth, Provider, SessionInfo } from "../auth/session";
+import { ConnectedApps } from "./ConsentPage";
 
 const PROVIDER_NAMES: Record<Provider, string> = { github: "GitHub", google: "Google", gitlab: "GitLab", azure: "Microsoft", apple: "Apple" };
 
@@ -208,6 +209,7 @@ function Projects({ auth, api, session, link, onOpen, onCreate }: { auth: Auth; 
           </button>
         </form>
       ) : null}
+      {session.kind === "supabase" ? <ConnectedApps auth={auth} /> : null}
     </div>
   );
 }

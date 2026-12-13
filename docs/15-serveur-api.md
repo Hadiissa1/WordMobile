@@ -4,7 +4,7 @@
 > F3 a ajouté : connexion des personnes par un fournisseur d'identité OIDC, invitations, gestion des membres, et **isolation des équipes par PostgreSQL lui-même** (sécurité au niveau des lignes).
 > F4 a ajouté : **limites de débit partagées dans Redis** entre toutes les copies du serveur, **journal d'audit** des actions sensibles (en ajout seul, impossible à falsifier depuis l'API), secrets lisibles depuis des fichiers, et en-têtes de sécurité renforcés. Voir [Sécurité de base (F4)](#sécurité-de-base-f4). F5 a ajouté les contrôles au démarrage, l'observabilité et les sauvegardes : voir [mise en ligne](16-mise-en-ligne.md).
 
-Le serveur est l'endroit où l'éditeur (✅ étape 2, voir [l'éditeur](17-editeur.md)) et Claude Code (🔜 étape 3, par MCP) enregistrent et lisent les designs. Chaque design qui entre passe par le [validateur Rust](14-validateur-rust.md) avant d'approcher la base.
+Le serveur est l'endroit où l'éditeur (✅ étape 2, voir [l'éditeur](17-editeur.md)) et Claude Code (✅ étape 3, par MCP, voir [le serveur MCP](18-serveur-mcp.md)) enregistrent et lisent les designs. Chaque design qui entre passe par le [validateur Rust](14-validateur-rust.md) avant d'approcher la base.
 
 ```mermaid
 flowchart LR
@@ -86,10 +86,11 @@ Les secrets (`DATABASE_URL`, `REDIS_URL`) peuvent aussi être lus dans un fichie
 | `REDIS_URL` | (absent) | Redis des limites de débit partagées ; `rediss://` pour une connexion chiffrée. Absent : compteurs en mémoire |
 | `REDIS_PREFIX` | `wm:` | Préfixe des clés, pour mettre plusieurs environnements sur un même Redis |
 | `REDIS_TIMEOUT_MS` | 250 | Attente maximum d'une réponse de Redis ; au-delà, les compteurs en mémoire prennent le relais |
+| `PUBLIC_URL` | (absent) | Adresse publique du serveur, ex. `https://api.exemple.app` (étape 3). Annonce le serveur MCP aux clients OAuth (`/.well-known/oauth-protected-resource`). Absent : seuls les jetons donnés à la main marchent sur `/mcp` |
 
 ## L'API
 
-Toutes les routes métier sont sous `/v1` et demandent un jeton dans `Authorization: Bearer ...` : soit le jeton du fournisseur d'identité (personne connectée depuis l'éditeur), soit un jeton d'API `wm_...` (scripts, Claude Code).
+Toutes les routes métier sont sous `/v1` et demandent un jeton dans `Authorization: Bearer ...` : soit le jeton du fournisseur d'identité (personne connectée depuis l'éditeur), soit un jeton d'API `wm_...` (scripts, Claude Code). Un jeton du fournisseur donné **à une application** par OAuth (il porte un `client_id`, par exemple Claude Code) est refusé sur `/v1` (403 `mcp_only`) : il n'ouvre que le serveur MCP.
 
 | Méthode et route | Rôle minimum | Ce que ça fait |
 | --- | --- | --- |
@@ -122,6 +123,8 @@ Toutes les routes métier sont sous `/v1` et demandent un jeton dans `Authorizat
 | `GET /v1/projects/{id}/design/versions?limit=&before=` | lecteur | Historique (sans les documents) |
 | `GET /v1/projects/{id}/design/versions/{rev}` | lecteur | Une révision complète |
 | `POST /v1/validate` | compte | Valide un design sans l'enregistrer (rapport du validateur) |
+| `POST /mcp` | lecteur | Serveur MCP pour Claude Code, lecture seule (étape 3, voir [le serveur MCP](18-serveur-mcp.md)) |
+| `GET /.well-known/oauth-protected-resource[/mcp]` | aucun | Où demander un jeton pour le serveur MCP (RFC 9728) ; 404 sans `PUBLIC_URL` |
 | `GET /v1/tokens` | compte | Ses jetons actifs (jamais le jeton entier) |
 | `POST /v1/tokens` | compte | Nouveau jeton (montré une seule fois ; 1 à 365 jours) |
 | `DELETE /v1/tokens/{id}` | compte | Révoque un de ses jetons |
@@ -140,6 +143,7 @@ Toutes les erreurs ont la même forme, avec un `code` stable pour les machines e
 | 401 | `unauthorized` | Jeton absent, inconnu, expiré, révoqué, ou compte désactivé |
 | 403 | `forbidden` | Membre de l'équipe, mais rôle insuffisant |
 | 403 | `email_mismatch` | Invitation réservée à une autre adresse e-mail vérifiée |
+| 403 | `mcp_only` | Jeton donné à une application par OAuth : il ne sert qu'au serveur MCP |
 | 404 | `not_found`, `no_design` | Introuvable, **ou appartient à une autre équipe** (on ne révèle pas qu'il existe) |
 | 404 | `invalid_invitation` | Invitation inconnue, expirée, révoquée ou déjà utilisée (une seule réponse pour les quatre cas) |
 | 409 | `quota_exceeded` | Trop de projets, d'équipes, de jetons, d'invitations en attente ou de membres |
@@ -419,14 +423,17 @@ Ce sont les tables du [modèle de données produit](11-architecture-produit.md#m
 
 ## Comment c'est testé
 
-`cargo test -p wordmobile-server` lance **67 tests d'intégration** contre un vrai PostgreSQL (et Redis pour 3 d'entre eux), plus 8 tests unitaires. Chaque test crée sa propre base, neuve et migrée, puis la détruit, et utilise son propre préfixe de clés Redis : ils tournent en parallèle sans se gêner. L'API y tourne avec le rôle restreint `wordmobile_app`, comme en production.
+`cargo test -p wordmobile-server` lance **83 tests d'intégration** contre un vrai PostgreSQL (et Redis pour 3 d'entre eux), plus 15 tests unitaires. Chaque test crée sa propre base, neuve et migrée, puis la détruit, et utilise son propre préfixe de clés Redis : ils tournent en parallèle sans se gêner. L'API y tourne avec le rôle restreint `wordmobile_app`, comme en production.
 
 Les tests Redis lisent `REDIS_URL`. Sans elle, ils sont sautés en local (avec un message) ; en CI, `WM_REQUIRE_REDIS=1` les fait échouer si Redis manque, pour qu'ils ne soient jamais sautés sans qu'on le voie.
 
 - `tests/api.rs` (28) : l'API de F2 ;
 - `tests/accounts.rs` (18) : connexion OIDC, invitations, membres, équipes ;
 - `tests/rls.rs` (7) : la base **seule**, sans le code des routes, refuse l'accès d'une équipe à l'autre ;
-- `tests/security.rs` (14) : journal d'audit, limites partagées dans Redis, en-têtes (F4).
+- `tests/security.rs` (15) : journal d'audit, limites partagées dans Redis, en-têtes (F4) ;
+- `tests/deploy.rs` (3) : contrôles au démarrage (F5) ;
+- `tests/cors.rs` (6) : règles CORS pour l'éditeur (étape 2) ;
+- `tests/mcp.rs` (6) : le serveur MCP (étape 3, détail dans [le serveur MCP](18-serveur-mcp.md#tests)).
 
 | Famille | Ce qui est vérifié |
 | --- | --- |
@@ -458,7 +465,7 @@ La CI (`.github/workflows/ci.yml`, job « Serveur Rust + PostgreSQL + Redis ») 
 | `src/app.rs` | Routes et protections communes (taille, délai, en-têtes, id de requête, panique) |
 | `src/config.rs` | Réglages lus dans l'environnement |
 | `src/db.rs` | Connexions (application avec `wordmobile_app`, administration), migrations, transaction « au nom de » |
-| `src/auth.rs` | Authentification : jetons d'API (génération, empreinte) et jetons OIDC |
+| `src/auth.rs` | Authentification : jetons d'API (génération, empreinte) et jetons OIDC ; jetons d'application OAuth limités au serveur MCP |
 | `src/oidc.rs` | Vérification des jetons du fournisseur d'identité, cache des clés |
 | `src/ratelimit.rs` | Limites de débit par IP et par compte : Redis (script GCRA) ou mémoire |
 | `src/audit.rs` | Écriture du journal d'audit, dans la transaction de l'action |
@@ -466,4 +473,5 @@ La CI (`.github/workflows/ci.yml`, job « Serveur Rust + PostgreSQL + Redis ») 
 | `src/extract.rs` | Lecture des entrées avec erreurs JSON propres ; nettoyage des noms |
 | `src/validation.rs` | Appel du validateur F1 hors du fil principal |
 | `src/routes/` | Une ressource par fichier ; `access.rs` porte la règle des droits |
+| `src/mcp/` | Serveur MCP (étape 3) : transport, outils, brief (voir [le serveur MCP](18-serveur-mcp.md#organisation-du-code)) |
 | `migrations/` | Schéma SQL versionné ; `0002` : comptes, invitations, règles par ligne ; `0003` : journal d'audit |

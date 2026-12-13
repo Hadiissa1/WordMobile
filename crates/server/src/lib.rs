@@ -16,6 +16,7 @@ pub mod config;
 pub mod db;
 pub mod error;
 pub mod extract;
+pub mod mcp;
 pub mod oidc;
 pub mod ratelimit;
 pub mod routes;

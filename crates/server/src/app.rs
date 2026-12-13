@@ -113,6 +113,21 @@ pub fn router(state: AppState) -> Router {
         .route("/health", get(routes::health::live))
         .route("/ready", get(routes::health::ready))
         .nest("/v1", api)
+        // Étape 3 : serveur MCP distant (lecture seule) et sa découverte OAuth.
+        .route(
+            "/mcp",
+            post(crate::mcp::post)
+                .get(crate::mcp::method_not_allowed)
+                .delete(crate::mcp::method_not_allowed),
+        )
+        .route(
+            "/.well-known/oauth-protected-resource",
+            get(crate::mcp::resource_metadata),
+        )
+        .route(
+            "/.well-known/oauth-protected-resource/mcp",
+            get(crate::mcp::resource_metadata),
+        )
         .fallback(|| async { ApiError::not_found("route inconnue") })
         .layer(DefaultBodyLimit::max(max_body))
         .layer(middleware::from_fn_with_state(

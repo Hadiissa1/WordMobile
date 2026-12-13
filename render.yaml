@@ -55,6 +55,10 @@ services:
       # ex. https://editeur.wordmobile.app. Vide : aucun site autorisé.
       - key: CORS_ALLOWED_ORIGINS
         sync: false
+      # Adresse publique du service (étape 3), ex. https://wordmobile-api.onrender.com :
+      # annonce le serveur MCP aux clients OAuth comme Claude Code.
+      - key: PUBLIC_URL
+        sync: false
       # Observabilité (facultatif) : adresse OTLP/HTTP et en-tête
       # d'authentification du service de traces (ex. Grafana Cloud).
       - key: OTEL_EXPORTER_OTLP_ENDPOINT

@@ -10,6 +10,7 @@ publish = false
 
 [dependencies]
 wordmobile-validator = { path = "../validator" }
+wordmobile-profiles = { path = "../profiles" }
 axum = { version = "0.8", features = ["macros"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "net", "time"] }
 tower = { version = "0.5", features = ["util"] }
