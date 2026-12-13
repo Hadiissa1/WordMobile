@@ -9,30 +9,23 @@
 use std::net::SocketAddr;
 use std::process::ExitCode;
 
-use tracing_subscriber::EnvFilter;
 use wordmobile_server::{admin, db, router, AppState, Config};
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    let json_logs = std::env::var("LOG_FORMAT").as_deref() == Ok("json");
-    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
-    if json_logs {
-        tracing_subscriber::fmt()
-            .json()
-            .with_env_filter(filter)
-            .init();
-    } else {
-        tracing_subscriber::fmt().with_env_filter(filter).init();
-    }
+    let telemetry = wordmobile_server::telemetry::init();
 
     let args: Vec<String> = std::env::args().skip(1).collect();
-    match run(&args).await {
+    let code = match run(&args).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("erreur : {e}");
             ExitCode::FAILURE
         }
-    }
+    };
+    // Envoie les dernières traces et métriques avant de quitter.
+    telemetry.shutdown();
+    code
 }
 
 async fn run(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
@@ -67,7 +60,12 @@ async fn serve(config: Config) -> Result<(), Box<dyn std::error::Error>> {
     {
         let admin = db::connect_admin(&config).await?;
         db::migrate(&admin).await?;
+        let exposure = db::check_deployment(&admin).await?;
         admin.close().await;
+        if !exposure.is_safe() {
+            tracing::error!(?exposure, "base mal protégée : démarrage refusé");
+            return Err("base mal protégée (voir le journal) : démarrage refusé".into());
+        }
     }
     let pool = db::connect(&config).await?;
     let bind = config.bind;

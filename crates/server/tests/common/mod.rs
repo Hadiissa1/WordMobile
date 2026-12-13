@@ -204,8 +204,12 @@ impl TestApp {
     }
 
     pub async fn cleanup(self) {
-        self.app_db.close().await;
-        self.db.close().await;
+        // `close` attend le retour de toutes les connexions : si un test
+        // garde encore une transaction ouverte, on n'attend pas sans fin,
+        // la base est de toute façon supprimée de force juste après.
+        let wait = std::time::Duration::from_secs(2);
+        let _ = tokio::time::timeout(wait, self.app_db.close()).await;
+        let _ = tokio::time::timeout(wait, self.db.close()).await;
         let mut conn = PgConnection::connect(&self.admin_url).await.unwrap();
         conn.execute(format!("DROP DATABASE IF EXISTS {} WITH (FORCE)", self.db_name).as_str())
             .await

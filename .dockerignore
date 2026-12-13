@@ -1,0 +1,9 @@
+# Tout est exclu, sauf ce qui sert à compiler le serveur.
+*
+!Cargo.toml
+!Cargo.lock
+!crates/
+crates/validator-wasm/pkg/
+**/target/
+**/.env
+**/.env.*

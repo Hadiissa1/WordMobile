@@ -1,0 +1,68 @@
+# Blueprint Render : décrit le service WordMobile tel qu'il doit tourner.
+# Render lit ce fichier quand on crée un « Blueprint » depuis le dépôt
+# (Dashboard -> New -> Blueprint). Guide pas à pas : docs/16-mise-en-ligne.md.
+#
+# Aucun secret ici (ce dépôt est public) : les valeurs marquées
+# `sync: false` sont demandées une seule fois dans le tableau de bord Render.
+
+services:
+  # Le serveur Rust (crates/server), construit depuis le Dockerfile.
+  - type: web
+    name: wordmobile-api
+    runtime: docker
+    plan: free
+    region: frankfurt # proche de l'Europe (RGPD) ; ne peut plus changer ensuite
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /ready
+    # Déploie seulement quand la CI GitHub est verte sur main.
+    autoDeployTrigger: checksPass
+    envVars:
+      # PostgreSQL Supabase : pooler en MODE SESSION (port 5432), avec TLS
+      # vérifié. Voir le guide. Le mode transaction (6543) est refusé au
+      # démarrage.
+      - key: DATABASE_URL
+        sync: false
+      # Limites de débit partagées (F4), sur le Key Value ci-dessous.
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: wordmobile-limits
+          property: connectionString
+      - key: REDIS_PREFIX
+        value: "wm:prod:"
+      # Render est un proxy de confiance : l'adresse du client est lue dans
+      # X-Forwarded-For (voir le guide pour vérifier le nombre de proxys).
+      - key: TRUST_PROXY
+        value: "1"
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      # La base gratuite de Supabase accepte peu de connexions.
+      - key: DB_MAX_CONNECTIONS
+        value: "5"
+      - key: LOG_FORMAT
+        value: json
+      - key: RUST_LOG
+        value: info
+      # Connexion des personnes par Supabase Auth (F3).
+      - key: OIDC_ISSUER
+        sync: false # https://<ref>.supabase.co/auth/v1
+      - key: OIDC_AUDIENCE
+        value: authenticated
+      - key: OIDC_ALGORITHMS
+        value: ES256,RS256
+      # Observabilité (facultatif) : adresse OTLP/HTTP et en-tête
+      # d'authentification du service de traces (ex. Grafana Cloud).
+      - key: OTEL_EXPORTER_OTLP_ENDPOINT
+        sync: false
+      - key: OTEL_EXPORTER_OTLP_HEADERS
+        sync: false
+
+  # Compteurs des limites de débit : quelques secondes de durée de vie,
+  # pas besoin de sauvegarde. Joignable seulement depuis Render.
+  - type: keyvalue
+    name: wordmobile-limits
+    plan: free
+    region: frankfurt
+    ipAllowList: []
+    maxmemoryPolicy: volatile-ttl

@@ -88,13 +88,16 @@ La version produit ajoute une sécurité en profondeur complète (comptes, isola
 | Dépôt public | Secrets commités | ✅ F4 : `.env` et fichiers de clés ignorés par git ; secrets lus dans l'environnement ou un fichier, jamais journalisés (voir [le serveur](15-serveur-api.md#secrets)). À activer sur GitHub : *Secret scanning* et *Push protection* |
 | Serveur | Saturation par un client | ✅ F4 : limites par IP et par compte partagées dans Redis entre les copies du serveur (voir [le serveur](15-serveur-api.md#limites-de-débit-partagées-redis)) |
 | Serveur | Action sensible sans trace | ✅ F4 : journal d'audit en ajout seul (voir [le serveur](15-serveur-api.md#journal-daudit)) |
+| Hébergement | API REST automatique de Supabase ouverte sur les tables | ✅ F5 : droits retirés et vérifiés à chaque démarrage, démarrage refusé sinon (voir [mise en ligne](16-mise-en-ligne.md#ce-que-le-serveur-vérifie-au-démarrage)) |
+| Hébergement | Perte de la base (offre gratuite sans sauvegarde) | ✅ F5 : sauvegarde nocturne chiffrée, restauration vérifiée à chaque fois (à activer) |
+| Dépendances | Faille connue dans une bibliothèque | ✅ F5 : cargo-deny, CodeQL et Dependabot en CI |
 
 ## Améliorations possibles
 
 Par ordre de priorité :
 
 1. ~~Corriger les problèmes connus 1 à 3, avec un test pour chacun.~~ ✅ F1
-2. ~~Ajouter une CI GitHub Actions.~~ ✅ F1 (Rust, WebAssembly et TypeScript)
+2. ~~Ajouter une CI GitHub Actions.~~ ✅ F1 (Rust, WebAssembly et TypeScript) ; F5 y ajoute audits de sécurité, image Docker et test de restauration.
 3. Ajouter ESLint et Prettier.
 4. ~~Vérifier dans la CI que `schema/wordmobile.schema.json` est à jour.~~ ✅ F1
 5. Générer le `brief` automatiquement à partir de l'arbre (prévu dans le plan).

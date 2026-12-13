@@ -1,0 +1,52 @@
+# cargo-deny : contrôle des dépendances Rust, lancé par la CI (F5).
+#   cargo deny check
+# - advisories : failles connues (base RustSec), crates abandonnés ou retirés ;
+# - licenses   : seules des licences compatibles avec l'AGPL-3.0 du projet ;
+# - bans       : pas de dépendance en double version sans le savoir ;
+# - sources    : uniquement crates.io, jamais un dépôt git inconnu.
+
+[graph]
+all-features = false
+
+[advisories]
+version = 2
+yanked = "deny"
+# Une alerte n'est ignorée qu'après analyse, avec sa raison. Revue à
+# chaque mise à jour de jsonwebtoken ou de sqlx (Dependabot le signale).
+# Le serveur ne fait que VÉRIFIER des signatures de jetons avec des clés
+# publiques : il ne détient aucune clé privée RSA ou ECDSA.
+ignore = [
+    { id = "RUSTSEC-2023-0071", reason = "rsa (via jsonwebtoken) : l'attaque Marvin vise le déchiffrement et la signature avec une clé privée ; le serveur ne fait que vérifier des signatures publiques. Aucune version corrigée de rsa 0.9." },
+    { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5 (via p256/p384) : écarts de temps sur des calculs censés être constants ; seules des vérifications de signatures publiques passent par là, sans secret à protéger." },
+    { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4 (via jsonwebtoken) : seul le moteur AVX-512 est touché, et en version 4 il exige un compilateur nightly ; nous compilons en stable, sans target-cpu=native." },
+    { id = "RUSTSEC-2026-0543", reason = "chrono n'est plus maintenu mais n'a pas de faille connue ; sqlx en dépend. Remplacement à prévoir quand sqlx le permettra." },
+]
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+allow = [
+    "AGPL-3.0-only",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Les crates du dépôt se citent par chemin : ce n'est pas un joker.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

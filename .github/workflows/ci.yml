@@ -55,6 +55,114 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test -p wordmobile-server
 
+  deps:
+    name: Audit des dépendances (cargo-deny)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories licenses bans sources
+
+  docker:
+    name: Image Docker (construction + démarrage)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: wordmobile-server:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Démarre l'image et attend /ready
+        run: |
+          docker run -d --name wm --network host \
+            -e PORT=18080 \
+            -e DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres \
+            wordmobile-server:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18080/ready; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:18080/ready
+          # Une route protégée refuse sans jeton.
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/v1/me)" = 401
+      - name: S'arrête proprement sur SIGTERM
+        run: |
+          docker stop -t 20 wm
+          docker logs wm 2>&1 | tail -n 5
+          docker logs wm 2>&1 | grep -q "arrêt propre"
+          test "$(docker inspect -f '{{.State.ExitCode}}' wm)" = 0
+      - name: L'image tourne sans droits root
+        run: test "$(docker inspect -f '{{.Config.User}}' wordmobile-server:ci)" = "nonroot:nonroot"
+
+  backup:
+    name: Sauvegarde et restauration
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+      ADMIN: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Clients PostgreSQL 16
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-16
+          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+      - run: cargo build -p wordmobile-server
+      - name: Base source avec des données
+        run: |
+          psql "$ADMIN" -c "CREATE DATABASE src" -c "CREATE DATABASE dst" -c "CREATE DATABASE dst2"
+          export DATABASE_URL=postgres://postgres:postgres@localhost:5432/src
+          ./target/debug/wordmobile-server create-user Ada | grep '^jeton' | awk '{print $3}' > /tmp/token
+          ./target/debug/wordmobile-server create-user Bob > /dev/null
+      - name: Sauvegarde
+        run: DATABASE_URL=postgres://postgres:postgres@localhost:5432/src scripts/backup.sh /tmp/backup
+      - name: Restauration vérifiée
+        run: TARGET_URL=postgres://postgres:postgres@localhost:5432/dst scripts/restore-check.sh /tmp/backup
+      - name: Le serveur repart sur la base restaurée, avec les mêmes jetons
+        run: |
+          DATABASE_URL=postgres://postgres:postgres@localhost:5432/dst BIND_ADDR=127.0.0.1:18080 \
+            ./target/debug/wordmobile-server serve &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:18080/ready && break; sleep 1; done
+          curl -fsS -H "Authorization: Bearer $(cat /tmp/token)" http://127.0.0.1:18080/v1/me | grep -q Ada
+      - name: Une sauvegarde incomplète est détectée
+        run: |
+          sed -i 's/^users\t2$/users\t3/' /tmp/backup/counts.tsv
+          if TARGET_URL=postgres://postgres:postgres@localhost:5432/dst2 scripts/restore-check.sh /tmp/backup; then
+            echo "l'écart aurait dû être détecté"; exit 1
+          fi
+
   wasm:
     name: Validateur WebAssembly
     runs-on: ubuntu-latest

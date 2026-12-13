@@ -3,7 +3,7 @@
 Cette documentation explique ce que fait WordMobile, comment le code est organisé et comment y contribuer. Elle est écrite pour un développeur qui arrive dans l'équipe.
 
 > **À lire d'abord : ce qui existe et ce qui est prévu.**
-> Le dépôt en est à l'**étape 1 sur 21** et à la **fondation F2 sur 5** (le prototype couvre les étapes 1 à 5). Le code qui existe aujourd'hui : le **format de design** (`packages/schema`, en TypeScript) et son **validateur Rust** (`crates/validator`), compilé aussi en WebAssembly, avec des tests partagés et du fuzzing, et le **serveur Rust** (`crates/server`) : une API sur PostgreSQL qui enregistre les designs validés (en local, pas encore déployé). L'éditeur, la connexion OIDC, le serveur MCP et l'IA sont **prévus** mais pas encore écrits. L'architecture de référence est dans les documents 11 et 12.
+> Le dépôt en est à l'**étape 1 sur 21** et à la **fondation F5 sur 5** (le prototype couvre les étapes 1 à 5). Le code qui existe aujourd'hui : le **format de design** (`packages/schema`, en TypeScript) et son **validateur Rust** (`crates/validator`), compilé aussi en WebAssembly, avec des tests partagés et du fuzzing, et le **serveur Rust** (`crates/server`) : une API sur PostgreSQL avec comptes OIDC, équipes, sécurité par ligne, limites de débit et journal d'audit, prête à être mise en ligne (image Docker, blueprint Render, sauvegardes testées ; pas encore en ligne). L'éditeur, le serveur MCP et l'IA sont **prévus** mais pas encore écrits. L'architecture de référence est dans les documents 11 et 12.
 > Dans toute la documentation, chaque élément est marqué **✅ Existe** ou **🔜 Prévu**. Les diagrammes dessinent le prévu en pointillés.
 
 ## Sommaire
@@ -26,6 +26,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 12 | [Un outil universel](12-universel-cibles-et-adaptateurs.md) | Tous les projets, toutes les technos : profils de cible et de projet, import générique (🔜) |
 | 14 | [Le validateur Rust](14-validateur-rust.md) | Fondation F1 : règles, codes d'erreur, limites anti-fichiers piégés, WebAssembly, tests (✅) |
 | 15 | [Le serveur et l'API](15-serveur-api.md) | Fondations F2, F3 et F4 : lancer en local, routes, comptes OIDC, invitations, erreurs, révisions, base PostgreSQL et sécurité par ligne, limites partagées (Redis), journal d'audit, secrets, tests (✅) |
+| 16 | [Mise en ligne](16-mise-en-ligne.md) | Fondation F5 : mise en ligne pas à pas (Supabase, Render), contrôles au démarrage, journaux, traces et métriques, sauvegardes chiffrées et restauration, audits de sécurité (✅ prêt, 🔜 à brancher) |
 
 ## En une phrase
 

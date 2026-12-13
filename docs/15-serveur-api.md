@@ -1,8 +1,8 @@
 # 15. Le serveur et l'API (fondations F2, F3 et F4)
 
-> **État : ✅ Existe** (fondations F2, F3 et F4). Code : `crates/server` (Rust, Axum, PostgreSQL, Redis). Le serveur tourne en local ; il n'est **pas encore déployé** (🔜 F5, sur Render + Supabase).
+> **État : ✅ Existe** (fondations F2, F3 et F4). Code : `crates/server` (Rust, Axum, PostgreSQL, Redis). Tout est prêt pour la mise en ligne sur Render + Supabase (F5, voir [mise en ligne](16-mise-en-ligne.md)) ; il n'est **pas encore en ligne**.
 > F3 a ajouté : connexion des personnes par un fournisseur d'identité OIDC, invitations, gestion des membres, et **isolation des équipes par PostgreSQL lui-même** (sécurité au niveau des lignes).
-> F4 a ajouté : **limites de débit partagées dans Redis** entre toutes les copies du serveur, **journal d'audit** des actions sensibles (en ajout seul, impossible à falsifier depuis l'API), secrets lisibles depuis des fichiers, et en-têtes de sécurité renforcés. Voir [Sécurité de base (F4)](#sécurité-de-base-f4). Ce qui arrive ensuite : déploiement et observabilité (🔜 F5).
+> F4 a ajouté : **limites de débit partagées dans Redis** entre toutes les copies du serveur, **journal d'audit** des actions sensibles (en ajout seul, impossible à falsifier depuis l'API), secrets lisibles depuis des fichiers, et en-têtes de sécurité renforcés. Voir [Sécurité de base (F4)](#sécurité-de-base-f4). F5 a ajouté les contrôles au démarrage, l'observabilité et les sauvegardes : voir [mise en ligne](16-mise-en-ligne.md).
 
 Le serveur est l'endroit où l'éditeur (🔜 étape 2) et Claude Code (🔜 étape 3, par MCP) enregistrent et lisent les designs. Chaque design qui entre passe par le [validateur Rust](14-validateur-rust.md) avant d'approcher la base.
 
@@ -22,7 +22,7 @@ flowchart LR
     REDIS[("Redis ✅<br/>compteurs de débit partagés")]
     IDP["Fournisseur d'identité OIDC<br/>(Supabase Auth, choisi)"]
     PG[("PostgreSQL ✅<br/>règles par ligne (RLS) ✅<br/>rôle wordmobile_app")]
-    CLIENT -->|"HTTPS 🔜 (F5)<br/>HTTP en local"| MW
+    CLIENT -->|"HTTPS (Render, F5)<br/>HTTP en local"| MW
     AUTH -.->|"clés publiques (JWKS)"| IDP
     MW -.->|"débit par IP"| REDIS
     AUTH -.->|"débit par compte"| REDIS
@@ -74,6 +74,8 @@ Les secrets (`DATABASE_URL`, `REDIS_URL`) peuvent aussi être lus dans un fichie
 | `RATE_LIMIT_USER_PER_SEC` / `_BURST` | 10 / 40 | Débit par compte |
 | `KEEP_DESIGN_VERSIONS` | 100 | Révisions gardées par design |
 | `TRUST_PROXY` | non | Lire l'IP dans `X-Forwarded-For` (uniquement derrière un proxy de confiance) |
+| `TRUST_PROXY_HOPS` | 1 | Nombre de proxys de confiance : l'IP du client est la n-ième en partant de la droite (F5, voir [mise en ligne](16-mise-en-ligne.md#3-vérifier-ladresse-des-clients-limites-par-ip)) |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` | (vides) | Export des traces et métriques OpenTelemetry (F5, facultatif) |
 | `LOG_FORMAT`, `RUST_LOG` | texte, `info` | `json` pour des journaux lisibles par une machine |
 | `DB_APP_ROLE` | `wordmobile_app` | Rôle PostgreSQL de l'API, sans droit de contourner les règles par ligne |
 | `OIDC_ISSUER` | (absent) | Active la connexion OIDC : émetteur attendu, par exemple `https://<ref>.supabase.co/auth/v1` |
@@ -204,7 +206,7 @@ sequenceDiagram
 - **Déconnecter partout** : `POST /v1/me/logout-all` refuse tous les jetons OIDC émis avant. La déconnexion chez le fournisseur reste à faire côté éditeur (🔜 étape 2).
 - **Jetons d'API `wm_...`** : inchangés. Une personne connectée par OIDC peut en créer pour Claude Code et ses scripts.
 
-### Brancher Supabase Auth (au déploiement, 🔜 F5)
+### Brancher Supabase Auth (au déploiement, voir [mise en ligne](16-mise-en-ligne.md))
 
 ```bash
 OIDC_ISSUER=https://<ref>.supabase.co/auth/v1
@@ -288,7 +290,7 @@ flowchart LR
     D -->|non| L["429 + Retry-After"]
 ```
 
-Hébergement : Render propose un service compatible Redis (« Key Value ») ; il sera branché au déploiement (🔜 F5). Les compteurs ne durent que quelques secondes : Redis n'a pas besoin de sauvegarde.
+Hébergement : Render propose un service compatible Redis (« Key Value ») ; il est décrit dans `render.yaml` (F5). Les compteurs ne durent que quelques secondes : Redis n'a pas besoin de sauvegarde.
 
 ### Journal d'audit
 
@@ -324,7 +326,7 @@ Données personnelles : le journal garde des adresses IP. Une durée de conserva
 - Aucun secret dans le dépôt : `.env` et les fichiers de clés sont ignorés par git ; `crates/server/.env.example` ne contient que des valeurs locales sans danger.
 - Secrets lus dans l'environnement **ou dans un fichier** (`*_FILE`), comme le proposent Render, Docker et Kubernetes.
 - Secrets jamais écrits dans les journaux, ni dans l'affichage des réglages (`<secret>` à la place).
-- À activer sur GitHub (gratuit pour un dépôt public) : *Settings → Code security → Secret scanning* et *Push protection*, qui bloquent un envoi contenant une clé connue. La CI avec audits de sécurité (`cargo-audit`, `cargo-deny`) arrive en F5.
+- À activer sur GitHub (gratuit pour un dépôt public) : *Settings → Code security → Secret scanning* et *Push protection*, qui bloquent un envoi contenant une clé connue. La CI avec audits de sécurité (`cargo-deny`, CodeQL, Dependabot) existe depuis F5 : voir [mise en ligne](16-mise-en-ligne.md#les-audits-de-sécurité-automatiques).
 
 ### En-têtes de sécurité
 
@@ -394,14 +396,14 @@ Ce sont les tables du [modèle de données produit](11-architecture-produit.md#m
 
 **Limites connues**, traitées dans les fondations suivantes :
 
-- Si Redis tombe, les compteurs repassent en mémoire, donc propres à chaque copie le temps de la panne (choix voulu : le service reste ouvert). La bordure CDN/WAF ajoutera sa propre limite (🔜 F5).
-- Le fournisseur d'identité n'est pas encore branché sur un vrai service : il le sera au déploiement (🔜 F5). Les tests utilisent un faux fournisseur avec des clés générées à chaque test.
+- Si Redis tombe, les compteurs repassent en mémoire, donc propres à chaque copie le temps de la panne (choix voulu : le service reste ouvert). Une bordure CDN/WAF pourra ajouter sa propre limite (🔜, quand le trafic le justifiera).
+- Le fournisseur d'identité n'est pas encore branché sur un vrai service : il le sera à la mise en ligne (étapes dans [mise en ligne](16-mise-en-ligne.md)). Les tests utilisent un faux fournisseur avec des clés générées à chaque test.
 - Le serveur n'envoie pas d'e-mail d'invitation (le propriétaire transmet le lien).
 - Une personne avec un accès direct à la base en tant que propriétaire des tables (migrations, console Supabase) n'est pas limitée par les règles par ligne : c'est voulu pour l'administration ; ces accès restent hors de l'API.
-- Pas encore de HTTPS (fourni par l'hébergeur, 🔜 F5), ni d'alertes sur le journal d'audit (🔜 F5, avec l'observabilité).
+- HTTPS fourni par Render à la mise en ligne. Les actions du journal d'audit sont comptées (`wordmobile.audit.events`) pour des alertes dans Grafana ([mise en ligne](16-mise-en-ligne.md#5-surveillance-facultatif-gratuit)).
 - La durée de conservation du journal d'audit n'est pas encore fixée (à décider avec le registre RGPD, avant l'ouverture au public).
 - Pas encore de règles CORS : elles viendront avec l'éditeur (🔜 étape 2).
-- Sur Supabase, utiliser la chaîne de connexion **directe ou en mode session** : le mode transaction du pooler ne convient pas aux requêtes préparées. À vérifier au déploiement (🔜 F5).
+- Sur Supabase, utiliser le **pooler en mode session** (port 5432) : le serveur refuse le mode transaction (port 6543), qui perdrait le rôle restreint fixé sur chaque connexion. Voir [mise en ligne](16-mise-en-ligne.md#1-supabase-base-et-connexion-des-personnes).
 
 ## Comment c'est testé
 

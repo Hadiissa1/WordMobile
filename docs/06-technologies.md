@@ -35,7 +35,9 @@ Choix de la version produit, décidés le 11 et le 12 décembre 2026 et détaill
 | **Redis** | Limites de débit, files, diffusion temps réel | — |
 | **Stockage d'objets (S3)** | Captures et images | Liens signés, chiffrement |
 | **OpenID Connect** | Connexion (passkeys, double authentification) | Pas de gestion de mots de passe maison |
-| **OpenTelemetry** | Traces, métriques, journaux | Voir les pannes vite |
+| **OpenTelemetry** ✅ | Traces, métriques, journaux | Voir les pannes vite. **Installé depuis F5** : `opentelemetry` 0.31 et export OTLP/HTTP, `tracing-opentelemetry` ; export seulement si configuré |
+| **Docker, Render, Supabase** ✅ | Image du serveur, hébergement, base et connexion | **Depuis F5** : image distroless, blueprint `render.yaml` ; voir [mise en ligne](16-mise-en-ligne.md) |
+| **cargo-deny, CodeQL, Dependabot** ✅ | Audits de sécurité en CI | **Depuis F5** |
 | **Profils de cible** (fichiers de données) | Générer pour React Native et Flutter d'abord, puis SwiftUI, Compose, web | Voir [Un outil universel](12-universel-cibles-et-adaptateurs.md) |
 
 Le plan initial (Node, Zustand, SDK Anthropic TypeScript, serveur MCP local en stdio) est remplacé par ce tableau.

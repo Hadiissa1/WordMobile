@@ -1,0 +1,164 @@
+# 16. Mise en ligne, surveillance et sauvegardes (fondation F5)
+
+> **État : ✅ Prêt dans le dépôt, 🔜 à brancher.** Tout ce qui se décrit en fichiers est fait et testé par la CI : image Docker, blueprint Render, contrôles de sécurité au démarrage, observabilité, sauvegardes chiffrées avec restauration vérifiée, audits de sécurité. Ce qui reste demande les comptes du propriétaire (Supabase, Render, GitHub) : ce sont les étapes cochables plus bas. **Rien n'est en ligne tant qu'elles ne sont pas faites.**
+
+## Vue d'ensemble
+
+```mermaid
+flowchart LR
+    U["Navigateur, Claude Code"] -->|"HTTPS"| R["Render<br/>(TLS, proxy)"]
+    subgraph RENDER["Render, Francfort"]
+        R --> API["wordmobile-api<br/>image Docker ✅"]
+        API --> KV[("Key Value<br/>limites de débit")]
+    end
+    subgraph SUPA["Supabase, Francfort"]
+        AUTH["Supabase Auth<br/>(connexion, passkeys)"]
+        POOL["Pooler<br/>mode session :5432"] --> PG[("PostgreSQL<br/>sécurité par ligne")]
+    end
+    API -->|"TLS"| POOL
+    API -->|"clés publiques"| AUTH
+    GH["GitHub Actions"] -->|"chaque nuit"| BK["Sauvegarde chiffrée<br/>+ restauration testée ✅"]
+    BK --> POOL
+    API -.->|"OTLP (facultatif)"| OBS["Grafana Cloud<br/>traces, métriques"]
+```
+
+| Pièce | Fichier | État |
+| --- | --- | --- |
+| Image du serveur | `Dockerfile`, `.dockerignore` | ✅ 48 Mo, sans shell, utilisateur sans droits ; construite et démarrée par la CI |
+| Description Render | `render.yaml` | ✅ Service web + Key Value, région Francfort, offre gratuite |
+| Contrôles au démarrage | `crates/server/src/db.rs`, migration `0004` | ✅ Voir plus bas |
+| Journaux, traces, métriques | `crates/server/src/telemetry.rs` | ✅ Journaux toujours ; OpenTelemetry si configuré |
+| Sauvegardes | `scripts/backup.sh`, `scripts/restore-check.sh`, `.github/workflows/backup.yml` | ✅ Testées par la CI ; 🔜 à activer (secret + clé) |
+| Audits de sécurité | `deny.toml`, `.github/workflows/codeql.yml`, `.github/dependabot.yml` | ✅ À chaque PR |
+
+## Mise en ligne, pas à pas
+
+Compter environ une heure la première fois. Tout se fait dans les tableaux de bord, sans installer d'outil, sauf `age` pour la clé de sauvegarde.
+
+### 1. Supabase (base et connexion des personnes)
+
+- [ ] Créer un projet, **région Francfort** (`eu-central-1`), avec un mot de passe de base long et aléatoire, gardé dans un gestionnaire de mots de passe.
+- [ ] **Fermer l'API REST automatique** : *Integrations → Data API → Overview*, désactiver **Enable Data API**. WordMobile ne s'en sert pas : tout passe par le serveur Rust. Le serveur referme de toute façon les droits de cette API au démarrage (voir plus bas), mais la couper supprime la porte elle-même ([Supabase, Data API](https://supabase.com/docs/guides/database/data-api)).
+- [ ] **Forcer le chiffrement** : *Database → Settings → SSL Configuration*, activer **Enforce SSL on incoming connections**, et télécharger le certificat racine (CA) ([Supabase, SSL](https://supabase.com/docs/guides/platform/ssl-enforcement)).
+- [ ] **Clés de signature asymétriques** pour les jetons de connexion : *Authentication → JWT Keys* (« JWT Signing Keys »), passer à ES256 ou RS256. L'ancien secret partagé HS256 est refusé par le serveur ([Supabase, JWT Signing Keys](https://supabase.com/docs/guides/auth/signing-keys)).
+- [ ] Copier la **chaîne de connexion du pooler en mode session** : *Connect → Session pooler*. Elle ressemble à `postgresql://postgres.<ref>:<mot de passe>@aws-0-eu-central-1.pooler.supabase.com:5432/postgres`.
+
+Pourquoi le **mode session** : Render n'a pas d'IPv6 en sortie, et la connexion directe de Supabase n'existe qu'en IPv6 sur l'offre gratuite ; il faut donc le pooler ([Render, Supabase](https://render.com/articles/how-to-connect-a-render-service-to-supabase-postgres)). Le **mode transaction** (port 6543) est exclu : le serveur fixe un rôle restreint sur chaque connexion (`SET ROLE`), qui serait perdu ou, pire, appliqué à un autre client. **Le serveur refuse de démarrer** avec une adresse en port 6543 ou `pgbouncer=true`.
+
+### 2. Render (le serveur)
+
+- [ ] *New → Blueprint*, choisir le dépôt `Hadiissa1/WordMobile`. Render lit `render.yaml` et propose deux services : `wordmobile-api` et `wordmobile-limits`.
+- [ ] Renseigner les valeurs demandées (une seule fois) :
+  - `DATABASE_URL` : la chaîne du pooler, **avec** `?sslmode=verify-full&sslrootcert=/etc/secrets/supabase-ca.crt` à la fin ;
+  - `OIDC_ISSUER` : `https://<ref>.supabase.co/auth/v1` ;
+  - `OTEL_EXPORTER_OTLP_ENDPOINT` et `OTEL_EXPORTER_OTLP_HEADERS` : laisser vides pour l'instant (étape 5).
+- [ ] Dans *wordmobile-api → Environment → Secret Files*, ajouter le certificat Supabase sous le nom `supabase-ca.crt` (Render le place dans `/etc/secrets/`).
+- [ ] Vérifier : `https://<service>.onrender.com/ready` répond `{"status":"ready","rate_limits":"redis"}`.
+
+Si `/ready` échoue avec une erreur de certificat dans les journaux Render, remplacer `verify-full&sslrootcert=...` par `sslmode=require` : la connexion reste chiffrée, mais le certificat n'est plus vérifié. C'est un pis-aller à signaler.
+
+Déploiements : `autoDeployTrigger: checksPass` fait que Render ne déploie un commit de `main` que **si la CI est verte**. Le service gratuit s'endort après 15 minutes sans trafic et met environ une minute à se réveiller ([Render, offre gratuite](https://render.com/docs/free)).
+
+### 3. Vérifier l'adresse des clients (limites par IP)
+
+Render est un proxy : l'adresse du client arrive dans l'en-tête `X-Forwarded-For`. Le serveur prend la n-ième adresse **en partant de la droite** (`TRUST_PROXY_HOPS`, 1 par défaut), car tout ce qui est plus à gauche peut être inventé par le client. Render ne documente pas précisément le nombre d'adresses qu'il ajoute ; il faut donc le vérifier une fois :
+
+- [ ] Mettre temporairement `RUST_LOG=info,wordmobile_server::ratelimit=debug`, faire une requête depuis son propre ordinateur, regarder dans les journaux quelle position de la liste porte sa propre adresse IP, puis régler `TRUST_PROXY_HOPS` en conséquence (1 si c'est la dernière, 2 si c'est l'avant-dernière) et remettre `RUST_LOG=info`.
+
+### 4. Sauvegardes (chaque nuit, chiffrées, restauration testée)
+
+L'offre gratuite de Supabase **ne fait aucune sauvegarde** (elles commencent avec l'offre Pro) ([Supabase, sauvegardes](https://supabase.com/docs/guides/platform/backups)). Le workflow `Sauvegarde` s'en charge.
+
+```mermaid
+sequenceDiagram
+    participant GH as GitHub Actions (3 h 17 UTC)
+    participant S as Supabase
+    participant T as PostgreSQL vide (dans le job)
+    GH->>S: pg_dump (schéma public + comptes auth)
+    GH->>T: restauration complète
+    GH->>GH: même nombre de lignes par table ?<br/>sécurité par ligne toujours active ?
+    GH->>GH: chiffrement age (clé publique)
+    Note over GH: artefact gardé 30 jours,<br/>illisible sans la clé privée
+```
+
+- [ ] Sur son ordinateur : installer [age](https://github.com/FiloSottile/age), puis `age-keygen -o wordmobile-backup.key`. La commande affiche la **clé publique** (`age1...`). Le fichier `.key` est la **clé privée** : le garder hors du dépôt et hors de GitHub (gestionnaire de mots de passe, clé USB). Sans elle, les sauvegardes sont illisibles, pour tout le monde.
+- [ ] GitHub, *Settings → Secrets and variables → Actions* :
+  - variable `BACKUP_AGE_RECIPIENT` = la clé publique `age1...` ;
+  - secret `BACKUP_DATABASE_URL` = la chaîne du pooler en mode session, avec le rôle `postgres` (pg_dump doit tout lire), et `?sslmode=require`.
+- [ ] *Actions → Sauvegarde → Run workflow* pour un premier essai ; il doit finir vert avec un artefact `sauvegarde-chiffree`.
+
+Ce qui est vérifié à **chaque** sauvegarde : la restauration complète dans une base vide, le nombre exact de lignes de chaque table, la sécurité au niveau des lignes sur chaque table, l'historique des migrations. Une sauvegarde qui ne se restaure pas fait échouer le workflow, et GitHub envoie un e-mail.
+
+Les comptes Supabase Auth (schéma `auth`) sont sauvegardés à part (`auth.dump`, données seules) ; leur restauration n'est pas testée automatiquement, car ce schéma appartient à Supabase.
+
+#### Restaurer après un incident
+
+1. Télécharger l'artefact, puis `age -d -i wordmobile-backup.key wordmobile-....tar.age | tar -xf - -C sauvegarde/`.
+2. Créer une base **vide** (nouveau projet Supabase ou PostgreSQL local), puis `TARGET_URL=postgres://... scripts/restore-check.sh sauvegarde/`. Le script refuse une base qui n'est pas vide.
+3. Mettre la nouvelle adresse dans `DATABASE_URL` sur Render. Au démarrage, le serveur refait tous ses contrôles.
+
+La CI répète ce scénario à chaque PR sur une base de test : sauvegarde, restauration, redémarrage du serveur sur la base restaurée **avec les mêmes jetons d'accès**, et détection d'une sauvegarde incomplète.
+
+### 5. Surveillance (facultatif, gratuit)
+
+Sans réglage, le serveur écrit déjà **une ligne de journal JSON par requête** (méthode, modèle de route, statut, durée, identifiant de requête), visible dans *Render → Logs*.
+
+Pour les **traces et métriques**, créer un compte [Grafana Cloud](https://grafana.com/docs/grafana-cloud/send-data/otlp/send-data-otlp/) (offre gratuite), puis *Connections → OpenTelemetry* : Grafana donne `OTEL_EXPORTER_OTLP_ENDPOINT` et `OTEL_EXPORTER_OTLP_HEADERS`, à recopier sur Render. Au redémarrage, le journal affiche « export OpenTelemetry actif ».
+
+| Mesure | Contenu |
+| --- | --- |
+| Trace `GET /v1/projects/{project_id}` | Une trace par requête, nommée d'après le **modèle** de route |
+| `http.server.request.duration` | Histogramme des durées, par méthode, route et statut |
+| `wordmobile.audit.events` | Nombre d'actions sensibles, par action (`token.created`, `org.deleted`...) |
+
+Alertes conseillées dans Grafana : taux de réponses 5xx > 1 % sur 5 minutes ; durée p95 > 1 s ; pic de 401 (essais de jetons) ; pic de `org.deleted`, `member.removed` ou `token.revoked` ; aucune requête `/ready` réussie depuis 10 minutes (avec une sonde externe gratuite).
+
+Jamais envoyé : jetons, corps de requête, contenu des designs, adresses e-mail, paramètres d'URL, identifiants dans les noms de route.
+
+### 6. GitHub
+
+- [ ] *Settings → Code security* : activer **Secret scanning**, **Push protection**, **Dependabot alerts** et **Dependabot security updates** (gratuit pour un dépôt public).
+- [ ] *Settings → Rules* (ou *Branches*) pour `main` : exiger une PR et une CI verte (jobs Rust, serveur, image Docker, sauvegarde, audit des dépendances, CodeQL).
+
+## Ce que le serveur vérifie au démarrage
+
+Le serveur **refuse de démarrer** plutôt que de tourner mal protégé :
+
+| Contrôle | Si ça échoue |
+| --- | --- |
+| `DATABASE_URL` n'est pas un pooler en mode transaction (port 6543, `pgbouncer=true`) | Arrêt, message clair |
+| Migrations appliquées (avec le rôle propriétaire) | Arrêt |
+| L'API REST de Supabase est refermée : `anon` et `authenticated` n'ont aucun droit sur les tables, fonctions et séquences du schéma public, y compris celles créées plus tard (droits par défaut) ; aucune fonction n'est exécutable par tout le monde | Les droits sont retirés, puis revérifiés |
+| **Chaque** table de données a la sécurité au niveau des lignes | Arrêt, avec la liste des tables |
+| Chaque connexion de l'API a bien pris le rôle restreint `wordmobile_app` | La connexion est refusée |
+
+Ces contrôles sont testés en simulant les rôles et les droits par défaut de Supabase (`crates/server/tests/deploy.rs`).
+
+## Les audits de sécurité automatiques
+
+| Outil | Quand | Ce qu'il fait |
+| --- | --- | --- |
+| **cargo-deny** (`deny.toml`) | Chaque PR | Failles connues (base RustSec), crates abandonnés, licences compatibles AGPL, sources (crates.io seulement) |
+| **CodeQL** | Chaque PR + chaque lundi | Analyse du code Rust, TypeScript et des workflows |
+| **Dependabot** | Chaque semaine | PR de mise à jour (Rust, npm, GitHub Actions, image Docker), testées par la CI avant fusion |
+
+Quatre alertes RustSec sont **ignorées après analyse**, chacune avec sa raison dans `deny.toml` : trois concernent du code cryptographique qui n'est utilisé que pour **vérifier** des signatures publiques (le serveur ne détient aucune clé privée), la quatrième signale que `chrono` n'est plus maintenu (pas de faille, mais à remplacer quand `sqlx` le permettra).
+
+## Limites des offres gratuites
+
+| Limite | Effet | Quand passer au payant |
+| --- | --- | --- |
+| Render s'endort après 15 min sans trafic | Première requête ~1 min | Avant les premiers vrais utilisateurs |
+| Supabase se met en pause après 7 jours peu actifs | Service indisponible jusqu'à réactivation manuelle | Idem |
+| Supabase gratuit : pas de sauvegarde ni de restauration à un instant donné | Couvert par le workflow `Sauvegarde` (perte possible : jusqu'à 24 h) | Pro pour des sauvegardes gérées |
+| Key Value gratuit : 25 Mo, sans persistance | Sans effet (compteurs de quelques secondes) | — |
+| Pooler partagé : nombre de connexions limité | `DB_MAX_CONNECTIONS=5` | Avec plusieurs copies du serveur |
+
+Une seule copie du serveur tourne sur l'offre gratuite. Le serveur est déjà prêt pour plusieurs copies (sans état, limites partagées dans Redis).
+
+## Reste à faire après F5
+
+- Les étapes cochables ci-dessus (comptes du propriétaire).
+- Pare-feu applicatif et CDN devant Render (Cloudflare, par exemple), quand le trafic le justifiera.
+- Liste des composants (SBOM) publiée avec chaque image.
+- Test de charge (k6) pour fixer les objectifs de disponibilité, avant l'ouverture publique.

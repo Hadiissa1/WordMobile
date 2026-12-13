@@ -117,5 +117,6 @@ pub async fn record(db: &mut PgConnection, user: &AuthUser, entry: Entry) -> sql
         .bind(&entry.details)
         .execute(db)
         .await?;
+    crate::telemetry::audit_event(entry.action.as_str());
     Ok(())
 }

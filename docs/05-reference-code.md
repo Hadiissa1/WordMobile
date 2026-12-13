@@ -147,8 +147,14 @@ Le point d'entrée du package : réexporte les quatre fichiers et ajoute `design
 | `crates/validator-wasm/test/conformance.mjs` | Joue les cas partagés sur le module WebAssembly |
 | `conformance/cases.json`, `conformance/cases.mjs` | Les cas partagés et leur chargeur JavaScript |
 | `fuzz/fuzz_targets/validate_json.rs` | Cible de fuzzing (`cargo +nightly fuzz run validate_json`) |
-| `crates/server/` | Serveur Rust (F2) : API Axum sur PostgreSQL. Détail fichier par fichier dans [le serveur et l'API](15-serveur-api.md#organisation-du-code) |
+| `crates/server/` | Serveur Rust (F2 à F5) : API Axum sur PostgreSQL ; `src/telemetry.rs` pour les journaux, traces et métriques (F5). Détail fichier par fichier dans [le serveur et l'API](15-serveur-api.md#organisation-du-code) |
 | `crates/server/migrations/` | Schéma PostgreSQL versionné |
 | `crates/server/tests/api.rs` | 28 tests d'intégration contre un vrai PostgreSQL |
-| `docker-compose.yml` | PostgreSQL local pour développer et tester |
-| `.github/workflows/ci.yml` | CI : Rust, serveur + PostgreSQL, WebAssembly, TypeScript, JSON Schema à jour |
+| `docker-compose.yml` | PostgreSQL et Redis locaux pour développer et tester |
+| `crates/server/tests/deploy.rs` | Contrôles de démarrage face aux droits par défaut de Supabase (F5) |
+| `Dockerfile`, `.dockerignore` | Image du serveur (distroless, sans droits root) (F5) |
+| `render.yaml` | Blueprint Render : service web + Key Value (F5) |
+| `scripts/backup.sh`, `scripts/restore-check.sh` | Sauvegarde et restauration vérifiée (F5) |
+| `deny.toml` | Règles de cargo-deny : failles, licences, sources (F5) |
+| `.github/workflows/backup.yml`, `codeql.yml`, `.github/dependabot.yml` | Sauvegarde nocturne chiffrée, CodeQL, mises à jour (F5) |
+| `.github/workflows/ci.yml` | CI : Rust, serveur + PostgreSQL + Redis, audit des dépendances, image Docker, sauvegarde et restauration, WebAssembly, TypeScript, JSON Schema à jour |

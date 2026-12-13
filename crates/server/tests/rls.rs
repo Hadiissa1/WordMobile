@@ -161,6 +161,7 @@ async fn each_user_reads_only_their_own_team() {
         count(&mut tx, "SELECT count(*) FROM design_versions").await,
         1
     );
+    drop(tx);
     w.t.cleanup().await;
 }
 
@@ -349,6 +350,9 @@ async fn roles_are_enforced_by_the_database_too() {
         .await
         .unwrap_err();
     assert!(is_rls_refusal(err));
+    // Rendre la connexion avant de fermer le groupe : `close` attend que
+    // toutes les connexions soient revenues.
+    drop(tx);
     w.t.cleanup().await;
 }
 
