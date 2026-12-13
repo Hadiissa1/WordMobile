@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "types": ["vite/client", "node"],
+    "paths": {
+      "@wordmobile/schema": ["../../packages/schema/src/index.ts"],
+      "@wordmobile/validator-wasm": ["../../crates/validator-wasm/pkg/wordmobile_validator_wasm"]
+    }
+  },
+  "include": ["src", "test", "vite.config.ts"]
+}

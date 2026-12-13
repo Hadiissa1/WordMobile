@@ -204,7 +204,7 @@ flowchart LR
     F2 --> F3["F3 Comptes, équipes,<br/>droits ✅"]
     F3 --> F4["F4 Sécurité de base<br/>limites, audit, secrets ✅"]
     F4 --> F5["F5 Déploiement,<br/>observabilité, sauvegardes ✅"]
-    F5 --> S2["2 Éditeur"]
+    F5 --> S2["2 Éditeur ✅<br/>première tranche"]
     S2 --> S3["3 MCP distant<br/>+ OAuth"]
 ```
 

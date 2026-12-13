@@ -51,6 +51,7 @@ Pourquoi le **mode session** : Render n'a pas d'IPv6 en sortie, et la connexion 
 - [ ] Renseigner les valeurs demandées (une seule fois) :
   - `DATABASE_URL` : la chaîne du pooler, **avec** `?sslmode=verify-full&sslrootcert=/etc/secrets/supabase-ca.crt` à la fin ;
   - `OIDC_ISSUER` : `https://<ref>.supabase.co/auth/v1` ;
+  - `CORS_ALLOWED_ORIGINS` : l'adresse de l'éditeur une fois en ligne (voir [l'éditeur](17-editeur.md#ce-qui-nest-pas-encore-fait)) ; vide en attendant ;
   - `OTEL_EXPORTER_OTLP_ENDPOINT` et `OTEL_EXPORTER_OTLP_HEADERS` : laisser vides pour l'instant (étape 5).
 - [ ] Dans *wordmobile-api → Environment → Secret Files*, ajouter le certificat Supabase sous le nom `supabase-ca.crt` (Render le place dans `/etc/secrets/`).
 - [ ] Vérifier : `https://<service>.onrender.com/ready` répond `{"status":"ready","rate_limits":"redis"}`.

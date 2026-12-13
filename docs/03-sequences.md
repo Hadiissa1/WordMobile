@@ -9,7 +9,7 @@ Fonction : `validateDesign(input)` dans `packages/schema/src/validate.ts`. Elle 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant C as Appelant<br/>(test, éditeur 🔜, MCP 🔜)
+    participant C as Appelant<br/>(test, éditeur ✅, MCP 🔜)
     participant V as validateDesign
     participant Z as Design.safeParse<br/>(Zod)
     participant S as checkScreen

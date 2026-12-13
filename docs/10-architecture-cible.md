@@ -20,7 +20,7 @@ flowchart TB
         direction TB
         subgraph APPS["Interfaces"]
             direction LR
-            EDITOR["apps/editor 🔜<br/>Éditeur web<br/>(étapes 2, 8, 9, 10, 12, 13, 19)"]
+            EDITOR["apps/editor ✅ (étape 2)<br/>Éditeur web<br/>(étapes 2, 8, 9, 10, 12, 13, 19)"]
             PREVIEW["apps/preview 🔜<br/>Page mobile<br/>(étapes 11, 18)"]
         end
 
@@ -80,7 +80,7 @@ Les deux lisent et écrivent les mêmes fichiers. L'éditeur surveille le dossie
 | `packages/core` | 🔜 | Lire et écrire `~/WordMobile/` ; versions et variantes ; **diff d'arbres** (entre versions, entre proposition IA et écran, entre design et écran réel) ; génération du brief ; **moteur de vérifications** (contrastes, taille des zones tactiles, mode sombre, tailles d'écran) ; migrations de format | 2, 3, 7, 8, 12, 13, 20 |
 | `packages/ai` | 🔜 | Client Claude ; un prompt par fonction ; sortie structurée validée par le schéma, avec boucle de correction ; profil de style | 4, 14, 15, 16, 17, 18 |
 | `packages/server` | 🔜 | Entrées HTTP, WebSocket et MCP ; seul endroit où vit la clé API ; sert la page mobile sur le réseau local | 3, 4, 6, 7, 11, 18, 19, 20 |
-| `apps/editor` | 🔜 | Canevas, palette, propriétés, annuler / rétablir ; vues : historique, comparaison, révisions, commentaires, parcours, vérifications, données | 2, 8, 9, 10, 12, 13, 19 |
+| `apps/editor` | ✅ étape 2 ([doc 17](17-editeur.md)), le reste 🔜 | Canevas, palette, propriétés, annuler / rétablir ; vues : historique, comparaison, révisions, commentaires, parcours, vérifications, données | 2, 8, 9, 10, 12, 13, 19 |
 | `apps/preview` | 🔜 | Page web légère pour le téléphone : rendu en direct, navigation entre écrans, micro pour la dictée | 11, 18 |
 
 ### Où vit chaque fonction

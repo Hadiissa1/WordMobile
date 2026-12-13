@@ -6,7 +6,7 @@ On conçoit un écran hors de son projet (à la main ou avec l'IA), puis on dema
 
 ## État
 
-Étape 1 sur 21 et fondation F3 sur 5 (prototype : étapes 1 à 5) : **le format de design** et **son validateur Rust**, compilé aussi en WebAssembly pour le navigateur.
+Fondations F1 à F5 terminées, **étape 2 sur 21** en cours (prototype : étapes 1 à 5) : le format de design, son validateur Rust (aussi en WebAssembly), le serveur Rust, et **l'éditeur web**.
 
 | Étape | Contenu | État |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ On conçoit un écran hors de son projet (à la main ou avec l'IA), puis on dema
 | F3 | Comptes (connexion OIDC), invitations, membres, isolation des équipes par la base (voir [le serveur et l'API](docs/15-serveur-api.md#comptes-et-connexion-f3)) | ✅ |
 | F4 | Sécurité de base : limites de débit partagées (Redis), journal d'audit, secrets, en-têtes (voir [le serveur et l'API](docs/15-serveur-api.md#sécurité-de-base-f4)) | ✅ |
 | F5 | Mise en ligne (Docker, Render, Supabase), observabilité, sauvegardes testées, audits de sécurité (voir [mise en ligne](docs/16-mise-en-ligne.md)) | ✅ prêt, à brancher |
-| 2 | Éditeur manuel (canevas, palette, propriétés) | à venir |
+| 2 | Éditeur manuel : canevas mobile, palette de 26 éléments avec recherche, propriétés, tokens et préréglages de style, validateur WASM, enregistrement en ligne (voir [l'éditeur](docs/17-editeur.md)) | ✅ première tranche |
 | 3 | Serveur MCP distant + profils React Native et Flutter | à venir |
 | 4 | Génération et restyle par l'IA | à venir |
 | 5 | Démo sur deux technos (React Native et Flutter) | à venir |
@@ -49,6 +49,10 @@ pnpm typecheck
 pnpm --filter @wordmobile/schema json-schema   # régénère schema/wordmobile.schema.json
 
 cargo test                                     # validateur Rust
+
+pnpm --filter @wordmobile/editor wasm          # éditeur web : compile le validateur WASM
+pnpm --filter @wordmobile/editor dev           # http://localhost:5173 (voir docs/17)
+pnpm --filter @wordmobile/editor test
 ./crates/validator-wasm/build.sh               # module WebAssembly (voir docs/14)
 node --test crates/validator-wasm/test/conformance.mjs
 ```
@@ -56,6 +60,8 @@ node --test crates/validator-wasm/test/conformance.mjs
 Structure :
 
 ```
+apps/editor           Éditeur web (TypeScript + React), étape 2
+crates/server         Serveur Rust (API, comptes, sécurité)
 crates/validator       Validateur Rust : la source des règles du format
 crates/validator-wasm  Le même validateur compilé en WebAssembly (navigateur)
 conformance/           Cas de test partagés par Rust, WebAssembly et TypeScript

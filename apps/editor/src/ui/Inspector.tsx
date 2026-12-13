@@ -1,0 +1,342 @@
+/** Panneau de propriétés de l'élément sélectionné. */
+import type { Element, Style, Tokens } from "../model/types";
+import { CONTAINER_TYPES, isContainer, type ContainerType } from "../model/types";
+import { colorRefs, fontRefs, resolveColor, sizeRefs, type Theme } from "../model/tokens";
+import { renameElement, updateElement, updateStyle, type Patch } from "../model/tree";
+import { ICON_NAMES } from "../render/icons";
+import { Checkbox, ColorInput, CommitInput, NumberInput, Select, SizeInput, TextInput } from "./fields";
+
+export interface InspectorProps {
+  root: Element;
+  el: Element;
+  tokens: Tokens;
+  theme: Theme;
+  /** Applique un nouvel arbre. `mergeKey` regroupe les frappes en une seule étape d'annulation. */
+  commit: (root: Element, mergeKey?: string, select?: string) => void;
+}
+
+const TYPE_NAMES: Record<Element["type"], string> = {
+  column: "Colonne",
+  row: "Ligne",
+  card: "Carte",
+  list: "Liste",
+  text: "Texte",
+  button: "Bouton",
+  input: "Champ",
+  image: "Image",
+  icon: "Icône",
+  header: "Barre de titre",
+  tabbar: "Barre d'onglets",
+};
+
+export function typeName(t: Element["type"]): string {
+  return TYPE_NAMES[t];
+}
+
+export function Inspector({ root, el, tokens, theme, commit }: InspectorProps) {
+  const set = (patch: Patch, field: string) => commit(updateElement(root, el.id, patch), `${el.id}:${field}`);
+  const setStyle = (patch: Patch, field: string) => commit(updateStyle(root, el.id, patch), `${el.id}:style.${field}`);
+  const style: Style = el.style ?? {};
+  const cRefs = colorRefs(tokens);
+  const sRefs = sizeRefs(tokens);
+  const resolve = (v: string) => resolveColor(tokens, v, theme);
+
+  return (
+    <div className="inspector">
+      <header className="inspector-head">
+        <strong>{TYPE_NAMES[el.type]}</strong>
+      </header>
+
+      <section>
+        <CommitInput
+          label="Identifiant"
+          value={el.id}
+          hint="Unique dans l'écran. Claude Code s'en sert pour parler de l'élément."
+          onCommit={(v) => {
+            const next = renameElement(root, el.id, v);
+            if (!next) return false;
+            commit(next, undefined, v);
+            return true;
+          }}
+        />
+        <TextInput label="Rôle (intention)" value={el.role ?? ""} placeholder="ex. bouton principal, carte produit" hint="Dit à Claude Code à quoi sert l'élément." onChange={(v) => set({ role: v || undefined }, "role")} />
+      </section>
+
+      <section>
+        <h4>Contenu</h4>
+        <Specific el={el} root={root} tokens={tokens} set={set} commit={commit} />
+      </section>
+
+      <section>
+        <h4>Style</h4>
+        <ColorInput label="Fond" value={style.bg} refs={cRefs} resolve={resolve} onChange={(v) => setStyle({ bg: v }, "bg")} />
+        <ColorInput label="Couleur du texte / de l'icône" value={style.color} refs={cRefs} resolve={resolve} onChange={(v) => setStyle({ color: v }, "color")} />
+        <SizeInput label="Arrondi" value={style.radius} refs={sRefs} onChange={(v) => setStyle({ radius: v }, "radius")} />
+        <SpacingInput label="Marge intérieure (padding)" value={style.padding} refs={sRefs} onChange={(v) => setStyle({ padding: v }, "padding")} />
+        <SpacingInput label="Marge extérieure (margin)" value={style.margin} refs={sRefs} onChange={(v) => setStyle({ margin: v }, "margin")} />
+        <SizeInput label="Largeur" value={style.width} refs={sRefs} allowFillHug onChange={(v) => setStyle({ width: v }, "width")} />
+        <SizeInput label="Hauteur" value={style.height} refs={sRefs} allowFillHug onChange={(v) => setStyle({ height: v }, "height")} />
+        <NumberInput label="Part de l'espace libre (flex)" value={style.flex} min={0} onChange={(v) => setStyle({ flex: v }, "flex")} />
+        <NumberInput label="Bordure (épaisseur)" value={style.borderWidth} min={0} onChange={(v) => setStyle({ borderWidth: v }, "borderWidth")} />
+        {style.borderWidth !== undefined ? <ColorInput label="Couleur de bordure" value={style.borderColor} refs={cRefs} resolve={resolve} onChange={(v) => setStyle({ borderColor: v }, "borderColor")} /> : null}
+        <NumberInput label="Opacité (0 à 1)" value={style.opacity} min={0} max={1} step={0.05} onChange={(v) => setStyle({ opacity: v === undefined ? undefined : Math.min(1, Math.max(0, v)) }, "opacity")} />
+        <Select
+          label="Ombre"
+          value={style.shadow ?? ""}
+          options={[
+            { value: "", label: "—" },
+            { value: "none", label: "aucune" },
+            { value: "sm", label: "légère" },
+            { value: "md", label: "moyenne" },
+            { value: "lg", label: "forte" },
+          ]}
+          onChange={(v) => setStyle({ shadow: v || undefined }, "shadow")}
+        />
+      </section>
+    </div>
+  );
+}
+
+type Spacing = Style["padding"];
+
+function SpacingInput({ label, value, refs, onChange }: { label: string; value: Spacing; refs: string[]; onChange: (v: Spacing) => void }) {
+  const isObj = typeof value === "object" && value !== null;
+  const sides = isObj && ["top", "right", "bottom", "left"].some((k) => k in value);
+  const mode = !isObj ? "all" : sides ? "sides" : "axes";
+  const obj = (isObj ? value : {}) as Record<string, string | number | undefined>;
+  const setPart = (k: string, v: string | number | undefined) => {
+    const next = { ...obj, [k]: v };
+    for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key];
+    onChange(Object.keys(next).length ? (next as Spacing) : undefined);
+  };
+  return (
+    <div className="spacing">
+      <div className="spacing-head">
+        <span className="field-label">{label}</span>
+        <select
+          aria-label={`${label} : mode`}
+          value={mode}
+          onChange={(e) => {
+            const m = e.target.value;
+            const base = !isObj ? value : obj.x ?? obj.y ?? obj.top;
+            if (m === "all") onChange(base);
+            else if (m === "axes") onChange(base === undefined ? undefined : { x: base, y: base });
+            else onChange(base === undefined ? undefined : { top: base, right: base, bottom: base, left: base });
+          }}
+        >
+          <option value="all">partout</option>
+          <option value="axes">horizontal / vertical</option>
+          <option value="sides">par côté</option>
+        </select>
+      </div>
+      {mode === "all" ? <SizeInput label="Valeur" value={value as string | number | undefined} refs={refs} onChange={(v) => onChange(v)} /> : null}
+      {mode === "axes" ? (
+        <>
+          <SizeInput label="Horizontal" value={obj.x} refs={refs} onChange={(v) => setPart("x", v)} />
+          <SizeInput label="Vertical" value={obj.y} refs={refs} onChange={(v) => setPart("y", v)} />
+        </>
+      ) : null}
+      {mode === "sides"
+        ? (["top", "right", "bottom", "left"] as const).map((k) => (
+            <SizeInput key={k} label={{ top: "Haut", right: "Droite", bottom: "Bas", left: "Gauche" }[k]} value={obj[k]} refs={refs} onChange={(v) => setPart(k, v)} />
+          ))
+        : null}
+    </div>
+  );
+}
+
+function Specific({ el, root, tokens, set, commit }: { el: Element; root: Element; tokens: Tokens; set: (p: Patch, field: string) => void; commit: InspectorProps["commit"] }) {
+  const sRefs = sizeRefs(tokens);
+  if (isContainer(el)) {
+    return (
+      <>
+        <Select<ContainerType>
+          label="Type de conteneur"
+          value={el.type}
+          options={CONTAINER_TYPES.map((t) => ({ value: t, label: TYPE_NAMES[t] }))}
+          onChange={(v) => v && commit(updateElementType(root, el.id, v))}
+        />
+        <SizeInput label="Espace entre les enfants (gap)" value={el.gap} refs={sRefs} onChange={(v) => set({ gap: v }, "gap")} />
+        <Select
+          label="Alignement (axe secondaire)"
+          value={el.align ?? ""}
+          options={[
+            { value: "", label: "—" },
+            { value: "start", label: "début" },
+            { value: "center", label: "centre" },
+            { value: "end", label: "fin" },
+            { value: "stretch", label: "étiré" },
+          ]}
+          onChange={(v) => set({ align: v || undefined }, "align")}
+        />
+        <Select
+          label="Répartition (axe principal)"
+          value={el.justify ?? ""}
+          options={[
+            { value: "", label: "—" },
+            { value: "start", label: "début" },
+            { value: "center", label: "centre" },
+            { value: "end", label: "fin" },
+            { value: "between", label: "espacé entre" },
+            { value: "around", label: "espacé autour" },
+          ]}
+          onChange={(v) => set({ justify: v || undefined }, "justify")}
+        />
+        <Checkbox label="Défilement (scroll)" checked={el.scroll ?? false} onChange={(v) => set({ scroll: v || undefined }, "scroll")} />
+      </>
+    );
+  }
+  switch (el.type) {
+    case "text":
+      return (
+        <>
+          <TextInput label="Texte" multiline value={el.content} onChange={(v) => set({ content: v }, "content")} />
+          <Select label="Variante" value={el.variant ?? ""} options={[{ value: "", label: "—" }, ...fontRefs(tokens).map((r) => ({ value: r, label: r }))]} onChange={(v) => set({ variant: v || undefined }, "variant")} />
+        </>
+      );
+    case "button":
+      return (
+        <>
+          <TextInput label="Libellé" value={el.label} onChange={(v) => set({ label: v }, "label")} />
+          <Select
+            label="Variante"
+            value={el.variant ?? ""}
+            options={[
+              { value: "", label: "— (principal)" },
+              { value: "primary", label: "principal" },
+              { value: "secondary", label: "secondaire" },
+              { value: "ghost", label: "texte (ghost)" },
+            ]}
+            onChange={(v) => set({ variant: v || undefined }, "variant")}
+          />
+          <IconNameInput label="Icône" value={el.icon ?? ""} optional onChange={(v) => set({ icon: v || undefined }, "icon")} />
+        </>
+      );
+    case "input":
+      return (
+        <>
+          <TextInput label="Étiquette" value={el.label ?? ""} onChange={(v) => set({ label: v || undefined }, "label")} />
+          <TextInput label="Texte indicatif" value={el.placeholder ?? ""} onChange={(v) => set({ placeholder: v || undefined }, "placeholder")} />
+          <Select
+            label="Sorte de champ"
+            value={el.kind ?? ""}
+            options={[
+              { value: "", label: "—" },
+              { value: "text", label: "texte" },
+              { value: "email", label: "e-mail" },
+              { value: "password", label: "mot de passe" },
+              { value: "number", label: "nombre" },
+              { value: "search", label: "recherche" },
+            ]}
+            onChange={(v) => set({ kind: v || undefined }, "kind")}
+          />
+        </>
+      );
+    case "image":
+      return (
+        <>
+          <TextInput label="Description (alt)" value={el.alt} hint="Obligatoire : lue par les lecteurs d'écran." onChange={(v) => set({ alt: v }, "alt")} />
+          <TextInput label="Source (facultatif)" value={el.src ?? ""} hint="Gardée dans le design pour Claude Code ; l'aperçu ne charge pas d'image externe." onChange={(v) => set({ src: v || undefined }, "src")} />
+          <Select
+            label="Cadrage"
+            value={el.fit ?? ""}
+            options={[
+              { value: "", label: "—" },
+              { value: "cover", label: "remplir (cover)" },
+              { value: "contain", label: "contenir (contain)" },
+            ]}
+            onChange={(v) => set({ fit: v || undefined }, "fit")}
+          />
+        </>
+      );
+    case "icon":
+      return (
+        <>
+          <IconNameInput label="Nom de l'icône" value={el.name} onChange={(v) => v && set({ name: v }, "name")} />
+          <SizeInput label="Taille" value={el.size} refs={sRefs} onChange={(v) => set({ size: v }, "size")} />
+        </>
+      );
+    case "header":
+      return (
+        <>
+          <TextInput label="Titre" value={el.title} onChange={(v) => set({ title: v }, "title")} />
+          <Checkbox label="Bouton retour" checked={el.back ?? false} onChange={(v) => set({ back: v || undefined }, "back")} />
+          <TextInput
+            label="Actions (noms d'icônes, séparés par des virgules)"
+            value={(el.actions ?? []).join(", ")}
+            onChange={(v) => {
+              const list = v.split(",").map((s) => s.trim()).filter(Boolean);
+              set({ actions: list.length ? list : undefined }, "actions");
+            }}
+          />
+        </>
+      );
+    case "tabbar":
+      return <TabsEditor el={el} set={set} />;
+  }
+}
+
+function updateElementType(root: Element, id: string, type: ContainerType): Element {
+  return updateElementRaw(root, id, { type });
+}
+
+/** Comme updateElement, mais autorise le changement de type (conteneurs seulement). */
+function updateElementRaw(root: Element, id: string, patch: { type: ContainerType }): Element {
+  const swap = (el: Element): Element => {
+    if (el.id === id && isContainer(el)) return { ...el, type: patch.type };
+    if (isContainer(el)) return { ...el, children: el.children.map(swap) };
+    return el;
+  };
+  return swap(root);
+}
+
+function IconNameInput({ label, value, onChange, optional }: { label: string; value: string; onChange: (v: string) => void; optional?: boolean }) {
+  const listId = `icons-${label.replace(/\W/g, "")}`;
+  return (
+    <>
+      <TextInput label={label} list={listId} value={value} placeholder={optional ? "aucune" : "ex. heart"} hint="Nom libre ; Claude Code le traduit vers les icônes du projet." onChange={onChange} />
+      <datalist id={listId}>
+        {ICON_NAMES.map((n) => (
+          <option key={n} value={n} />
+        ))}
+      </datalist>
+    </>
+  );
+}
+
+function TabsEditor({ el, set }: { el: Extract<Element, { type: "tabbar" }>; set: (p: Patch, field: string) => void }) {
+  const tabs = el.tabs;
+  const update = (i: number, k: "label" | "icon", v: string) => set({ tabs: tabs.map((t, j) => (j === i ? { ...t, [k]: v } : t)) }, `tabs.${i}.${k}`);
+  return (
+    <div className="tabs-editor">
+      {tabs.map((t, i) => (
+        <div key={i} className="tab-row">
+          <input aria-label={`Onglet ${i + 1} : libellé`} value={t.label} onChange={(e) => update(i, "label", e.target.value)} />
+          <input aria-label={`Onglet ${i + 1} : icône`} value={t.icon} onChange={(e) => update(i, "icon", e.target.value)} />
+          <button
+            type="button"
+            className="icon-btn"
+            disabled={tabs.length <= 2}
+            title="Retirer l'onglet (2 au minimum)"
+            onClick={() => {
+              const next = tabs.filter((_, j) => j !== i);
+              const active = el.active !== undefined && el.active >= next.length ? next.length - 1 : el.active;
+              set({ tabs: next, active }, "tabs");
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      ))}
+      <button type="button" disabled={tabs.length >= 6} onClick={() => set({ tabs: [...tabs, { label: "Onglet", icon: "star" }] }, "tabs")}>
+        + Onglet (6 au maximum)
+      </button>
+      <Select
+        label="Onglet actif"
+        value={String(el.active ?? 0)}
+        options={tabs.map((t, i) => ({ value: String(i), label: `${i + 1}. ${t.label}` }))}
+        onChange={(v) => set({ active: Number(v) }, "active")}
+      />
+    </div>
+  );
+}

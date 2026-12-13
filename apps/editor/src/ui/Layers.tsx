@@ -1,0 +1,77 @@
+/** Arbre des calques de l'écran : sélection et réorganisation. */
+import { isContainer, type Element } from "../model/types";
+import { typeName } from "./Inspector";
+
+export interface LayerActions {
+  select: (id: string) => void;
+  move: (id: string, delta: -1 | 1) => void;
+  indent: (id: string) => void;
+  outdent: (id: string) => void;
+  duplicate: (id: string) => void;
+  remove: (id: string) => void;
+}
+
+export function Layers({ root, selected, flagged, actions }: { root: Element; selected: string | null; flagged: ReadonlySet<string>; actions: LayerActions }) {
+  return (
+    <div className="layers">
+      <ul role="tree" aria-label="Calques">
+        <Node el={root} depth={0} isRoot selected={selected} flagged={flagged} actions={actions} />
+      </ul>
+      {selected && selected !== root.id ? (
+        <div className="layer-actions" role="toolbar" aria-label="Actions sur le calque">
+          <button type="button" title="Monter (Alt+↑)" onClick={() => actions.move(selected, -1)}>↑</button>
+          <button type="button" title="Descendre (Alt+↓)" onClick={() => actions.move(selected, 1)}>↓</button>
+          <button type="button" title="Ranger dans le conteneur au-dessus" onClick={() => actions.indent(selected)}>→</button>
+          <button type="button" title="Sortir du conteneur" onClick={() => actions.outdent(selected)}>←</button>
+          <button type="button" title="Dupliquer (Ctrl+D)" onClick={() => actions.duplicate(selected)}>Dupliquer</button>
+          <button type="button" className="danger" title="Supprimer (Suppr)" onClick={() => actions.remove(selected)}>Supprimer</button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function label(el: Element): string {
+  switch (el.type) {
+    case "text":
+      return el.content;
+    case "button":
+      return el.label;
+    case "header":
+      return el.title;
+    case "input":
+      return el.label ?? el.placeholder ?? "";
+    case "image":
+      return el.alt;
+    case "icon":
+      return el.name;
+    default:
+      return el.role ?? "";
+  }
+}
+
+function Node({ el, depth, isRoot, selected, flagged, actions }: { el: Element; depth: number; isRoot?: boolean; selected: string | null; flagged: ReadonlySet<string>; actions: LayerActions }) {
+  const sub = label(el);
+  return (
+    <li role="treeitem" aria-selected={selected === el.id} aria-expanded={isContainer(el) ? true : undefined}>
+      <button
+        type="button"
+        className={`layer${selected === el.id ? " selected" : ""}${flagged.has(el.id) ? " flagged" : ""}`}
+        style={{ paddingLeft: 8 + depth * 14 }}
+        onClick={() => actions.select(el.id)}
+        data-layer={el.id}
+      >
+        <span className="layer-type">{typeName(el.type)}</span>
+        <span className="layer-id">{isRoot ? `${el.id} (racine)` : el.id}</span>
+        {sub ? <span className="layer-sub">{sub}</span> : null}
+      </button>
+      {isContainer(el) && el.children.length ? (
+        <ul role="group">
+          {el.children.map((c) => (
+            <Node key={c.id} el={c} depth={depth + 1} selected={selected} flagged={flagged} actions={actions} />
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}

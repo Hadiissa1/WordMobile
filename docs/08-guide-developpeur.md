@@ -82,7 +82,9 @@ describe("élément switch", () => {
 
 **Étape 6 : régénérer le JSON Schema** avec `pnpm --filter @wordmobile/schema json-schema`, puis commiter le fichier.
 
-Oublier l'étape 2 ou 3 provoque une erreur de compilation. Oublier l'étape 4 ne provoque **aucune** erreur, mais l'élément manquera dans la palette de l'éditeur (🔜). C'est le problème connu n° 4 de la [page qualité](07-qualite-tests-securite.md#4-type-container-écrit-en-double).
+Pour qu'il apparaisse dans l'éditeur, ajouter aussi une entrée dans `apps/editor/src/model/catalog.ts` (nom, nom anglais, mots-clés, fabrication) et son rendu dans `apps/editor/src/render/Renderer.tsx` ; le test de la palette vérifie que l'élément posé est accepté par le validateur Rust. Voir [l'éditeur](17-editeur.md#la-palette-déléments).
+
+Oublier l'étape 2 ou 3 provoque une erreur de compilation. Oublier l'étape 4 ne provoque **aucune** erreur, mais l'élément manquera dans la palette de l'éditeur. C'est le problème connu n° 4 de la [page qualité](07-qualite-tests-securite.md#4-type-container-écrit-en-double).
 
 ## 5. Autres modifications courantes
 

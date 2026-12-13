@@ -1,0 +1,31 @@
+import { PRESETS } from "./presets";
+import type { Design, Screen } from "./types";
+import type { DeviceId } from "./types";
+
+/**
+ * Un écran vide : une colonne qui remplit l'écran, avec une zone de
+ * contenu défilante. Barre de titre et barre d'onglets se posent autour.
+ */
+export function blankScreen(id: string, name: string, device: DeviceId = "iphone-15"): Screen {
+  return {
+    id,
+    name,
+    device,
+    root: {
+      id: "page",
+      type: "column",
+      style: { bg: "color.background", height: "fill" },
+      children: [{ id: "content", type: "column", scroll: true, gap: "space.3", style: { padding: "space.4", flex: 1 }, children: [] }],
+    },
+  };
+}
+
+/** Un design neuf : un écran vide et les tokens du préréglage « Minimal clair ». */
+export function blankDesign(project = "Nouveau design"): Design {
+  return {
+    version: "0.1",
+    project,
+    tokens: structuredClone(PRESETS[0].tokens),
+    screens: [blankScreen("screen-1", "Écran 1")],
+  };
+}

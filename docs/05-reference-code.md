@@ -157,4 +157,8 @@ Le point d'entrée du package : réexporte les quatre fichiers et ajoute `design
 | `scripts/backup.sh`, `scripts/restore-check.sh` | Sauvegarde et restauration vérifiée (F5) |
 | `deny.toml` | Règles de cargo-deny : failles, licences, sources (F5) |
 | `.github/workflows/backup.yml`, `codeql.yml`, `.github/dependabot.yml` | Sauvegarde nocturne chiffrée, CodeQL, mises à jour (F5) |
-| `.github/workflows/ci.yml` | CI : Rust, serveur + PostgreSQL + Redis, audit des dépendances, image Docker, sauvegarde et restauration, WebAssembly, TypeScript, JSON Schema à jour |
+| `.github/workflows/ci.yml` | CI : Rust, serveur + PostgreSQL + Redis, audit des dépendances, image Docker, sauvegarde et restauration, WebAssembly, TypeScript, JSON Schema à jour, éditeur web (tests + bout en bout) |
+
+## Éditeur web (apps/editor, étape 2)
+
+Détail fichier par fichier dans [l'éditeur](17-editeur.md#organisation-du-code). En bref : `src/model/` (logique pure : arbre, historique, palette, préréglages, tokens), `src/render/` (aperçu), `src/validator/` (validateur WASM), `src/api/` (client de l'API), `src/auth/` (Supabase ou jeton), `src/ui/` (interface React), `test/` (Vitest), `e2e/` (Chromium + serveur réel). `crates/server/tests/cors.rs` teste les règles CORS ajoutées au serveur.

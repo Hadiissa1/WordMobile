@@ -1,0 +1,89 @@
+/**
+ * État de l'éditeur et historique (annuler / rétablir).
+ *
+ * Chaque changement du design passe par `edit` : l'état précédent est
+ * gardé dans `past`. Des frappes successives dans le même champ
+ * (même `mergeKey`) ne font qu'une seule étape d'annulation.
+ */
+import type { Design } from "./types";
+
+export const HISTORY_LIMIT = 200;
+
+export interface EditorState {
+  design: Design;
+  screen: number;
+  selected: string | null;
+  past: Design[];
+  future: Design[];
+  lastMergeKey: string | null;
+}
+
+export type Action =
+  | { type: "edit"; design: Design; mergeKey?: string; select?: string | null; screen?: number }
+  | { type: "load"; design: Design }
+  | { type: "select"; id: string | null; screen?: number }
+  | { type: "screen"; index: number }
+  | { type: "undo" }
+  | { type: "redo" };
+
+export function initialState(design: Design): EditorState {
+  return { design, screen: 0, selected: null, past: [], future: [], lastMergeKey: null };
+}
+
+function clampScreen(design: Design, i: number): number {
+  return Math.max(0, Math.min(i, design.screens.length - 1));
+}
+
+export function reducer(state: EditorState, action: Action): EditorState {
+  switch (action.type) {
+    case "edit": {
+      if (action.design === state.design) return state;
+      const merge = action.mergeKey !== undefined && action.mergeKey === state.lastMergeKey;
+      const past = merge ? state.past : [...state.past, state.design].slice(-HISTORY_LIMIT);
+      const screen = clampScreen(action.design, action.screen ?? state.screen);
+      return {
+        design: action.design,
+        screen,
+        selected: action.select !== undefined ? action.select : state.selected,
+        past,
+        future: [],
+        lastMergeKey: action.mergeKey ?? null,
+      };
+    }
+    case "load":
+      return initialState(action.design);
+    case "select":
+      return {
+        ...state,
+        selected: action.id,
+        screen: action.screen !== undefined ? clampScreen(state.design, action.screen) : state.screen,
+        lastMergeKey: null,
+      };
+    case "screen":
+      return { ...state, screen: clampScreen(state.design, action.index), selected: null, lastMergeKey: null };
+    case "undo": {
+      const prev = state.past.at(-1);
+      if (!prev) return state;
+      return {
+        ...state,
+        design: prev,
+        past: state.past.slice(0, -1),
+        future: [state.design, ...state.future],
+        screen: clampScreen(prev, state.screen),
+        lastMergeKey: null,
+      };
+    }
+    case "redo": {
+      const next = state.future[0];
+      if (!next) return state;
+      return {
+        ...state,
+        design: next,
+        past: [...state.past, state.design],
+        future: state.future.slice(1),
+        screen: clampScreen(next, state.screen),
+        lastMergeKey: null,
+      };
+    }
+  }
+}

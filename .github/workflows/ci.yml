@@ -191,9 +191,68 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm --filter @wordmobile/schema typecheck
+      - run: pnpm --filter @wordmobile/schema test
       - name: JSON Schema à jour
         run: |
           pnpm --filter @wordmobile/schema json-schema
           git diff --exit-code schema/wordmobile.schema.json
+
+  editor:
+    name: Éditeur web (tests + bout en bout)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@0.2.130
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @wordmobile/editor wasm
+      - run: pnpm --filter @wordmobile/editor typecheck
+      - run: pnpm --filter @wordmobile/editor test
+      - run: pnpm --filter @wordmobile/editor build
+      - name: Serveur Rust pour l'essai de bout en bout
+        run: |
+          cargo build -p wordmobile-server
+          ./target/debug/wordmobile-server create-user CI | grep '^jeton' | awk '{print $3}' > /tmp/token
+          CORS_ALLOWED_ORIGINS=http://localhost:4173 ./target/debug/wordmobile-server serve > /tmp/server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/ready && break; sleep 1; done
+      - name: Chromium
+        run: pnpm --filter @wordmobile/editor exec playwright install --with-deps chromium
+      - name: Essai de bout en bout
+        run: |
+          pnpm --filter @wordmobile/editor preview > /tmp/preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://localhost:4173 && break; sleep 1; done
+          mkdir -p /tmp/shots
+          WM_TOKEN=$(cat /tmp/token) WM_SCREENSHOTS=/tmp/shots pnpm --filter @wordmobile/editor e2e
+      - name: Captures et journaux en cas d'échec
+        if: failure()
+        run: tail -n 50 /tmp/server.log /tmp/preview.log || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: editeur-captures
+          path: /tmp/shots
+          if-no-files-found: ignore

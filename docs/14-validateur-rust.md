@@ -2,13 +2,13 @@
 
 > **État : ✅ Existe** (fondation F1). Code : `crates/validator` (bibliothèque Rust) et `crates/validator-wasm` (la même bibliothèque compilée en WebAssembly pour le navigateur).
 
-Toutes les données de WordMobile passeront par ce validateur : ce que l'éditeur enregistre, ce que l'IA renvoie, ce que Claude Code envoie par MCP, ce que le serveur reçoit. Il existe **une seule implémentation des règles**, écrite en Rust, utilisée telle quelle par le serveur (✅ F2, voir [le serveur et l'API](15-serveur-api.md)) et, compilée en WebAssembly, par le navigateur (🔜 étape 2) et l'app bureau (🔜).
+Toutes les données de WordMobile passeront par ce validateur : ce que l'éditeur enregistre, ce que l'IA renvoie, ce que Claude Code envoie par MCP, ce que le serveur reçoit. Il existe **une seule implémentation des règles**, écrite en Rust, utilisée telle quelle par le serveur (✅ F2, voir [le serveur et l'API](15-serveur-api.md)) et, compilée en WebAssembly, par le navigateur (✅ étape 2, voir [l'éditeur](17-editeur.md)) et l'app bureau (🔜).
 
 ```mermaid
 flowchart LR
     SRC["crates/validator<br/>règles en Rust ✅"]
     SRC -->|"bibliothèque"| SRV["Serveur Rust<br/>✅ F2"]
-    SRC -->|"WebAssembly<br/>crates/validator-wasm ✅"| WEB["Éditeur web<br/>🔜 étape 2"]
+    SRC -->|"WebAssembly<br/>crates/validator-wasm ✅"| WEB["Éditeur web<br/>✅ étape 2"]
     SRC -->|"WebAssembly"| DESK["App bureau Tauri<br/>🔜"]
     TS["packages/schema<br/>Zod ✅"] -.->|"référence de parité,<br/>retirée plus tard"| SRC
     CASES["conformance/cases.json ✅<br/>54 cas partagés"] --> SRC
