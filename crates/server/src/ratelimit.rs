@@ -307,12 +307,15 @@ impl Limits {
                 .flat_map(|v| v.split(','))
                 .map(str::trim)
                 .collect();
-            if let Some(ip) = chain
+            let chosen: Option<IpAddr> = chain
                 .len()
                 .checked_sub(self.proxy_hops)
                 .and_then(|i| chain.get(i))
-                .and_then(|v| v.parse().ok())
-            {
+                .and_then(|v| v.parse().ok());
+            // Pour régler TRUST_PROXY_HOPS au déploiement (docs/16) ; niveau
+            // debug, donc absent des journaux en temps normal.
+            tracing::debug!(?chain, ?chosen, hops = self.proxy_hops, "X-Forwarded-For");
+            if let Some(ip) = chosen {
                 return Some(ip);
             }
         }

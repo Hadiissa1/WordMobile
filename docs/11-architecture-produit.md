@@ -2,7 +2,7 @@
 
 > **Ce document remplace l'[architecture cible locale](10-architecture-cible.md) pour la version produit.** Décision du 11 décembre 2026 : WordMobile devient un **produit utilisé par beaucoup de personnes**, qui doit résister aux attaques, à la charge et aux pannes.
 > Mise à jour du 12 décembre 2026 : WordMobile vise **tous les projets et toutes les technos** ; voir [Un outil universel](12-universel-cibles-et-adaptateurs.md) pour les profils de cible.
-> Sauf mention ✅, tout ici est 🔜 **Prévu**. Existent : `packages/schema` (TypeScript), le validateur Rust (F1, [doc 14](14-validateur-rust.md)) et le serveur Rust sur PostgreSQL (F2, [doc 15](15-serveur-api.md)). Le serveur sera en **Rust** (choix confirmé par Hadi le 11 décembre 2026).
+> Sauf mention ✅, tout ici est 🔜 **Prévu**. Existent : `packages/schema` (TypeScript), le validateur Rust (F1, [doc 14](14-validateur-rust.md)), le serveur Rust sur PostgreSQL (F2 à F4, [doc 15](15-serveur-api.md)) et tout ce qu'il faut pour le mettre en ligne (F5, [doc 16](16-mise-en-ligne.md)). Le serveur sera en **Rust** (choix confirmé par Hadi le 11 décembre 2026).
 
 ## En une phrase
 
@@ -203,7 +203,7 @@ flowchart LR
     F1 --> F2["F2 API Rust<br/>+ PostgreSQL ✅"]
     F2 --> F3["F3 Comptes, équipes,<br/>droits ✅"]
     F3 --> F4["F4 Sécurité de base<br/>limites, audit, secrets ✅"]
-    F4 --> F5["F5 Déploiement,<br/>observabilité, sauvegardes"]
+    F4 --> F5["F5 Déploiement,<br/>observabilité, sauvegardes ✅"]
     F5 --> S2["2 Éditeur"]
     S2 --> S3["3 MCP distant<br/>+ OAuth"]
 ```
@@ -214,7 +214,7 @@ flowchart LR
 | F2 ✅ | API Rust (Axum), schéma PostgreSQL, migrations. **Fait** : voir [le serveur et l'API](15-serveur-api.md) | L'éditeur a besoin d'un endroit où enregistrer |
 | F3 ✅ | Connexion OIDC, organisations, rôles, sécurité au niveau des lignes. **Fait** : voir [comptes et connexion](15-serveur-api.md#comptes-et-connexion-f3) | Impossible à ajouter proprement après coup |
 | F4 ✅ | Limites de débit, journal d'audit, gestion des secrets, en-têtes de sécurité. **Fait** : voir [sécurité de base](15-serveur-api.md#sécurité-de-base-f4) | Avant le premier utilisateur externe |
-| F5 | Déploiement automatisé, OpenTelemetry, sauvegardes testées, CI avec audits de sécurité | Pour voir et réparer vite |
+| F5 ✅ | Déploiement automatisé, OpenTelemetry, sauvegardes testées, CI avec audits de sécurité. **Prêt** : voir [mise en ligne](16-mise-en-ligne.md) ; le branchement sur les comptes Supabase et Render reste à faire | Pour voir et réparer vite |
 
 ## Le coût de ces choix
 
