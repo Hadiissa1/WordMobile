@@ -7,10 +7,11 @@
  * Les images ne sont jamais chargées depuis une adresse externe : un design
  * partagé ne peut pas pister la personne qui l'ouvre.
  */
-import type { CSSProperties, MouseEvent, ReactNode } from "react";
+import type { CSSProperties, DragEvent, MouseEvent, ReactNode } from "react";
 import { isContainer, type Element, type Style, type Tokens } from "../model/types";
 import { resolveColor, resolveFont, resolveSize, type Theme } from "../model/tokens";
 import { Icon } from "./icons";
+import type { DragHandlers } from "../ui/dnd";
 
 type Dir = "column" | "row";
 
@@ -20,6 +21,8 @@ export interface RenderOptions {
   selected?: string | null;
   flagged?: ReadonlySet<string>;
   onSelect?: (id: string) => void;
+  /** Glisser-déposer (absent : aperçu seul). */
+  dnd?: DragHandlers;
 }
 
 const ALIGN: Record<string, CSSProperties["alignItems"]> = { start: "flex-start", center: "center", end: "flex-end", stretch: "stretch" };
@@ -238,6 +241,27 @@ export function renderElement(el: Element, o: RenderOptions, parentDir: Dir | nu
   if (o.selected === el.id) classes.push("wm-selected");
   if (o.flagged?.has(el.id)) classes.push("wm-flagged");
   if (isContainer(el)) classes.push("wm-container");
+  const d = o.dnd;
+  if (d?.indicator?.id === el.id) classes.push(`wm-drop-${d.indicator.zone}`);
+  if (d?.dragging === el.id) classes.push("wm-dragging");
+  const dragProps = d
+    ? {
+        draggable: el.id !== d.rootId,
+        onDragStart: (e: DragEvent) => {
+          e.stopPropagation();
+          d.startMove(el.id, e);
+        },
+        onDragOver: (e: DragEvent) => {
+          e.stopPropagation();
+          d.over(el.id, isContainer(el), parentDir, e);
+        },
+        onDrop: (e: DragEvent) => {
+          e.stopPropagation();
+          d.drop(e);
+        },
+        onDragEnd: () => d.end(),
+      }
+    : {};
   const onClick = o.onSelect
     ? (e: MouseEvent) => {
         e.stopPropagation();
@@ -245,7 +269,7 @@ export function renderElement(el: Element, o: RenderOptions, parentDir: Dir | nu
       }
     : undefined;
   return (
-    <div key={el.id} data-wm-id={el.id} data-wm-type={el.type} className={classes.join(" ")} style={style} onClick={onClick} title={el.role ? `${el.id} · ${el.role}` : el.id}>
+    <div key={el.id} data-wm-id={el.id} data-wm-type={el.type} className={classes.join(" ")} style={style} onClick={onClick} {...dragProps} title={el.role ? `${el.id} · ${el.role}` : el.id}>
       {body}
     </div>
   );

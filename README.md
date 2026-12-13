@@ -16,7 +16,7 @@ Fondations F1 à F5 terminées, **étape 2 sur 21** en cours (prototype : étape
 | F3 | Comptes (connexion OIDC), invitations, membres, isolation des équipes par la base (voir [le serveur et l'API](docs/15-serveur-api.md#comptes-et-connexion-f3)) | ✅ |
 | F4 | Sécurité de base : limites de débit partagées (Redis), journal d'audit, secrets, en-têtes (voir [le serveur et l'API](docs/15-serveur-api.md#sécurité-de-base-f4)) | ✅ |
 | F5 | Mise en ligne (Docker, Render, Supabase), observabilité, sauvegardes testées, audits de sécurité (voir [mise en ligne](docs/16-mise-en-ligne.md)) | ✅ prêt, à brancher |
-| 2 | Éditeur manuel : canevas mobile, palette de 26 éléments avec recherche, propriétés, tokens et préréglages de style, validateur WASM, enregistrement en ligne (voir [l'éditeur](docs/17-editeur.md)) | ✅ première tranche |
+| 2 | Éditeur manuel : canevas mobile, palette de 26 éléments avec recherche et glisser-déposer, propriétés, tokens et préréglages de style, validateur WASM, enregistrement en ligne (voir [l'éditeur](docs/17-editeur.md)) | ✅ première tranche |
 | 3 | Serveur MCP distant + profils React Native et Flutter | à venir |
 | 4 | Génération et restyle par l'IA | à venir |
 | 5 | Démo sur deux technos (React Native et Flutter) | à venir |

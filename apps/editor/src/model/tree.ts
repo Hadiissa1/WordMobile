@@ -230,3 +230,68 @@ export function locateIssue(design: Design, path: string): { screen: number; ele
   }
   return { screen, elementId: el.id };
 }
+
+/** Vrai si `id` est `ancestorId` lui-même ou se trouve dans son sous-arbre. */
+export function isInside(root: Element, ancestorId: string, id: string): boolean {
+  const a = findById(root, ancestorId);
+  return a ? findById(a, id) !== null : false;
+}
+
+/**
+ * Déplace un élément vers `parentId`, à la position `index` comptée dans
+ * l'arbre AVANT le déplacement. Refusé (arbre inchangé) si la cible est
+ * l'élément lui-même ou l'un de ses descendants, ou si c'est la racine.
+ */
+export function moveElementTo(root: Element, id: string, parentId: string, index: number): Element {
+  const loc = findParent(root, id);
+  if (!loc || isInside(root, id, parentId)) return root;
+  const target = findById(root, parentId);
+  if (!target || !isContainer(target)) return root;
+  let at = Math.max(0, Math.min(index, target.children.length));
+  // Même parent : retirer l'élément décale ceux qui le suivent.
+  if (loc.parent.id === parentId && loc.index < at) at -= 1;
+  if (loc.parent.id === parentId && loc.index === at) return root;
+  const el = loc.parent.children[loc.index];
+  return insertElement(removeElement(root, id), parentId, el, at);
+}
+
+export type DropZone = "before" | "after" | "inside";
+
+/** Où tombe un élément lâché sur `targetId` (avant, après, ou dedans pour un conteneur). */
+export function dropPlacement(root: Element, targetId: string, zone: DropZone): { parentId: string; index: number } | null {
+  const target = findById(root, targetId);
+  if (!target) return null;
+  if (zone === "inside" || target.id === root.id) {
+    if (!isContainer(target)) return null;
+    return { parentId: target.id, index: target.children.length };
+  }
+  const loc = findParent(root, targetId);
+  if (!loc) return null;
+  return { parentId: loc.parent.id, index: zone === "before" ? loc.index : loc.index + 1 };
+}
+
+/**
+ * Choisit la zone de dépôt selon la position du pointeur dans l'élément
+ * survolé. Un conteneur accepte dedans au centre, avant / après sur ses
+ * bords (le quart de chaque côté) ; un élément simple : avant ou après
+ * selon la moitié, dans le sens de son parent (ligne : gauche / droite).
+ */
+export function zoneAt(
+  rect: { left: number; top: number; width: number; height: number },
+  x: number,
+  y: number,
+  container: boolean,
+  parentDir: "row" | "column" | null,
+): DropZone {
+  const horizontal = parentDir === "row";
+  const size = horizontal ? rect.width : rect.height;
+  if (!(size > 0)) return container ? "inside" : "after";
+  const pos = ((horizontal ? x - rect.left : y - rect.top) / size);
+  if (parentDir === null) return container ? "inside" : "after";
+  if (container) {
+    if (pos < 0.25) return "before";
+    if (pos > 0.75) return "after";
+    return "inside";
+  }
+  return pos < 0.5 ? "before" : "after";
+}
