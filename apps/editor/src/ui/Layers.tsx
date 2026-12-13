@@ -1,6 +1,7 @@
 /** Arbre des calques de l'écran : sélection et réorganisation. */
 import { isContainer, type Element } from "../model/types";
 import { typeName } from "./Inspector";
+import type { DragHandlers } from "./dnd";
 
 export interface LayerActions {
   select: (id: string) => void;
@@ -11,11 +12,11 @@ export interface LayerActions {
   remove: (id: string) => void;
 }
 
-export function Layers({ root, selected, flagged, actions }: { root: Element; selected: string | null; flagged: ReadonlySet<string>; actions: LayerActions }) {
+export function Layers({ root, selected, flagged, actions, dnd }: { root: Element; selected: string | null; flagged: ReadonlySet<string>; actions: LayerActions; dnd?: DragHandlers }) {
   return (
     <div className="layers">
       <ul role="tree" aria-label="Calques">
-        <Node el={root} depth={0} isRoot selected={selected} flagged={flagged} actions={actions} />
+        <Node el={root} depth={0} isRoot selected={selected} flagged={flagged} actions={actions} dnd={dnd} />
       </ul>
       {selected && selected !== root.id ? (
         <div className="layer-actions" role="toolbar" aria-label="Actions sur le calque">
@@ -50,13 +51,19 @@ function label(el: Element): string {
   }
 }
 
-function Node({ el, depth, isRoot, selected, flagged, actions }: { el: Element; depth: number; isRoot?: boolean; selected: string | null; flagged: ReadonlySet<string>; actions: LayerActions }) {
+function Node({ el, depth, isRoot, selected, flagged, actions, dnd }: { el: Element; depth: number; isRoot?: boolean; selected: string | null; flagged: ReadonlySet<string>; actions: LayerActions; dnd?: DragHandlers }) {
   const sub = label(el);
+  const drop = dnd?.indicator?.id === el.id ? ` drop-${dnd.indicator.zone}` : "";
   return (
     <li role="treeitem" aria-selected={selected === el.id} aria-expanded={isContainer(el) ? true : undefined}>
       <button
         type="button"
-        className={`layer${selected === el.id ? " selected" : ""}${flagged.has(el.id) ? " flagged" : ""}`}
+        className={`layer${selected === el.id ? " selected" : ""}${flagged.has(el.id) ? " flagged" : ""}${drop}`}
+        draggable={Boolean(dnd) && !isRoot}
+        onDragStart={(e) => dnd?.startMove(el.id, e)}
+        onDragOver={(e) => dnd?.over(el.id, isContainer(el), isRoot ? null : "column", e)}
+        onDrop={(e) => dnd?.drop(e)}
+        onDragEnd={() => dnd?.end()}
         style={{ paddingLeft: 8 + depth * 14 }}
         onClick={() => actions.select(el.id)}
         data-layer={el.id}
@@ -68,7 +75,7 @@ function Node({ el, depth, isRoot, selected, flagged, actions }: { el: Element; 
       {isContainer(el) && el.children.length ? (
         <ul role="group">
           {el.children.map((c) => (
-            <Node key={c.id} el={c} depth={depth + 1} selected={selected} flagged={flagged} actions={actions} />
+            <Node key={c.id} el={c} depth={depth + 1} selected={selected} flagged={flagged} actions={actions} dnd={dnd} />
           ))}
         </ul>
       ) : null}

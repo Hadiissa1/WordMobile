@@ -54,6 +54,19 @@ test("concevoir un écran, l'enregistrer en ligne, gérer un conflit", { timeout
     assert.deepEqual(ids.slice(0, 3), ["page", "header", "content"]);
     assert.equal(ids.at(-1), "tabbar");
 
+    // Glisser-déposer : une puce de la palette dans la bannière...
+    await p.locator('[data-palette="chip"]').dragTo(p.locator('.phone [data-wm-id="banner"]'));
+    const inBanner = await p.locator('.phone [data-wm-id="banner"] > [data-wm-id]').evaluateAll((els) => els.map((e) => e.getAttribute("data-wm-id")));
+    // Lâchée au centre de la bannière, donc près du bouton : avant ou après lui, toujours dans la bannière.
+    assert.deepEqual([...inBanner].sort(), ["banner-cta", "banner-title", "chip"]);
+    // ... puis la recherche tout en bas de la zone de contenu (bord bas de la carte produit).
+    const product = p.locator('.phone [data-wm-id="product"]');
+    const box = await product.boundingBox();
+    await p.locator('.phone [data-wm-id="search"]').dragTo(product, { targetPosition: { x: box.width / 2, y: box.height - 4 } });
+    const inContent = await p.locator('.phone [data-wm-id="content"] > [data-wm-id]').evaluateAll((els) => els.map((e) => e.getAttribute("data-wm-id")));
+    assert.deepEqual(inContent, ["title", "banner", "product", "search"]);
+    await p.locator(".badge.ok").waitFor();
+
     await p.locator('.phone [data-wm-id="title"]').click();
     await p.locator(".inspector textarea").fill("Bonjour Hadi");
     assert.equal(await p.locator('.phone [data-wm-id="title"]').textContent(), "Bonjour Hadi");

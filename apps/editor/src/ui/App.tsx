@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import { ApiClient, ApiError, explain, type Project } from "../api/client";
 import { Auth, readAuthConfig, type SessionInfo } from "../auth/session";
 import { blankDesign, blankScreen } from "../model/blank";
-import { makeElement, type CatalogEntry } from "../model/catalog";
+import { CATALOG, makeElement, type CatalogEntry } from "../model/catalog";
+import { useDragDrop } from "./dnd";
 import { initialState, reducer } from "../model/store";
 import type { Theme } from "../model/tokens";
 import {
@@ -14,6 +15,7 @@ import {
   insertionPoint,
   locateIssue,
   moveElement,
+  moveElementTo,
   outdentElement,
   removeElement,
 } from "../model/tree";
@@ -165,6 +167,19 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     },
     [screen, design.tokens, selected, setRoot],
   );
+
+  const dnd = useDragDrop(screen?.root ?? design.screens[0].root, (d, place) => {
+    if (!screen) return;
+    if (d.kind === "new") {
+      const entry = CATALOG.find((e) => e.key === d.key);
+      if (!entry) return;
+      const el = makeElement(entry, screen.root, design.tokens);
+      setRoot(insertElement(screen.root, place.parentId, el, place.index), undefined, el.id);
+    } else {
+      const next = moveElementTo(screen.root, d.id, place.parentId, place.index);
+      if (next !== screen.root) setRoot(next, undefined, d.id);
+    }
+  });
 
   const layerActions = useMemo(
     () => ({
@@ -463,7 +478,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
               Calques
             </button>
           </div>
-          {leftTab === "add" ? <Palette onAdd={add} /> : <Layers root={screen.root} selected={selected} flagged={flagged} actions={layerActions} />}
+          {leftTab === "add" ? <Palette onAdd={add} dnd={dnd} /> : <Layers root={screen.root} selected={selected} flagged={flagged} actions={layerActions} dnd={dnd} />}
         </aside>
 
         <section className="center">
@@ -477,7 +492,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
               + Écran
             </button>
           </nav>
-          <Canvas screen={screen} tokens={design.tokens} theme={theme} selected={selected} flagged={flagged} onSelect={(id) => dispatch({ type: "select", id })} />
+          <Canvas screen={screen} dnd={dnd} tokens={design.tokens} theme={theme} selected={selected} flagged={flagged} onSelect={(id) => dispatch({ type: "select", id })} />
           <IssuesPanel
             issues={issues}
             source={serverIssues ? "server" : "local"}

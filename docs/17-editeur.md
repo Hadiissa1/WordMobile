@@ -27,10 +27,10 @@ flowchart LR
 | Fonction | Comment |
 | --- | --- |
 | Partir d'un téléphone vierge | « Nouveau » : un écran iPhone 15 avec une zone de contenu défilante, et les tokens du préréglage « Minimal clair » |
-| Ajouter des éléments | Palette à gauche, rangée par catégories (mise en page, texte, actions, saisie, images, navigation, modèles). Un clic ajoute l'élément dans le conteneur sélectionné, ou juste après l'élément sélectionné. Sans sélection : la barre de titre va en haut, la barre d'onglets en bas, le reste dans la zone de contenu |
+| Ajouter des éléments | Palette à gauche, rangée par catégories (mise en page, texte, actions, saisie, images, navigation, modèles). **Glisser** un élément sur le téléphone ou dans les calques le pose à l'endroit voulu. Un clic ajoute l'élément dans le conteneur sélectionné, ou juste après l'élément sélectionné. Sans sélection : la barre de titre va en haut, la barre d'onglets en bas, le reste dans la zone de contenu |
 | Chercher un élément par sa description | « le menu du bas avec les icônes » → Barre d'onglets ; « photo de profil ronde » → Avatar. Les accents et majuscules ne comptent pas |
 | Modifier un élément | Clic sur l'élément dans le téléphone ou dans les calques, puis panneau « Propriétés » : texte, variante, rôle (l'intention pour Claude Code), couleurs, arrondi, marges, largeur et hauteur (`fill`, `hug` ou valeur), flex, bordure, opacité, ombre, et les réglages propres à chaque type (onglets, actions de la barre de titre...) |
-| Réorganiser | Onglet « Calques » : monter, descendre, ranger dans le conteneur au-dessus, sortir du conteneur, dupliquer, supprimer |
+| Réorganiser | **Glisser-déposer** un élément dans le téléphone ou dans les calques (voir [plus bas](#le-glisser-déposer)). Ou, au clavier et à la souris, onglet « Calques » : monter, descendre, ranger dans le conteneur au-dessus, sortir du conteneur, dupliquer, supprimer |
 | Changer le style d'un coup | Onglet « Tokens » → préréglages. Les éléments gardent leurs références (`color.primary`...) : seul le rendu change |
 | Régler les tokens | Couleurs claires et sombres, espacements, rayons, police et variantes de texte. Ajouter ou retirer un token |
 | Plusieurs écrans | Onglets au-dessus du téléphone ; sans élément sélectionné, le panneau de droite règle l'écran (nom, id, appareil, thème) |
@@ -43,6 +43,15 @@ flowchart LR
 | Travailler à plusieurs sans s'écraser | Si quelqu'un a enregistré entre-temps, rien n'est écrasé : un bandeau propose de charger sa version ou de garder la sienne |
 
 Raccourcis : `Suppr` supprime l'élément sélectionné, `Ctrl+D` le duplique, `Alt+↑` / `Alt+↓` le déplace, `Échap` désélectionne.
+
+## Le glisser-déposer
+
+Pendant qu'on glisse, l'endroit où l'élément tombera est montré :
+
+- un **trait** avant ou après l'élément survolé (horizontal dans une colonne, vertical dans une ligne) ;
+- un **cadre en pointillés** quand l'élément ira **dedans** : survoler le centre d'un conteneur (le quart de chaque bord sert à se placer avant ou après lui).
+
+Un conteneur ne peut pas être rangé dans lui-même ni dans ses enfants (rien ne s'affiche, rien ne bouge). La racine de l'écran ne se déplace pas. Chaque dépôt est une étape d'annulation. Le calcul du placement est dans `model/tree.ts` (`zoneAt`, `dropPlacement`, `moveElementTo`), testé seul ; l'interface est dans `ui/dnd.ts`.
 
 ## Lancer en local
 
@@ -112,6 +121,7 @@ apps/editor/
     ui/                    interface React
       App.tsx              assemblage, raccourcis, fichiers, enregistrement
       Canvas.tsx           le téléphone
+      dnd.ts               glisser-déposer (palette, téléphone, calques)
       Palette.tsx, Layers.tsx, Inspector.tsx, TokensPanel.tsx, CloudPanel.tsx, IssuesPanel.tsx, fields.tsx
   test/                    tests (Vitest + jsdom), avec le vrai validateur WASM
   e2e/editor.e2e.mjs       essai de bout en bout (Chromium + serveur Rust + PostgreSQL)
@@ -159,9 +169,10 @@ L'import du catalogue UI/UX Pro Max (licence MIT) et les tokens de mouvement (`f
 | Palette et préréglages | `test/catalog.test.ts` | Chaque entrée et chaque préréglage donnent un design **accepté par le vrai validateur Rust** (WebAssembly) ; recherche par description |
 | Aperçu | `test/render.test.tsx` | Tokens résolus (clair et sombre), exemple ShopyLine affiché, aucune image externe, aucun HTML injecté |
 | Client et connexion | `test/api.test.ts`, `test/auth.test.ts` | Jeton sans cookie, `If-Match`, conflit 412, design refusé 422, limite 429, panne réseau, jeton gardé en mémoire seulement |
+| Glisser-déposer | `test/dnd.test.tsx` | Placement avant / après / dedans, décalage dans le même parent, refus de ranger un conteneur en lui-même, zones selon le pointeur ; dans l'interface : palette → téléphone, téléphone → carte puis annuler, calques |
 | Interface (Testing Library) | `test/app.test.tsx` | Ajouter, modifier, annuler ; raccourcis ; token retiré → élément encadré ; préréglage ; brouillon gardé ; création d'un projet et conflit |
 | CORS (Rust) | `crates/server/tests/cors.rs` | Éditeur autorisé ; sites inconnus refusés ; `ETag` lisible ; erreurs 401 et 429 lisibles ; jamais de cookies |
-| **De bout en bout** | `e2e/editor.e2e.mjs` | La version publiée dans Chromium, le vrai serveur et PostgreSQL : construire un écran, appliquer un préréglage, créer le projet, une deuxième personne enregistre, la première reçoit le conflit et charge la version en ligne ; aucune erreur dans la console |
+| **De bout en bout** | `e2e/editor.e2e.mjs` | La version publiée dans Chromium, le vrai serveur et PostgreSQL : construire un écran, glisser une puce dans la bannière et déplacer la recherche, appliquer un préréglage, créer le projet, une deuxième personne enregistre, la première reçoit le conflit et charge la version en ligne ; aucune erreur dans la console |
 
 ```bash
 pnpm --filter @wordmobile/editor typecheck
@@ -176,9 +187,8 @@ La CI (job « Éditeur web ») fait tout cela à chaque push et PR, essai de bou
 
 ## Ce qui n'est pas encore fait
 
-- **Glisser-déposer** depuis la palette et dans les calques (aujourd'hui : clic et boutons).
 - **Résumé (`brief`)** généré automatiquement pour Claude Code : avec le serveur MCP (étape 3).
-- **Tokens de mouvement** et prévisualisation animée (Motion) ; export DESIGN.md ; catalogue UI/UX Pro Max.
+- **Tokens de mouvement** et prévisualisation animée (Motion) : **après l'étape 3**, avec la version 0.2 du format (décision de Hadi, 13 décembre 2026). Export DESIGN.md ; catalogue UI/UX Pro Max.
 - **Types d'éléments v0.2** (bottom sheet, toast, chip...) : changement du format, à décider.
 - **App bureau Tauri** : plus tard, avec la même interface (décision : le web d'abord).
 - **Mise en ligne de l'éditeur** : c'est un site statique (`apps/editor/dist`). Le jour venu : l'héberger (par exemple en site statique Render), régler `VITE_API_URL` et les variables Supabase à la construction, ajouter son adresse dans `CORS_ALLOWED_ORIGINS` du serveur et dans les *Redirect URLs* de Supabase. Voir la [liste de mise en ligne](16-mise-en-ligne.md).
