@@ -1,0 +1,78 @@
+// Faux serveur de l'API Claude pour l'essai de bout en bout de l'IA
+// (étape 4). Aucune clé réelle, aucun appel à Anthropic : il répond de façon
+// prévisible à partir de la demande reçue.
+//
+//   node e2e/fake-claude.mjs [port]      (8790 par défaut)
+//
+// Le serveur Rust s'y branche avec ANTHROPIC_BASE_URL=http://127.0.0.1:8790.
+import { createServer } from "node:http";
+
+const port = Number(process.argv[2] ?? 8790);
+
+function find(el, id) {
+  if (el.id === id) return el;
+  for (const c of el.children ?? []) {
+    const f = find(c, id);
+    if (f) return f;
+  }
+  return null;
+}
+
+function answer(message) {
+  const design = JSON.parse(message.match(/<design>\n([\s\S]*?)\n<\/design>/)[1]);
+  const screen = design.screens[0];
+  if (message.includes("Crée un NOUVEL écran")) {
+    return {
+      screen: {
+        id: "ai-screen",
+        name: "Écran de l'IA",
+        device: screen.device,
+        root: {
+          id: "page",
+          type: "column",
+          gap: "space.2",
+          style: { padding: "space.4", height: "fill" },
+          children: [
+            { id: "ai-title", type: "text", content: "Proposé par l'IA" },
+            { id: "ai-cta", type: "button", label: "Continuer", variant: "primary", style: { radius: "radius.ai-pill" } },
+          ],
+        },
+      },
+      tokens: { radius: { "ai-pill": 999 } },
+      changes: [{ id: "ai-cta", why: "Bouton principal arrondi, en bas de l'écran" }],
+    };
+  }
+  const target = message.match(/SEULEMENT l'élément "([^"]+)"/)?.[1] ?? screen.root.id;
+  const el = structuredClone(find(screen.root, target));
+  el.style = { ...(el.style ?? {}), radius: "radius.ai-pill" };
+  return {
+    element: el,
+    tokens: { radius: { "ai-pill": 999 } },
+    changes: [{ id: target, why: "Coins entièrement arrondis pour un style plus doux" }],
+  };
+}
+
+createServer((req, res) => {
+  let body = "";
+  req.on("data", (c) => (body += c));
+  req.on("end", () => {
+    if (req.method !== "POST" || req.url !== "/v1/messages" || req.headers["x-api-key"] !== "sk-fake") {
+      res.writeHead(401, { "content-type": "application/json" });
+      return res.end(JSON.stringify({ type: "error", error: { type: "authentication_error", message: "clé refusée" } }));
+    }
+    const request = JSON.parse(body);
+    const text = "```json\n" + JSON.stringify(answer(request.messages[0].content)) + "\n```";
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(
+      JSON.stringify({
+        id: "msg_fake",
+        type: "message",
+        role: "assistant",
+        model: request.model,
+        stop_reason: "end_turn",
+        content: [{ type: "text", text }],
+        usage: { input_tokens: 1000, output_tokens: 200 },
+      }),
+    );
+  });
+}).listen(port, "127.0.0.1", () => console.log(`faux Claude sur http://127.0.0.1:${port}`));

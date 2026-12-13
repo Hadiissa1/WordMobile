@@ -79,6 +79,8 @@ pub struct Config {
     /// clients OAuth comme Claude Code. Absente : pas de découverte OAuth,
     /// seuls les jetons donnés à la main fonctionnent.
     pub public_url: Option<String>,
+    /// Étape 4 : réglages de l'IA (absents : IA désactivée).
+    pub ai: Option<crate::ai::AiConfig>,
 }
 
 impl std::fmt::Debug for Config {
@@ -93,6 +95,7 @@ impl std::fmt::Debug for Config {
             .field("redis_prefix", &self.redis_prefix)
             .field("cors_origins", &self.cors_origins)
             .field("public_url", &self.public_url)
+            .field("ai", &self.ai)
             .field(
                 "oidc_issuer",
                 &self.oidc.as_ref().map(|o| o.issuer.as_str()),
@@ -129,6 +132,7 @@ impl Config {
             redis_timeout: Duration::from_millis(250),
             cors_origins: Vec::new(),
             public_url: None,
+            ai: None,
         }
     }
 
@@ -197,6 +201,7 @@ impl Config {
             }
             c.public_url = Some(url);
         }
+        c.ai = crate::ai::AiConfig::from_env()?;
         if c.db_max_connections == 0
             || c.ip_rate_per_sec == 0
             || c.ip_burst == 0
@@ -410,9 +415,14 @@ mod tests {
     fn secrets_never_appear_in_debug_output() {
         let mut c = Config::with_database_url("postgres://u:motdepasse@h/db");
         c.redis_url = Some("rediss://:cleredis@h:6379".into());
+        let mut ai = crate::ai::AiConfig::for_tests("https://api.anthropic.com");
+        ai.api_key = "sk-ant-clesecrete".into();
+        c.ai = Some(ai);
         let shown = format!("{c:?}");
         assert!(!shown.contains("motdepasse"), "{shown}");
         assert!(!shown.contains("cleredis"), "{shown}");
+        assert!(!shown.contains("clesecrete"), "{shown}");
+        assert!(shown.contains("claude-opus-5-5"), "{shown}");
         assert!(shown.contains("<secret>"));
     }
 }

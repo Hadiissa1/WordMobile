@@ -89,7 +89,7 @@ Les deux lisent et écrivent les mêmes fichiers. L'éditeur surveille le dossie
 | --- | --- | --- | --- | --- |
 | 2 | Éditeur manuel | editor | core | design |
 | 3 | Serveur MCP | — | server (mcp), core | design, captures |
-| 4 | IA + IA ciblée | editor | ai, server | design |
+| 4 | ✅ IA + IA ciblée ([document 20](20-ia.md)) | editor (onglet IA) | server (`ai` : file, workers, vérifications) | design, `ai_jobs` |
 | 5 | Démo sur deux technos | — | — | — |
 | 6 | Import du vrai projet | editor (affiche) | server (mcp) : Claude Code envoie | tokens, composants |
 | 7 | Aller-retour avec le code | editor (vue diff) | core (diff), server (mcp) | captures réelles |

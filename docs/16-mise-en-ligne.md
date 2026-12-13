@@ -134,6 +134,17 @@ Sans cette partie, Claude Code se branche déjà avec un jeton `wm_` (voir [le s
 
 Ce qu'une application connectée peut faire : **lire** les designs par `/mcp`, rien d'autre (elle reçoit 403 `mcp_only` sur l'API). La liste *Applications connectées* de l'éditeur permet de retirer un accès ; « déconnecter partout » coupe aussi les applications. Le jeton d'accès de Supabase vit 1 heure par défaut.
 
+### 8. IA (étape 4)
+
+Sans cette partie, tout marche sauf l'onglet IA de l'éditeur (le serveur répond `503 ai_disabled`). Détails : [l'IA](20-ia.md).
+
+- [ ] Console Anthropic (console.anthropic.com) : une clé **dédiée** nommée `wordmobile`, une **limite de dépenses** mensuelle (*Settings → Limits*), et les anciennes clés inutilisées supprimées. Ne jamais coller la clé dans une discussion ni dans le dépôt.
+- [ ] Sur Render : `ANTHROPIC_API_KEY` = cette clé (champ secret, demandé par le blueprint). Les quotas `AI_DAILY_LIMIT_PER_USER` (30) et `AI_DAILY_LIMIT_PER_ORG` (200) sont déjà dans `render.yaml` ; les baisser pour commencer prudemment.
+- [ ] Facultatif : `AI_MODEL` (défaut `claude-opus-5-5`) et `AI_EFFORT` (défaut `medium`).
+- [ ] Vérifier : dans l'éditeur en ligne, ouvrir un projet, onglet **✦ IA**, « Restyler l'écran » avec une courte demande ; la proposition arrive en une à deux minutes. Les journaux de Render montrent `demande IA terminée` avec les jetons consommés.
+
+Offre gratuite de Render : le service s'endort après 15 minutes sans visite. Une demande en attente reprend au réveil (la file est dans PostgreSQL).
+
 ## Ce que le serveur vérifie au démarrage
 
 Le serveur **refuse de démarrer** plutôt que de tourner mal protégé :
