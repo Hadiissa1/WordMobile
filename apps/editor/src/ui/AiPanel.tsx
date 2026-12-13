@@ -1,0 +1,232 @@
+/**
+ * Panneau IA (étape 4) : décrire ce qu'on veut, et l'IA crée un nouvel
+ * écran, restyle l'écran entier ou seulement la zone sélectionnée.
+ *
+ * La demande part au serveur (la clé de l'API Claude n'est jamais dans le
+ * navigateur), attend son tour dans la file, puis revient vérifiée par le
+ * validateur. La proposition s'applique comme un changement ordinaire :
+ * « Annuler la proposition » (ou Ctrl+Z) revient en arrière.
+ */
+import { useEffect, useRef, useState } from "react";
+import { ApiError, explain, type AiChange, type AiJob, type AiKind, type AiProposal, type AiUsage, type ApiClient } from "../api/client";
+import { buildRequest, type Applied } from "../model/ai";
+import type { Design } from "../model/types";
+import type { CloudLink } from "./CloudPanel";
+
+type Mode = "generate" | "screen" | "zone";
+
+const PLACEHOLDERS: Record<Mode, string> = {
+  generate: "Ex. : un écran de paiement avec le récapitulatif du panier, le choix de la carte et un gros bouton Payer.",
+  screen: "Ex. : plus moderne et aéré, coins plus ronds, un accent violet.",
+  zone: "Ex. : rends cette bannière plus visible, avec une entrée animée.",
+};
+
+type Status =
+  | { kind: "idle" }
+  | { kind: "waiting"; jobId: string; since: number; queued: boolean }
+  | { kind: "done"; changes: AiChange[]; model?: string; mode: Mode }
+  | { kind: "error"; text: string; issues?: { path: string; message: string }[] };
+
+export function AiPanel({
+  api,
+  active,
+  signedIn,
+  link,
+  design,
+  screenIndex,
+  selected,
+  onApply,
+  onUndo,
+  onOpenCloud,
+}: {
+  api: ApiClient;
+  /** Panneau affiché (le quota n'est lu qu'à ce moment-là). */
+  active: boolean;
+  signedIn: boolean;
+  link: CloudLink | null;
+  design: Design;
+  screenIndex: number;
+  selected: string | null;
+  onApply: (p: AiProposal) => Applied;
+  onUndo: () => boolean;
+  onOpenCloud: () => void;
+}) {
+  const [usage, setUsage] = useState<AiUsage | null>(null);
+  const [mode, setMode] = useState<Mode>("screen");
+  const [prompt, setPrompt] = useState("");
+  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const [now, setNow] = useState(Date.now());
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!active || !signedIn || !link) return;
+    api
+      .aiUsage()
+      .then((u) => alive.current && setUsage(u))
+      .catch(() => alive.current && setUsage(null));
+  }, [api, active, signedIn, link, status.kind]);
+
+  // Sans sélection (ou si c'est la racine), « la zone » revient à l'écran.
+  const screen = design.screens[screenIndex];
+  const zoneId = selected && selected !== screen?.root.id ? selected : null;
+  useEffect(() => {
+    if (mode === "zone" && !zoneId) setMode("screen");
+  }, [mode, zoneId]);
+
+  const waiting = status.kind === "waiting";
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [waiting]);
+
+  const poll = (jobId: string, since: number, m: Mode, delay = 800) => {
+    setTimeout(async () => {
+      if (!alive.current) return;
+      let job: AiJob;
+      try {
+        job = await api.aiJob(jobId);
+      } catch (e) {
+        // Coupure réseau passagère : on réessaie, plus lentement.
+        if (e instanceof ApiError && (e.code === "network" || e.code === "unavailable" || e.code === "rate_limited")) return poll(jobId, since, m, Math.min(delay * 2, 8000));
+        return setStatus({ kind: "error", text: explain(e) });
+      }
+      if (!alive.current) return;
+      if (job.status === "queued" || job.status === "running") {
+        setStatus({ kind: "waiting", jobId, since, queued: job.status === "queued" });
+        return poll(jobId, since, m, Math.min(delay * 1.5, 3000));
+      }
+      if (job.status === "failed" || !job.result) {
+        return setStatus({ kind: "error", text: job.error?.message ?? "La demande a échoué.", issues: job.error?.issues });
+      }
+      const applied = onApply(job.result);
+      if (!applied.ok) return setStatus({ kind: "error", text: applied.reason });
+      setStatus({ kind: "done", changes: job.result.changes, model: job.usage?.model, mode: m });
+    }, delay);
+  };
+
+  const send = async () => {
+    if (!link || !screen || !prompt.trim() || waiting) return;
+    const kind: AiKind = mode === "generate" ? "generate" : "restyle";
+    const body = buildRequest(design, screenIndex, kind, prompt, mode === "zone" ? zoneId : null);
+    try {
+      const r = await api.aiCreate(link.projectId, body);
+      const since = Date.now();
+      setStatus({ kind: "waiting", jobId: r.id, since, queued: true });
+      setUsage((u) => (u ? { ...u, used_today: r.used_today, daily_limit: r.daily_limit } : u));
+      poll(r.id, since, mode);
+    } catch (e) {
+      setStatus({ kind: "error", text: explain(e), issues: e instanceof ApiError ? e.issues : undefined });
+    }
+  };
+
+  if (!signedIn || !link) {
+    return (
+      <div className="ai-panel">
+        <p className="notice">L'IA travaille sur un projet en ligne : connectez-vous puis ouvrez ou créez un projet.</p>
+        <button type="button" onClick={onOpenCloud}>
+          {signedIn ? "Projets en ligne" : "Se connecter"}
+        </button>
+      </div>
+    );
+  }
+  if (usage && !usage.enabled) {
+    return (
+      <div className="ai-panel">
+        <p className="notice">L'IA n'est pas activée sur ce serveur (clé de l'API Claude absente, voir docs/20).</p>
+      </div>
+    );
+  }
+
+  const elapsed = waiting ? Math.max(0, Math.round((now - status.since) / 1000)) : 0;
+  return (
+    <div className="ai-panel">
+      <header className="inspector-head">
+        <strong>IA</strong>
+        {usage?.enabled ? (
+          <span className="term" title={`Modèle : ${usage.model}`}>
+            {usage.used_today ?? 0} / {usage.daily_limit} aujourd'hui
+          </span>
+        ) : null}
+      </header>
+      {usage?.available === false ? <p className="notice small">Le service d'IA est momentanément ralenti : les demandes attendent leur tour.</p> : null}
+      <fieldset className="ai-modes" disabled={waiting}>
+        <legend className="field-label">Que faire ?</legend>
+        <label>
+          <input type="radio" name="ai-mode" checked={mode === "generate"} onChange={() => setMode("generate")} /> Créer un nouvel écran
+        </label>
+        <label>
+          <input type="radio" name="ai-mode" checked={mode === "screen"} onChange={() => setMode("screen")} /> Restyler l'écran « {screen?.name} »
+        </label>
+        <label className={zoneId ? undefined : "muted"}>
+          <input type="radio" name="ai-mode" checked={mode === "zone"} disabled={!zoneId} onChange={() => setMode("zone")} /> Restyler la sélection{zoneId ? ` « ${zoneId} »` : " (choisissez un élément)"}
+        </label>
+      </fieldset>
+      <label className="field">
+        <span className="field-label">Votre demande</span>
+        <textarea rows={5} maxLength={2000} value={prompt} placeholder={PLACEHOLDERS[mode]} disabled={waiting} onChange={(e) => setPrompt(e.target.value)} />
+        <span className="field-hint">{mode === "generate" ? "L'IA reprend les tokens et le style de l'écran ouvert." : "Les textes et les éléments restent les mêmes : seule la présentation change."}</span>
+      </label>
+      <button type="button" className="primary" disabled={waiting || !prompt.trim()} onClick={() => void send()}>
+        {waiting ? "L'IA travaille…" : "Demander à l'IA"}
+      </button>
+
+      {status.kind === "waiting" ? (
+        <p className="notice ai-wait" role="status">
+          {status.queued ? "En attente de son tour" : "L'IA travaille"}… {elapsed} s. Cela prend souvent une à deux minutes ; vous pouvez continuer à éditer.
+        </p>
+      ) : null}
+      {status.kind === "error" ? (
+        <div className="error" role="alert">
+          <p>{status.text}</p>
+          {status.issues?.length ? (
+            <ul className="small">
+              {status.issues.slice(0, 5).map((i, n) => (
+                <li key={n}>
+                  <code>{i.path}</code> : {i.message}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+      {status.kind === "done" ? (
+        <div className="ai-result" role="status">
+          <p>
+            <strong>{status.mode === "generate" ? "Nouvel écran ajouté." : "Proposition appliquée."}</strong> Vérifiez le résultat sur le canevas.
+          </p>
+          {status.changes.length ? (
+            <ul className="ai-changes">
+              {status.changes.map((c, n) => (
+                <li key={n}>
+                  {c.id ? <code>{c.id}</code> : null} {c.why}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <div className="row-fields">
+            <button type="button" onClick={() => setStatus({ kind: "idle" })}>
+              Garder
+            </button>
+            <button
+              type="button"
+              className="danger"
+              onClick={() => {
+                if (onUndo()) setStatus({ kind: "idle" });
+              }}
+            >
+              Annuler la proposition
+            </button>
+          </div>
+          {status.model ? <p className="muted small">Modèle : {status.model}</p> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}

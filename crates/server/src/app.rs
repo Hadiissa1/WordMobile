@@ -26,6 +26,8 @@ pub struct AppState {
     pub limits: Arc<Limits>,
     /// Vérificateur des jetons OIDC (absent si OIDC n'est pas réglé).
     pub oidc: Option<Arc<Verifier>>,
+    /// Étape 4 : l'IA (absente si `ANTHROPIC_API_KEY` n'est pas réglée).
+    pub ai: Option<Arc<crate::ai::Ai>>,
 }
 
 impl AppState {
@@ -35,11 +37,17 @@ impl AppState {
             limits.spawn_redis(url.clone());
         }
         let oidc = config.oidc.clone().map(Verifier::new);
+        let ai = config.ai.clone().map(|c| {
+            let ai = crate::ai::Ai::new(c);
+            ai.spawn(db.clone());
+            ai
+        });
         AppState {
             db,
             config: Arc::new(config),
             limits,
             oidc,
+            ai,
         }
     }
 }
@@ -97,6 +105,9 @@ pub fn router(state: AppState) -> Router {
             get(routes::designs::get_version),
         )
         .route("/validate", post(routes::designs::validate))
+        .route("/projects/{project_id}/ai/jobs", post(routes::ai::create))
+        .route("/ai/jobs/{job_id}", get(routes::ai::get))
+        .route("/ai/usage", get(routes::ai::usage))
         .route(
             "/tokens",
             get(routes::tokens::list).post(routes::tokens::create),

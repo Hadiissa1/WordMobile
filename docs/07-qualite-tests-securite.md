@@ -79,8 +79,9 @@ La version produit ajoute une sécurité en profondeur complète (comptes, isola
 
 | Composant | Risque | Mesure prévue ou recommandée |
 | --- | --- | --- |
-| Module IA | Fuite de la clé API Anthropic | Appels côté serveur uniquement, jamais depuis le navigateur ; clé hors du dépôt |
-| Module IA | Réponse de l'IA malformée | Validateur Rust systématique avant tout usage (prévu) ; les champs inventés par l'IA sont déjà refusés |
+| Module IA | Fuite de la clé API Anthropic | ✅ Appels côté serveur uniquement (`ANTHROPIC_API_KEY`), jamais depuis le navigateur ni dans les journaux ; redirections non suivies ; clé hors du dépôt ([l'IA](20-ia.md#sécurité)) |
+| Module IA | Réponse de l'IA malformée ou détournée | ✅ Forme vérifiée, tokens ajoutés seulement, textes et ids gardés en restyle, validateur Rust, une seule correction ; la personne garde ou annule ([l'IA](20-ia.md#ce-que-lia-reçoit-et-ce-quon-vérifie)) |
+| Module IA | Factures surprises, abus | ✅ Quotas par personne et par équipe comptés sous verrou, demandes en cours limitées, disjoncteur ; limite de dépenses Anthropic (docs/16, partie 8) |
 | Serveur MCP | Lecture de projets d'autres équipes | ✅ Étape 3 : mêmes droits et mêmes règles par ligne que l'API ; aucun fichier lu sur le disque ; jetons d'application OAuth limités à `/mcp`, en lecture seule (voir [le serveur MCP](18-serveur-mcp.md#sécurité)) |
 | Serveur MCP | **Injection de prompt** : le texte d'un design (`content`, `brief`, `role`) est lu par Claude Code | ✅ Étape 3 : le brief cite ces champs comme des données, raccourcis, et le rappelle au modèle ; Claude Code reste relu par le développeur avant d'accepter les changements |
 | Serveur MCP | Fichiers énormes | ✅ Le validateur Rust limite déjà taille et profondeur ; le serveur limite la taille des requêtes HTTP à 2 Mio (F2), et à 256 Kio sur `/mcp` (étape 3) |

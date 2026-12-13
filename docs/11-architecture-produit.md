@@ -101,6 +101,8 @@ Ce que chaque service utilise : l'API lit et écrit PostgreSQL, Redis et les cap
 
 Les appels à l'IA passent **toujours par une file**. Si l'API Claude ralentit ou tombe, l'éditeur continue de fonctionner. Les demandes attendent, et sont reprises sans doublon.
 
+✅ Étape 4 ([document 20](20-ia.md)) : la file existe, mais **dans PostgreSQL** (table `ai_jobs`, `FOR UPDATE SKIP LOCKED`) plutôt que dans Redis : elle est durable sans réglage de plus et Redis reste facultatif. Les workers tournent pour l'instant dans le même programme que l'API. Disjoncteur, nouveaux essais espacés, délais maximum et quotas par personne et par équipe sont en place.
+
 ## Modèle de données (PostgreSQL)
 
 Il existe maintenant une base de données. Le design lui-même reste un document JSON (le même format, validé), stocké en `jsonb`.

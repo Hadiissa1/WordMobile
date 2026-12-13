@@ -1,0 +1,348 @@
+//! Demandes à l'IA (étape 4) : créer, suivre, quota du jour.
+//!
+//! - `POST /v1/projects/{id}/ai/jobs` : nouvelle demande (rôle éditeur au
+//!   moins). Réponse `202` immédiate ; le travail se fait en fond.
+//! - `GET /v1/ai/jobs/{id}` : état et résultat. Seul l'auteur de la demande
+//!   la voit.
+//! - `GET /v1/ai/usage` : IA active ou non, demandes du jour et quota.
+
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::Json as AxumJson;
+use chrono::{DateTime, Utc};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use uuid::Uuid;
+
+use crate::ai::task::{find_element, Kind, Request, MAX_CONTEXT_BYTES, MAX_PROMPT_CHARS};
+use crate::audit::{self, Action, Entry};
+use crate::auth::AuthUser;
+use crate::db::begin_as;
+use crate::error::{ApiError, ApiResult};
+use crate::extract::{Json, Path};
+use crate::AppState;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CreateJob {
+    pub kind: String,
+    pub prompt: String,
+    /// Tokens + l'écran ouvert dans l'éditeur (un seul écran).
+    pub design: Value,
+    #[serde(default)]
+    pub element_id: Option<String>,
+    #[serde(default)]
+    pub other_screen_ids: Vec<String>,
+}
+
+fn disabled() -> ApiError {
+    ApiError::new(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "ai_disabled",
+        "l'IA n'est pas activée sur ce serveur",
+    )
+}
+
+/// Secondes jusqu'à minuit UTC (remise à zéro des quotas).
+fn until_midnight() -> u64 {
+    let now = Utc::now();
+    let tomorrow = (now + chrono::Duration::days(1))
+        .date_naive()
+        .and_hms_opt(0, 0, 0)
+        .map(|d| d.and_utc());
+    tomorrow
+        .map(|t| (t - now).num_seconds().max(1) as u64)
+        .unwrap_or(3_600)
+}
+
+fn quota(code: &'static str, message: &str, retry_after: u64) -> ApiError {
+    let mut e = ApiError::new(StatusCode::TOO_MANY_REQUESTS, code, message);
+    e.retry_after = Some(retry_after.max(1));
+    e
+}
+
+/// Vérifie la demande et renvoie ce qui sera enregistré dans la tâche.
+fn check_request(body: CreateJob) -> Result<(Kind, Request), ApiError> {
+    let kind = Kind::parse(&body.kind)
+        .ok_or_else(|| ApiError::bad_request("kind : « generate » ou « restyle »"))?;
+    let prompt = body.prompt.trim().to_owned();
+    let n = prompt.chars().count();
+    if n == 0 || n > MAX_PROMPT_CHARS {
+        return Err(ApiError::bad_request(format!(
+            "prompt : entre 1 et {MAX_PROMPT_CHARS} caractères"
+        )));
+    }
+    if prompt
+        .chars()
+        .any(|c| c.is_control() && c != '\n' && c != '\t')
+    {
+        return Err(ApiError::bad_request(
+            "prompt : caractères de contrôle interdits",
+        ));
+    }
+    let report = wordmobile_validator::validate_value(&body.design);
+    if !report.ok {
+        return Err(ApiError::invalid_design(report.issues));
+    }
+    let screens = body.design["screens"].as_array().map_or(0, Vec::len);
+    if screens != 1 {
+        return Err(ApiError::bad_request(
+            "design : envoyez les tokens et un seul écran (celui ouvert)",
+        ));
+    }
+    let size = body.design.to_string().len();
+    if size > MAX_CONTEXT_BYTES {
+        return Err(ApiError::new(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "payload_too_large",
+            format!(
+                "écran trop gros pour l'IA ({} Kio, {} Kio au plus)",
+                size / 1024,
+                MAX_CONTEXT_BYTES / 1024
+            ),
+        ));
+    }
+    if body.other_screen_ids.len() > 500
+        || body
+            .other_screen_ids
+            .iter()
+            .any(|s| s.is_empty() || s.len() > 100 || s.chars().any(char::is_control))
+    {
+        return Err(ApiError::bad_request(
+            "other_screen_ids : 500 identifiants courts au plus",
+        ));
+    }
+    match (kind, &body.element_id) {
+        (Kind::Generate, Some(_)) => {
+            return Err(ApiError::bad_request(
+                "element_id : seulement pour un restyle",
+            ))
+        }
+        (Kind::Restyle, Some(id))
+            if find_element(&body.design["screens"][0]["root"], id).is_none() =>
+        {
+            return Err(ApiError::bad_request(
+                "element_id : cet élément n'est pas dans l'écran envoyé",
+            ));
+        }
+        _ => {}
+    }
+    Ok((
+        kind,
+        Request {
+            prompt,
+            design: body.design,
+            element_id: body.element_id,
+            other_screen_ids: body.other_screen_ids,
+        },
+    ))
+}
+
+pub async fn create(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(project_id): Path<Uuid>,
+    Json(body): Json<CreateJob>,
+) -> ApiResult<Response> {
+    let ai = state.ai.clone().ok_or_else(disabled)?;
+    // Vérification (validateur compris) hors transaction, sur un fil dédié.
+    let (kind, request) = tokio::task::spawn_blocking(move || check_request(body))
+        .await
+        .map_err(|_| ApiError::internal())??;
+    let request_json = serde_json::to_value(&request).map_err(|_| ApiError::internal())?;
+
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    let (status, job_id, used): (String, Option<Uuid>, Option<i32>) =
+        sqlx::query_as("SELECT * FROM wm_ai_enqueue($1, $2, $3, $4, $5, $6)")
+            .bind(project_id)
+            .bind(kind.as_str())
+            .bind(&request_json)
+            .bind(ai.cfg.daily_per_user)
+            .bind(ai.cfg.daily_per_org)
+            .bind(ai.cfg.max_pending)
+            .fetch_one(&mut *tx)
+            .await?;
+    let job_id = match (status.as_str(), job_id) {
+        ("ok", Some(id)) => id,
+        ("not_found", _) => return Err(ApiError::not_found("projet introuvable")),
+        ("forbidden", _) => {
+            return Err(ApiError::forbidden(
+                "il faut le rôle éditeur pour demander à l'IA",
+            ))
+        }
+        ("too_many_pending", _) => {
+            return Err(quota(
+                "ai_busy",
+                "vous avez déjà des demandes en cours : attendez qu'elles se terminent",
+                10,
+            ))
+        }
+        ("user_quota", _) => {
+            return Err(quota(
+                "ai_quota",
+                &format!(
+                    "quota du jour atteint ({} demandes) : réessayez demain",
+                    ai.cfg.daily_per_user
+                ),
+                until_midnight(),
+            ))
+        }
+        ("org_quota", _) => {
+            return Err(quota(
+                "ai_team_quota",
+                "quota du jour de l'équipe atteint : réessayez demain",
+                until_midnight(),
+            ))
+        }
+        _ => return Err(ApiError::internal()),
+    };
+    let org: Uuid = sqlx::query_scalar("SELECT org_id FROM projects WHERE id = $1")
+        .bind(project_id)
+        .fetch_one(&mut *tx)
+        .await?;
+    // Pas le texte de la demande dans le journal : seulement sa nature.
+    audit::record(
+        &mut tx,
+        &user,
+        Entry::new(Action::AiRequested)
+            .org(org)
+            .target("project", project_id)
+            .details(json!({ "kind": kind.as_str(), "job": job_id, "zone": request.element_id.is_some() })),
+    )
+    .await?;
+    tx.commit().await?;
+    ai.wake();
+    Ok((
+        StatusCode::ACCEPTED,
+        AxumJson(json!({
+            "id": job_id,
+            "status": "queued",
+            "used_today": used.unwrap_or(0),
+            "daily_limit": ai.cfg.daily_per_user,
+        })),
+    )
+        .into_response())
+}
+
+#[derive(sqlx::FromRow)]
+struct JobRow {
+    id: Uuid,
+    project_id: Uuid,
+    kind: String,
+    status: String,
+    result: Option<Value>,
+    error_code: Option<String>,
+    error_issues: Option<Value>,
+    model: Option<String>,
+    input_tokens: Option<i32>,
+    output_tokens: Option<i32>,
+    created_at: DateTime<Utc>,
+    finished_at: Option<DateTime<Utc>>,
+}
+
+/// Message français d'un code d'échec.
+pub fn error_message(code: &str) -> &'static str {
+    match code {
+        "ai_refused" => "L'IA a refusé cette demande. Reformulez-la.",
+        "ai_invalid_output" => {
+            "L'IA n'a pas réussi à produire un design valide. Réessayez ou précisez la demande."
+        }
+        "ai_too_long" => {
+            "La réponse de l'IA était trop longue. Demandez quelque chose de plus simple."
+        }
+        "ai_unavailable" => {
+            "Le service d'IA ne répond pas pour le moment. Réessayez dans quelques minutes."
+        }
+        "ai_expired" => "La demande a attendu trop longtemps. Relancez-la.",
+        "ai_interrupted" => "La demande a été interrompue (redémarrage du serveur). Relancez-la.",
+        "ai_misconfigured" => {
+            "L'IA est mal réglée sur ce serveur (clé ou modèle). Prévenez l'administrateur."
+        }
+        _ => "Le service d'IA a refusé la requête. Réessayez plus tard.",
+    }
+}
+
+pub async fn get(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(job_id): Path<Uuid>,
+) -> ApiResult<AxumJson<Value>> {
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    let row: JobRow = sqlx::query_as(
+        "SELECT id, project_id, kind, status, result, error_code, error_issues, model,
+                input_tokens, output_tokens, created_at, finished_at
+           FROM ai_jobs WHERE id = $1",
+    )
+    .bind(job_id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(|| ApiError::not_found("demande introuvable"))?;
+    tx.commit().await?;
+    let mut out = json!({
+        "id": row.id,
+        "project_id": row.project_id,
+        "kind": row.kind,
+        "status": row.status,
+        "created_at": row.created_at,
+        "finished_at": row.finished_at,
+    });
+    if let Some(r) = row.result {
+        out["result"] = r;
+    }
+    if let Some(code) = row.error_code {
+        out["error"] = json!({
+            "code": code,
+            "message": error_message(&code),
+            "issues": row.error_issues.unwrap_or_else(|| json!([])),
+        });
+    }
+    if row.model.is_some() {
+        out["usage"] = json!({
+            "model": row.model,
+            "input_tokens": row.input_tokens,
+            "output_tokens": row.output_tokens,
+        });
+    }
+    Ok(AxumJson(out))
+}
+
+pub async fn usage(State(state): State<AppState>, user: AuthUser) -> ApiResult<AxumJson<Value>> {
+    let Some(ai) = state.ai.clone() else {
+        return Ok(AxumJson(json!({ "enabled": false })));
+    };
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    let used: i32 = sqlx::query_scalar("SELECT wm_ai_used_today()")
+        .fetch_one(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(AxumJson(json!({
+        "enabled": true,
+        "model": ai.cfg.model,
+        "used_today": used,
+        "daily_limit": ai.cfg.daily_per_user,
+        "available": !ai.breaker_open(),
+    })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_failure_code_has_a_french_message() {
+        for code in [
+            "ai_refused",
+            "ai_invalid_output",
+            "ai_too_long",
+            "ai_unavailable",
+            "ai_expired",
+            "ai_interrupted",
+            "ai_misconfigured",
+            "ai_rejected",
+        ] {
+            assert!(!error_message(code).is_empty());
+        }
+        assert!(until_midnight() <= 86_400);
+    }
+}

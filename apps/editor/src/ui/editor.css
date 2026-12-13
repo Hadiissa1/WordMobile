@@ -224,3 +224,15 @@ h4 { margin: 14px 0 6px; font-size: 11px; text-transform: uppercase; letter-spac
   .wm-enter { animation: none; }
   .wm-press, .wm-press:active { transition: none; transform: none; }
 }
+
+/* Étape 4 : panneau IA */
+.ai-panel { display: flex; flex-direction: column; gap: 10px; }
+.ai-panel textarea { width: 100%; resize: vertical; font: inherit; }
+.ai-modes { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.ai-modes label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.ai-wait { animation: wm-ai-pulse 1.6s ease-in-out infinite; }
+.ai-result { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.ai-changes { margin: 0; padding-left: 18px; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
+.ai-changes code { font-size: 11px; color: var(--muted); }
+@keyframes wm-ai-pulse { 50% { opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .ai-wait { animation: none; } }

@@ -42,6 +42,45 @@ export interface Saved {
   updated_at: string;
 }
 
+/** Étape 4 : demandes à l'IA. */
+export type AiKind = "generate" | "restyle";
+export interface AiJobRequest {
+  kind: AiKind;
+  prompt: string;
+  /** Tokens + l'écran ouvert (un seul écran). */
+  design: Design;
+  element_id?: string;
+  other_screen_ids?: string[];
+}
+export interface AiChange {
+  id?: string;
+  why: string;
+}
+export interface AiProposal {
+  /** Tokens ajoutés (seulement les nouveaux). */
+  tokens: Partial<Record<"color" | "radius" | "motion", Record<string, unknown>>> & { font?: { variants?: Record<string, unknown> }; dark?: { color?: Record<string, string> } };
+  screen?: Design["screens"][number];
+  screen_id?: string;
+  element?: Design["screens"][number]["root"];
+  changes: AiChange[];
+}
+export interface AiJob {
+  id: string;
+  project_id: string;
+  kind: AiKind;
+  status: "queued" | "running" | "done" | "failed";
+  result?: AiProposal;
+  error?: { code: string; message: string; issues: Issue[] };
+  usage?: { model: string; input_tokens: number; output_tokens: number };
+}
+export interface AiUsage {
+  enabled: boolean;
+  model?: string;
+  used_today?: number;
+  daily_limit?: number;
+  available?: boolean;
+}
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -141,6 +180,16 @@ export class ApiClient {
       ifMatch: revision ?? undefined,
     }).then((r) => r.data);
   }
+  aiUsage() {
+    return this.request<AiUsage>("GET", "/v1/ai/usage").then((r) => r.data);
+  }
+  /** Ajoute une demande à la file de l'IA ; le résultat se lit avec `aiJob`. */
+  aiCreate(projectId: string, body: AiJobRequest) {
+    return this.request<{ id: string; status: string; used_today: number; daily_limit: number }>("POST", `/v1/projects/${encodeURIComponent(projectId)}/ai/jobs`, { body }).then((r) => r.data);
+  }
+  aiJob(jobId: string) {
+    return this.request<AiJob>("GET", `/v1/ai/jobs/${encodeURIComponent(jobId)}`).then((r) => r.data);
+  }
   logoutAll() {
     return this.request<unknown>("POST", "/v1/me/logout-all").then(() => undefined);
   }
@@ -164,6 +213,13 @@ export function explain(e: unknown): string {
       return "Le design est trop gros (2 Mio au plus).";
     case "unavailable":
       return "Le serveur est momentanément indisponible. Réessayez.";
+    case "ai_disabled":
+      return "L'IA n'est pas activée sur ce serveur.";
+    case "ai_busy":
+      return "Une demande à l'IA est déjà en cours : attendez qu'elle se termine.";
+    case "ai_quota":
+    case "ai_team_quota":
+      return e.message.charAt(0).toUpperCase() + e.message.slice(1) + ".";
     default:
       return e.message;
   }

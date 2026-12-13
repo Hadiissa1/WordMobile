@@ -19,7 +19,7 @@ Fondations F1 à F5 terminées, **étapes 2 et 3 sur 21** faites (prototype : é
 | 2 | Éditeur manuel : canevas mobile, palette de 26 éléments avec recherche et glisser-déposer, propriétés, tokens et préréglages de style, validateur WASM, enregistrement en ligne (voir [l'éditeur](docs/17-editeur.md)) | ✅ première tranche |
 | 3 | Serveur MCP distant (lecture seule, jeton ou OAuth) + profils React Native et Flutter (voir [le serveur MCP](docs/18-serveur-mcp.md)) | ✅ prêt, OAuth à brancher |
 | 3 bis | Animations : tokens de mouvement, apparition, toucher, cascade ; format 0.2 (voir [les animations](docs/19-animations.md)) | ✅ |
-| 4 | Génération et restyle par l'IA | à venir |
+| 4 | IA : générer un écran, restyler un écran ou une zone sélectionnée, propositions vérifiées et annulables (voir [l'IA](docs/20-ia.md)) | ✅ clé à régler en ligne |
 | 5 | Démo sur deux technos (React Native et Flutter) | à venir |
 | 6 à 21 | Import du projet, aller-retour avec le code, variantes, commentaires, parcours, aperçu téléphone, vérifications, mode révisions, IA qui apprend ton style, capture ou prompt importé, dictée, données réelles, contrat de design (voir [feuille de route](docs/09-feuille-de-route.md)) | à venir |
 

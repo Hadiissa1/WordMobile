@@ -59,6 +59,15 @@ services:
       # annonce le serveur MCP aux clients OAuth comme Claude Code.
       - key: PUBLIC_URL
         sync: false
+      # IA (étape 4) : clé de l'API Claude dédiée « wordmobile », avec une
+      # limite de dépenses dans la console Anthropic. Absente : IA désactivée.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      # Quotas du jour (UTC) : demandes par personne et par équipe.
+      - key: AI_DAILY_LIMIT_PER_USER
+        value: "30"
+      - key: AI_DAILY_LIMIT_PER_ORG
+        value: "200"
       # Observabilité (facultatif) : adresse OTLP/HTTP et en-tête
       # d'authentification du service de traces (ex. Grafana Cloud).
       - key: OTEL_EXPORTER_OTLP_ENDPOINT

@@ -1,7 +1,8 @@
 /** L'éditeur WordMobile : canevas mobile, palette, calques, propriétés, tokens. */
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { ApiClient, ApiError, explain, type Project } from "../api/client";
+import { ApiClient, ApiError, explain, type AiProposal, type Project } from "../api/client";
 import { Auth, readAuthConfig, type SessionInfo } from "../auth/session";
+import { applyProposal } from "../model/ai";
 import { blankDesign, blankScreen } from "../model/blank";
 import { withDefaultMotion } from "../model/motion";
 import { CATALOG, makeElement, type CatalogEntry } from "../model/catalog";
@@ -23,6 +24,7 @@ import {
 import { DEVICES, type DeviceId, type Design, type Element, type Screen, type Tokens } from "../model/types";
 import { canOpen, loadValidator, validateDesign, validateText, type Issue, type Report } from "../validator";
 import { Canvas } from "./Canvas";
+import { AiPanel } from "./AiPanel";
 import { CloudPanel, type CloudLink } from "./CloudPanel";
 import { Inspector } from "./Inspector";
 import { IssuesPanel } from "./IssuesPanel";
@@ -66,7 +68,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const [serverIssues, setServerIssues] = useState<Issue[] | null>(null);
   const [theme, setTheme] = useState<Theme>(screen?.theme ?? "light");
   const [leftTab, setLeftTab] = useState<"add" | "layers">("add");
-  const [rightTab, setRightTab] = useState<"props" | "tokens">("props");
+  const [rightTab, setRightTab] = useState<"props" | "tokens" | "ai">("props");
   const [cloudOpen, setCloudOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [toast, setToast] = useState<Toast>(null);
@@ -134,6 +136,31 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   }, [issues, design, screenIndex]);
 
   /* ---------- Modifications du design ---------- */
+
+  // Design actuel, lu par le panneau IA quand sa réponse arrive (plus tard).
+  const designRef = useRef(design);
+  designRef.current = design;
+  const aiApplied = useRef<Design | null>(null);
+
+  const applyAi = useCallback((p: AiProposal) => {
+    const r = applyProposal(designRef.current, p);
+    if (r.ok) {
+      setServerIssues(null);
+      aiApplied.current = r.design;
+      dispatch({ type: "edit", design: r.design, screen: r.screen, select: r.select });
+    }
+    return r;
+  }, []);
+
+  const undoAi = useCallback(() => {
+    if (aiApplied.current && aiApplied.current === designRef.current) {
+      dispatch({ type: "undo" });
+      aiApplied.current = null;
+      return true;
+    }
+    setToast({ kind: "error", text: "Le design a changé depuis la proposition : utilisez Annuler (Ctrl+Z) pour revenir en arrière pas à pas." });
+    return false;
+  }, []);
 
   const setRoot = useCallback(
     (root: Element, mergeKey?: string, select?: string | null) => {
@@ -513,8 +540,15 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             <button role="tab" aria-selected={rightTab === "tokens"} onClick={() => setRightTab("tokens")}>
               Tokens
             </button>
+            <button role="tab" aria-selected={rightTab === "ai"} onClick={() => setRightTab("ai")}>
+              ✦ IA
+            </button>
           </div>
-          {rightTab === "tokens" ? (
+          {/* Toujours monté (caché sinon) : une demande en cours continue d'être suivie. */}
+          <div hidden={rightTab !== "ai"}>
+            <AiPanel api={api} active={rightTab === "ai"} signedIn={!!session} link={link} design={design} screenIndex={screenIndex} selected={selected} onApply={applyAi} onUndo={undoAi} onOpenCloud={() => setCloudOpen(true)} />
+          </div>
+          {rightTab === "ai" ? null : rightTab === "tokens" ? (
             <TokensPanel design={design} onChange={setTokens} />
           ) : selectedEl ? (
             <Inspector key={`${screenIndex}`} root={screen.root} el={selectedEl} tokens={design.tokens} theme={theme} commit={setRoot} onAddMotion={() => setTokens(withDefaultMotion(design.tokens))} />

@@ -9,6 +9,7 @@
 //! passent en paramètres liés (`$1`, `$2`...).
 
 pub mod admin;
+pub mod ai;
 pub mod app;
 pub mod audit;
 pub mod auth;

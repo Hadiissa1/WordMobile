@@ -123,6 +123,7 @@ Toutes les routes métier sont sous `/v1` et demandent un jeton dans `Authorizat
 | `GET /v1/projects/{id}/design/versions?limit=&before=` | lecteur | Historique (sans les documents) |
 | `GET /v1/projects/{id}/design/versions/{rev}` | lecteur | Une révision complète |
 | `POST /v1/validate` | compte | Valide un design sans l'enregistrer (rapport du validateur) |
+| `POST /v1/projects/{id}/ai/jobs`, `GET /v1/ai/jobs/{id}`, `GET /v1/ai/usage` | éditeur / auteur / compte | Étape 4 : demandes à l'IA, voir [l'IA](20-ia.md#lapi) |
 | `POST /mcp` | lecteur | Serveur MCP pour Claude Code, lecture seule (étape 3, voir [le serveur MCP](18-serveur-mcp.md)) |
 | `GET /.well-known/oauth-protected-resource[/mcp]` | aucun | Où demander un jeton pour le serveur MCP (RFC 9728) ; 404 sans `PUBLIC_URL` |
 | `GET /v1/tokens` | compte | Ses jetons actifs (jamais le jeton entier) |
@@ -474,4 +475,5 @@ La CI (`.github/workflows/ci.yml`, job « Serveur Rust + PostgreSQL + Redis ») 
 | `src/validation.rs` | Appel du validateur F1 hors du fil principal |
 | `src/routes/` | Une ressource par fichier ; `access.rs` porte la règle des droits |
 | `src/mcp/` | Serveur MCP (étape 3) : transport, outils, brief (voir [le serveur MCP](18-serveur-mcp.md#organisation-du-code)) |
+| `src/ai/`, `src/routes/ai.rs`, `migrations/0005_ai_jobs.sql` | IA (étape 4) : appel à Claude, consignes et vérifications, workers, file `ai_jobs` (voir [l'IA](20-ia.md)) |
 | `migrations/` | Schéma SQL versionné ; `0002` : comptes, invitations, règles par ligne ; `0003` : journal d'audit |

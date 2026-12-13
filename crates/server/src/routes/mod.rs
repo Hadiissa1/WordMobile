@@ -1,6 +1,7 @@
 //! Les routes de l'API. Chaque fichier correspond à une ressource.
 
 pub mod access;
+pub mod ai;
 pub mod audit;
 pub mod designs;
 pub mod health;

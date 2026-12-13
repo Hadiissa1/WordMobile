@@ -149,6 +149,8 @@ Le point d'entrée du package : réexporte les quatre fichiers et ajoute `design
 | `fuzz/fuzz_targets/validate_json.rs` | Cible de fuzzing (`cargo +nightly fuzz run validate_json`) |
 | `crates/server/` | Serveur Rust (F2 à F5) : API Axum sur PostgreSQL ; `src/telemetry.rs` pour les journaux, traces et métriques (F5). Détail fichier par fichier dans [le serveur et l'API](15-serveur-api.md#organisation-du-code) |
 | `crates/server/src/mcp/` | Serveur MCP (étape 3) : transport, six outils en lecture seule, brief. Voir [le serveur MCP](18-serveur-mcp.md#organisation-du-code) |
+| `crates/server/src/ai/` | IA (étape 4) : `claude.rs` (appel HTTP à l'API Claude, nouveaux essais), `task.rs` (consignes, lecture et vérification de la réponse), `mod.rs` (réglages, workers, disjoncteur). Voir [l'IA](20-ia.md) |
+| `apps/editor/src/model/ai.ts`, `apps/editor/src/ui/AiPanel.tsx` | Éditeur, étape 4 : demande minimale, application de la proposition au design actuel, onglet IA |
 | `crates/server/tests/mcp.rs` | Tests d'intégration du serveur MCP |
 | `crates/profiles/` | Format et vérification des profils de cible ; `targets/react-native.json` et `targets/flutter.json` |
 | `crates/server/migrations/` | Schéma PostgreSQL versionné |
