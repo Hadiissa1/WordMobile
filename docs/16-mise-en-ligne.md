@@ -52,6 +52,7 @@ Pourquoi le **mode session** : Render n'a pas d'IPv6 en sortie, et la connexion 
   - `DATABASE_URL` : la chaîne du pooler, **avec** `?sslmode=verify-full&sslrootcert=/etc/secrets/supabase-ca.crt` à la fin ;
   - `OIDC_ISSUER` : `https://<ref>.supabase.co/auth/v1` ;
   - `CORS_ALLOWED_ORIGINS` : l'adresse de l'éditeur une fois en ligne (voir [l'éditeur](17-editeur.md#ce-qui-nest-pas-encore-fait)) ; vide en attendant ;
+  - `PUBLIC_URL` : l'adresse du service, `https://<service>.onrender.com` (étape 3 : annonce le serveur MCP à Claude Code, voir la partie 7) ;
   - `OTEL_EXPORTER_OTLP_ENDPOINT` et `OTEL_EXPORTER_OTLP_HEADERS` : laisser vides pour l'instant (étape 5).
 - [ ] Dans *wordmobile-api → Environment → Secret Files*, ajouter le certificat Supabase sous le nom `supabase-ca.crt` (Render le place dans `/etc/secrets/`).
 - [ ] Vérifier : `https://<service>.onrender.com/ready` répond `{"status":"ready","rate_limits":"redis"}`.
@@ -121,6 +122,18 @@ Jamais envoyé : jetons, corps de requête, contenu des designs, adresses e-mail
 - [ ] *Settings → Code security* : activer **Secret scanning**, **Push protection**, **Dependabot alerts** et **Dependabot security updates** (gratuit pour un dépôt public).
 - [ ] *Settings → Rules* (ou *Branches*) pour `main` : exiger une PR et une CI verte (jobs Rust, serveur, image Docker, sauvegarde, audit des dépendances, CodeQL).
 
+### 7. Connexion de Claude Code (OAuth, étape 3)
+
+Sans cette partie, Claude Code se branche déjà avec un jeton `wm_` (voir [le serveur MCP](18-serveur-mcp.md#1-avec-un-jeton-dapi-marche-dès-aujourdhui)). Elle permet la connexion sans jeton à copier : `/mcp` dans Claude Code ouvre le navigateur.
+
+- [ ] L'éditeur doit être en ligne (son adresse est la page de consentement). Son hébergeur doit servir `index.html` pour `/oauth/consent` (réécriture « SPA »).
+- [ ] *Authentication → URL Configuration* : **Site URL** = l'adresse de l'éditeur ; dans **Redirect URLs**, ajouter `https://<éditeur>/**` (pour revenir sur la demande après la connexion par e-mail).
+- [ ] *Authentication → OAuth Server* : activer le serveur OAuth 2.1, **Authorization Path** = `/oauth/consent`, et activer l'**inscription automatique des clients** (Dynamic Client Registration) : Claude Code s'inscrit seul ([Supabase, MCP](https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication)).
+- [ ] Sur Render : `PUBLIC_URL` réglé (partie 2), `OIDC_ISSUER` déjà réglé.
+- [ ] Vérifier : `https://<service>.onrender.com/.well-known/oauth-protected-resource/mcp` donne `resource` et `authorization_servers` ; puis `claude mcp add --transport http wordmobile https://<service>.onrender.com/mcp`, `/mcp` dans Claude Code, se connecter, **Autoriser**.
+
+Ce qu'une application connectée peut faire : **lire** les designs par `/mcp`, rien d'autre (elle reçoit 403 `mcp_only` sur l'API). La liste *Applications connectées* de l'éditeur permet de retirer un accès ; « déconnecter partout » coupe aussi les applications. Le jeton d'accès de Supabase vit 1 heure par défaut.
+
 ## Ce que le serveur vérifie au démarrage
 
 Le serveur **refuse de démarrer** plutôt que de tourner mal protégé :
@@ -132,6 +145,7 @@ Le serveur **refuse de démarrer** plutôt que de tourner mal protégé :
 | L'API REST de Supabase est refermée : `anon` et `authenticated` n'ont aucun droit sur les tables, fonctions et séquences du schéma public, y compris celles créées plus tard (droits par défaut) ; aucune fonction n'est exécutable par tout le monde | Les droits sont retirés, puis revérifiés |
 | **Chaque** table de données a la sécurité au niveau des lignes | Arrêt, avec la liste des tables |
 | Chaque connexion de l'API a bien pris le rôle restreint `wordmobile_app` | La connexion est refusée |
+| Les profils de cible (React Native, Flutter) sont valides et complets (étape 3) | Arrêt |
 
 Ces contrôles sont testés en simulant les rôles et les droits par défaut de Supabase (`crates/server/tests/deploy.rs`).
 

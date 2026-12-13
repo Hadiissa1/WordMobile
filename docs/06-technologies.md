@@ -38,7 +38,8 @@ Choix de la version produit, décidés le 11 et le 12 décembre 2026 et détaill
 | **OpenTelemetry** ✅ | Traces, métriques, journaux | Voir les pannes vite. **Installé depuis F5** : `opentelemetry` 0.31 et export OTLP/HTTP, `tracing-opentelemetry` ; export seulement si configuré |
 | **Docker, Render, Supabase** ✅ | Image du serveur, hébergement, base et connexion | **Depuis F5** : image distroless, blueprint `render.yaml` ; voir [mise en ligne](16-mise-en-ligne.md) |
 | **cargo-deny, CodeQL, Dependabot** ✅ | Audits de sécurité en CI | **Depuis F5** |
-| **Profils de cible** (fichiers de données) | Générer pour React Native et Flutter d'abord, puis SwiftUI, Compose, web | Voir [Un outil universel](12-universel-cibles-et-adaptateurs.md) |
+| **Profils de cible** (fichiers de données) ✅ | Générer pour React Native et Flutter d'abord, puis SwiftUI, Compose, web | **Depuis l'étape 3** : `crates/profiles` (React Native, Flutter). Voir [Un outil universel](12-universel-cibles-et-adaptateurs.md) |
+| **MCP** (Model Context Protocol) ✅ | Connexion de Claude Code | **Depuis l'étape 3** : écrit à la main dans le serveur Rust (JSON-RPC sur HTTP, versions 2026-07-28 et 2025), sans SDK côté serveur ; testé avec les SDK TypeScript officiels `@modelcontextprotocol/sdk` 1 et `@modelcontextprotocol/client` 2. Voir [le serveur MCP](18-serveur-mcp.md) |
 
 Le plan initial (Node, Zustand, SDK Anthropic TypeScript, serveur MCP local en stdio) est remplacé par ce tableau.
 

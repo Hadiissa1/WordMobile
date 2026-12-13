@@ -1,6 +1,6 @@
 # 3. Diagrammes de séquence
 
-Quatre fonctionnalités principales. Les deux premières existent et suivent le code réel. Les deux dernières sont prévues et suivent le plan technique ; elles décrivent le comportement visé, pas du code écrit.
+Quatre fonctionnalités principales. Les trois premières existent et suivent le code réel. La dernière est prévue et suit le plan technique ; elle décrit le comportement visé, pas du code écrit.
 
 ## 3.1 Valider un design ✅
 
@@ -9,7 +9,7 @@ Fonction : `validateDesign(input)` dans `packages/schema/src/validate.ts`. Elle 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant C as Appelant<br/>(test, éditeur ✅, MCP 🔜)
+    participant C as Appelant<br/>(test, éditeur ✅)
     participant V as validateDesign
     participant Z as Design.safeParse<br/>(Zod)
     participant S as checkScreen
@@ -69,32 +69,30 @@ sequenceDiagram
 
 L'option `reused: "ref"` factorise les sous-schémas répétés (comme `Style`) avec des `$ref`. Le fichier passe ainsi d'environ 115 Ko à environ 16 Ko.
 
-## 3.3 Appliquer un écran avec Claude Code 🔜
+## 3.3 Appliquer un écran avec Claude Code ✅
 
-Comportement visé à l'étape 3. Aucun code n'existe encore pour cette séquence. Dans la version produit, `get_screen` renvoie aussi le profil de la techno visée (React Native ou Flutter d'abord) et le profil du projet : voir [Un outil universel](12-universel-cibles-et-adaptateurs.md).
+Code : `crates/server/src/mcp/` (étape 3, voir [le serveur MCP](18-serveur-mcp.md)). Le serveur MCP fait partie du serveur Rust. Il lit les designs déjà validés à l'enregistrement, avec les droits de la personne, et ajoute le profil de la techno visée (React Native ou Flutter). Le profil du **projet** (ses composants) viendra à l'étape 6, la capture du design à l'étape 7.
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor Dev as Développeur
     participant CC as Claude Code
-    participant M as Serveur MCP distant WordMobile 🔜<br/>(Rust, HTTP + OAuth)
-    participant F as Designs enregistrés
+    participant M as Serveur MCP WordMobile ✅<br/>(Rust, POST /mcp)
+    participant DB as PostgreSQL ✅<br/>(règles par ligne)
     participant P as Projet (toute techno)
 
-    Note over Dev,CC: Une fois : claude mcp add --transport http, puis /mcp
+    Note over Dev,CC: Une fois : claude mcp add --transport http (jeton wm_ ou OAuth par /mcp)
     Dev->>CC: « Applique l'écran Accueil de WordMobile »
-    CC->>M: list_screens()
-    M->>F: lit les designs
-    M-->>CC: projets et écrans disponibles
-    CC->>M: get_screen("home")
-    M->>F: lit le design
-    M->>M: validateDesign ✅
-    M-->>CC: arbre JSON + brief
-    CC->>M: get_tokens(projet)
-    M-->>CC: couleurs, espacements, rayons, polices
-    CC->>M: get_screenshot("home")
-    M-->>CC: image PNG de l'écran
+    CC->>M: list_projects()
+    M->>DB: projets de ses équipes
+    M-->>CC: projets et révisions
+    CC->>M: list_screens(projet)
+    M-->>CC: écrans du design
+    CC->>P: lit package.json ou pubspec.yaml (detect du profil)
+    CC->>M: get_screen(projet, "home", "flutter")
+    M->>DB: design courant (droit de lecture vérifié)
+    M-->>CC: arbre + tokens utilisés + profil Flutter + brief
     CC->>P: lit le thème et les composants existants
     CC->>CC: relie tokens WordMobile ↔ thème du projet
     CC->>P: crée / modifie les composants

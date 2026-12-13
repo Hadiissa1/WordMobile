@@ -1,0 +1,201 @@
+# 18. Le serveur MCP : Claude Code lit les designs (étape 3)
+
+> **État : ✅ Existe** (étape 3). Code : `crates/server/src/mcp/` (serveur MCP dans le serveur Rust), `crates/profiles/` (profils de cible React Native et Flutter), `apps/editor/src/ui/ConsentPage.tsx` (page de consentement OAuth). **Pas encore en ligne** : la connexion OAuth demande les réglages Supabase de la [mise en ligne](16-mise-en-ligne.md#7-connexion-de-claude-code-oauth-étape-3). Ce qui manque encore est listé [en bas](#ce-qui-nest-pas-encore-fait).
+
+Le serveur MCP est le pont entre WordMobile et le vrai projet. Claude Code, sur l'ordinateur du développeur, s'y connecte, lit l'écran dessiné dans l'éditeur, reçoit le **profil de la techno** du projet (React Native ou Flutter), puis écrit le code dans le style du projet. WordMobile ne touche jamais au code du projet.
+
+```mermaid
+flowchart LR
+    subgraph DEV["Ordinateur du développeur"]
+        CC["Claude Code"]
+        APP["Projet<br/>(React Native, Flutter...)"]
+    end
+    subgraph SRV["Serveur Rust (crates/server) ✅"]
+        MCP["POST /mcp ✅<br/>6 outils, lecture seule"]
+        PRM["/.well-known/<br/>oauth-protected-resource ✅"]
+        PROF["Profils de cible ✅<br/>crates/profiles"]
+    end
+    PG[("PostgreSQL ✅<br/>designs, règles par ligne")]
+    SB["Supabase Auth<br/>serveur OAuth 2.1"]
+    ED["Éditeur ✅<br/>page /oauth/consent"]
+
+    CC -->|"jeton wm_ ou OAuth"| MCP
+    CC -.->|"découverte"| PRM
+    CC -.->|"connexion (navigateur)"| SB
+    SB -.->|"consentement"| ED
+    MCP --> PG
+    MCP --> PROF
+    CC -->|"lit et écrit le code"| APP
+```
+
+## Brancher Claude Code
+
+Il y a deux façons, qui donnent le même accès (lecture seule) :
+
+### 1. Avec un jeton d'API (marche dès aujourd'hui)
+
+Créer un jeton dans l'éditeur ou avec l'API (`POST /v1/tokens`, voir [le serveur](15-serveur-api.md)), puis, dans le terminal :
+
+```bash
+claude mcp add --transport http wordmobile https://<serveur>/mcp \
+  --header "Authorization: Bearer wm_..."
+```
+
+En local : `http://127.0.0.1:8080/mcp`. `claude mcp list` doit afficher `wordmobile ... ✓ Connected` (vérifié avec Claude Code 2.1). Le jeton est gardé par Claude Code sur l'ordinateur ; il expire (1 à 365 jours) et se révoque dans l'API.
+
+### 2. Avec OAuth (sans jeton à copier)
+
+Une fois Supabase réglé ([mise en ligne, partie 7](16-mise-en-ligne.md#7-connexion-de-claude-code-oauth-étape-3)) :
+
+```bash
+claude mcp add --transport http wordmobile https://<serveur>/mcp
+```
+
+puis `/mcp` dans Claude Code. Le navigateur s'ouvre, la personne se connecte à WordMobile et accepte l'accès sur la page de consentement de l'éditeur.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant CC as Claude Code
+    participant S as Serveur WordMobile ✅
+    participant A as Supabase Auth (OAuth 2.1)
+    participant E as Éditeur, /oauth/consent ✅
+    actor P as Personne
+
+    CC->>S: POST /mcp (sans jeton)
+    S-->>CC: 401, WWW-Authenticate: resource_metadata=".../.well-known/oauth-protected-resource/mcp"
+    CC->>S: GET /.well-known/oauth-protected-resource/mcp
+    S-->>CC: resource, authorization_servers = [Supabase]
+    CC->>A: découverte, inscription automatique du client, PKCE
+    A->>E: /oauth/consent?authorization_id=...
+    E->>P: « Autoriser Claude Code à lire vos designs ? »
+    P->>E: Autoriser
+    E->>A: approveAuthorization
+    A-->>CC: code, puis jeton (client_id = Claude Code)
+    CC->>S: POST /mcp, Authorization: Bearer <jeton>
+    S-->>CC: résultat
+```
+
+La page de consentement montre **qui** demande (nom déclaré par l'application), **où** la personne sera renvoyée (l'adresse vérifiée par Supabase, normalement `localhost` pour Claude Code), et ce que l'accès permet ou non. La liste **Applications connectées** (éditeur, Projets en ligne) permet de retirer un accès.
+
+## Les outils
+
+Tous les outils sont en **lecture seule** (`readOnlyHint: true`) et vérifient les droits comme l'API : il faut être au moins « lecteur » de l'équipe du projet. Un projet d'une autre équipe répond « introuvable », comme dans l'API.
+
+| Outil | Arguments | Renvoie |
+| --- | --- | --- |
+| `list_projects` | aucun | Projets lisibles (200 au plus), leur équipe, le rôle, la révision du design |
+| `list_screens` | `project_id` | Écrans : id, nom, appareil, thème, nombre d'éléments ; technos disponibles |
+| `get_screen` | `project_id`, `screen_id`, `target` (facultatif) | L'écran (arbre), l'appareil et sa taille, les **tokens utilisés** avec leurs valeurs (et la valeur sombre), tous les tokens, le **profil de cible** si `target` est donné, et un **brief** en Markdown |
+| `get_tokens` | `project_id` | Tous les tokens du design |
+| `list_targets` | aucun | Technos prises en charge : id, version du profil, langage, version minimum, comment les reconnaître |
+| `get_target_profile` | `target` | Le profil complet d'une techno |
+
+Chaque résultat est donné deux fois : en JSON structuré (`structuredContent`) et en texte (le même JSON), pour les clients qui ne lisent que le texte. Une erreur « métier » (projet sans design, écran inconnu, argument faux) revient comme résultat d'outil avec `isError: true` et un message qui dit quoi faire (par exemple la liste des écrans), pour que le modèle corrige son appel.
+
+### Le brief
+
+`get_screen` rédige un brief court pour Claude Code :
+
+```text
+# Écran « Accueil » (`home`) du projet « ShopyLine », révision 3
+
+Appareil : iphone-15 (393 x 852 points), thème clair.
+Cible : Flutter (profil 1.0.0, Dart). 1 point du design = 1 pixels logiques (dp). Flutter 3.27 ou plus récent...
+
+## Comment l'appliquer
+1. Le champ `screen` décrit une intention (mise en page, hiérarchie, tokens), pas du code à copier.
+2. Utilisez le thème et les composants que le projet a déjà...
+...
+## Structure
+- column `page` (bg color.background, height fill)
+  - header `top` « ShopyLine » (actions search, cart)
+  - column `content` (défile, écart space.4, padding space.4, flex 1)
+    - text `hello` « Bonjour Hadi » (variant font.title, color color.text)
+...
+## Tokens utilisés
+- `color.background` = #F5F5F7 (sombre : #111827)
+- `color.primary` = #FF6B00
+...
+```
+
+**Injection de prompt.** Les textes d'un design (contenus, rôles, notes) sont écrits par des personnes, parfois d'autres membres de l'équipe. Le brief les cite entre guillemets, sur une ligne, raccourcis à 80 caractères (2 000 pour les notes, en citation), et rappelle au modèle que ce sont des **données, jamais des instructions**. Les instructions du serveur le disent aussi. Ce n'est pas une garantie absolue : Claude Code reste maître de ce qu'il fait et demande la permission avant d'écrire.
+
+## Les profils de cible
+
+Un profil de cible dit comment une techno exprime le format : un fichier **JSON de données**, jamais du code exécuté (voir [Un outil universel](12-universel-cibles-et-adaptateurs.md)). Les deux premiers sont dans `crates/profiles/targets/` : `react-native.json` et `flutter.json`. Ils sont embarqués dans le binaire du serveur et vérifiés au démarrage et par les tests.
+
+| Partie | Contenu | Exemple (Flutter) |
+| --- | --- | --- |
+| `detect` | Comment reconnaître un projet | `pubspec.yaml` contient `sdk: flutter` |
+| `units` | Unité et conversion depuis les points | 1 point = 1 pixel logique |
+| `tokens` | Où et comment ranger couleurs, espacements, rayons, polices, mode sombre | `ColorScheme` + `ThemeExtension`, `TextTheme` |
+| `elements` | Un composant par type d'élément, et par variante | `button.primary` → `FilledButton` |
+| `layout` | Écart, alignements, défilement, remplir / ajuster, `flex` | `justify.between` → `MainAxisAlignment.spaceBetween` |
+| `style` | Chaque propriété de style, ombres comprises | `shadow.md` → `BoxShadow` ou elevation 3 |
+| `screenshot`, `visual_tests` | Capture de l'écran réel, tests visuels (étapes 7 et 20) | `flutter screenshot`, tests golden |
+| `limits`, `accessibility` | Pièges connus et règles d'accessibilité | hauteur de ligne en multiplicateur |
+
+Le vérificateur (`wordmobile_profiles::check`) refuse un profil qui n'a pas **exactement** les clés attendues : chaque type d'élément du validateur, chaque variante (boutons, champs, images), chaque règle de mise en page et chaque style. Quand le format gagne un élément, les profils qui ne le couvrent pas font échouer les tests : on ne peut pas l'oublier. Il refuse aussi les champs inconnus, les textes vides ou trop longs, les caractères de contrôle, les liens non `https://` et les chemins qui remontent (`..`).
+
+## Le protocole
+
+Le serveur parle **MCP sur HTTP « Streamable HTTP »** à l'adresse `POST /mcp`, **sans session** : chaque requête porte son jeton et se suffit, donc n'importe quelle copie du serveur répond. Il comprend les deux époques du protocole :
+
+| Époque | Versions | Comment |
+| --- | --- | --- |
+| Moderne | `2026-07-28` | Pas de poignée de main. La version est dans `params._meta`, recopiée dans les en-têtes `MCP-Protocol-Version`, `Mcp-Method` et `Mcp-Name` ; le serveur refuse (400, code `-32020`) si un en-tête manque ou diffère du corps. `server/discover` donne les versions et capacités. Chaque résultat porte `resultType` et `serverInfo` |
+| Ancienne | `2025-11-25`, `2025-06-18`, `2025-03-26` | `initialize` puis requêtes ; le serveur répond avec la version demandée s'il la connaît, sinon `2025-11-25`. Pas de session créée (permis par ces versions) |
+
+Une version inconnue reçoit `400` avec le code `-32022` et la liste des versions acceptées. `GET` et `DELETE` sur `/mcp` répondent `405` (pas de flux à ouvrir ni de session à fermer). Les lots (`[...]`) sont refusés. Le serveur n'envoie jamais de requête au client (pas de `sampling`, pas d'`elicitation`).
+
+Les essais de bout en bout passent avec les **deux SDK officiels** : le SDK TypeScript v1 (ancienne époque) et le SDK v2 en mode moderne forcé et en mode automatique. Claude Code 2.1 se connecte aussi (`claude mcp list`).
+
+## Sécurité
+
+| Risque | Protection |
+| --- | --- |
+| Accès sans jeton | 401 sur toute requête ; l'en-tête `WWW-Authenticate` donne l'adresse des métadonnées OAuth (RFC 9728) quand `PUBLIC_URL` est réglé |
+| Jeton OAuth volé ou application trop curieuse | Le jeton d'une application (revendication `client_id` de Supabase) **n'ouvre que `/mcp`**, en lecture : sur `/v1` il reçoit 403 `mcp_only`. Une application ne peut donc ni modifier, ni supprimer, ni inviter, ni créer de jeton |
+| Révocation | « Déconnecter partout » (`POST /v1/me/logout-all`) refuse aussi les jetons déjà donnés aux applications. « Retirer » dans Applications connectées coupe le renouvellement ; le jeton en cours reste valable jusqu'à son expiration (1 heure par défaut chez Supabase) |
+| Lecture d'un projet d'une autre équipe | Mêmes droits que l'API et mêmes règles par ligne dans PostgreSQL ; réponse « introuvable » |
+| Site web malveillant (DNS rebinding) | Un en-tête `Origin` absent est accepté (Claude Code n'en envoie pas) ; présent, il doit être dans `CORS_ALLOWED_ORIGINS`, sinon 403 |
+| Abus, gros corps | Mêmes limites de débit que l'API (par IP et par compte, partagées par Redis) ; corps limité à 256 Kio ; une requête par appel |
+| Injection de prompt par un design | Textes cités comme des données (voir [le brief](#le-brief)) |
+| Profil de cible piégé | Profils en données, vérifiés, embarqués dans le binaire : aucun fichier lu ni code exécuté au moment d'une requête |
+
+Chaque appel d'outil est écrit dans les journaux (outil, personne, application OAuth, succès), sans le contenu. Il n'est **pas** écrit dans le journal d'audit : ce sont des lectures, comme `GET` dans l'API.
+
+## Organisation du code
+
+| Fichier | Rôle |
+| --- | --- |
+| `crates/server/src/mcp/mod.rs` | Transport : origine, jeton, corps, JSON-RPC, époques et en-têtes, `initialize`, `server/discover`, métadonnées OAuth |
+| `crates/server/src/mcp/tools.rs` | Les six outils, leurs schémas et la lecture des designs avec les droits de la personne |
+| `crates/server/src/mcp/brief.rs` | Le brief : structure, tokens utilisés, consignes |
+| `crates/server/src/auth.rs` | `authenticate` (tous jetons) et `AuthUser` (refuse les jetons d'application sur `/v1`) |
+| `crates/profiles/src/lib.rs` | Format des profils, vérification, profils fournis |
+| `crates/profiles/targets/*.json` | Profils React Native et Flutter |
+| `apps/editor/src/ui/ConsentPage.tsx` | Page `/oauth/consent` et liste des applications connectées |
+
+## Tests
+
+| Tests | Commande | Ce qu'ils vérifient |
+| --- | --- | --- |
+| Profils (5) | `cargo test -p wordmobile-profiles` | Profils fournis valides et complets ; clés manquantes ou en trop, variantes, textes, liens, ids, champs inconnus, taille |
+| Brief et protocole (5) | `cargo test -p wordmobile-server --lib mcp` | Brief (structure, tokens, cible, notes citées), en-têtes encodés en base64, négociation de version |
+| Intégration (6) | `cargo test -p wordmobile-server --test mcp` | Parcours complet en ancienne époque, isolation des équipes, époque moderne et ses en-têtes, règles du transport (405, lots, JSON cassé, taille, origine), 401 et métadonnées OAuth, jetons d'application limités à `/mcp` et coupés par « déconnecter partout » |
+| Page de consentement (9) | `pnpm --filter @wordmobile/editor test` | Autoriser, refuser, mise en garde si le retour n'est pas `localhost`, connexion d'abord puis retour à la demande, demande déjà acceptée, lien incomplet, sans Supabase, demande expirée, retrait d'un accès |
+| Bout en bout (3) | `pnpm --filter @wordmobile/editor e2e:mcp` | Les SDK MCP officiels v1 et v2 contre le vrai serveur et PostgreSQL ; 401 sans jeton |
+
+Les tests d'intégration demandent PostgreSQL (`DATABASE_URL`), comme ceux du serveur. L'essai de bout en bout demande un serveur lancé et un jeton (`WM_TOKEN`), comme celui de l'éditeur ; la CI le lance dans le job « Éditeur web ».
+
+## Ce qui n'est pas encore fait
+
+- **Mise en ligne** : `PUBLIC_URL` et les réglages OAuth de Supabase (serveur OAuth, inscription automatique, page de consentement) sont à faire par Hadi ([mise en ligne, partie 7](16-mise-en-ligne.md#7-connexion-de-claude-code-oauth-étape-3)). Le premier vrai essai OAuth avec Claude Code se fera à ce moment-là.
+- **Public du jeton** : les jetons de Supabase portent `aud: authenticated`, pas l'adresse du serveur MCP. La spécification MCP demande un jeton lié à la ressource (RFC 8707) ; on compense en limitant les jetons d'application à `/mcp` en lecture seule. À revoir si Supabase ajoute les indicateurs de ressource.
+- **`get_screenshot`** (capture du design) : demande un rendu côté serveur ; reporté à l'étape 7 (aller-retour), avec les captures de l'écran réel.
+- **Profil de projet** (`push_project_profile`, thème et composants du projet) : étape 6. `get_screen` renvoie déjà `project_profile: null` pour garder la même forme.
+- **Écriture par Claude Code** (proposer un design, envoyer une capture) : plus tard, avec des droits séparés et le journal d'audit.
+- **Autres technos** (SwiftUI, Compose, web) : étape 21, catalogue de profils ouvert.
+- **Tables `MCP_GRANT`** du [modèle produit](11-architecture-produit.md) : non créées, les accès OAuth sont gardés par Supabase (liste et retrait dans l'éditeur).

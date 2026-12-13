@@ -94,7 +94,7 @@ Le type de retour est une union discriminée sur `ok` : après `if (r.ok)`, Type
 
 ### `walk(el, visit, path = "root")`
 
-Utilitaire réutilisable par l'éditeur (🔜) et le serveur MCP (🔜), par exemple pour retrouver un élément par id ou compter les éléments.
+Utilitaire réutilisable en TypeScript, par exemple pour retrouver un élément par id ou compter les éléments.
 
 ```ts
 import { walk } from "@wordmobile/schema";
@@ -135,7 +135,7 @@ Le point d'entrée du package : réexporte les quatre fichiers et ajoute `design
 
 | Fichier | Rôle |
 | --- | --- |
-| `Cargo.toml` (racine) | Espace de travail Rust : `crates/validator`, `crates/validator-wasm` et `crates/server` |
+| `Cargo.toml` (racine) | Espace de travail Rust : `crates/validator`, `crates/validator-wasm`, `crates/profiles` et `crates/server` |
 | `crates/validator/src/lib.rs` | API publique : `validate_json`, `validate_value`, `parse_design`, `parse_valid_value_with`, `Issue`, `Code`, `Report` |
 | `crates/validator/src/rules.rs` | Toutes les règles, en une passe sur la valeur JSON |
 | `crates/validator/src/limits.rs` | `Limits` : taille, profondeur, nombre d'éléments, longueur des textes |
@@ -148,6 +148,9 @@ Le point d'entrée du package : réexporte les quatre fichiers et ajoute `design
 | `conformance/cases.json`, `conformance/cases.mjs` | Les cas partagés et leur chargeur JavaScript |
 | `fuzz/fuzz_targets/validate_json.rs` | Cible de fuzzing (`cargo +nightly fuzz run validate_json`) |
 | `crates/server/` | Serveur Rust (F2 à F5) : API Axum sur PostgreSQL ; `src/telemetry.rs` pour les journaux, traces et métriques (F5). Détail fichier par fichier dans [le serveur et l'API](15-serveur-api.md#organisation-du-code) |
+| `crates/server/src/mcp/` | Serveur MCP (étape 3) : transport, six outils en lecture seule, brief. Voir [le serveur MCP](18-serveur-mcp.md#organisation-du-code) |
+| `crates/server/tests/mcp.rs` | Tests d'intégration du serveur MCP |
+| `crates/profiles/` | Format et vérification des profils de cible ; `targets/react-native.json` et `targets/flutter.json` |
 | `crates/server/migrations/` | Schéma PostgreSQL versionné |
 | `crates/server/tests/api.rs` | 28 tests d'intégration contre un vrai PostgreSQL |
 | `docker-compose.yml` | PostgreSQL et Redis locaux pour développer et tester |
@@ -161,4 +164,4 @@ Le point d'entrée du package : réexporte les quatre fichiers et ajoute `design
 
 ## Éditeur web (apps/editor, étape 2)
 
-Détail fichier par fichier dans [l'éditeur](17-editeur.md#organisation-du-code). En bref : `src/model/` (logique pure : arbre, historique, palette, préréglages, tokens), `src/render/` (aperçu), `src/validator/` (validateur WASM), `src/api/` (client de l'API), `src/auth/` (Supabase ou jeton), `src/ui/` (interface React), `test/` (Vitest), `e2e/` (Chromium + serveur réel). `crates/server/tests/cors.rs` teste les règles CORS ajoutées au serveur.
+Détail fichier par fichier dans [l'éditeur](17-editeur.md#organisation-du-code). En bref : `src/model/` (logique pure : arbre, historique, palette, préréglages, tokens), `src/render/` (aperçu), `src/validator/` (validateur WASM), `src/api/` (client de l'API), `src/auth/` (Supabase ou jeton, consentement OAuth), `src/ui/` (interface React, dont `ConsentPage.tsx` pour l'étape 3), `test/` (Vitest), `e2e/` (Chromium + serveur réel ; `mcp.e2e.mjs` avec les SDK MCP officiels). `crates/server/tests/cors.rs` teste les règles CORS ajoutées au serveur.

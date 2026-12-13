@@ -103,7 +103,7 @@ apps/editor/
   index.html               page unique (CSP ajoutée à la construction)
   vite.config.ts           construction, alias du validateur WASM, CSP
   src/
-    main.tsx               point d'entrée
+    main.tsx               point d'entrée (l'éditeur, ou la page /oauth/consent)
     model/                 logique pure, sans interface (testée seule)
       types.ts             types du format (repris de packages/schema, types seulement)
       tree.ts              opérations sur l'arbre : ajouter, déplacer, dupliquer, retrouver un chemin d'erreur...
@@ -117,14 +117,16 @@ apps/editor/
       icons.tsx            petit jeu d'icônes dessinées pour l'aperçu
     validator/index.ts     le validateur Rust en WebAssembly
     api/client.ts          client de l'API (jeton, révisions, erreurs)
-    auth/session.ts        connexion Supabase ou jeton d'API
+    auth/session.ts        connexion Supabase ou jeton d'API ; consentement OAuth (étape 3)
     ui/                    interface React
       App.tsx              assemblage, raccourcis, fichiers, enregistrement
       Canvas.tsx           le téléphone
       dnd.ts               glisser-déposer (palette, téléphone, calques)
       Palette.tsx, Layers.tsx, Inspector.tsx, TokensPanel.tsx, CloudPanel.tsx, IssuesPanel.tsx, fields.tsx
+      ConsentPage.tsx      page de consentement OAuth et applications connectées (étape 3)
   test/                    tests (Vitest + jsdom), avec le vrai validateur WASM
   e2e/editor.e2e.mjs       essai de bout en bout (Chromium + serveur Rust + PostgreSQL)
+  e2e/mcp.e2e.mjs          serveur MCP avec les SDK MCP officiels (étape 3)
 ```
 
 Toutes les opérations du modèle sont **pures** : elles renvoient un nouvel arbre sans modifier l'ancien. C'est ce qui rend annuler / rétablir fiable, et ce que l'historique (étape 8) réutilisera.
@@ -147,6 +149,10 @@ Quand le format passera en v0.2 (types plus précis comme `bottomSheet`, `toast`
 Quatre préréglages, choisis dans la liste de la [recherche design](https://github.com/Hadiissa1/WordMobile/blob/claude/project-thread-lu04ro/docs/13-recherche-design-et-prompts.md) (« Préréglages de style proposés ») : **Minimal clair**, **Sombre premium**, **Néo-brutal**, **Doux arrondi**. Les valeurs sont écrites pour WordMobile. Chacun est un jeu de tokens complet avec les mêmes noms (`primary`, `surface`, `text`...) et une phrase de direction (qui servira de contexte à l'IA, étape 4). Appliquer un préréglage remplace les tokens du même nom et **garde les autres** : rien de ce qui est posé ne casse.
 
 L'import du catalogue UI/UX Pro Max (licence MIT) et les tokens de mouvement (`fadeUp`, `spring`...) viendront plus tard.
+
+## La page de consentement (étape 3)
+
+Quand Claude Code se connecte au serveur MCP par OAuth, Supabase envoie la personne sur `/oauth/consent?authorization_id=...` de l'éditeur. La page demande de se connecter si besoin (puis revient sur la même demande), montre l'application, le compte, ce que l'accès permet (lire) et ne permet pas (modifier, supprimer), et l'adresse où la personne sera renvoyée, avec une mise en garde si ce n'est pas son propre ordinateur. **Autoriser** ou **Refuser** renvoie vers l'application. Dans *Projets en ligne*, une personne connectée par Supabase voit ses **Applications connectées** et peut retirer un accès. Détails : [le serveur MCP](18-serveur-mcp.md#2-avec-oauth-sans-jeton-à-copier).
 
 ## Sécurité
 
@@ -171,6 +177,7 @@ L'import du catalogue UI/UX Pro Max (licence MIT) et les tokens de mouvement (`f
 | Client et connexion | `test/api.test.ts`, `test/auth.test.ts` | Jeton sans cookie, `If-Match`, conflit 412, design refusé 422, limite 429, panne réseau, jeton gardé en mémoire seulement |
 | Glisser-déposer | `test/dnd.test.tsx` | Placement avant / après / dedans, décalage dans le même parent, refus de ranger un conteneur en lui-même, zones selon le pointeur ; dans l'interface : palette → téléphone, téléphone → carte puis annuler, calques |
 | Interface (Testing Library) | `test/app.test.tsx` | Ajouter, modifier, annuler ; raccourcis ; token retiré → élément encadré ; préréglage ; brouillon gardé ; création d'un projet et conflit |
+| Consentement OAuth (étape 3) | `test/consent.test.tsx` | Autoriser, refuser, mise en garde si le retour n'est pas l'ordinateur, connexion d'abord puis retour à la demande, demande déjà acceptée, lien incomplet, sans Supabase, demande expirée, retrait d'un accès |
 | CORS (Rust) | `crates/server/tests/cors.rs` | Éditeur autorisé ; sites inconnus refusés ; `ETag` lisible ; erreurs 401 et 429 lisibles ; jamais de cookies |
 | **De bout en bout** | `e2e/editor.e2e.mjs` | La version publiée dans Chromium, le vrai serveur et PostgreSQL : construire un écran, glisser une puce dans la bannière et déplacer la recherche, appliquer un préréglage, créer le projet, une deuxième personne enregistre, la première reçoit le conflit et charge la version en ligne ; aucune erreur dans la console |
 
@@ -187,9 +194,9 @@ La CI (job « Éditeur web ») fait tout cela à chaque push et PR, essai de bou
 
 ## Ce qui n'est pas encore fait
 
-- **Résumé (`brief`)** généré automatiquement pour Claude Code : avec le serveur MCP (étape 3).
+- **Résumé (`brief`)** : ✅ généré par le serveur MCP à chaque lecture d'écran (étape 3, voir [le serveur MCP](18-serveur-mcp.md#le-brief)) ; pas encore affiché dans l'éditeur.
 - **Tokens de mouvement** et prévisualisation animée (Motion) : **après l'étape 3**, avec la version 0.2 du format (décision de Hadi, 13 décembre 2026). Export DESIGN.md ; catalogue UI/UX Pro Max.
 - **Types d'éléments v0.2** (bottom sheet, toast, chip...) : changement du format, à décider.
 - **App bureau Tauri** : plus tard, avec la même interface (décision : le web d'abord).
-- **Mise en ligne de l'éditeur** : c'est un site statique (`apps/editor/dist`). Le jour venu : l'héberger (par exemple en site statique Render), régler `VITE_API_URL` et les variables Supabase à la construction, ajouter son adresse dans `CORS_ALLOWED_ORIGINS` du serveur et dans les *Redirect URLs* de Supabase. Voir la [liste de mise en ligne](16-mise-en-ligne.md).
+- **Mise en ligne de l'éditeur** : c'est un site statique (`apps/editor/dist`). Le jour venu : l'héberger (par exemple en site statique Render), régler `VITE_API_URL` et les variables Supabase à la construction, servir `index.html` pour `/oauth/consent`, ajouter son adresse dans `CORS_ALLOWED_ORIGINS` du serveur et dans les *Redirect URLs* de Supabase (`https://<éditeur>/**`). Voir la [liste de mise en ligne](16-mise-en-ligne.md).
 - Gestion des équipes dans l'interface (invitations, membres, jetons) : l'API existe déjà (docs/15).

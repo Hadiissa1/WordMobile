@@ -11,7 +11,7 @@ Seize fonctions ont été ajoutées au plan le 11 décembre 2026, en deux vagues
 
 Depuis la décision « produit multi-utilisateurs » du 11 décembre 2026, cinq étapes de fondation se placent **entre l'étape 1 et l'étape 2** : validateur Rust + WASM, API Rust + PostgreSQL, comptes et droits, sécurité de base, déploiement et observabilité. Elles sont détaillées dans [Architecture produit](11-architecture-produit.md#impact-sur-la-feuille-de-route). La numérotation des étapes 2 à 21 ne change pas.
 
-**F1 est faite** ✅ : le validateur Rust, compilé aussi en WebAssembly, avec ses tests partagés et son fuzzing. Voir [le validateur Rust](14-validateur-rust.md). **F2 est faite** ✅ : l'API Rust sur PostgreSQL, avec jetons d'accès, équipes, projets, designs validés et révisions. Voir [le serveur et l'API](15-serveur-api.md). **F3 est faite** ✅ : connexion par fournisseur d'identité OIDC, invitations, gestion des membres, et isolation des équipes assurée par PostgreSQL lui-même (sécurité au niveau des lignes). Voir [comptes et connexion](15-serveur-api.md#comptes-et-connexion-f3). **F4 est faite** ✅ : limites de débit partagées entre les copies du serveur (Redis), journal d'audit inviolable des actions sensibles, secrets lisibles depuis des fichiers, en-têtes de sécurité renforcés. Voir [sécurité de base](15-serveur-api.md#sécurité-de-base-f4). **F5 est prête** ✅ : image Docker, blueprint Render, contrôles de sécurité au démarrage, journaux, traces et métriques, sauvegardes chiffrées avec restauration vérifiée, audits de sécurité en CI. Voir [mise en ligne](16-mise-en-ligne.md) ; il reste à la brancher sur les comptes Supabase et Render. Les fondations sont terminées. **L'étape 2 a sa première tranche** ✅ : l'éditeur web (canevas mobile, palette de 26 éléments avec recherche par description et glisser-déposer, propriétés, tokens et préréglages de style, annuler / rétablir, validateur Rust en WebAssembly, enregistrement en ligne avec gestion des conflits). Voir [l'éditeur](17-editeur.md).
+**F1 est faite** ✅ : le validateur Rust, compilé aussi en WebAssembly, avec ses tests partagés et son fuzzing. Voir [le validateur Rust](14-validateur-rust.md). **F2 est faite** ✅ : l'API Rust sur PostgreSQL, avec jetons d'accès, équipes, projets, designs validés et révisions. Voir [le serveur et l'API](15-serveur-api.md). **F3 est faite** ✅ : connexion par fournisseur d'identité OIDC, invitations, gestion des membres, et isolation des équipes assurée par PostgreSQL lui-même (sécurité au niveau des lignes). Voir [comptes et connexion](15-serveur-api.md#comptes-et-connexion-f3). **F4 est faite** ✅ : limites de débit partagées entre les copies du serveur (Redis), journal d'audit inviolable des actions sensibles, secrets lisibles depuis des fichiers, en-têtes de sécurité renforcés. Voir [sécurité de base](15-serveur-api.md#sécurité-de-base-f4). **F5 est prête** ✅ : image Docker, blueprint Render, contrôles de sécurité au démarrage, journaux, traces et métriques, sauvegardes chiffrées avec restauration vérifiée, audits de sécurité en CI. Voir [mise en ligne](16-mise-en-ligne.md) ; il reste à la brancher sur les comptes Supabase et Render. Les fondations sont terminées. **L'étape 2 a sa première tranche** ✅ : l'éditeur web (canevas mobile, palette de 26 éléments avec recherche par description et glisser-déposer, propriétés, tokens et préréglages de style, annuler / rétablir, validateur Rust en WebAssembly, enregistrement en ligne avec gestion des conflits). Voir [l'éditeur](17-editeur.md). **L'étape 3 est faite** ✅ : le serveur MCP dans le serveur Rust (six outils en lecture seule, jeton `wm_` ou OAuth par Supabase avec page de consentement dans l'éditeur, protocole 2026-07-28 et versions 2025) et les profils de cible React Native et Flutter. Voir [le serveur MCP](18-serveur-mcp.md) ; la connexion OAuth sera branchée avec la mise en ligne.
 
 ## Vue d'ensemble
 
@@ -19,7 +19,7 @@ Depuis la décision « produit multi-utilisateurs » du 11 décembre 2026, cinq 
 flowchart TB
     subgraph P1["Prototype · étapes 1 à 5"]
         direction LR
-        S1["1 Schéma ✅"] --> S2["2 Éditeur manuel ✅"] --> S3["3 Serveur MCP"] --> S4["4 IA + IA ciblée"] --> S5["5 Démo sur 2 technos"]
+        S1["1 Schéma ✅"] --> S2["2 Éditeur manuel ✅"] --> S3["3 Serveur MCP ✅"] --> S4["4 IA + IA ciblée"] --> S5["5 Démo sur 2 technos"]
     end
     subgraph P2["Fidélité au projet · 6 et 7"]
         direction LR
@@ -136,7 +136,7 @@ Trois éléments du format actuel (✅ étape 1) préparent déjà ces fonctions
 
 Ces questions n'ont pas encore de réponse. Elles seront décidées au début de l'étape concernée :
 
-- **Étape 3** : premières technos décidées : React Native et Flutter. Voir [Un outil universel](12-universel-cibles-et-adaptateurs.md).
+- **Étape 3** ✅ : premières technos décidées et faites : React Native et Flutter. Voir [Un outil universel](12-universel-cibles-et-adaptateurs.md) et [le serveur MCP](18-serveur-mcp.md).
 - **Étape 8** : les versions vivent-elles dans le fichier `.wordmobile.json`, ou dans des fichiers séparés ?
 - **Étape 11** : comment servir l'aperçu au téléphone (réseau local, app compagnon) ? Aucun choix n'est fait.
 - **Étapes 13 et 15** : où ranger les changements proposés et les préférences apprises ?

@@ -4,7 +4,7 @@
 
 ## Principe
 
-WordMobile sépare strictement **l'espace d'essai** (l'éditeur et ses fichiers) et **le projet réel** (l'app mobile). Le seul pont entre les deux est Claude Code, qui lit les designs via un serveur MCP local. Le format de design (`packages/schema`) est le contrat partagé par toutes les pièces.
+WordMobile sépare strictement **l'espace d'essai** (l'éditeur et ses fichiers) et **le projet réel** (l'app mobile). Le seul pont entre les deux est Claude Code, qui lit les designs via un serveur MCP (prévu local dans le plan initial ; ✅ il existe aujourd'hui dans le serveur Rust hébergé, voir [le serveur MCP](18-serveur-mcp.md)). Le format de design (`packages/schema`) est le contrat partagé par toutes les pièces.
 
 ## Architecture globale
 
@@ -93,7 +93,8 @@ Les flèches dans `packages/schema` suivent les imports réels : `elements.ts` i
 
 | Composant | État | Rôle |
 | --- | --- | --- |
-| `crates/server` | ✅ | Serveur Rust (F2 à F5) : API HTTP Axum sur PostgreSQL, comptes, droits par équipe, designs validés et révisions, observabilité. Voir [le serveur et l'API](15-serveur-api.md) et [mise en ligne](16-mise-en-ligne.md) |
+| `crates/server` | ✅ | Serveur Rust (F2 à F5, étape 3) : API HTTP Axum sur PostgreSQL, comptes, droits par équipe, designs validés et révisions, observabilité, et serveur MCP pour Claude Code. Voir [le serveur et l'API](15-serveur-api.md), [mise en ligne](16-mise-en-ligne.md) et [le serveur MCP](18-serveur-mcp.md) |
+| `crates/profiles` | ✅ | Profils de cible React Native et Flutter (données vérifiées, embarquées dans le serveur) |
 | `crates/validator` | ✅ | Validateur Rust du format (F1) : la source des règles, avec limites contre les fichiers piégés. Voir [le validateur Rust](14-validateur-rust.md) |
 | `crates/validator-wasm` | ✅ | Le même validateur compilé en WebAssembly pour le navigateur |
 | `conformance/` | ✅ | Cas de test partagés par Rust, WebAssembly et TypeScript |
@@ -102,7 +103,7 @@ Les flèches dans `packages/schema` suivent les imports réels : `elements.ts` i
 | `schema/wordmobile.schema.json` | ✅ | Le format en JSON Schema standard, pour l'IA et les outils externes |
 | `apps/editor` | ✅ | App React : canevas téléphone, palette d'éléments, panneau de propriétés, tokens, annuler/rétablir, validateur WASM, enregistrement en ligne (voir [l'éditeur](17-editeur.md)) |
 | `packages/ai` | 🔜 | Appelle l'API Claude, force une sortie conforme au JSON Schema |
-| `packages/mcp-server` | 🔜 | Expose `list_screens`, `get_screen`, `get_tokens`, `get_screenshot` à Claude Code |
+| `packages/mcp-server` | remplacé | Plan initial (serveur local en TypeScript). Remplacé par le serveur MCP du serveur Rust (✅ `crates/server/src/mcp`) |
 
 ## Parcours des données
 
@@ -115,7 +116,7 @@ flowchart LR
     C -->|"ok: true"| D["Design typé<br/>enregistré en .wordmobile.json"]
     C -->|"ok: false"| E["Liste d'Issue<br/>{ path, message }"]
     E -->|"corrigé puis renvoyé"| B
-    D --> F["4. Servi par MCP 🔜<br/>JSON + tokens + capture"]
+    D --> F["4. Servi par MCP ✅<br/>JSON + tokens + brief + profil"]
     F --> G["Code du projet<br/>écrit par Claude Code"]
 ```
 

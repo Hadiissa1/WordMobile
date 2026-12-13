@@ -1,0 +1,114 @@
+// Essai de bout en bout du serveur MCP (étape 3) avec les **vrais clients
+// MCP officiels** (SDK TypeScript), contre le vrai serveur Rust et
+// PostgreSQL. Voir docs/18-serveur-mcp.md.
+//
+//   WM_API_URL   adresse du serveur, ex. http://127.0.0.1:8080
+//   WM_TOKEN     jeton wm_... (wordmobile-server create-user)
+//
+// Deux clients : le SDK v1 (ancienne poignée de main `initialize`, comme les
+// versions de Claude Code d'avant 2026-07-28) et le SDK v2 (protocole
+// moderne 2026-07-28, sans poignée de main).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { Client as ModernClient, StreamableHTTPClientTransport as ModernTransport } from "@modelcontextprotocol/client";
+import { Client as LegacyClient } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport as LegacyTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+
+const API = process.env.WM_API_URL ?? "http://127.0.0.1:8080";
+const TOKEN = process.env.WM_TOKEN;
+const auth = { Authorization: `Bearer ${TOKEN}` };
+
+async function api(method, path, body) {
+  const res = await fetch(API + path, {
+    method,
+    headers: { ...auth, ...(body ? { "Content-Type": "application/json" } : {}) },
+    body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
+  });
+  const json = res.status === 204 ? null : await res.json();
+  assert.ok(res.ok, `${method} ${path} : ${res.status} ${JSON.stringify(json)}`);
+  return json;
+}
+
+/** Un projet neuf avec le design d'exemple. */
+async function projectWithDesign() {
+  const orgs = await api("GET", "/v1/orgs");
+  const project = await api("POST", `/v1/orgs/${orgs[0].id}/projects`, { name: `MCP ${Date.now()}` });
+  const example = await readFile(new URL("../../../examples/shopyline.wordmobile.json", import.meta.url), "utf8");
+  await api("PUT", `/v1/projects/${project.id}/design`, example);
+  return project.id;
+}
+
+async function exercise(client, projectId) {
+  const { tools } = await client.listTools();
+  assert.deepEqual(
+    tools.map((t) => t.name),
+    ["list_projects", "list_screens", "get_screen", "get_tokens", "list_targets", "get_target_profile"],
+  );
+
+  const projects = await client.callTool({ name: "list_projects", arguments: {} });
+  assert.equal(projects.isError, false);
+  assert.ok(projects.structuredContent.projects.some((p) => p.id === projectId));
+
+  const screens = await client.callTool({ name: "list_screens", arguments: { project_id: projectId } });
+  assert.equal(screens.structuredContent.screens[0].id, "home");
+
+  const screen = await client.callTool({ name: "get_screen", arguments: { project_id: projectId, screen_id: "home", target: "react-native" } });
+  assert.equal(screen.isError, false);
+  const s = screen.structuredContent;
+  assert.equal(s.target.id, "react-native");
+  assert.equal(s.tokens_used["color.primary"], "#FF6B00");
+  assert.match(s.brief, /Cible : React Native/);
+  // Le texte porte le même contenu, pour les clients qui ne lisent que lui.
+  assert.deepEqual(JSON.parse(screen.content[0].text), s);
+
+  const bad = await client.callTool({ name: "get_screen", arguments: { project_id: projectId, screen_id: "nope" } });
+  assert.equal(bad.isError, true);
+  assert.match(bad.content[0].text, /Écrans du projet : home/);
+}
+
+test("le client MCP officiel v1 (initialize) lit un écran", { timeout: 30_000 }, async () => {
+  assert.ok(TOKEN, "WM_TOKEN manquant");
+  const projectId = await projectWithDesign();
+  const client = new LegacyClient({ name: "wordmobile-e2e", version: "1.0.0" });
+  await client.connect(new LegacyTransport(new URL(`${API}/mcp`), { requestInit: { headers: auth } }));
+  try {
+    assert.equal(client.getServerVersion()?.name, "wordmobile");
+    assert.match(client.getInstructions() ?? "", /lecture seule/);
+    await exercise(client, projectId);
+  } finally {
+    await client.close();
+  }
+});
+
+test("le client MCP officiel v2 (2026-07-28, sans poignée de main) lit un écran", { timeout: 30_000 }, async () => {
+  assert.ok(TOKEN, "WM_TOKEN manquant");
+  const projectId = await projectWithDesign();
+  const client = new ModernClient({ name: "wordmobile-e2e", version: "2.0.0" }, { versionNegotiation: { mode: { pin: "2026-07-28" } } });
+  await client.connect(new ModernTransport(new URL(`${API}/mcp`), { requestInit: { headers: auth } }));
+  try {
+    assert.equal(client.getProtocolEra(), "modern");
+    await exercise(client, projectId);
+  } finally {
+    await client.close();
+  }
+
+  // En mode automatique, le client choisit aussi l'époque moderne.
+  const auto = new ModernClient({ name: "wordmobile-e2e", version: "2.0.0" }, { versionNegotiation: { mode: "auto" } });
+  await auto.connect(new ModernTransport(new URL(`${API}/mcp`), { requestInit: { headers: auth } }));
+  try {
+    assert.equal(auto.getProtocolEra(), "modern");
+  } finally {
+    await auto.close();
+  }
+});
+
+test("sans jeton, le serveur dit où se connecter", async () => {
+  const res = await fetch(`${API}/mcp`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+  });
+  assert.equal(res.status, 401);
+  assert.match(res.headers.get("www-authenticate") ?? "", /^Bearer /);
+});

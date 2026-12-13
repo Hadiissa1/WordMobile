@@ -109,14 +109,16 @@ Les deux lisent et écrivent les mêmes fichiers. L'éditeur surveille le dossie
 
 ## Outils MCP
 
-Le serveur MCP passe de 4 outils (étape 3) à des outils **dans les deux sens** : Claude Code lit les designs, et envoie ce qu'il trouve dans le projet.
+Le serveur MCP passe des outils de lecture (étape 3, ✅ six outils, voir [le serveur MCP](18-serveur-mcp.md)) à des outils **dans les deux sens** : Claude Code lit les designs, et envoie ce qu'il trouve dans le projet.
 
 | Outil | Sens | Étape | Rôle |
 | --- | --- | --- | --- |
-| `list_screens` | WordMobile → Claude Code | 3 | Projets et écrans disponibles |
-| `get_screen` | WordMobile → Claude Code | 3, 9 | Arbre JSON + brief + notes à appliquer |
-| `get_tokens` | WordMobile → Claude Code | 3 | Couleurs, espacements, rayons, polices |
-| `get_screenshot` | WordMobile → Claude Code | 3, 20 | Capture du design (référence) |
+| `list_projects` ✅ | WordMobile → Claude Code | 3 | Projets disponibles |
+| `list_screens` ✅ | WordMobile → Claude Code | 3 | Écrans d'un projet |
+| `get_screen` ✅ | WordMobile → Claude Code | 3, 9 | Arbre JSON + tokens utilisés + brief + profil de cible ; notes à l'étape 9 |
+| `get_tokens` ✅ | WordMobile → Claude Code | 3 | Couleurs, espacements, rayons, polices |
+| `list_targets`, `get_target_profile` ✅ | WordMobile → Claude Code | 3 | Technos prises en charge et leurs profils |
+| `get_screenshot` | WordMobile → Claude Code | 7, 20 | Capture du design (référence) ; prévu à l'étape 3, reporté : il faut un rendu côté serveur |
 | `push_project_theme` | Claude Code → WordMobile | 6 | Tokens lus dans le projet |
 | `push_project_components` | Claude Code → WordMobile | 6 | Liste des composants du projet et de leurs props |
 | `push_implementation_screenshot` | Claude Code → WordMobile | 7 | Capture de l'écran réel après application |

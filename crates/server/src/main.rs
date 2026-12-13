@@ -67,6 +67,13 @@ async fn serve(config: Config) -> Result<(), Box<dyn std::error::Error>> {
             return Err("base mal protégée (voir le journal) : démarrage refusé".into());
         }
     }
+    // Profils de cible (étape 3) : lus et vérifiés maintenant, pour qu'un
+    // profil invalide empêche le démarrage au lieu d'échouer sur une requête.
+    let targets: Vec<&str> = wordmobile_profiles::builtin()
+        .iter()
+        .map(|p| p.id.as_str())
+        .collect();
+    tracing::info!(?targets, "profils de cible");
     let pool = db::connect(&config).await?;
     let bind = config.bind;
     let state = AppState::new(pool.clone(), config);

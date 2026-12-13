@@ -82,6 +82,8 @@ describe("élément switch", () => {
 
 **Étape 6 : régénérer le JSON Schema** avec `pnpm --filter @wordmobile/schema json-schema`, puis commiter le fichier.
 
+Côté Rust, l'ajouter aussi à `ELEMENT_TYPES` et aux règles de `crates/validator`, puis **une correspondance dans chaque profil de cible** (`crates/profiles/targets/react-native.json` et `flutter.json`, partie `elements`) : les tests des profils échouent tant qu'une techno ne sait pas l'écrire (voir [le serveur MCP](18-serveur-mcp.md#les-profils-de-cible)).
+
 Pour qu'il apparaisse dans l'éditeur, ajouter aussi une entrée dans `apps/editor/src/model/catalog.ts` (nom, nom anglais, mots-clés, fabrication) et son rendu dans `apps/editor/src/render/Renderer.tsx` ; le test de la palette vérifie que l'élément posé est accepté par le validateur Rust. Voir [l'éditeur](17-editeur.md#la-palette-déléments).
 
 Oublier l'étape 2 ou 3 provoque une erreur de compilation. Oublier l'étape 4 ne provoque **aucune** erreur, mais l'élément manquera dans la palette de l'éditeur. C'est le problème connu n° 4 de la [page qualité](07-qualite-tests-securite.md#4-type-container-écrit-en-double).
@@ -91,8 +93,9 @@ Oublier l'étape 2 ou 3 provoque une erreur de compilation. Oublier l'étape 4 n
 | Je veux… | Fichier | Attention |
 | --- | --- | --- |
 | Ajouter un appareil | `design.ts`, objet `DEVICES` | Rien d'autre à changer : `Screen.device` lit les clés |
-| Ajouter une propriété de style | `elements.ts`, objet `Style`, **et** `crates/validator` (`rules.rs`, fonction `style` ; `model.rs`, `Style`) | Si elle accepte des tokens, utiliser `ColorValue` ou `SizeValue`, et l'ajouter à `tokenFields` dans `validate.ts` |
+| Ajouter une propriété de style | `elements.ts`, objet `Style`, **et** `crates/validator` (`rules.rs`, fonction `style` ; `model.rs`, `Style`), **et** `STYLE_KEYS` + chaque profil de `crates/profiles` | Si elle accepte des tokens, utiliser `ColorValue` ou `SizeValue`, et l'ajouter à `tokenFields` dans `validate.ts` |
 | Ajouter un groupe de tokens (ex. `shadow`) | `tokens.ts` (`Tokens` et la regex de `TokenRef`), `validate.ts` (`TOKEN_RE` et `tokenExists`) **et** `crates/validator/src/rules.rs` (`TOKEN_GROUPS`, `TokenTable`) | Les règles existent en plusieurs exemplaires : les cas partagés de `conformance/cases.json` vérifient qu'ils restent d'accord |
+| Ajouter une techno (profil de cible) | un fichier `crates/profiles/targets/<id>.json` et une ligne dans `BUILTIN_SOURCES` (`crates/profiles/src/lib.rs`) | Le profil doit couvrir chaque élément, variante, règle de mise en page et style ; `cargo test -p wordmobile-profiles` le vérifie |
 | Ajouter une règle de cohérence | `crates/validator/src/rules.rs` puis `validate.ts` (`checkScreen`) | Toujours remplir `path` (et en Rust un `Code`) pour que l'erreur soit localisable |
 | Changer le format de façon incompatible | `design.ts`, `SCHEMA_VERSION` | Prévoir une migration des fichiers existants |
 

@@ -15,7 +15,7 @@ Une application hébergée, avec un serveur en **Rust**, une base **PostgreSQL**
 | Utilisateurs | Une personne, sa machine | Beaucoup de comptes, des équipes |
 | Stockage | Fichiers dans `~/WordMobile/` | PostgreSQL + stockage d'objets (captures) |
 | Serveur | Processus Node local | Services Rust hébergés, plusieurs copies |
-| Connexion de Claude Code | MCP local (stdio) | MCP distant en HTTP avec OAuth |
+| Connexion de Claude Code | MCP local (stdio) | MCP distant en HTTP avec OAuth (✅ étape 3, voir [le serveur MCP](18-serveur-mcp.md)) |
 | Aperçu téléphone | Réseau Wi-Fi local | Lien sécurisé à durée courte |
 | Clé API Claude | Celle du développeur | Celle de WordMobile, côté serveur, avec quotas par utilisateur |
 | Comptes | Aucun | Connexion forte (passkeys, double authentification) |
@@ -173,7 +173,7 @@ Les étapes 16, 17 et 18 font entrer du contenu venu d'ailleurs (photo, prompt c
 | --- | --- |
 | Vol de compte | Passkeys, double authentification, alertes de connexion |
 | Accès aux projets d'une autre équipe | Rôles + sécurité au niveau des lignes + tests d'isolation automatiques |
-| Vol du jeton MCP | Droits limités au projet, expiration, révocation, journal |
+| Vol du jeton MCP | Droits limités au projet, expiration, révocation, journal. ✅ Étape 3 : jeton d'application limité à `/mcp` en lecture seule, coupé par « déconnecter partout » ; accès listés et retirables dans l'éditeur (les accès OAuth sont gardés par Supabase, pas dans une table `MCP_GRANT`) |
 | Fichier ou JSON piégé | Limites de taille et de profondeur, validateur en Rust, fuzzing |
 | Injection de prompt | IA sans outils, sortie validée, prompt importé traité comme donnée |
 | Attaque par saturation | CDN anti-DDoS, limites par IP et par compte, file pour l'IA |
@@ -205,7 +205,7 @@ flowchart LR
     F3 --> F4["F4 Sécurité de base<br/>limites, audit, secrets ✅"]
     F4 --> F5["F5 Déploiement,<br/>observabilité, sauvegardes ✅"]
     F5 --> S2["2 Éditeur ✅<br/>première tranche"]
-    S2 --> S3["3 MCP distant<br/>+ OAuth"]
+    S2 --> S3["3 MCP distant<br/>+ OAuth ✅"]
 ```
 
 | Étape | Contenu | Pourquoi maintenant |

@@ -3,7 +3,7 @@
 Cette documentation explique ce que fait WordMobile, comment le code est organisé et comment y contribuer. Elle est écrite pour un développeur qui arrive dans l'équipe.
 
 > **À lire d'abord : ce qui existe et ce qui est prévu.**
-> Le dépôt a fini les **fondations F1 à F5** et en est à l'**étape 2 sur 21** (le prototype couvre les étapes 1 à 5). Le code qui existe aujourd'hui : le **format de design** (`packages/schema`, en TypeScript) et son **validateur Rust** (`crates/validator`), compilé aussi en WebAssembly, avec des tests partagés et du fuzzing, et le **serveur Rust** (`crates/server`) : une API sur PostgreSQL avec comptes OIDC, équipes, sécurité par ligne, limites de débit et journal d'audit, prête à être mise en ligne (image Docker, blueprint Render, sauvegardes testées ; pas encore en ligne), et l'**éditeur web** (`apps/editor`, TypeScript + React) : canevas mobile, palette, propriétés, tokens, validateur WASM, enregistrement en ligne. Le serveur MCP et l'IA sont **prévus** mais pas encore écrits. L'architecture de référence est dans les documents 11 et 12.
+> Le dépôt a fini les **fondations F1 à F5** et en est à l'**étape 3 sur 21** (le prototype couvre les étapes 1 à 5). Le code qui existe aujourd'hui : le **format de design** (`packages/schema`, en TypeScript) et son **validateur Rust** (`crates/validator`), compilé aussi en WebAssembly, avec des tests partagés et du fuzzing, et le **serveur Rust** (`crates/server`) : une API sur PostgreSQL avec comptes OIDC, équipes, sécurité par ligne, limites de débit et journal d'audit, prête à être mise en ligne (image Docker, blueprint Render, sauvegardes testées ; pas encore en ligne), et l'**éditeur web** (`apps/editor`, TypeScript + React) : canevas mobile, palette, propriétés, tokens, validateur WASM, enregistrement en ligne, et le **serveur MCP** (dans `crates/server`, avec les profils de cible de `crates/profiles`) : Claude Code y lit les écrans, en lecture seule. L'IA est **prévue** mais pas encore écrite. L'architecture de référence est dans les documents 11 et 12.
 > Dans toute la documentation, chaque élément est marqué **✅ Existe** ou **🔜 Prévu**. Les diagrammes dessinent le prévu en pointillés.
 
 ## Sommaire
@@ -23,11 +23,12 @@ Les documents sont rangés du plus important au plus détaillé.
 | 9 | [Feuille de route](09-feuille-de-route.md) | Les étapes 6 à 20 après le prototype (🔜 tout est prévu) |
 | 10 | [Architecture cible](10-architecture-cible.md) | Où vivra chaque fonction des 20 étapes : modules, outils MCP, stockage, flux, sécurité (🔜 proposition) |
 | 11 | [Architecture produit](11-architecture-produit.md) | **Version multi-utilisateurs** : stack Rust + TypeScript, PostgreSQL, sécurité en profondeur, stabilité sous charge (🔜 remplace le doc 10 pour le produit) |
-| 12 | [Un outil universel](12-universel-cibles-et-adaptateurs.md) | Tous les projets, toutes les technos : profils de cible et de projet, import générique (🔜) |
+| 12 | [Un outil universel](12-universel-cibles-et-adaptateurs.md) | Tous les projets, toutes les technos : profils de cible (✅ React Native et Flutter) et de projet, import générique (🔜) |
 | 14 | [Le validateur Rust](14-validateur-rust.md) | Fondation F1 : règles, codes d'erreur, limites anti-fichiers piégés, WebAssembly, tests (✅) |
 | 15 | [Le serveur et l'API](15-serveur-api.md) | Fondations F2, F3 et F4 : lancer en local, routes, comptes OIDC, invitations, erreurs, révisions, base PostgreSQL et sécurité par ligne, limites partagées (Redis), journal d'audit, secrets, tests (✅) |
 | 16 | [Mise en ligne](16-mise-en-ligne.md) | Fondation F5 : mise en ligne pas à pas (Supabase, Render), contrôles au démarrage, journaux, traces et métriques, sauvegardes chiffrées et restauration, audits de sécurité (✅ prêt, 🔜 à brancher) |
 | 17 | [L'éditeur web](17-editeur.md) | Étape 2 : ce qu'on peut faire, lancer en local, brancher Supabase Auth, organisation du code, palette et préréglages, sécurité (CSP, CORS, pas de cookie), tests de bout en bout (✅ première tranche) |
+| 18 | [Le serveur MCP](18-serveur-mcp.md) | Étape 3 : brancher Claude Code (jeton ou OAuth), les six outils, le brief, les profils React Native et Flutter, le protocole (2026-07-28 et versions 2025), sécurité, tests (✅, OAuth à brancher) |
 
 ## En une phrase
 

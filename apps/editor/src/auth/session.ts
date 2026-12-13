@@ -38,6 +38,19 @@ export function readAuthConfig(env: Record<string, string | undefined> = import.
 
 type Listener = (s: SessionInfo | null) => void;
 
+/** Demande d'accès d'une application (OAuth), par exemple Claude Code. */
+export type OAuthRequest =
+  | { kind: "consent"; id: string; clientName: string; clientUri: string; redirectUri: string; scopes: string[]; email: string }
+  /** Déjà acceptée : renvoyer tout de suite vers l'application. */
+  | { kind: "redirect"; url: string };
+
+export interface OAuthGrant {
+  clientId: string;
+  name: string;
+  scopes: string[];
+  grantedAt: string;
+}
+
 export class Auth {
   private client: Promise<SupabaseClient> | null = null;
   private apiToken: string | null = null;
@@ -89,16 +102,64 @@ export class Auth {
     this.listeners.forEach((f) => f(s));
   }
 
-  /** Envoie un lien de connexion par e-mail. */
-  async signInWithEmail(email: string): Promise<void> {
+  /**
+   * Envoie un lien de connexion par e-mail. `returnTo` : page où revenir
+   * (par défaut l'éditeur, sans paramètres).
+   */
+  async signInWithEmail(email: string, returnTo = window.location.origin + window.location.pathname): Promise<void> {
     const c = await this.supabase();
-    const { error } = await c.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin + window.location.pathname } });
+    const { error } = await c.auth.signInWithOtp({ email, options: { emailRedirectTo: returnTo } });
     if (error) throw new Error(error.message);
   }
 
-  async signInWithProvider(provider: Provider): Promise<void> {
+  async signInWithProvider(provider: Provider, returnTo = window.location.origin + window.location.pathname): Promise<void> {
     const c = await this.supabase();
-    const { error } = await c.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin + window.location.pathname } });
+    const { error } = await c.auth.signInWithOAuth({ provider, options: { redirectTo: returnTo } });
+    if (error) throw new Error(error.message);
+  }
+
+  /** Détails d'une demande d'accès OAuth (page de consentement). */
+  async oauthRequest(authorizationId: string): Promise<OAuthRequest> {
+    const c = await this.supabase();
+    const { data, error } = await c.auth.oauth.getAuthorizationDetails(authorizationId);
+    if (error || !data) throw new Error(error?.message ?? "demande introuvable");
+    if ("authorization_id" in data) {
+      return {
+        kind: "consent",
+        id: data.authorization_id,
+        clientName: data.client.name,
+        clientUri: data.client.uri,
+        redirectUri: data.redirect_uri,
+        scopes: data.scope.split(" ").filter(Boolean),
+        email: data.user.email,
+      };
+    }
+    return { kind: "redirect", url: data.redirect_url };
+  }
+
+  /** Accepte ou refuse une demande d'accès. Renvoie l'adresse où retourner. */
+  async oauthDecide(authorizationId: string, approve: boolean): Promise<string> {
+    const c = await this.supabase();
+    const opts = { skipBrowserRedirect: true };
+    const { data, error } = approve
+      ? await c.auth.oauth.approveAuthorization(authorizationId, opts)
+      : await c.auth.oauth.denyAuthorization(authorizationId, opts);
+    if (error || !data) throw new Error(error?.message ?? "réponse vide");
+    return data.redirect_url;
+  }
+
+  /** Applications à qui la personne a donné accès. */
+  async oauthGrants(): Promise<OAuthGrant[]> {
+    const c = await this.supabase();
+    const { data, error } = await c.auth.oauth.listGrants();
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((g) => ({ clientId: g.client.id, name: g.client.name, scopes: g.scopes, grantedAt: g.granted_at }));
+  }
+
+  /** Retire l'accès d'une application (ses jetons cessent de marcher). */
+  async oauthRevoke(clientId: string): Promise<void> {
+    const c = await this.supabase();
+    const { error } = await c.auth.oauth.revokeGrant({ clientId });
     if (error) throw new Error(error.message);
   }
 
