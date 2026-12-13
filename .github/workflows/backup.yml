@@ -1,0 +1,96 @@
+# Sauvegarde quotidienne de la base de production (Supabase), chiffrée,
+# avec restauration vérifiée à chaque fois.
+#
+# L'offre gratuite de Supabase ne fournit pas de sauvegardes : ce workflow
+# les fait. Tant que le secret et la variable ci-dessous n'existent pas, il
+# ne fait rien (et le dit). Réglage : docs/16-mise-en-ligne.md.
+#
+#   Secret   BACKUP_DATABASE_URL   connexion propriétaire (pooler, mode session)
+#   Variable BACKUP_AGE_RECIPIENT  clé PUBLIQUE age (age1...) ; la clé privée
+#                                  reste hors de GitHub, chez le propriétaire
+#
+# La sauvegarde est chiffrée AVANT d'être stockée : l'artefact (gardé 30
+# jours) est illisible sans la clé privée, même si le dépôt est public.
+name: Sauvegarde
+
+on:
+  schedule:
+    - cron: "17 3 * * *" # chaque nuit, 3 h 17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Sauvegarde chiffrée + test de restauration
+    runs-on: ubuntu-latest
+    # Jamais sur un fork : le secret n'y existe pas.
+    if: github.repository == 'Hadiissa1/WordMobile'
+    timeout-minutes: 30
+    services:
+      # Base vide où la sauvegarde est restaurée pour la vérifier. Version
+      # 17, comme les projets Supabase récents ; pg_restore 17 lit aussi les
+      # sauvegardes de serveurs plus anciens.
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+    steps:
+      - name: Réglages présents ?
+        id: ready
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$AGE_RECIPIENT" ]; then
+            echo "::notice::Sauvegarde non configurée (secret BACKUP_DATABASE_URL ou variable BACKUP_AGE_RECIPIENT absent) : rien à faire."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.ready.outputs.go == 'true'
+      - name: Outils (clients PostgreSQL 17, age)
+        if: steps.ready.outputs.go == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common age
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+      - name: Sauvegarde
+        if: steps.ready.outputs.go == 'true'
+        run: scripts/backup.sh "$RUNNER_TEMP/backup"
+      - name: Restauration vérifiée dans une base vide
+        if: steps.ready.outputs.go == 'true'
+        env:
+          TARGET_URL: postgres://postgres:postgres@localhost:5432/postgres
+        run: scripts/restore-check.sh "$RUNNER_TEMP/backup"
+      - name: Chiffrement (age)
+        if: steps.ready.outputs.go == 'true'
+        run: |
+          cd "$RUNNER_TEMP"
+          name="wordmobile-$(date -u +%Y-%m-%dT%H%M)"
+          tar -C backup -cf - . | age -r "$AGE_RECIPIENT" -o "$name.tar.age"
+          rm -rf backup
+          echo "ARCHIVE=$RUNNER_TEMP/$name.tar.age" >> "$GITHUB_ENV"
+          ls -l "$name.tar.age"
+      - uses: actions/upload-artifact@v4
+        if: steps.ready.outputs.go == 'true'
+        with:
+          name: sauvegarde-chiffree
+          path: ${{ env.ARCHIVE }}
+          retention-days: 30
+          if-no-files-found: error
