@@ -55,7 +55,7 @@ Le bouton ne dit pas « orange #FF6B00 » : il dit `color.primary`. Claude Code 
 | F3 | Comptes (connexion OIDC), invitations, membres et rôles, isolation des équipes par la base (sécurité au niveau des lignes) | ✅ Existe (en local) | voir [le serveur et l'API](15-serveur-api.md#comptes-et-connexion-f3) |
 | F4 | Sécurité de base : limites de débit partagées (Redis), journal d'audit, secrets, en-têtes | ✅ Existe (en local) | voir [le serveur et l'API](15-serveur-api.md#sécurité-de-base-f4) |
 | F5 | Mise en ligne (Docker, Render, Supabase), contrôles au démarrage, observabilité, sauvegardes testées, audits de sécurité | ✅ Prêt, 🔜 à brancher sur les comptes | voir [mise en ligne](16-mise-en-ligne.md) |
-| 2 | Éditeur manuel : canevas, palette, propriétés | 🔜 Prévu | `apps/editor` (à créer) |
+| 2 | Éditeur manuel : canevas, palette, propriétés | ✅ Première tranche (voir [l'éditeur](17-editeur.md)) | `apps/editor` |
 | 3 | Serveur MCP distant pour Claude Code + profils React Native et Flutter | 🔜 Prévu | serveur Rust (à créer) |
 | 4 | Génération et restyle par l'IA, sur tout l'écran ou sur une zone sélectionnée (IA ciblée) | 🔜 Prévu | workers IA du serveur Rust (à créer) |
 | 5 | Démo sur deux projets de technos différentes | 🔜 Prévu | — |

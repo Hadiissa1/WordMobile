@@ -1,0 +1,170 @@
+/**
+ * Client de l'API WordMobile (serveur Rust, docs/15).
+ *
+ * Le jeton part dans `Authorization` ; aucun cookie n'est envoyé
+ * (`credentials: "omit"`). Les erreurs du serveur gardent leur `code`
+ * stable pour que l'éditeur réagisse au bon cas (conflit, design refusé...).
+ */
+import type { Design } from "../model/types";
+import type { Issue } from "../validator";
+
+export interface Me {
+  id: string;
+  display_name: string;
+  email?: string | null;
+  auth: "oidc" | "api_token";
+}
+export interface Org {
+  id: string;
+  name: string;
+  role: "owner" | "editor" | "viewer";
+}
+export interface Project {
+  id: string;
+  org_id: string;
+  name: string;
+  updated_at: string;
+  design_revision: number | null;
+}
+export interface Page<T> {
+  items: T[];
+  next: string | null;
+}
+export interface StoredDesign {
+  project_id: string;
+  revision: number;
+  updated_at: string;
+  document: Design;
+}
+export interface Saved {
+  project_id: string;
+  revision: number;
+  updated_at: string;
+}
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    readonly issues: Issue[] = [],
+    readonly currentRevision?: number,
+    readonly retryAfter?: number,
+  ) {
+    super(message);
+  }
+}
+
+export type TokenSource = () => Promise<string | null>;
+
+export class ApiClient {
+  constructor(
+    readonly baseUrl: string,
+    private token: TokenSource,
+    private fetchImpl: typeof fetch = (...a) => fetch(...a),
+  ) {}
+
+  private async request<T>(method: string, path: string, opts: { body?: unknown; ifMatch?: number } = {}): Promise<{ data: T; etag: string | null }> {
+    const headers: Record<string, string> = { Accept: "application/json" };
+    const token = await this.token();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+    if (opts.ifMatch !== undefined) headers["If-Match"] = `"${opts.ifMatch}"`;
+    let res: Response;
+    try {
+      res = await this.fetchImpl(new URL(path, this.baseUrl).toString(), {
+        method,
+        headers,
+        body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+        credentials: "omit",
+        cache: "no-store",
+        redirect: "error",
+      });
+    } catch {
+      throw new ApiError(0, "network", "Serveur injoignable. Vérifiez l'adresse de l'API et votre connexion.");
+    }
+    const text = await res.text();
+    let json: unknown = null;
+    if (text) {
+      try {
+        json = JSON.parse(text);
+      } catch {
+        json = null;
+      }
+    }
+    if (!res.ok) {
+      const err = (json as { error?: { code?: string; message?: string; issues?: Issue[]; current_revision?: number } } | null)?.error;
+      const retry = Number(res.headers.get("Retry-After"));
+      throw new ApiError(
+        res.status,
+        err?.code ?? `http_${res.status}`,
+        err?.message ?? `Erreur ${res.status}`,
+        err?.issues ?? [],
+        err?.current_revision,
+        Number.isFinite(retry) && retry > 0 ? retry : undefined,
+      );
+    }
+    return { data: json as T, etag: res.headers.get("ETag") };
+  }
+
+  me() {
+    return this.request<Me>("GET", "/v1/me").then((r) => r.data);
+  }
+  orgs() {
+    return this.request<Org[]>("GET", "/v1/orgs").then((r) => r.data);
+  }
+  projects(orgId: string, after?: string) {
+    const q = new URLSearchParams({ limit: "100" });
+    if (after) q.set("after", after);
+    return this.request<Page<Project>>("GET", `/v1/orgs/${encodeURIComponent(orgId)}/projects?${q}`).then((r) => r.data);
+  }
+  createProject(orgId: string, name: string) {
+    return this.request<Project>("POST", `/v1/orgs/${encodeURIComponent(orgId)}/projects`, { body: { name } }).then((r) => r.data);
+  }
+  /** Design courant d'un projet, ou `null` s'il n'en a pas encore. */
+  async getDesign(projectId: string): Promise<StoredDesign | null> {
+    try {
+      return (await this.request<StoredDesign>("GET", `/v1/projects/${encodeURIComponent(projectId)}/design`)).data;
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "no_design") return null;
+      throw e;
+    }
+  }
+  /**
+   * Enregistre le design. `revision` est celle qu'on remplace (`null` pour
+   * le tout premier design du projet). Si quelqu'un a enregistré entre-temps,
+   * le serveur répond 412 `revision_conflict` et rien n'est écrasé.
+   */
+  saveDesign(projectId: string, design: Design, revision: number | null) {
+    return this.request<Saved>("PUT", `/v1/projects/${encodeURIComponent(projectId)}/design`, {
+      body: design,
+      ifMatch: revision ?? undefined,
+    }).then((r) => r.data);
+  }
+  logoutAll() {
+    return this.request<unknown>("POST", "/v1/me/logout-all").then(() => undefined);
+  }
+}
+
+/** Message français lisible pour une erreur de l'API. */
+export function explain(e: unknown): string {
+  if (!(e instanceof ApiError)) return "Erreur inattendue.";
+  switch (e.code) {
+    case "unauthorized":
+      return "Connexion expirée ou refusée. Reconnectez-vous.";
+    case "forbidden":
+      return "Votre rôle dans cette équipe ne permet pas cette action.";
+    case "revision_conflict":
+      return "Quelqu'un a enregistré ce design pendant que vous le modifiiez.";
+    case "invalid_design":
+      return "Le serveur a refusé le design : il contient des erreurs.";
+    case "rate_limited":
+      return `Trop de requêtes. Réessayez dans ${e.retryAfter ?? "quelques"} secondes.`;
+    case "payload_too_large":
+      return "Le design est trop gros (2 Mio au plus).";
+    case "unavailable":
+      return "Le serveur est momentanément indisponible. Réessayez.";
+    default:
+      return e.message;
+  }
+}

@@ -29,12 +29,12 @@ Choix de la version produit, décidés le 11 et le 12 décembre 2026 et détaill
 | --- | --- | --- |
 | **Rust** (Tokio, Axum) ✅ | Serveur : API, MCP distant, temps réel, workers IA | Pas de failles mémoire dans le code sûr, très rapide, tient la charge (choix de Hadi). **Installé depuis F2** (API seulement) : Axum 0.8, Tokio, tower-http (délais, taille, id de requête), SQLx 0.8 (PostgreSQL, requêtes paramétrées, migrations), governor (limites de débit), sha2 + rand (jetons) |
 | **Rust compilé en WebAssembly** ✅ | Validateur du format, partagé par le serveur, le navigateur et l'app bureau | Une seule implémentation des règles ; le `packages/schema` TypeScript actuel sert de référence de parité. **Installé depuis F1** : `serde` / `serde_json` (lecture du JSON), `wasm-bindgen` 0.2.130 (WebAssembly), `proptest` (tests aléatoires), `cargo-fuzz` (fuzzing) |
-| **TypeScript + React** | Éditeur web | Seul choix solide dans le navigateur |
+| **TypeScript + React** ✅ | Éditeur web | Seul choix solide dans le navigateur. **Installé depuis l'étape 2** : React 19, Vite 7 (construction), `@supabase/supabase-js` 2 (connexion, chargé seulement s'il est configuré), Testing Library + jsdom et Playwright (tests). Voir [l'éditeur](17-editeur.md) |
 | **Tauri 2** | App bureau | Même langage que le serveur, permissions fines, mises à jour signées |
 | **PostgreSQL** ✅ | Comptes, projets, designs, versions (**depuis F2**, 16 en local et en CI) | Fiable, sécurité au niveau des lignes pour isoler les équipes |
 | **Redis** | Limites de débit, files, diffusion temps réel | — |
 | **Stockage d'objets (S3)** | Captures et images | Liens signés, chiffrement |
-| **OpenID Connect** | Connexion (passkeys, double authentification) | Pas de gestion de mots de passe maison |
+| **OpenID Connect** ✅ (Supabase Auth) | Connexion (passkeys, double authentification) | Pas de gestion de mots de passe maison |
 | **OpenTelemetry** ✅ | Traces, métriques, journaux | Voir les pannes vite. **Installé depuis F5** : `opentelemetry` 0.31 et export OTLP/HTTP, `tracing-opentelemetry` ; export seulement si configuré |
 | **Docker, Render, Supabase** ✅ | Image du serveur, hébergement, base et connexion | **Depuis F5** : image distroless, blueprint `render.yaml` ; voir [mise en ligne](16-mise-en-ligne.md) |
 | **cargo-deny, CodeQL, Dependabot** ✅ | Audits de sécurité en CI | **Depuis F5** |
@@ -44,7 +44,6 @@ Le plan initial (Node, Zustand, SDK Anthropic TypeScript, serveur MCP local en s
 
 ## Ce qui n'est pas encore utilisé
 
-- **Base de données** : aucune aujourd'hui ; PostgreSQL est prévu pour la version produit.
-- **Serveur / hébergement** : aucun aujourd'hui ; la version produit sera hébergée (hébergeur à choisir).
+- **Hébergement de l'éditeur** : pas encore choisi (site statique, voir [l'éditeur](17-editeur.md#ce-qui-nest-pas-encore-fait)).
 - **Linter / formateur** (ESLint, Prettier) : pas encore configurés.
-- **CI** (GitHub Actions) : pas encore configurée.
+- **CI** (GitHub Actions) : configurée depuis F1 (voir `.github/workflows/ci.yml`).

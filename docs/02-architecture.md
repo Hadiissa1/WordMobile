@@ -14,7 +14,7 @@ Traits pleins : existe. Pointillés : prévu.
 flowchart LR
     subgraph WM["WordMobile (sur la machine du développeur)"]
         direction LR
-        EDITOR["Éditeur<br/>apps/editor<br/>🔜 Prévu"]
+        EDITOR["Éditeur<br/>apps/editor<br/>✅ Existe"]
         AI["Module IA<br/>packages/ai<br/>🔜 Prévu"]
         SCHEMA["Format de design<br/>packages/schema<br/>✅ Existe"]
         FILES[("Fichiers .wordmobile.json<br/>~/WordMobile/<br/>✅ format existe")]
@@ -74,7 +74,7 @@ flowchart TB
     TESTS --> IDX
     TESTS --> EXAMPLE
 
-    EDITOR["apps/editor 🔜"]
+    EDITOR["apps/editor ✅"]
     MCPS["packages/mcp-server 🔜"]
     AIP["packages/ai 🔜"]
     EDITOR -.-> IDX
@@ -100,7 +100,7 @@ Les flèches dans `packages/schema` suivent les imports réels : `elements.ts` i
 | `packages/schema` | ✅ | Définit le format en TypeScript (types, JSON Schema), le valide ; référence de parité du validateur Rust |
 | `examples/` | ✅ | Designs de référence, utilisés par les tests |
 | `schema/wordmobile.schema.json` | ✅ | Le format en JSON Schema standard, pour l'IA et les outils externes |
-| `apps/editor` | 🔜 | App React : canevas téléphone, palette d'éléments, panneau de propriétés, annuler/rétablir |
+| `apps/editor` | ✅ | App React : canevas téléphone, palette d'éléments, panneau de propriétés, tokens, annuler/rétablir, validateur WASM, enregistrement en ligne (voir [l'éditeur](17-editeur.md)) |
 | `packages/ai` | 🔜 | Appelle l'API Claude, force une sortie conforme au JSON Schema |
 | `packages/mcp-server` | 🔜 | Expose `list_screens`, `get_screen`, `get_tokens`, `get_screenshot` à Claude Code |
 
@@ -110,7 +110,7 @@ Un design passe par quatre états, du clic dans l'éditeur jusqu'au code du proj
 
 ```mermaid
 flowchart LR
-    A["1. Saisie<br/>clic dans l'éditeur 🔜<br/>ou réponse de l'IA 🔜"] --> B["2. Objet JavaScript<br/>non vérifié<br/>(unknown)"]
+    A["1. Saisie<br/>clic dans l'éditeur ✅<br/>ou réponse de l'IA 🔜"] --> B["2. Objet JavaScript<br/>non vérifié<br/>(unknown)"]
     B --> C{"3. validateDesign ✅<br/>structure + cohérence"}
     C -->|"ok: true"| D["Design typé<br/>enregistré en .wordmobile.json"]
     C -->|"ok: false"| E["Liste d'Issue<br/>{ path, message }"]

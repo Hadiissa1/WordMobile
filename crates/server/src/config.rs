@@ -69,6 +69,11 @@ pub struct Config {
     pub redis_prefix: String,
     /// Délai maximum d'une demande à Redis ; au-delà, la mémoire prend le relais.
     pub redis_timeout: Duration,
+    /// Sites web (origines exactes, ex. `https://app.wordmobile.dev`) dont
+    /// les pages peuvent appeler l'API depuis le navigateur : l'éditeur.
+    /// Vide : aucun site, seuls les clients hors navigateur (scripts,
+    /// Claude Code) peuvent appeler l'API.
+    pub cors_origins: Vec<String>,
 }
 
 impl std::fmt::Debug for Config {
@@ -81,6 +86,7 @@ impl std::fmt::Debug for Config {
             .field("db_app_role", &self.db_app_role)
             .field("redis_url", &self.redis_url.as_ref().map(|_| "<secret>"))
             .field("redis_prefix", &self.redis_prefix)
+            .field("cors_origins", &self.cors_origins)
             .field(
                 "oidc_issuer",
                 &self.oidc.as_ref().map(|o| o.issuer.as_str()),
@@ -115,6 +121,7 @@ impl Config {
             redis_url: None,
             redis_prefix: "wm:".into(),
             redis_timeout: Duration::from_millis(250),
+            cors_origins: Vec::new(),
         }
     }
 
@@ -171,6 +178,9 @@ impl Config {
             return Err(ConfigError::Invalid("REDIS_TIMEOUT_MS (1 à 5000)"));
         }
         c.redis_timeout = Duration::from_millis(redis_ms);
+        if let Ok(list) = std::env::var("CORS_ALLOWED_ORIGINS") {
+            c.cors_origins = parse_origins(&list)?;
+        }
         if c.db_max_connections == 0
             || c.ip_rate_per_sec == 0
             || c.ip_burst == 0
@@ -182,6 +192,64 @@ impl Config {
         }
         Ok(c)
     }
+}
+
+/// Lit la liste des origines autorisées (séparées par des virgules).
+///
+/// Chaque origine doit être exacte : `https://hôte` ou `https://hôte:port`,
+/// sans chemin ni barre finale. `http://` n'est accepté que pour
+/// `localhost` et `127.0.0.1` (développement). `*` est refusé : l'éditeur
+/// envoie un jeton, l'API ne doit répondre qu'aux sites connus.
+pub fn parse_origins(list: &str) -> Result<Vec<String>, ConfigError> {
+    let mut out = Vec::new();
+    for raw in list.split(',') {
+        let o = raw.trim();
+        if o.is_empty() {
+            continue;
+        }
+        if !is_origin(o) {
+            return Err(ConfigError::Invalid(
+                "CORS_ALLOWED_ORIGINS (https://hôte[:port], séparées par des virgules ; http:// seulement pour localhost)",
+            ));
+        }
+        if !out.iter().any(|x: &String| x == o) {
+            out.push(o.to_string());
+        }
+    }
+    if out.len() > 20 {
+        return Err(ConfigError::Invalid("CORS_ALLOWED_ORIGINS (20 au plus)"));
+    }
+    Ok(out)
+}
+
+fn is_origin(o: &str) -> bool {
+    let (rest, local_only) = if let Some(r) = o.strip_prefix("https://") {
+        (r, false)
+    } else if let Some(r) = o.strip_prefix("http://") {
+        (r, true)
+    } else {
+        return false;
+    };
+    let (host, port) = match rest.rsplit_once(':') {
+        Some((h, p)) => (h, Some(p)),
+        None => (rest, None),
+    };
+    if let Some(p) = port {
+        if p.is_empty() || p.len() > 5 || !p.bytes().all(|b| b.is_ascii_digit()) {
+            return false;
+        }
+        if p.parse::<u32>().map_or(true, |n| n == 0 || n > 65_535) {
+            return false;
+        }
+    }
+    let host_ok = !host.is_empty()
+        && host.len() <= 253
+        && host
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'.')
+        && !host.starts_with(['.', '-'])
+        && !host.ends_with(['.', '-']);
+    host_ok && (!local_only || host == "localhost" || host == "127.0.0.1")
 }
 
 /// Nom de rôle PostgreSQL sûr : il est écrit dans `SET ROLE`, qui
@@ -286,6 +354,40 @@ mod tests {
             secret("WM_T4_SECRET"),
             Err(ConfigError::Unreadable(_))
         ));
+    }
+
+    #[test]
+    fn cors_origins_are_exact_and_safe() {
+        let ok = parse_origins(
+            " https://app.wordmobile.dev, http://localhost:5173,http://127.0.0.1:4173 ,https://app.wordmobile.dev",
+        )
+        .unwrap();
+        assert_eq!(
+            ok,
+            vec![
+                "https://app.wordmobile.dev",
+                "http://localhost:5173",
+                "http://127.0.0.1:4173"
+            ]
+        );
+        assert!(parse_origins("").unwrap().is_empty());
+        for bad in [
+            "*",
+            "null",
+            "app.wordmobile.dev",
+            "http://app.wordmobile.dev",
+            "https://app.wordmobile.dev/",
+            "https://app.wordmobile.dev/editeur",
+            "https://APP.wordmobile.dev",
+            "https://app.wordmobile.dev:0",
+            "https://app.wordmobile.dev:99999",
+            "https://app.wordmobile.dev:",
+            "https://*.wordmobile.dev",
+            "https://user@app.wordmobile.dev",
+            "https://.wordmobile.dev",
+        ] {
+            assert!(parse_origins(bad).is_err(), "{bad} aurait dû être refusée");
+        }
     }
 
     #[test]

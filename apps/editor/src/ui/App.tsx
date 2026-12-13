@@ -1,0 +1,588 @@
+/** L'éditeur WordMobile : canevas mobile, palette, calques, propriétés, tokens. */
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { ApiClient, ApiError, explain, type Project } from "../api/client";
+import { Auth, readAuthConfig, type SessionInfo } from "../auth/session";
+import { blankDesign, blankScreen } from "../model/blank";
+import { makeElement, type CatalogEntry } from "../model/catalog";
+import { initialState, reducer } from "../model/store";
+import type { Theme } from "../model/tokens";
+import {
+  duplicateElement,
+  findById,
+  indentElement,
+  insertElement,
+  insertionPoint,
+  locateIssue,
+  moveElement,
+  outdentElement,
+  removeElement,
+} from "../model/tree";
+import { DEVICES, type DeviceId, type Design, type Element, type Screen, type Tokens } from "../model/types";
+import { canOpen, loadValidator, validateDesign, validateText, type Issue, type Report } from "../validator";
+import { Canvas } from "./Canvas";
+import { CloudPanel, type CloudLink } from "./CloudPanel";
+import { Inspector } from "./Inspector";
+import { IssuesPanel } from "./IssuesPanel";
+import { Layers } from "./Layers";
+import { Palette } from "./Palette";
+import { TokensPanel } from "./TokensPanel";
+
+const DRAFT_KEY = "wordmobile.draft.v1";
+
+interface Draft {
+  design: Design;
+  link: CloudLink | null;
+}
+
+function loadDraft(): Draft | null {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw) as Draft;
+    return d && typeof d === "object" && d.design ? d : null;
+  } catch {
+    return null;
+  }
+}
+
+type Confirm = { message: string; confirmLabel: string; run: () => void } | null;
+type Toast = { kind: "ok" | "error"; text: string } | null;
+
+export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1:8080", auth: authProp, fetchImpl }: { apiUrl?: string; auth?: Auth; fetchImpl?: typeof fetch } = {}) {
+  const draft = useMemo(loadDraft, []);
+  const [state, dispatch] = useReducer(reducer, draft?.design ?? blankDesign(), initialState);
+  const { design, screen: screenIndex, selected } = state;
+  const screen = design.screens[screenIndex];
+
+  const [validatorReady, setValidatorReady] = useState(false);
+  const [validatorError, setValidatorError] = useState<string | null>(null);
+  const [draftChecked, setDraftChecked] = useState(false);
+  const [link, setLink] = useState<CloudLink | null>(draft?.link ?? null);
+  // Dernier design enregistré en ligne (pour savoir s'il y a des changements).
+  const savedDesign = useRef<Design | null>(null);
+  const [serverIssues, setServerIssues] = useState<Issue[] | null>(null);
+  const [theme, setTheme] = useState<Theme>(screen?.theme ?? "light");
+  const [leftTab, setLeftTab] = useState<"add" | "layers">("add");
+  const [rightTab, setRightTab] = useState<"props" | "tokens">("props");
+  const [cloudOpen, setCloudOpen] = useState(false);
+  const [confirm, setConfirm] = useState<Confirm>(null);
+  const [toast, setToast] = useState<Toast>(null);
+  const [conflict, setConflict] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const auth = useMemo(() => authProp ?? new Auth(readAuthConfig()), [authProp]);
+  const [session, setSession] = useState<SessionInfo | null>(auth.session);
+  useEffect(() => {
+    const off = auth.subscribe(setSession);
+    auth.restore().catch(() => undefined);
+    return off;
+  }, [auth]);
+  const api = useMemo(() => new ApiClient(apiUrl, () => auth.accessToken(), fetchImpl), [apiUrl, auth, fetchImpl]);
+
+  // Le validateur WebAssembly (mêmes règles que le serveur).
+  useEffect(() => {
+    loadValidator()
+      .then(() => setValidatorReady(true))
+      .catch(() => setValidatorError("Le validateur n'a pas pu être chargé : la vérification est désactivée."));
+  }, []);
+
+  const report: Report | null = useMemo(() => (validatorReady ? validateDesign(design) : null), [validatorReady, design]);
+
+  // Brouillon restauré illisible : on repart d'un design vierge.
+  useEffect(() => {
+    if (!validatorReady || draftChecked) return;
+    setDraftChecked(true);
+    if (draft && !canOpen(validateDesign(draft.design))) {
+      dispatch({ type: "load", design: blankDesign() });
+      setLink(null);
+      setToast({ kind: "error", text: "Le brouillon enregistré dans ce navigateur était illisible : un design vierge a été ouvert." });
+    }
+  }, [validatorReady, draftChecked, draft]);
+
+  // Sauvegarde locale automatique (dans ce navigateur).
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({ design, link } satisfies Draft));
+      } catch {
+        /* stockage plein ou interdit : l'export de fichier reste possible */
+      }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [design, link]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 6000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const dirty = link ? savedDesign.current !== design : false;
+
+  // Problèmes à afficher : ceux du serveur s'il vient de refuser, sinon ceux du validateur local.
+  const issues = serverIssues ?? report?.issues ?? [];
+  const flagged = useMemo(() => {
+    const ids = new Set<string>();
+    for (const i of issues) {
+      const loc = locateIssue(design, i.path);
+      if (loc && loc.screen === screenIndex && loc.elementId) ids.add(loc.elementId);
+    }
+    return ids;
+  }, [issues, design, screenIndex]);
+
+  /* ---------- Modifications du design ---------- */
+
+  const setRoot = useCallback(
+    (root: Element, mergeKey?: string, select?: string | null) => {
+      const screens = design.screens.map((s, i) => (i === screenIndex ? { ...s, root } : s));
+      setServerIssues(null);
+      dispatch({ type: "edit", design: { ...design, screens }, mergeKey, select });
+    },
+    [design, screenIndex],
+  );
+
+  const setScreen = useCallback(
+    (patch: Partial<Screen>, mergeKey?: string) => {
+      const screens = design.screens.map((s, i) => {
+        if (i !== screenIndex) return s;
+        const next = { ...s, ...patch } as Screen;
+        if (next.theme === undefined) delete next.theme;
+        return next;
+      });
+      dispatch({ type: "edit", design: { ...design, screens }, mergeKey });
+    },
+    [design, screenIndex],
+  );
+
+  const setTokens = useCallback((tokens: Tokens, mergeKey?: string) => dispatch({ type: "edit", design: { ...design, tokens }, mergeKey }), [design]);
+
+  const add = useCallback(
+    (entry: CatalogEntry) => {
+      if (!screen) return;
+      const el = makeElement(entry, screen.root, design.tokens);
+      const at = insertionPoint(screen.root, selected, el.type);
+      setRoot(insertElement(screen.root, at.parentId, el, at.index), undefined, el.id);
+    },
+    [screen, design.tokens, selected, setRoot],
+  );
+
+  const layerActions = useMemo(
+    () => ({
+      select: (id: string) => dispatch({ type: "select", id }),
+      move: (id: string, d: -1 | 1) => setRoot(moveElement(screen.root, id, d)),
+      indent: (id: string) => setRoot(indentElement(screen.root, id)),
+      outdent: (id: string) => setRoot(outdentElement(screen.root, id)),
+      duplicate: (id: string) => {
+        const r = duplicateElement(screen.root, id);
+        if (r) setRoot(r.root, undefined, r.newId);
+      },
+      remove: (id: string) => {
+        if (id === screen.root.id) return;
+        setRoot(removeElement(screen.root, id), undefined, null);
+      },
+    }),
+    [screen, setRoot],
+  );
+
+  const addScreen = () => {
+    const ids = new Set(design.screens.map((s) => s.id));
+    let n = design.screens.length + 1;
+    while (ids.has(`screen-${n}`)) n++;
+    const s = blankScreen(`screen-${n}`, `Écran ${n}`, screen?.device ?? "iphone-15");
+    dispatch({ type: "edit", design: { ...design, screens: [...design.screens, s] }, screen: design.screens.length, select: null });
+  };
+
+  const removeScreen = () => {
+    if (design.screens.length <= 1) return;
+    setConfirm({
+      message: `Supprimer l'écran « ${screen.name} » ? (Annuler avec Ctrl+Z reste possible.)`,
+      confirmLabel: "Supprimer l'écran",
+      run: () => dispatch({ type: "edit", design: { ...design, screens: design.screens.filter((_, i) => i !== screenIndex) }, select: null }),
+    });
+  };
+
+  /* ---------- Fichiers ---------- */
+
+  const replaceDesign = (d: Design, newLink: CloudLink | null) => {
+    dispatch({ type: "load", design: d });
+    setLink(newLink);
+    savedDesign.current = newLink ? d : null;
+    setServerIssues(null);
+    setConflict(null);
+    setTheme(d.screens[0]?.theme ?? "light");
+  };
+
+  const guarded = (message: string, run: () => void) => {
+    if (dirty || (!link && state.past.length > 0)) setConfirm({ message, confirmLabel: "Continuer", run });
+    else run();
+  };
+
+  const fileInput = useRef<HTMLInputElement>(null);
+  const importFile = async (file: File) => {
+    if (file.size > 2 * 1024 * 1024) return setToast({ kind: "error", text: "Fichier trop gros (2 Mio au plus)." });
+    const text = await file.text();
+    const r = validateText(text);
+    if (!canOpen(r)) return setToast({ kind: "error", text: `Fichier illisible : ${r.issues[0]?.message ?? "format inconnu"}.` });
+    replaceDesign(JSON.parse(text) as Design, null);
+    setToast({ kind: r.ok ? "ok" : "error", text: r.ok ? `« ${file.name} » ouvert.` : `« ${file.name} » ouvert avec ${r.issues.length} problème(s) à corriger.` });
+  };
+
+  const exportFile = () => {
+    const blob = new Blob([JSON.stringify(design, null, 2) + "\n"], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${design.project.replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "") || "design"}.wordmobile.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  /* ---------- En ligne ---------- */
+
+  const openProject = async (p: Project) => {
+    try {
+      const stored = await api.getDesign(p.id);
+      const run = () => {
+        if (stored) {
+          const r = validateDesign(stored.document);
+          if (!canOpen(r)) return setToast({ kind: "error", text: "Le design en ligne est illisible par cet éditeur." });
+          replaceDesign(stored.document, { orgId: p.org_id, projectId: p.id, projectName: p.name, revision: stored.revision });
+        } else {
+          // Projet sans design : on y attache le design en cours.
+          setLink({ orgId: p.org_id, projectId: p.id, projectName: p.name, revision: null });
+          savedDesign.current = null;
+        }
+        setCloudOpen(false);
+        setToast({ kind: "ok", text: stored ? `« ${p.name} » ouvert (révision ${stored.revision}).` : `« ${p.name} » n'a pas encore de design : le design en cours y sera enregistré.` });
+      };
+      if (stored) guarded("Ouvrir ce projet remplace le design en cours. Continuer ?", run);
+      else run();
+    } catch (e) {
+      setToast({ kind: "error", text: explain(e) });
+    }
+  };
+
+  const save = async (overwriteRevision?: number) => {
+    if (!link || saving) return;
+    if (report && !report.ok) return setToast({ kind: "error", text: "Corrigez d'abord les problèmes listés : le serveur refuserait ce design." });
+    setSaving(true);
+    try {
+      const saved = await api.saveDesign(link.projectId, design, overwriteRevision ?? link.revision);
+      setLink({ ...link, revision: saved.revision });
+      savedDesign.current = design;
+      setConflict(null);
+      setServerIssues(null);
+      setToast({ kind: "ok", text: `Enregistré en ligne (révision ${saved.revision}).` });
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "revision_conflict") setConflict(e.currentRevision ?? null);
+      else if (e instanceof ApiError && e.code === "invalid_design") setServerIssues(e.issues);
+      if (e instanceof ApiError && e.code === "unauthorized" && session?.kind === "supabase") auth.restore().catch(() => undefined);
+      setToast({ kind: "error", text: explain(e) });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const reloadFromServer = async () => {
+    if (!link) return;
+    try {
+      const stored = await api.getDesign(link.projectId);
+      if (stored) replaceDesign(stored.document, { ...link, revision: stored.revision });
+      setToast({ kind: "ok", text: "Version du serveur chargée." });
+    } catch (e) {
+      setToast({ kind: "error", text: explain(e) });
+    }
+  };
+
+  const createProject = async (orgId: string, name: string) => {
+    const p = await api.createProject(orgId, name);
+    const saved = await api.saveDesign(p.id, design, null).catch((e) => {
+      setLink({ orgId, projectId: p.id, projectName: p.name, revision: null });
+      throw e;
+    });
+    setLink({ orgId, projectId: p.id, projectName: p.name, revision: saved.revision });
+    savedDesign.current = design;
+    setCloudOpen(false);
+    setToast({ kind: "ok", text: `Projet « ${p.name} » créé et enregistré (révision ${saved.revision}).` });
+  };
+
+  /* ---------- Clavier ---------- */
+
+  const keyHandler = useRef<(e: KeyboardEvent) => void>(() => undefined);
+  keyHandler.current = (e: KeyboardEvent) => {
+    const target = e.target as HTMLElement | null;
+    const typing = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable);
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      if (link) void save();
+      return;
+    }
+    if (typing) return;
+    if (mod && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      dispatch({ type: e.shiftKey ? "redo" : "undo" });
+    } else if (mod && e.key.toLowerCase() === "y") {
+      e.preventDefault();
+      dispatch({ type: "redo" });
+    } else if (!selected) {
+      return;
+    } else if (e.key === "Delete" || e.key === "Backspace") {
+      e.preventDefault();
+      layerActions.remove(selected);
+    } else if (mod && e.key.toLowerCase() === "d") {
+      e.preventDefault();
+      layerActions.duplicate(selected);
+    } else if (e.altKey && e.key === "ArrowUp") {
+      e.preventDefault();
+      layerActions.move(selected, -1);
+    } else if (e.altKey && e.key === "ArrowDown") {
+      e.preventDefault();
+      layerActions.move(selected, 1);
+    } else if (e.key === "Escape") {
+      dispatch({ type: "select", id: null });
+    }
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => keyHandler.current(e);
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
+
+  useEffect(() => {
+    const h = (e: BeforeUnloadEvent) => {
+      if (dirty) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", h);
+    return () => window.removeEventListener("beforeunload", h);
+  }, [dirty]);
+
+  if (!screen) return null;
+  const selectedEl = selected ? findById(screen.root, selected) : null;
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <span className="brand">WordMobile</span>
+        <input className="project-name" aria-label="Nom du design" value={design.project} onChange={(e) => e.target.value.trim() && dispatch({ type: "edit", design: { ...design, project: e.target.value }, mergeKey: "project" })} />
+        <div className="toolbar" role="toolbar" aria-label="Actions">
+          <button type="button" onClick={() => dispatch({ type: "undo" })} disabled={!state.past.length} title="Annuler (Ctrl+Z)">
+            ↶ Annuler
+          </button>
+          <button type="button" onClick={() => dispatch({ type: "redo" })} disabled={!state.future.length} title="Rétablir (Ctrl+Maj+Z)">
+            ↷ Rétablir
+          </button>
+          <span className="sep" />
+          <button type="button" onClick={() => guarded("Créer un design vierge remplace le design en cours. Continuer ?", () => replaceDesign(blankDesign(), null))}>
+            Nouveau
+          </button>
+          <button type="button" onClick={() => fileInput.current?.click()} disabled={!validatorReady} title="Ouvrir un fichier .wordmobile.json">
+            Ouvrir…
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".json,application/json"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) guarded("Ouvrir ce fichier remplace le design en cours. Continuer ?", () => void importFile(f));
+            }}
+          />
+          <button type="button" onClick={exportFile} title="Télécharger le design (.wordmobile.json)">
+            Exporter
+          </button>
+          <span className="sep" />
+          <button type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} title="Aperçu clair ou sombre">
+            {theme === "dark" ? "☾ Sombre" : "☀ Clair"}
+          </button>
+        </div>
+        <div className="cloud">
+          <ValidationBadge report={report} error={validatorError} />
+          {link ? (
+            <>
+              <span className="link-info" title={`Projet en ligne : ${link.projectName}`}>
+                {link.projectName}
+                {link.revision ? ` · r${link.revision}` : ""}
+                {dirty ? " · modifié" : ""}
+              </span>
+              <button type="button" className="primary" onClick={() => void save()} disabled={saving || !session} title={session ? "Enregistrer en ligne (Ctrl+S)" : "Connectez-vous pour enregistrer"}>
+                {saving ? "Enregistrement…" : "Enregistrer"}
+              </button>
+            </>
+          ) : null}
+          <button type="button" onClick={() => setCloudOpen(true)}>
+            {session ? "Projets en ligne" : "Se connecter"}
+          </button>
+        </div>
+      </header>
+
+      {confirm ? (
+        <div className="banner" role="alertdialog" aria-label="Confirmation">
+          <span>{confirm.message}</span>
+          <button
+            type="button"
+            className="danger"
+            onClick={() => {
+              confirm.run();
+              setConfirm(null);
+            }}
+          >
+            {confirm.confirmLabel}
+          </button>
+          <button type="button" onClick={() => setConfirm(null)}>
+            Annuler
+          </button>
+        </div>
+      ) : null}
+      {conflict !== null ? (
+        <div className="banner" role="alert">
+          <span>Quelqu'un a enregistré ce design pendant que vous le modifiiez{conflict ? ` (révision ${conflict})` : ""}. Rien n'a été écrasé.</span>
+          <button type="button" onClick={() => void reloadFromServer()}>
+            Charger la version en ligne (perdre mes changements)
+          </button>
+          <button type="button" className="danger" onClick={() => conflict && void save(conflict)}>
+            Garder la mienne (remplacer la version en ligne)
+          </button>
+        </div>
+      ) : null}
+      {toast ? (
+        <div className={`toast ${toast.kind}`} role="status">
+          {toast.text}
+        </div>
+      ) : null}
+
+      <main className="workspace">
+        <aside className="left">
+          <div className="tabs" role="tablist">
+            <button role="tab" aria-selected={leftTab === "add"} onClick={() => setLeftTab("add")}>
+              Ajouter
+            </button>
+            <button role="tab" aria-selected={leftTab === "layers"} onClick={() => setLeftTab("layers")}>
+              Calques
+            </button>
+          </div>
+          {leftTab === "add" ? <Palette onAdd={add} /> : <Layers root={screen.root} selected={selected} flagged={flagged} actions={layerActions} />}
+        </aside>
+
+        <section className="center">
+          <nav className="screens" aria-label="Écrans">
+            {design.screens.map((s, i) => (
+              <button key={`${s.id}-${i}`} type="button" className={i === screenIndex ? "active" : undefined} onClick={() => dispatch({ type: "screen", index: i })}>
+                {s.name}
+              </button>
+            ))}
+            <button type="button" onClick={addScreen} title="Ajouter un écran">
+              + Écran
+            </button>
+          </nav>
+          <Canvas screen={screen} tokens={design.tokens} theme={theme} selected={selected} flagged={flagged} onSelect={(id) => dispatch({ type: "select", id })} />
+          <IssuesPanel
+            issues={issues}
+            source={serverIssues ? "server" : "local"}
+            onPick={(i) => {
+              const loc = locateIssue(design, i.path);
+              if (loc) dispatch({ type: "select", id: loc.elementId, screen: loc.screen });
+              if (i.path.startsWith("tokens")) setRightTab("tokens");
+            }}
+          />
+        </section>
+
+        <aside className="right">
+          <div className="tabs" role="tablist">
+            <button role="tab" aria-selected={rightTab === "props"} onClick={() => setRightTab("props")}>
+              Propriétés
+            </button>
+            <button role="tab" aria-selected={rightTab === "tokens"} onClick={() => setRightTab("tokens")}>
+              Tokens
+            </button>
+          </div>
+          {rightTab === "tokens" ? (
+            <TokensPanel design={design} onChange={setTokens} />
+          ) : selectedEl ? (
+            <Inspector key={`${screenIndex}`} root={screen.root} el={selectedEl} tokens={design.tokens} theme={theme} commit={setRoot} />
+          ) : (
+            <ScreenSettings screen={screen} canRemove={design.screens.length > 1} onChange={setScreen} onRemove={removeScreen} onPreviewTheme={setTheme} />
+          )}
+        </aside>
+      </main>
+
+      {cloudOpen ? <CloudPanel auth={auth} api={api} session={session} link={link} onOpen={(p) => void openProject(p)} onCreate={createProject} onClose={() => setCloudOpen(false)} /> : null}
+    </div>
+  );
+}
+
+function ValidationBadge({ report, error }: { report: Report | null; error: string | null }) {
+  if (error) return <span className="badge warn" title={error}>Vérification indisponible</span>;
+  if (!report) return <span className="badge">Vérification…</span>;
+  return report.ok ? (
+    <span className="badge ok" title="Le design respecte le format (validateur Rust en WebAssembly)">
+      ✓ Design valide
+    </span>
+  ) : (
+    <span className="badge bad">
+      {report.issues.length} problème{report.issues.length > 1 ? "s" : ""}
+    </span>
+  );
+}
+
+function ScreenSettings({ screen, canRemove, onChange, onRemove, onPreviewTheme }: { screen: Screen; canRemove: boolean; onChange: (p: Partial<Screen>, mergeKey?: string) => void; onRemove: () => void; onPreviewTheme: (t: Theme) => void }) {
+  return (
+    <div className="inspector">
+      <header className="inspector-head">
+        <strong>Écran</strong>
+        <span className="term">rien de sélectionné</span>
+      </header>
+      <section>
+        <label className="field">
+          <span className="field-label">Nom</span>
+          <input type="text" value={screen.name} onChange={(e) => e.target.value.trim() && onChange({ name: e.target.value }, `screen.name`)} />
+        </label>
+        <label className="field">
+          <span className="field-label">Identifiant</span>
+          <input
+            type="text"
+            defaultValue={screen.id}
+            key={screen.id}
+            onBlur={(e) => {
+              if (/^[A-Za-z0-9_-]+$/.test(e.target.value)) onChange({ id: e.target.value });
+              else e.target.value = screen.id;
+            }}
+          />
+        </label>
+        <label className="field">
+          <span className="field-label">Appareil</span>
+          <select value={screen.device} onChange={(e) => onChange({ device: e.target.value as DeviceId })}>
+            {(Object.keys(DEVICES) as DeviceId[]).map((d) => (
+              <option key={d} value={d}>
+                {DEVICES[d].label} ({DEVICES[d].width} × {DEVICES[d].height})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span className="field-label">Thème de l'écran</span>
+          <select
+            value={screen.theme ?? ""}
+            onChange={(e) => {
+              const v = (e.target.value || undefined) as Theme | undefined;
+              onChange({ theme: v });
+              if (v) onPreviewTheme(v);
+            }}
+          >
+            <option value="">— (suit l'application)</option>
+            <option value="light">clair</option>
+            <option value="dark">sombre</option>
+          </select>
+        </label>
+        {canRemove ? (
+          <button type="button" className="danger" onClick={onRemove}>
+            Supprimer cet écran
+          </button>
+        ) : null}
+      </section>
+      <p className="muted small">Choisissez un élément dans la palette à gauche pour l'ajouter, puis cliquez dessus pour le modifier.</p>
+    </div>
+  );
+}

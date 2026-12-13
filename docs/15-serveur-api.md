@@ -4,11 +4,11 @@
 > F3 a ajouté : connexion des personnes par un fournisseur d'identité OIDC, invitations, gestion des membres, et **isolation des équipes par PostgreSQL lui-même** (sécurité au niveau des lignes).
 > F4 a ajouté : **limites de débit partagées dans Redis** entre toutes les copies du serveur, **journal d'audit** des actions sensibles (en ajout seul, impossible à falsifier depuis l'API), secrets lisibles depuis des fichiers, et en-têtes de sécurité renforcés. Voir [Sécurité de base (F4)](#sécurité-de-base-f4). F5 a ajouté les contrôles au démarrage, l'observabilité et les sauvegardes : voir [mise en ligne](16-mise-en-ligne.md).
 
-Le serveur est l'endroit où l'éditeur (🔜 étape 2) et Claude Code (🔜 étape 3, par MCP) enregistrent et lisent les designs. Chaque design qui entre passe par le [validateur Rust](14-validateur-rust.md) avant d'approcher la base.
+Le serveur est l'endroit où l'éditeur (✅ étape 2, voir [l'éditeur](17-editeur.md)) et Claude Code (🔜 étape 3, par MCP) enregistrent et lisent les designs. Chaque design qui entre passe par le [validateur Rust](14-validateur-rust.md) avant d'approcher la base.
 
 ```mermaid
 flowchart LR
-    CLIENT["Client<br/>(curl, éditeur 🔜, Claude Code 🔜)"]
+    CLIENT["Client<br/>(curl, éditeur ✅, Claude Code 🔜)"]
     subgraph SRV["crates/server ✅"]
         direction TB
         MW["Protections communes<br/>limite par IP, taille, délai,<br/>en-têtes, id de requête"]
@@ -184,7 +184,7 @@ WordMobile ne stocke **aucun mot de passe**. La personne se connecte chez un fou
 
 ```mermaid
 sequenceDiagram
-    participant P as Personne (éditeur 🔜)
+    participant P as Personne (éditeur)
     participant I as Fournisseur d'identité
     participant S as Serveur WordMobile
     participant DB as PostgreSQL
@@ -203,7 +203,7 @@ sequenceDiagram
 - **Vérifications du jeton** : signature avec les clés publiques du fournisseur ; algorithme dans une liste fermée de signatures asymétriques (`none` et `HS256` toujours refusés, même déguisés) ; émetteur et public exacts ; expiration et début de validité (30 s de tolérance d'horloge) ; sujet présent ; 8 Kio au plus.
 - **Clés du fournisseur** : téléchargées une fois et gardées en mémoire 6 heures. Une clé inconnue (rotation chez le fournisseur) déclenche un rechargement, **au plus un toutes les 30 secondes** : une avalanche de faux jetons ne transforme pas le serveur en attaquant du fournisseur. Document limité à 64 Kio, 5 s maximum, pas de redirection. Fournisseur injoignable : 503, pas 401.
 - **Compte** : reconnu par le couple (émetteur, sujet), jamais par l'adresse e-mail. L'adresse n'est gardée que si le fournisseur la dit vérifiée. Nom affiché nettoyé (caractères de contrôle retirés, 100 caractères au plus).
-- **Déconnecter partout** : `POST /v1/me/logout-all` refuse tous les jetons OIDC émis avant. La déconnexion chez le fournisseur reste à faire côté éditeur (🔜 étape 2).
+- **Déconnecter partout** : `POST /v1/me/logout-all` refuse tous les jetons OIDC émis avant. « Se déconnecter » dans l'éditeur ferme aussi la session chez le fournisseur (✅ étape 2).
 - **Jetons d'API `wm_...`** : inchangés. Une personne connectée par OIDC peut en créer pour Claude Code et ses scripts.
 
 ### Brancher Supabase Auth (au déploiement, voir [mise en ligne](16-mise-en-ligne.md))
@@ -340,7 +340,19 @@ En plus de ceux de F2 (`nosniff`, `Content-Security-Policy: default-src 'none'`,
 | `Cross-Origin-Resource-Policy: same-origin` | Une autre page ne peut pas embarquer ces réponses |
 | `X-Permitted-Cross-Domain-Policies: none` | Aucun ancien lecteur (Flash, PDF) ne lit ces réponses |
 
-Les règles CORS (quel site web peut appeler l'API) seront posées avec l'éditeur (🔜 étape 2), quand son adresse sera connue.
+### CORS : quels sites peuvent appeler l'API (étape 2)
+
+Un navigateur n'autorise une page à appeler l'API que si le serveur le permet. Seules les adresses listées dans `CORS_ALLOWED_ORIGINS` (l'éditeur) le sont :
+
+```bash
+CORS_ALLOWED_ORIGINS=https://editeur.exemple.app,http://localhost:5173
+```
+
+- Origines **exactes**, séparées par des virgules, 20 au plus : `https://hôte` ou `https://hôte:port`, sans chemin. `http://` n'est accepté que pour `localhost` et `127.0.0.1`. `*` et toute valeur mal formée **empêchent le démarrage**.
+- Vide (par défaut) : aucun site ; seuls les clients hors navigateur (scripts, Claude Code) appellent l'API.
+- **Aucun cookie** (`Access-Control-Allow-Credentials` absent) : l'éditeur envoie son jeton dans `Authorization`.
+- En-têtes permis : `Authorization`, `Content-Type`, `If-Match`. En-têtes lisibles par l'éditeur : `ETag`, `Retry-After`, `X-Request-Id`.
+- La couche CORS enveloppe la limite de débit : un refus 429 reste lisible par l'éditeur. Les requêtes de contrôle (`OPTIONS`) sont répondues sans toucher la base, et gardées 10 minutes en cache par le navigateur.
 
 ## La base de données
 
@@ -402,7 +414,7 @@ Ce sont les tables du [modèle de données produit](11-architecture-produit.md#m
 - Une personne avec un accès direct à la base en tant que propriétaire des tables (migrations, console Supabase) n'est pas limitée par les règles par ligne : c'est voulu pour l'administration ; ces accès restent hors de l'API.
 - HTTPS fourni par Render à la mise en ligne. Les actions du journal d'audit sont comptées (`wordmobile.audit.events`) pour des alertes dans Grafana ([mise en ligne](16-mise-en-ligne.md#5-surveillance-facultatif-gratuit)).
 - La durée de conservation du journal d'audit n'est pas encore fixée (à décider avec le registre RGPD, avant l'ouverture au public).
-- Pas encore de règles CORS : elles viendront avec l'éditeur (🔜 étape 2).
+- CORS : seulement les adresses de `CORS_ALLOWED_ORIGINS`, jamais de cookies (voir [plus haut](#cors--quels-sites-peuvent-appeler-lapi-étape-2)).
 - Sur Supabase, utiliser le **pooler en mode session** (port 5432) : le serveur refuse le mode transaction (port 6543), qui perdrait le rôle restreint fixé sur chaque connexion. Voir [mise en ligne](16-mise-en-ligne.md#1-supabase-base-et-connexion-des-personnes).
 
 ## Comment c'est testé

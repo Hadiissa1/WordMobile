@@ -1,0 +1,266 @@
+/**
+ * Aperçu d'un écran : traduit l'arbre du design en éléments HTML, avec les
+ * tokens résolus (clair ou sombre). Ce n'est pas le code final : c'est
+ * Claude Code qui traduira le design dans la techno du projet. L'aperçu doit
+ * seulement être fidèle aux règles du format (Flexbox, tokens).
+ *
+ * Les images ne sont jamais chargées depuis une adresse externe : un design
+ * partagé ne peut pas pister la personne qui l'ouvre.
+ */
+import type { CSSProperties, MouseEvent, ReactNode } from "react";
+import { isContainer, type Element, type Style, type Tokens } from "../model/types";
+import { resolveColor, resolveFont, resolveSize, type Theme } from "../model/tokens";
+import { Icon } from "./icons";
+
+type Dir = "column" | "row";
+
+export interface RenderOptions {
+  tokens: Tokens;
+  theme: Theme;
+  selected?: string | null;
+  flagged?: ReadonlySet<string>;
+  onSelect?: (id: string) => void;
+}
+
+const ALIGN: Record<string, CSSProperties["alignItems"]> = { start: "flex-start", center: "center", end: "flex-end", stretch: "stretch" };
+const JUSTIFY: Record<string, CSSProperties["justifyContent"]> = { start: "flex-start", center: "center", end: "flex-end", between: "space-between", around: "space-around" };
+const SHADOW: Record<string, string> = {
+  none: "none",
+  sm: "0 1px 2px rgba(0,0,0,.08), 0 1px 3px rgba(0,0,0,.06)",
+  md: "0 4px 10px rgba(0,0,0,.10)",
+  lg: "0 12px 28px rgba(0,0,0,.16)",
+};
+
+type Spacing = Style["padding"];
+
+function spacing(tokens: Tokens, s: Spacing, prefix: "padding" | "margin"): CSSProperties {
+  if (s === undefined) return {};
+  if (typeof s !== "object") {
+    const v = resolveSize(tokens, s);
+    return v === undefined ? {} : { [prefix]: v };
+  }
+  const out: Record<string, number> = {};
+  const set = (side: string, v: string | number | undefined) => {
+    const n = resolveSize(tokens, v);
+    if (n !== undefined) out[`${prefix}${side}`] = n;
+  };
+  set("Left", s.x);
+  set("Right", s.x);
+  set("Top", s.y);
+  set("Bottom", s.y);
+  set("Top", s.top);
+  set("Right", s.right);
+  set("Bottom", s.bottom);
+  set("Left", s.left);
+  return out;
+}
+
+function dimension(tokens: Tokens, v: Style["width"], axis: "width" | "height", parentDir: Dir | null): CSSProperties {
+  if (v === undefined) return {};
+  if (v === "hug") return axis === "width" ? { width: "fit-content", alignSelf: parentDir === "column" ? "flex-start" : undefined } : { height: "auto" };
+  if (v === "fill") {
+    if (parentDir === null) return { [axis]: "100%" };
+    const main = (parentDir === "row") === (axis === "width");
+    return main ? { flex: "1 1 0", [axis === "width" ? "minWidth" : "minHeight"]: 0 } : { alignSelf: "stretch" };
+  }
+  const n = resolveSize(tokens, v);
+  return n === undefined ? {} : { [axis]: n, flexShrink: 0 };
+}
+
+function boxStyle(el: Element, o: RenderOptions, parentDir: Dir | null): CSSProperties {
+  const t = o.tokens;
+  const s = el.style ?? {};
+  const css: CSSProperties = {
+    ...spacing(t, s.padding, "padding"),
+    ...spacing(t, s.margin, "margin"),
+    ...dimension(t, s.width, "width", parentDir),
+    ...dimension(t, s.height, "height", parentDir),
+  };
+  const bg = resolveColor(t, s.bg, o.theme);
+  if (bg) css.background = bg;
+  const color = resolveColor(t, s.color, o.theme);
+  if (color) css.color = color;
+  const radius = resolveSize(t, s.radius);
+  if (radius !== undefined) css.borderRadius = radius;
+  if (s.borderWidth !== undefined) {
+    css.borderWidth = s.borderWidth;
+    css.borderStyle = "solid";
+    css.borderColor = resolveColor(t, s.borderColor, o.theme) ?? resolveColor(t, "color.border", o.theme) ?? "#E5E7EB";
+  }
+  if (s.flex !== undefined) css.flex = `${s.flex} ${s.flex} 0`;
+  if (s.opacity !== undefined) css.opacity = s.opacity;
+  if (s.shadow) css.boxShadow = SHADOW[s.shadow];
+  return css;
+}
+
+function c(o: RenderOptions, ref: string, fallback: string): string {
+  return resolveColor(o.tokens, ref, o.theme) ?? fallback;
+}
+
+function fontCss(o: RenderOptions, ref: string | undefined, fallback?: string): CSSProperties {
+  const f = resolveFont(o.tokens, ref) ?? (fallback ? resolveFont(o.tokens, fallback) : undefined);
+  if (!f) return {};
+  return { fontSize: f.size, fontWeight: f.weight, lineHeight: f.lineHeight ? `${f.lineHeight}px` : 1.3 };
+}
+
+function content(el: Element, o: RenderOptions, dir: Dir | null): { css: CSSProperties; body: ReactNode } {
+  const t = o.tokens;
+  switch (el.type) {
+    case "column":
+    case "row":
+    case "card":
+    case "list": {
+      const d: Dir = el.type === "row" ? "row" : "column";
+      const css: CSSProperties = { display: "flex", flexDirection: d, minWidth: 0 };
+      const gap = resolveSize(t, el.gap);
+      if (gap !== undefined) css.gap = gap;
+      if (el.align) css.alignItems = ALIGN[el.align];
+      if (el.justify) css.justifyContent = JUSTIFY[el.justify];
+      if (el.scroll) css.overflow = d === "row" ? "auto hidden" : "hidden auto";
+      if (el.type === "card" && !el.style?.bg) css.background = c(o, "color.surface", "#FFFFFF");
+      const sep: CSSProperties = { borderTop: `1px solid ${c(o, "color.border", "#E5E7EB")}`, paddingTop: gap ?? 8 };
+      const kids = el.children.map((child, i) => renderElement(child, o, d, el.type === "list" && i > 0 ? sep : undefined));
+      return { css, body: el.children.length ? kids : <span className="wm-empty-container">Conteneur vide</span> };
+    }
+    case "text":
+      return { css: { ...fontCss(o, el.variant, "font.body"), whiteSpace: "pre-wrap", overflowWrap: "anywhere" }, body: el.content };
+    case "button": {
+      const v = el.variant ?? "primary";
+      const css: CSSProperties = {
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 8,
+        minHeight: 44,
+        padding: "0 16px",
+        borderRadius: resolveSize(t, "radius.md") ?? 12,
+        fontWeight: 600,
+        ...fontCss(o, "font.body"),
+      };
+      if (v === "primary") Object.assign(css, { background: c(o, "color.primary", "#2563EB"), color: c(o, "color.onPrimary", "#FFFFFF") });
+      if (v === "secondary") Object.assign(css, { background: c(o, "color.surface", "#FFFFFF"), color: c(o, "color.text", "#111827"), border: `1px solid ${c(o, "color.border", "#E5E7EB")}` });
+      if (v === "ghost") Object.assign(css, { background: "transparent", color: c(o, "color.primary", "#2563EB") });
+      css.fontWeight = 600;
+      return {
+        css,
+        body: (
+          <>
+            {el.icon ? <Icon name={el.icon} size={18} /> : null}
+            <span>{el.label}</span>
+          </>
+        ),
+      };
+    }
+    case "input": {
+      const box: CSSProperties = {
+        display: "flex",
+        alignItems: "center",
+        gap: 8,
+        minHeight: 44,
+        padding: "0 14px",
+        borderRadius: "inherit",
+        border: `1px solid ${c(o, "color.border", "#E5E7EB")}`,
+        color: c(o, "color.muted", "#6B7280"),
+        background: "inherit",
+        ...fontCss(o, "font.body"),
+      };
+      return {
+        css: { display: "flex", flexDirection: "column", gap: 6, borderRadius: resolveSize(t, "radius.md") ?? 12, background: c(o, "color.surface", "#FFFFFF") },
+        body: (
+          <>
+            {el.label ? <span style={{ ...fontCss(o, "font.caption"), color: c(o, "color.text", "#111827"), background: "transparent" }}>{el.label}</span> : null}
+            <span style={box}>
+              {el.kind === "search" ? <Icon name="search" size={18} /> : null}
+              <span>{el.placeholder ?? ""}</span>
+            </span>
+          </>
+        ),
+      };
+    }
+    case "image":
+      return {
+        css: {
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          minHeight: 48,
+          overflow: "hidden",
+          background: "rgba(128, 128, 128, 0.16)",
+          color: c(o, "color.muted", "#6B7280"),
+          ...(dir === "column" && !el.style?.width ? { alignSelf: "stretch" } : {}),
+        },
+        body: (
+          <span className="wm-image-ph" title={el.src ?? ""}>
+            <Icon name="image" size={28} />
+            <span>{el.alt}</span>
+          </span>
+        ),
+      };
+    case "icon": {
+      const size = resolveSize(t, el.size) ?? 24;
+      return { css: { display: "inline-flex", lineHeight: 0 }, body: <Icon name={el.name} size={size} /> };
+    }
+    case "header":
+      return {
+        css: { display: "flex", alignItems: "center", gap: 8, minHeight: 56, padding: "0 12px", background: c(o, "color.surface", "#FFFFFF"), borderBottom: `1px solid ${c(o, "color.border", "#E5E7EB")}` },
+        body: (
+          <>
+            {el.back ? <Icon name="back" /> : null}
+            <span style={{ flex: 1, ...fontCss(o, "font.subtitle") }}>{el.title}</span>
+            {(el.actions ?? []).map((a, i) => (
+              <Icon key={`${a}-${i}`} name={a} />
+            ))}
+          </>
+        ),
+      };
+    case "tabbar":
+      return {
+        css: { display: "flex", minHeight: 64, background: c(o, "color.surface", "#FFFFFF"), borderTop: `1px solid ${c(o, "color.border", "#E5E7EB")}` },
+        body: el.tabs.map((tab, i) => (
+          <span key={i} className="wm-tab" style={{ color: i === (el.active ?? 0) ? c(o, "color.primary", "#2563EB") : c(o, "color.muted", "#6B7280"), ...fontCss(o, "font.caption") }}>
+            <Icon name={tab.icon} size={22} />
+            <span>{tab.label}</span>
+          </span>
+        )),
+      };
+    default:
+      // Type inconnu (fichier invalide) : on l'affiche sans planter.
+      return { css: { padding: 8, border: "1px dashed #DC2626", color: "#DC2626" }, body: `type inconnu : ${String((el as { type?: unknown }).type)}` };
+  }
+}
+
+export function renderElement(el: Element, o: RenderOptions, parentDir: Dir | null = null, extra?: CSSProperties): ReactNode {
+  const { css, body } = content(el, o, parentDir);
+  const style = { ...css, ...extra, ...boxStyle(el, o, parentDir) };
+  // Le texte prend la couleur du style ; sinon celle du thème.
+  if (el.type === "text" && !style.color) style.color = c(o, "color.text", "#111827");
+  const classes = ["wm-el"];
+  if (o.selected === el.id) classes.push("wm-selected");
+  if (o.flagged?.has(el.id)) classes.push("wm-flagged");
+  if (isContainer(el)) classes.push("wm-container");
+  const onClick = o.onSelect
+    ? (e: MouseEvent) => {
+        e.stopPropagation();
+        o.onSelect!(el.id);
+      }
+    : undefined;
+  return (
+    <div key={el.id} data-wm-id={el.id} data-wm-type={el.type} className={classes.join(" ")} style={style} onClick={onClick} title={el.role ? `${el.id} · ${el.role}` : el.id}>
+      {body}
+    </div>
+  );
+}
+
+/** Un écran complet (sans le cadre du téléphone). */
+export function ScreenView({ root, ...o }: RenderOptions & { root: Element }) {
+  const css: CSSProperties = {
+    height: "100%",
+    display: "flex",
+    flexDirection: "column",
+    fontFamily: `"${o.tokens.font.family}", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`,
+    color: c(o, "color.text", "#111827"),
+    background: c(o, "color.background", "#FFFFFF"),
+    overflow: "hidden",
+  };
+  return <div className="wm-screen" style={css}>{renderElement(root, o, "column")}</div>;
+}

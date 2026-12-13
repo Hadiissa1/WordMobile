@@ -51,6 +51,10 @@ services:
         value: authenticated
       - key: OIDC_ALGORITHMS
         value: ES256,RS256
+      # Adresse(s) de l'éditeur web qui peuvent appeler l'API (étape 2),
+      # ex. https://editeur.wordmobile.app. Vide : aucun site autorisé.
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
       # Observabilité (facultatif) : adresse OTLP/HTTP et en-tête
       # d'authentification du service de traces (ex. Grafana Cloud).
       - key: OTEL_EXPORTER_OTLP_ENDPOINT

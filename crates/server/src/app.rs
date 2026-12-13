@@ -9,6 +9,7 @@ use axum::routing::{get, post};
 use axum::{middleware, Router};
 use sqlx::PgPool;
 use tower_http::catch_panic::CatchPanicLayer;
+use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
 use tower_http::timeout::TimeoutLayer;
 
@@ -123,6 +124,10 @@ pub fn router(state: AppState) -> Router {
             StatusCode::REQUEST_TIMEOUT,
             timeout,
         ))
+        // CORS enveloppe la limite de débit et le délai : un refus 429 ou 408
+        // reste lisible par l'éditeur. Les requêtes de contrôle (OPTIONS)
+        // sont répondues ici, sans toucher la base.
+        .layer(cors(&state.config.cors_origins))
         .layer(middleware::map_response(security_headers))
         .layer(CatchPanicLayer::custom(|_| {
             tracing::error!("panique pendant une requête");
@@ -132,6 +137,33 @@ pub fn router(state: AppState) -> Router {
         .layer(middleware::from_fn(crate::telemetry::observe))
         .layer(SetRequestIdLayer::new(REQUEST_ID, MakeRequestUuid))
         .with_state(state)
+}
+
+/// Qui peut appeler l'API depuis une page web : seulement les origines
+/// listées dans `CORS_ALLOWED_ORIGINS` (l'éditeur). Aucun cookie n'est
+/// accepté (`credentials` reste fermé) : l'éditeur envoie son jeton dans
+/// `Authorization`, ce qui protège aussi contre les attaques CSRF.
+fn cors(origins: &[String]) -> CorsLayer {
+    let list: Vec<HeaderValue> = origins
+        .iter()
+        .filter_map(|o| HeaderValue::from_str(o).ok())
+        .collect();
+    CorsLayer::new()
+        .allow_origin(AllowOrigin::list(list))
+        .allow_methods([
+            axum::http::Method::GET,
+            axum::http::Method::POST,
+            axum::http::Method::PUT,
+            axum::http::Method::PATCH,
+            axum::http::Method::DELETE,
+        ])
+        .allow_headers([
+            header::AUTHORIZATION,
+            header::CONTENT_TYPE,
+            header::IF_MATCH,
+        ])
+        .expose_headers([header::ETAG, header::RETRY_AFTER, REQUEST_ID])
+        .max_age(std::time::Duration::from_secs(600))
 }
 
 /// En-têtes de sécurité sur toutes les réponses. L'API ne sert que du JSON :

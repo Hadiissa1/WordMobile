@@ -1,0 +1,185 @@
+# 17. L'éditeur web (étape 2)
+
+> **État : ✅ Existe (première tranche de l'étape 2).** Code : `apps/editor` (TypeScript + React, construit avec Vite). Côté serveur, l'étape ajoute les règles CORS (`CORS_ALLOWED_ORIGINS`). Ce qui manque encore est listé [en bas](#ce-qui-nest-pas-encore-fait).
+
+L'éditeur est la page web où l'on dessine un écran mobile : on part d'un téléphone vierge, on pose des éléments à la main, on règle leurs propriétés et les tokens (couleurs, espacements, rayons, polices), puis on enregistre le design en ligne. Claude Code le lira ensuite (étape 3) pour l'appliquer dans le vrai projet.
+
+```mermaid
+flowchart LR
+    subgraph NAV["Navigateur"]
+        ED["Éditeur<br/>apps/editor ✅"]
+        WASM["Validateur Rust<br/>en WebAssembly ✅"]
+        LS[("Brouillon local<br/>localStorage ✅")]
+    end
+    AUTH["Supabase Auth ✅<br/>(lien e-mail, GitHub...)"]
+    API["Serveur Rust<br/>crates/server ✅"]
+    DB[("PostgreSQL")]
+    ED -->|"chaque modification"| WASM
+    ED --> LS
+    ED -->|"connexion"| AUTH
+    AUTH -->|"jeton signé"| ED
+    ED -->|"Authorization: Bearer<br/>If-Match: révision"| API
+    API -->|"même validateur"| DB
+```
+
+## Ce qu'on peut faire
+
+| Fonction | Comment |
+| --- | --- |
+| Partir d'un téléphone vierge | « Nouveau » : un écran iPhone 15 avec une zone de contenu défilante, et les tokens du préréglage « Minimal clair » |
+| Ajouter des éléments | Palette à gauche, rangée par catégories (mise en page, texte, actions, saisie, images, navigation, modèles). Un clic ajoute l'élément dans le conteneur sélectionné, ou juste après l'élément sélectionné. Sans sélection : la barre de titre va en haut, la barre d'onglets en bas, le reste dans la zone de contenu |
+| Chercher un élément par sa description | « le menu du bas avec les icônes » → Barre d'onglets ; « photo de profil ronde » → Avatar. Les accents et majuscules ne comptent pas |
+| Modifier un élément | Clic sur l'élément dans le téléphone ou dans les calques, puis panneau « Propriétés » : texte, variante, rôle (l'intention pour Claude Code), couleurs, arrondi, marges, largeur et hauteur (`fill`, `hug` ou valeur), flex, bordure, opacité, ombre, et les réglages propres à chaque type (onglets, actions de la barre de titre...) |
+| Réorganiser | Onglet « Calques » : monter, descendre, ranger dans le conteneur au-dessus, sortir du conteneur, dupliquer, supprimer |
+| Changer le style d'un coup | Onglet « Tokens » → préréglages. Les éléments gardent leurs références (`color.primary`...) : seul le rendu change |
+| Régler les tokens | Couleurs claires et sombres, espacements, rayons, police et variantes de texte. Ajouter ou retirer un token |
+| Plusieurs écrans | Onglets au-dessus du téléphone ; sans élément sélectionné, le panneau de droite règle l'écran (nom, id, appareil, thème) |
+| Aperçu clair ou sombre | Bouton « Clair / Sombre » : les surcharges `tokens.dark` s'appliquent |
+| Annuler, rétablir | Boutons ou `Ctrl+Z`, `Ctrl+Maj+Z` / `Ctrl+Y`. Les frappes dans un même champ comptent pour une seule étape |
+| Vérifier en continu | Badge en haut à droite : le **validateur Rust** (le même que celui du serveur) vérifie le design à chaque modification. Les problèmes sont listés sous le téléphone ; un clic sélectionne l'élément fautif, encadré en rouge |
+| Ne rien perdre | Le brouillon est gardé dans le navigateur à chaque modification |
+| Fichiers | « Ouvrir… » un `.wordmobile.json` (vérifié avant d'être ouvert) ; « Exporter » le télécharge |
+| Enregistrer en ligne | « Se connecter », puis « Projets en ligne » : choisir l'équipe, ouvrir un projet, ou créer un projet avec le design en cours. « Enregistrer » (`Ctrl+S`) envoie une nouvelle révision |
+| Travailler à plusieurs sans s'écraser | Si quelqu'un a enregistré entre-temps, rien n'est écrasé : un bandeau propose de charger sa version ou de garder la sienne |
+
+Raccourcis : `Suppr` supprime l'élément sélectionné, `Ctrl+D` le duplique, `Alt+↑` / `Alt+↓` le déplace, `Échap` désélectionne.
+
+## Lancer en local
+
+Prérequis : Node 22, pnpm, Rust avec la cible WebAssembly et `wasm-bindgen` (voir [le validateur](14-validateur-rust.md#commandes)).
+
+```bash
+pnpm install
+pnpm --filter @wordmobile/editor wasm      # compile le validateur en WebAssembly
+pnpm --filter @wordmobile/editor dev       # http://localhost:5173
+```
+
+L'éditeur marche sans serveur (brouillon local, fichiers). Pour enregistrer en ligne, lancer aussi le serveur ([docs/15](15-serveur-api.md#lancer-en-local)) en autorisant l'éditeur :
+
+```bash
+export DATABASE_URL=postgres://postgres:postgres@localhost:5432/wordmobile
+cargo run -p wordmobile-server -- create-user Hadi       # affiche un jeton wm_...
+CORS_ALLOWED_ORIGINS=http://localhost:5173 cargo run -p wordmobile-server
+```
+
+Puis dans l'éditeur : « Se connecter » → « Ou avec un jeton d'API » → coller le jeton `wm_...`.
+
+### Réglages (`apps/editor/.env.local`)
+
+Modèle : `apps/editor/.env.example`. **Ces valeurs finissent dans le code envoyé au navigateur : jamais de secret.**
+
+| Variable | Rôle | Défaut |
+| --- | --- | --- |
+| `VITE_API_URL` | Adresse du serveur Rust | `http://127.0.0.1:8080` |
+| `VITE_SUPABASE_URL` | Projet Supabase (`https://<ref>.supabase.co`) | absent : connexion par jeton seulement |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Clé publique Supabase (`sb_publishable_...`), faite pour le navigateur | absent |
+| `VITE_SUPABASE_PROVIDERS` | Fournisseurs activés dans Supabase, en plus du lien par e-mail : `github`, `google`, `gitlab`, `azure`, `apple` | aucun |
+
+Côté serveur : `CORS_ALLOWED_ORIGINS` liste les adresses exactes de l'éditeur (voir [plus bas](#sécurité)).
+
+### Brancher Supabase Auth
+
+Le serveur vérifie déjà les jetons Supabase ([docs/15](15-serveur-api.md#brancher-supabase-auth-au-déploiement-voir-mise-en-ligne)). Pour l'éditeur, dans le tableau de bord Supabase :
+
+1. *Authentication → URL Configuration* : mettre l'adresse de l'éditeur dans **Site URL** et dans **Redirect URLs** (en local : `http://localhost:5173`). Le lien reçu par e-mail ramène à cette adresse.
+2. *Project Settings → API Keys* : copier la **clé publiable** (`sb_publishable_...`) dans `VITE_SUPABASE_PUBLISHABLE_KEY`. Jamais la clé secrète.
+3. Facultatif : activer GitHub ou Google dans *Authentication → Providers*, puis les lister dans `VITE_SUPABASE_PROVIDERS`.
+
+La connexion utilise le flux **PKCE** : le lien reçu par e-mail ne marche que dans le navigateur qui l'a demandé. « Se déconnecter » ferme aussi la session chez Supabase.
+
+## Organisation du code
+
+```
+apps/editor/
+  index.html               page unique (CSP ajoutée à la construction)
+  vite.config.ts           construction, alias du validateur WASM, CSP
+  src/
+    main.tsx               point d'entrée
+    model/                 logique pure, sans interface (testée seule)
+      types.ts             types du format (repris de packages/schema, types seulement)
+      tree.ts              opérations sur l'arbre : ajouter, déplacer, dupliquer, retrouver un chemin d'erreur...
+      store.ts             état de l'éditeur, annuler / rétablir
+      catalog.ts           palette : entrées, noms, mots-clés, recherche par description
+      presets.ts           préréglages de style
+      blank.ts             design et écran vierges
+      tokens.ts            résolution des tokens pour l'aperçu
+    render/
+      Renderer.tsx         aperçu d'un écran (Flexbox + tokens)
+      icons.tsx            petit jeu d'icônes dessinées pour l'aperçu
+    validator/index.ts     le validateur Rust en WebAssembly
+    api/client.ts          client de l'API (jeton, révisions, erreurs)
+    auth/session.ts        connexion Supabase ou jeton d'API
+    ui/                    interface React
+      App.tsx              assemblage, raccourcis, fichiers, enregistrement
+      Canvas.tsx           le téléphone
+      Palette.tsx, Layers.tsx, Inspector.tsx, TokensPanel.tsx, CloudPanel.tsx, IssuesPanel.tsx, fields.tsx
+  test/                    tests (Vitest + jsdom), avec le vrai validateur WASM
+  e2e/editor.e2e.mjs       essai de bout en bout (Chromium + serveur Rust + PostgreSQL)
+```
+
+Toutes les opérations du modèle sont **pures** : elles renvoient un nouvel arbre sans modifier l'ancien. C'est ce qui rend annuler / rétablir fiable, et ce que l'historique (étape 8) réutilisera.
+
+## La palette d'éléments
+
+Le format v0.1 a 11 types d'éléments. La palette en propose 26 : les types de base, et des **assemblages** plus précis construits avec eux. Chaque entrée porte :
+
+- un nom français (« Barre d'onglets ») ;
+- le **nom anglais courant** de l'élément, tiré du vocabulaire de NameThatUI ([docs 13](https://github.com/Hadiissa1/WordMobile/blob/claude/project-thread-lu04ro/docs/13-recherche-design-et-prompts.md), « Bottom navigation »), que l'IA et Claude Code comprennent sans ambiguïté ;
+- un **rôle** pour les assemblages (`"puce (chip) de filtre"`, `"avatar"`, `"carte produit"`) : c'est l'intention que Claude Code lira ;
+- des mots-clés pour la recherche par description.
+
+Les éléments posés ne pointent que vers des tokens qui existent dans le design : si le design n'a pas de `color.primary`, l'élément reçoit une valeur hex à la place. Un test vérifie que **chaque entrée, posée deux fois, donne un design accepté par le validateur Rust**, même avec des tokens aux noms inhabituels.
+
+Quand le format passera en v0.2 (types plus précis comme `bottomSheet`, `toast`, `chip`, recommandés par la recherche), les assemblages deviendront de vrais types.
+
+## Les préréglages de style
+
+Quatre préréglages, choisis dans la liste de la [recherche design](https://github.com/Hadiissa1/WordMobile/blob/claude/project-thread-lu04ro/docs/13-recherche-design-et-prompts.md) (« Préréglages de style proposés ») : **Minimal clair**, **Sombre premium**, **Néo-brutal**, **Doux arrondi**. Les valeurs sont écrites pour WordMobile. Chacun est un jeu de tokens complet avec les mêmes noms (`primary`, `surface`, `text`...) et une phrase de direction (qui servira de contexte à l'IA, étape 4). Appliquer un préréglage remplace les tokens du même nom et **garde les autres** : rien de ce qui est posé ne casse.
+
+L'import du catalogue UI/UX Pro Max (licence MIT) et les tokens de mouvement (`fadeUp`, `spring`...) viendront plus tard.
+
+## Sécurité
+
+| Risque | Protection |
+| --- | --- |
+| Un autre site appelle l'API avec la session de la personne | **Pas de cookie** : l'éditeur envoie son jeton dans `Authorization`, le navigateur ne l'ajoute jamais seul (pas de CSRF possible). Le serveur n'autorise que les adresses listées dans `CORS_ALLOWED_ORIGINS` : origines exactes, `https://` obligatoire hors `localhost`, `*` refusé au démarrage |
+| Script injecté dans la page (XSS) | Content-Security-Policy stricte sur la version publiée : scripts de l'éditeur seulement (`'wasm-unsafe-eval'` pour le validateur), connexions vers l'API et Supabase seulement, aucun cadre, aucun formulaire externe. Le texte d'un design n'est **jamais** interprété comme du HTML (testé) |
+| Un design partagé piste la personne qui l'ouvre | L'aperçu ne charge **aucune image externe** : `src` est gardé pour Claude Code, l'aperçu montre un cadre avec la description (testé) |
+| Fichier piégé | Tout fichier ouvert passe d'abord par le validateur Rust (taille, profondeur, structure) ; 2 Mio au plus |
+| Jeton d'API volé | Le jeton `wm_...` collé à la main reste **en mémoire** : il disparaît en fermant l'onglet, il n'est jamais écrit dans le navigateur (testé) |
+| Session Supabase | Gardée par Supabase dans le navigateur (`localStorage`), jeton court renouvelé automatiquement ; la CSP réduit le risque de vol par script |
+| Écraser le travail d'un autre | Chaque enregistrement cite la révision lue (`If-Match`) ; en cas de conflit, rien n'est écrasé sans choix explicite (testé de bout en bout) |
+| Design refusé par le serveur | Le même validateur tourne dans le navigateur : l'éditeur refuse d'envoyer un design invalide, et affiche les problèmes du serveur s'il en renvoie |
+
+## Comment c'est testé
+
+| Tests | Où | Ce qui est vérifié |
+| --- | --- | --- |
+| Modèle (Vitest) | `test/tree.test.ts`, `test/store.test.ts` | Opérations sur l'arbre (jamais de modification en place), ids libres, chemins d'erreur → élément, annuler / rétablir, regroupement des frappes, limite d'historique |
+| Palette et préréglages | `test/catalog.test.ts` | Chaque entrée et chaque préréglage donnent un design **accepté par le vrai validateur Rust** (WebAssembly) ; recherche par description |
+| Aperçu | `test/render.test.tsx` | Tokens résolus (clair et sombre), exemple ShopyLine affiché, aucune image externe, aucun HTML injecté |
+| Client et connexion | `test/api.test.ts`, `test/auth.test.ts` | Jeton sans cookie, `If-Match`, conflit 412, design refusé 422, limite 429, panne réseau, jeton gardé en mémoire seulement |
+| Interface (Testing Library) | `test/app.test.tsx` | Ajouter, modifier, annuler ; raccourcis ; token retiré → élément encadré ; préréglage ; brouillon gardé ; création d'un projet et conflit |
+| CORS (Rust) | `crates/server/tests/cors.rs` | Éditeur autorisé ; sites inconnus refusés ; `ETag` lisible ; erreurs 401 et 429 lisibles ; jamais de cookies |
+| **De bout en bout** | `e2e/editor.e2e.mjs` | La version publiée dans Chromium, le vrai serveur et PostgreSQL : construire un écran, appliquer un préréglage, créer le projet, une deuxième personne enregistre, la première reçoit le conflit et charge la version en ligne ; aucune erreur dans la console |
+
+```bash
+pnpm --filter @wordmobile/editor typecheck
+pnpm --filter @wordmobile/editor test
+pnpm --filter @wordmobile/editor build
+# de bout en bout : serveur lancé avec CORS_ALLOWED_ORIGINS=http://localhost:4173
+pnpm --filter @wordmobile/editor preview &
+WM_TOKEN=wm_... pnpm --filter @wordmobile/editor e2e
+```
+
+La CI (job « Éditeur web ») fait tout cela à chaque push et PR, essai de bout en bout compris.
+
+## Ce qui n'est pas encore fait
+
+- **Glisser-déposer** depuis la palette et dans les calques (aujourd'hui : clic et boutons).
+- **Résumé (`brief`)** généré automatiquement pour Claude Code : avec le serveur MCP (étape 3).
+- **Tokens de mouvement** et prévisualisation animée (Motion) ; export DESIGN.md ; catalogue UI/UX Pro Max.
+- **Types d'éléments v0.2** (bottom sheet, toast, chip...) : changement du format, à décider.
+- **App bureau Tauri** : plus tard, avec la même interface (décision : le web d'abord).
+- **Mise en ligne de l'éditeur** : c'est un site statique (`apps/editor/dist`). Le jour venu : l'héberger (par exemple en site statique Render), régler `VITE_API_URL` et les variables Supabase à la construction, ajouter son adresse dans `CORS_ALLOWED_ORIGINS` du serveur et dans les *Redirect URLs* de Supabase. Voir la [liste de mise en ligne](16-mise-en-ligne.md).
+- Gestion des équipes dans l'interface (invitations, membres, jetons) : l'API existe déjà (docs/15).
