@@ -67,7 +67,12 @@ async fn serve(config: Config) -> Result<(), Box<dyn std::error::Error>> {
     {
         let admin = db::connect_admin(&config).await?;
         db::migrate(&admin).await?;
+        let exposure = db::check_deployment(&admin).await?;
         admin.close().await;
+        if !exposure.is_safe() {
+            tracing::error!(?exposure, "base mal protégée : démarrage refusé");
+            return Err("base mal protégée (voir le journal) : démarrage refusé".into());
+        }
     }
     let pool = db::connect(&config).await?;
     let bind = config.bind;
