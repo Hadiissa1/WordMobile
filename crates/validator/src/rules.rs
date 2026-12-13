@@ -6,17 +6,21 @@ use std::collections::HashSet;
 
 use serde_json::{Map, Value};
 
-use crate::{Code, Issue, Limits, DEVICES, ELEMENT_TYPES, SCHEMA_VERSION};
+use crate::{
+    motion_fields, Code, Issue, Limits, DEVICES, EASINGS, ELEMENT_TYPES, ENTER_EFFECTS,
+    MAX_MOTION_MS, MAX_STAGGER_MS, PRESS_EFFECTS, SCHEMA_VERSION, SUPPORTED_VERSIONS,
+};
 
 pub(crate) const ROOT: &str = "(racine)";
 
-const TOKEN_GROUPS: &[&str] = &["color", "space", "radius", "font"];
+const TOKEN_GROUPS: &[&str] = &["color", "space", "radius", "font", "motion"];
 
 /// Tokens déclarés, pour résoudre les références.
 struct TokenTable {
     color: HashSet<String>,
     radius: HashSet<String>,
     font: HashSet<String>,
+    motion: HashSet<String>,
     space_len: usize,
 }
 
@@ -26,6 +30,7 @@ impl TokenTable {
             "color" => self.color.contains(key),
             "radius" => self.radius.contains(key),
             "font" => self.font.contains(key),
+            "motion" => self.motion.contains(key),
             "space" => parse_space_index(key).is_some_and(|i| i < self.space_len),
             _ => false,
         }
@@ -105,6 +110,9 @@ struct Checker<'l> {
     elements: usize,
     elements_capped: bool,
     tokens: Option<TokenTable>,
+    /// Le document est-il en `0.2` (ou plus récent) ? Les champs d'animation
+    /// n'existent pas en `0.1`.
+    v2: bool,
 }
 
 pub(crate) fn check(value: &Value, limits: &Limits) -> Vec<Issue> {
@@ -115,6 +123,7 @@ pub(crate) fn check(value: &Value, limits: &Limits) -> Vec<Issue> {
         elements: 0,
         elements_capped: false,
         tokens: None,
+        v2: true,
     };
     c.design(value);
     c.issues
@@ -520,13 +529,19 @@ impl Checker<'_> {
 
     fn tokens(&mut self, v: &Value, path: &str) {
         let before = self.issues.len();
-        let Some(map) = self.object(v, path, &["color", "space", "radius", "font", "dark"]) else {
+        let fields: &[&str] = if self.v2 {
+            &["color", "space", "radius", "font", "dark", "motion"]
+        } else {
+            &["color", "space", "radius", "font", "dark"]
+        };
+        let Some(map) = self.object(v, path, fields) else {
             return;
         };
         let mut table = TokenTable {
             color: HashSet::new(),
             radius: HashSet::new(),
             font: HashSet::new(),
+            motion: HashSet::new(),
             space_len: 0,
         };
 
@@ -609,8 +624,93 @@ impl Checker<'_> {
             }
         }
 
+        if self.v2 {
+            if let Some(motion) = map.get("motion") {
+                let p = join(path, "motion");
+                if let Some(motion) = self.record(motion, &p) {
+                    for (k, t) in motion {
+                        self.motion_token(t, &join(&p, k));
+                        table.motion.insert(k.clone());
+                    }
+                }
+            }
+        }
+
         if self.issues.len() == before {
             self.tokens = Some(table);
+        }
+    }
+
+    fn motion_token(&mut self, v: &Value, path: &str) {
+        let Some(map) = self.object(v, path, &["duration", "easing"]) else {
+            return;
+        };
+        if let Some(d) = self.required(map, "duration", path) {
+            self.millis(d, &join(path, "duration"), MAX_MOTION_MS);
+        }
+        if let Some(e) = self.required(map, "easing", path) {
+            self.one_of(e, &join(path, "easing"), EASINGS);
+        }
+    }
+
+    /// Nombre entier de millisecondes entre 0 et `max`.
+    fn millis(&mut self, v: &Value, path: &str, max: u32) {
+        let Some(n) = self.number(v, path) else {
+            return;
+        };
+        if n.fract() != 0.0 || !(0.0..=f64::from(max)).contains(&n) {
+            self.push(
+                path,
+                Code::InvalidValue,
+                format!("nombre entier de millisecondes entre 0 et {max} attendu, reçu : {n}"),
+            );
+        }
+    }
+
+    /// Référence obligatoire vers un token `motion.<nom>`.
+    fn timing(&mut self, map: &Map<String, Value>, path: &str) {
+        let Some(s) = self.req_string(map, "timing", path, false) else {
+            return;
+        };
+        let p = join(path, "timing");
+        match parse_token_ref(s) {
+            Some((group, key)) => self.token(&p, group, key, &["motion"], s),
+            None => self.push(
+                p,
+                Code::InvalidValue,
+                "rythme attendu : token motion.<nom>, ex. motion.normal",
+            ),
+        }
+    }
+
+    /// Animations d'un élément ; les champs permis dépendent de son type.
+    fn motion(&mut self, v: &Value, path: &str, ty: &str) {
+        let Some(map) = self.object(v, path, motion_fields(ty)) else {
+            return;
+        };
+        if let Some(enter) = map.get("enter") {
+            let p = join(path, "enter");
+            if let Some(enter) = self.object(enter, &p, &["effect", "timing", "delay"]) {
+                if let Some(e) = self.required(enter, "effect", &p) {
+                    self.one_of(e, &join(&p, "effect"), ENTER_EFFECTS);
+                }
+                self.timing(enter, &p);
+                if let Some(d) = enter.get("delay") {
+                    self.millis(d, &join(&p, "delay"), MAX_MOTION_MS);
+                }
+            }
+        }
+        if let Some(press) = map.get("press") {
+            let p = join(path, "press");
+            if let Some(press) = self.object(press, &p, &["effect", "timing"]) {
+                if let Some(e) = self.required(press, "effect", &p) {
+                    self.one_of(e, &join(&p, "effect"), PRESS_EFFECTS);
+                }
+                self.timing(press, &p);
+            }
+        }
+        if let Some(st) = map.get("stagger") {
+            self.millis(st, &join(path, "stagger"), MAX_STAGGER_MS);
         }
     }
 
@@ -708,6 +808,9 @@ impl Checker<'_> {
             _ => &["tabs", "active"], // tabbar
         };
         let mut allowed = vec!["id", "type", "role", "style"];
+        if self.v2 {
+            allowed.push("motion");
+        }
         allowed.extend_from_slice(specific);
         let Some(map) = self.object(v, path, &allowed) else {
             return;
@@ -731,6 +834,11 @@ impl Checker<'_> {
         self.opt_string(map, "role", path);
         if let Some(style) = map.get("style") {
             self.style(style, &join(path, "style"));
+        }
+        if self.v2 {
+            if let Some(motion) = map.get("motion") {
+                self.motion(motion, &join(path, "motion"), ty);
+            }
         }
 
         match ty {
@@ -906,12 +1014,15 @@ impl Checker<'_> {
 
         if let Some(version) = self.required(map, "version", ROOT) {
             if let Some(s) = self.string(version, "version", false) {
-                if s != SCHEMA_VERSION {
+                // Version inconnue : on vérifie le reste comme la version actuelle.
+                self.v2 = s != "0.1";
+                if !SUPPORTED_VERSIONS.contains(&s) {
                     self.push(
                         "version",
                         Code::InvalidValue,
                         format!(
-                            "version de format non prise en charge (attendue : {SCHEMA_VERSION})"
+                            "version de format non prise en charge (permises : {} ; actuelle : {SCHEMA_VERSION})",
+                            SUPPORTED_VERSIONS.join(", ")
                         ),
                     );
                 }

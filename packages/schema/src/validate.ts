@@ -1,5 +1,5 @@
 import { Design, type Screen } from "./design.js";
-import type { Element } from "./elements.js";
+import { type Element, motionFields } from "./elements.js";
 import type { Tokens } from "./tokens.js";
 
 export interface Issue {
@@ -17,7 +17,7 @@ export function walk(el: Element, visit: (el: Element, path: string) => void, pa
   if ("children" in el) el.children.forEach((c, i) => walk(c, visit, `${path}.children[${i}]`));
 }
 
-const TOKEN_RE = /^(color|space|radius|font)\.([A-Za-z0-9_-]+)$/;
+const TOKEN_RE = /^(color|space|radius|font|motion)\.([A-Za-z0-9_-]+)$/;
 
 function tokenExists(tokens: Tokens, ref: string): boolean {
   const m = TOKEN_RE.exec(ref);
@@ -30,6 +30,8 @@ function tokenExists(tokens: Tokens, ref: string): boolean {
       return Object.hasOwn(tokens.radius, key);
     case "font":
       return Object.hasOwn(tokens.font.variants, key);
+    case "motion":
+      return tokens.motion !== undefined && Object.hasOwn(tokens.motion, key);
     case "space":
       // Index canonique uniquement : "0", "4", "12" (pas "04" ni "1e1").
       return /^(0|[1-9][0-9]*)$/.test(key) && Number(key) < tokens.space.length;
@@ -59,10 +61,12 @@ function tokenFields(el: Element, path: string): Array<[string, string]> {
   if ("gap" in el) add(`${path}.gap`, el.gap);
   if (el.type === "text") add(`${path}.variant`, el.variant);
   if (el.type === "icon") add(`${path}.size`, el.size);
+  if (el.motion?.enter) add(`${path}.motion.enter.timing`, el.motion.enter.timing);
+  if (el.motion && "press" in el.motion && el.motion.press) add(`${path}.motion.press.timing`, el.motion.press.timing);
   return out;
 }
 
-function checkScreen(screen: Screen, si: number, tokens: Tokens, issues: Issue[]): void {
+function checkScreen(screen: Screen, si: number, tokens: Tokens, v01: boolean, issues: Issue[]): void {
   const seen = new Set<string>();
   walk(screen.root, (el, p) => {
     const path = `screens[${si}].${p}`;
@@ -71,6 +75,14 @@ function checkScreen(screen: Screen, si: number, tokens: Tokens, issues: Issue[]
 
     for (const [p2, s] of tokenFields(el, path))
       if (!tokenExists(tokens, s)) issues.push({ path: p2, message: `token inconnu : ${s}` });
+
+    if (el.motion) {
+      if (v01) issues.push({ path: `${path}.motion`, message: `champ inconnu : "motion" (les animations arrivent avec le format 0.2)` });
+      else
+        for (const k of Object.keys(el.motion))
+          if (!motionFields(el.type).includes(k as never))
+            issues.push({ path: `${path}.motion.${k}`, message: `champ inconnu : "${k}" (permis pour ${el.type} : ${motionFields(el.type).join(", ")})` });
+    }
 
     if (el.type === "tabbar" && el.active !== undefined && el.active >= el.tabs.length)
       issues.push({ path: `${path}.active`, message: `onglet actif ${el.active} hors limites (${el.tabs.length} onglets)` });
@@ -109,6 +121,8 @@ export function validateDesign(input: unknown): ValidationResult {
   const design = parsed.data;
   const issues: Issue[] = [];
   const screenIds = new Set<string>();
+  const v01 = design.version === "0.1";
+  if (v01 && design.tokens.motion) issues.push({ path: "tokens.motion", message: `champ inconnu : "motion" (les animations arrivent avec le format 0.2)` });
   if (design.tokens.dark)
     for (const k of Object.keys(design.tokens.dark.color))
       if (!Object.hasOwn(design.tokens.color, k))
@@ -116,7 +130,7 @@ export function validateDesign(input: unknown): ValidationResult {
   design.screens.forEach((s, i) => {
     if (screenIds.has(s.id)) issues.push({ path: `screens[${i}].id`, message: `id d'écran en double : ${s.id}` });
     screenIds.add(s.id);
-    checkScreen(s, i, design.tokens, issues);
+    checkScreen(s, i, design.tokens, v01, issues);
   });
   return issues.length ? { ok: false, issues } : { ok: true, design, issues: [] };
 }

@@ -76,7 +76,7 @@ Les deux lisent et écrivent les mêmes fichiers. L'éditeur surveille le dossie
 
 | Module | État | Responsabilités | Étapes |
 | --- | --- | --- | --- |
-| `packages/schema` | ✅ (v0.1) | Format, validation, JSON Schema. Évoluera en v0.2 (voir plus bas) | 1, puis 8, 9, 10, 13, 19, 20 |
+| `packages/schema` | ✅ (v0.2) | Format, validation, JSON Schema. La v0.2 a ajouté les animations ; les autres ajouts viendront (voir plus bas) | 1, puis 8, 9, 10, 13, 19, 20 |
 | `packages/core` | 🔜 | Lire et écrire `~/WordMobile/` ; versions et variantes ; **diff d'arbres** (entre versions, entre proposition IA et écran, entre design et écran réel) ; génération du brief ; **moteur de vérifications** (contrastes, taille des zones tactiles, mode sombre, tailles d'écran) ; migrations de format | 2, 3, 7, 8, 12, 13, 20 |
 | `packages/ai` | 🔜 | Client Claude ; un prompt par fonction ; sortie structurée validée par le schéma, avec boucle de correction ; profil de style | 4, 14, 15, 16, 17, 18 |
 | `packages/server` | 🔜 | Entrées HTTP, WebSocket et MCP ; seul endroit où vit la clé API ; sert la page mobile sur le réseau local | 3, 4, 6, 7, 11, 18, 19, 20 |
@@ -154,7 +154,8 @@ Garder les versions, propositions et données **dans des fichiers séparés** é
 | Règle : l'écran cible d'une action existe | `validateDesign` | 10 |
 | `bind` : champ de données lié à un texte ou une image | `TextEl`, `ImageEl` | 19 |
 | `source` : prompt ou capture d'origine | `Screen` | 16, 17 |
-| `SCHEMA_VERSION = "0.2"` + fonction `migrate()` | `design.ts`, `core` | — |
+| ✅ `motion` : animations (apparition, toucher, cascade) et tokens `motion` ([document 19](19-animations.md)) | `Base`, `Tokens` | après 3 |
+| ✅ `SCHEMA_VERSION = "0.2"` + `upgrade()` / `upgradeDesign()` (une `0.1` reste lisible) | `crates/validator`, `design.ts` | après 3 |
 
 Les versions (8), propositions (13) et contrats (20) restent **hors du format de design**, dans `core`, pour que Claude Code lise toujours un fichier simple.
 

@@ -5,6 +5,7 @@
  * gardé dans `past`. Des frappes successives dans le même champ
  * (même `mergeKey`) ne font qu'une seule étape d'annulation.
  */
+import { upgradeDesign } from "./motion";
 import type { Design } from "./types";
 
 export const HISTORY_LIMIT = 200;
@@ -26,8 +27,9 @@ export type Action =
   | { type: "undo" }
   | { type: "redo" };
 
+/** Un design ouvert (fichier, brouillon, serveur) passe d'abord en version actuelle. */
 export function initialState(design: Design): EditorState {
-  return { design, screen: 0, selected: null, past: [], future: [], lastMergeKey: null };
+  return { design: upgradeDesign(design), screen: 0, selected: null, past: [], future: [], lastMergeKey: null };
 }
 
 function clampScreen(design: Design, i: number): number {

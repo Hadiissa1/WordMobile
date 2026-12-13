@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { designJsonSchema, validateDesign } from "../src/index.js";
+import { SCHEMA_VERSION, motionFields, upgradeDesign } from "../src/index.js";
 
 const examplePath = fileURLToPath(new URL("../../../examples/shopyline.wordmobile.json", import.meta.url));
 const load = () => JSON.parse(readFileSync(examplePath, "utf8"));
@@ -76,5 +77,22 @@ describe("designJsonSchema", () => {
     const s = designJsonSchema() as { type?: string; properties?: Record<string, unknown> };
     expect(s.type).toBe("object");
     expect(Object.keys(s.properties ?? {})).toEqual(expect.arrayContaining(["version", "tokens", "screens"]));
+  });
+});
+
+describe("format 0.2 (animations)", () => {
+  it("upgradeDesign passe une 0.1 en 0.2 sans toucher au reste", () => {
+    const old = { version: "0.1", project: "x" };
+    expect(upgradeDesign(old)).toEqual({ version: SCHEMA_VERSION, project: "x" });
+    expect(old.version).toBe("0.1");
+    const current = { version: "0.2", project: "x" };
+    expect(upgradeDesign(current)).toBe(current);
+  });
+
+  it("motionFields suit les règles du validateur Rust", () => {
+    expect(motionFields("text")).toEqual(["enter"]);
+    expect(motionFields("button")).toEqual(["enter", "press"]);
+    expect(motionFields("column")).toEqual(["enter", "stagger"]);
+    expect(motionFields("card")).toEqual(["enter", "press", "stagger"]);
   });
 });

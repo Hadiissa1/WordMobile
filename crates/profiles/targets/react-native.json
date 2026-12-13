@@ -1,120 +1,180 @@
 {
-  "format": "wordmobile-target-profile/1",
-  "id": "react-native",
-  "name": "React Native",
-  "version": "1.0.0",
-  "language": "TypeScript (ou JavaScript si le projet n'utilise pas TypeScript)",
-  "min_version": "React Native 0.71 ou plus récent (gap, rowGap, columnGap). boxShadow demande 0.76+ avec la nouvelle architecture.",
-  "detect": [
-    { "file": "package.json", "contains": "\"react-native\"" }
-  ],
-  "units": {
-    "name": "points indépendants de la densité (dp)",
-    "per_point": 1,
-    "notes": "1 point du design = 1 unité de style React Native (nombre sans unité). Ne pas utiliser PixelRatio pour convertir."
+ "format": "wordmobile-target-profile/2",
+ "id": "react-native",
+ "name": "React Native",
+ "version": "1.1.0",
+ "language": "TypeScript (ou JavaScript si le projet n'utilise pas TypeScript)",
+ "min_version": "React Native 0.71 ou plus récent (gap, rowGap, columnGap). boxShadow demande 0.76+ avec la nouvelle architecture.",
+ "detect": [
+  {
+   "file": "package.json",
+   "contains": "\"react-native\""
+  }
+ ],
+ "units": {
+  "name": "points indépendants de la densité (dp)",
+  "per_point": 1,
+  "notes": "1 point du design = 1 unité de style React Native (nombre sans unité). Ne pas utiliser PixelRatio pour convertir."
+ },
+ "tokens": {
+  "suggested_file": "src/theme/tokens.ts (ou le thème que le projet a déjà : React Navigation, Tamagui, NativeWind, Restyle...)",
+  "groups": {
+   "color": "Objet colors exporté avec as const (ex. colors.primary). Si le projet a une bibliothèque de thème, y ajouter les couleurs au lieu de créer un second système.",
+   "space": "Tableau ou objet space (space[4] = 16). space.N du design = l'entrée N de la liste.",
+   "radius": "Objet radius (radius.md = 12).",
+   "font": "Objet typography : une entrée par variante avec fontFamily, fontSize, fontWeight (chaîne '400' à '900') et lineHeight en valeur absolue (comme le design).",
+   "dark": "Deux palettes de couleurs ; useColorScheme() choisit la bonne. Seules les couleurs changent.",
+   "motion": "Objet motion : { fast: { duration: 150, easing: Easing.out(Easing.ease) } ... }. La courbe spring devient une config withSpring partagée."
+  }
+ },
+ "elements": {
+  "column": {
+   "use": "View",
+   "notes": "flexDirection: 'column' est la valeur par défaut. Attention : alignItems vaut 'stretch' par défaut en React Native."
   },
-  "tokens": {
-    "suggested_file": "src/theme/tokens.ts (ou le thème que le projet a déjà : React Navigation, Tamagui, NativeWind, Restyle...)",
-    "groups": {
-      "color": "Objet colors exporté avec as const (ex. colors.primary). Si le projet a une bibliothèque de thème, y ajouter les couleurs au lieu de créer un second système.",
-      "space": "Tableau ou objet space (space[4] = 16). space.N du design = l'entrée N de la liste.",
-      "radius": "Objet radius (radius.md = 12).",
-      "font": "Objet typography : une entrée par variante avec fontFamily, fontSize, fontWeight (chaîne '400' à '900') et lineHeight en valeur absolue (comme le design).",
-      "dark": "Deux palettes de couleurs ; useColorScheme() choisit la bonne. Seules les couleurs changent."
-    }
+  "row": {
+   "use": "View avec flexDirection: 'row'",
+   "notes": "Un texte long dans une ligne : flexShrink: 1 sur le Text, sinon débordement."
   },
-  "elements": {
-    "column": { "use": "View", "notes": "flexDirection: 'column' est la valeur par défaut. Attention : alignItems vaut 'stretch' par défaut en React Native." },
-    "row": { "use": "View avec flexDirection: 'row'", "notes": "Un texte long dans une ligne : flexShrink: 1 sur le Text, sinon débordement." },
-    "card": { "use": "View", "notes": "backgroundColor, borderRadius, padding, ombre (voir style shadow.*). overflow: 'hidden' si une image doit suivre les coins arrondis." },
-    "list": { "use": "FlatList", "notes": "FlatList pour des données longues ou dynamiques (keyExtractor). Dans un ScrollView ou pour quelques éléments fixes : View et map." },
-    "text": { "use": "Text", "notes": "style : la variante de typography du design, puis la couleur. Tout texte doit être dans un Text." },
-    "button": {
-      "use": "Pressable contenant un Text",
-      "notes": "Si le projet a déjà un composant bouton, l'utiliser. accessibilityRole=\"button\". État pressé : style en fonction de ({ pressed }).",
-      "variants": {
-        "primary": "Fond color.primary, texte color.onPrimary.",
-        "secondary": "Fond transparent ou surface, bordure de 1 à la couleur primaire, texte color.primary.",
-        "ghost": "Ni fond ni bordure, texte color.primary."
-      }
-    },
-    "input": {
-      "use": "TextInput",
-      "notes": "placeholder du design : placeholder (placeholderTextColor = color.muted). label : un Text au-dessus, relié par accessibilityLabel.",
-      "variants": {
-        "text": "Aucun réglage particulier.",
-        "email": "keyboardType=\"email-address\", autoCapitalize=\"none\", autoComplete=\"email\", textContentType=\"emailAddress\"",
-        "password": "secureTextEntry, autoComplete=\"password\", textContentType=\"password\"",
-        "number": "keyboardType=\"numeric\"",
-        "search": "returnKeyType=\"search\", icône de loupe à gauche dans une View en ligne, clearButtonMode=\"while-editing\" (iOS)"
-      }
-    },
-    "image": {
-      "use": "Image (ou expo-image si le projet l'utilise)",
-      "notes": "Taille obligatoire (width et height, ou aspectRatio). accessibilityLabel = alt. Sans src dans le design : emplacement coloré, à signaler.",
-      "variants": {
-        "cover": "resizeMode=\"cover\" (expo-image : contentFit=\"cover\")",
-        "contain": "resizeMode=\"contain\" (expo-image : contentFit=\"contain\")"
-      }
-    },
-    "icon": { "use": "La bibliothèque d'icônes du projet", "notes": "@expo/vector-icons, react-native-vector-icons ou lucide-react-native selon le projet. Nom du design à rapprocher du nom le plus proche. Ne pas ajouter de bibliothèque si le projet en a déjà une." },
-    "header": { "use": "En-tête du navigateur, ou View en ligne", "notes": "Avec React Navigation : options title, headerBackVisible, headerRight pour les actions. Sans navigateur : View en ligne (bouton retour, titre, actions)." },
-    "tabbar": { "use": "Navigateur à onglets du projet", "notes": "@react-navigation/bottom-tabs, ou Tabs d'expo-router, si le projet les utilise. Sinon : View en ligne de Pressable. active = l'onglet sélectionné." }
+  "card": {
+   "use": "View",
+   "notes": "backgroundColor, borderRadius, padding, ombre (voir style shadow.*). overflow: 'hidden' si une image doit suivre les coins arrondis."
   },
-  "layout": {
-    "gap": "gap (ou rowGap / columnGap) sur le conteneur. Pour un ScrollView : dans contentContainerStyle.",
-    "align.start": "alignItems: 'flex-start'",
-    "align.center": "alignItems: 'center'",
-    "align.end": "alignItems: 'flex-end'",
-    "align.stretch": "alignItems: 'stretch' (valeur par défaut)",
-    "justify.start": "justifyContent: 'flex-start'",
-    "justify.center": "justifyContent: 'center'",
-    "justify.end": "justifyContent: 'flex-end'",
-    "justify.between": "justifyContent: 'space-between'",
-    "justify.around": "justifyContent: 'space-around'",
-    "scroll": "ScrollView ; padding et gap vont dans contentContainerStyle, pas dans style.",
-    "size.fill": "Dans l'axe du parent : flex: 1. Dans l'autre axe : alignSelf: 'stretch' (ou width: '100%').",
-    "size.hug": "Ne pas fixer de taille ; alignSelf: 'flex-start' si le parent étire ses enfants.",
-    "flex": "flex: n"
+  "list": {
+   "use": "FlatList",
+   "notes": "FlatList pour des données longues ou dynamiques (keyExtractor). Dans un ScrollView ou pour quelques éléments fixes : View et map."
   },
-  "style": {
-    "bg": "backgroundColor",
-    "color": "color (Text), tintColor (Image monochrome), color de l'icône.",
-    "radius": "borderRadius (999 fonctionne pour une pilule).",
-    "padding": "padding, paddingHorizontal (x), paddingVertical (y), paddingTop / paddingRight / paddingBottom / paddingLeft.",
-    "margin": "margin, marginHorizontal (x), marginVertical (y), marginTop / marginRight / marginBottom / marginLeft.",
-    "border_width": "borderWidth",
-    "border_color": "borderColor",
-    "width": "width (nombre). fill : voir layout size.fill.",
-    "height": "height (nombre). fill : voir layout size.fill.",
-    "opacity": "opacity",
-    "shadow.sm": "boxShadow: '0 1px 2px rgba(0,0,0,0.08)' (0.76+, nouvelle architecture) ; sinon shadowColor '#000', shadowOpacity 0.08, shadowRadius 2, shadowOffset { width: 0, height: 1 }, elevation 1.",
-    "shadow.md": "boxShadow: '0 2px 8px rgba(0,0,0,0.10)' ; sinon shadowOpacity 0.10, shadowRadius 8, shadowOffset { width: 0, height: 2 }, elevation 3.",
-    "shadow.lg": "boxShadow: '0 6px 16px rgba(0,0,0,0.12)' ; sinon shadowOpacity 0.12, shadowRadius 16, shadowOffset { width: 0, height: 6 }, elevation 6."
+  "text": {
+   "use": "Text",
+   "notes": "style : la variante de typography du design, puis la couleur. Tout texte doit être dans un Text."
   },
-  "screenshot": {
-    "tool": "Simulateur iOS ou émulateur Android",
-    "how": "Application lancée sur l'écran voulu : xcrun simctl io booted screenshot capture.png (iOS), ou adb exec-out screencap -p > capture.png (Android). Maestro (takeScreenshot) automatise l'arrivée sur l'écran."
+  "button": {
+   "use": "Pressable contenant un Text",
+   "notes": "Si le projet a déjà un composant bouton, l'utiliser. accessibilityRole=\"button\". État pressé : style en fonction de ({ pressed }).",
+   "variants": {
+    "primary": "Fond color.primary, texte color.onPrimary.",
+    "secondary": "Fond transparent ou surface, bordure de 1 à la couleur primaire, texte color.primary.",
+    "ghost": "Ni fond ni bordure, texte color.primary."
+   }
   },
-  "visual_tests": {
-    "tool": "Maestro, ou Detox, avec comparaison d'images",
-    "how": "Un parcours par écran validé qui ouvre l'écran et prend une capture sur un appareil de la taille du design ; la capture est comparée à la référence avec une tolérance. Outil exact à confirmer à l'étape 20."
+  "input": {
+   "use": "TextInput",
+   "notes": "placeholder du design : placeholder (placeholderTextColor = color.muted). label : un Text au-dessus, relié par accessibilityLabel.",
+   "variants": {
+    "text": "Aucun réglage particulier.",
+    "email": "keyboardType=\"email-address\", autoCapitalize=\"none\", autoComplete=\"email\", textContentType=\"emailAddress\"",
+    "password": "secureTextEntry, autoComplete=\"password\", textContentType=\"password\"",
+    "number": "keyboardType=\"numeric\"",
+    "search": "returnKeyType=\"search\", icône de loupe à gauche dans une View en ligne, clearButtonMode=\"while-editing\" (iOS)"
+   }
   },
-  "limits": [
-    { "topic": "Ombres", "workaround": "Avant 0.76 (ou sans la nouvelle architecture), iOS utilise shadow* et Android elevation : le rendu diffère, ajuster sur chaque plateforme." },
-    { "topic": "Graisse de police", "workaround": "Avec une police personnalisée sur Android, chaque graisse est souvent un fichier séparé : utiliser le fontFamily de la graisse (ex. Inter-SemiBold) plutôt que fontWeight." },
-    { "topic": "Hauteur de ligne", "workaround": "lineHeight est en valeur absolue, comme dans le design : le copier tel quel." },
-    { "topic": "Pourcentages et fill", "workaround": "Préférer flex et alignSelf à width: '100%' quand le parent a du padding." }
-  ],
-  "accessibility": [
-    "Pressable : accessibilityRole=\"button\" et accessibilityLabel si le texte ne suffit pas.",
-    "Image : accessibilityLabel = alt ; image décorative : accessible={false}.",
-    "Zones tactiles d'au moins 44 x 44 (iOS) ou 48 x 48 (Android) : hitSlop pour agrandir sans changer le dessin.",
-    "Laisser allowFontScaling actif : pas de hauteur fixe sur les textes."
-  ],
-  "docs": [
-    "https://reactnative.dev/docs/flexbox",
-    "https://reactnative.dev/docs/layout-props",
-    "https://reactnative.dev/docs/view-style-props"
-  ]
+  "image": {
+   "use": "Image (ou expo-image si le projet l'utilise)",
+   "notes": "Taille obligatoire (width et height, ou aspectRatio). accessibilityLabel = alt. Sans src dans le design : emplacement coloré, à signaler.",
+   "variants": {
+    "cover": "resizeMode=\"cover\" (expo-image : contentFit=\"cover\")",
+    "contain": "resizeMode=\"contain\" (expo-image : contentFit=\"contain\")"
+   }
+  },
+  "icon": {
+   "use": "La bibliothèque d'icônes du projet",
+   "notes": "@expo/vector-icons, react-native-vector-icons ou lucide-react-native selon le projet. Nom du design à rapprocher du nom le plus proche. Ne pas ajouter de bibliothèque si le projet en a déjà une."
+  },
+  "header": {
+   "use": "En-tête du navigateur, ou View en ligne",
+   "notes": "Avec React Navigation : options title, headerBackVisible, headerRight pour les actions. Sans navigateur : View en ligne (bouton retour, titre, actions)."
+  },
+  "tabbar": {
+   "use": "Navigateur à onglets du projet",
+   "notes": "@react-navigation/bottom-tabs, ou Tabs d'expo-router, si le projet les utilise. Sinon : View en ligne de Pressable. active = l'onglet sélectionné."
+  }
+ },
+ "layout": {
+  "gap": "gap (ou rowGap / columnGap) sur le conteneur. Pour un ScrollView : dans contentContainerStyle.",
+  "align.start": "alignItems: 'flex-start'",
+  "align.center": "alignItems: 'center'",
+  "align.end": "alignItems: 'flex-end'",
+  "align.stretch": "alignItems: 'stretch' (valeur par défaut)",
+  "justify.start": "justifyContent: 'flex-start'",
+  "justify.center": "justifyContent: 'center'",
+  "justify.end": "justifyContent: 'flex-end'",
+  "justify.between": "justifyContent: 'space-between'",
+  "justify.around": "justifyContent: 'space-around'",
+  "scroll": "ScrollView ; padding et gap vont dans contentContainerStyle, pas dans style.",
+  "size.fill": "Dans l'axe du parent : flex: 1. Dans l'autre axe : alignSelf: 'stretch' (ou width: '100%').",
+  "size.hug": "Ne pas fixer de taille ; alignSelf: 'flex-start' si le parent étire ses enfants.",
+  "flex": "flex: n"
+ },
+ "style": {
+  "bg": "backgroundColor",
+  "color": "color (Text), tintColor (Image monochrome), color de l'icône.",
+  "radius": "borderRadius (999 fonctionne pour une pilule).",
+  "padding": "padding, paddingHorizontal (x), paddingVertical (y), paddingTop / paddingRight / paddingBottom / paddingLeft.",
+  "margin": "margin, marginHorizontal (x), marginVertical (y), marginTop / marginRight / marginBottom / marginLeft.",
+  "border_width": "borderWidth",
+  "border_color": "borderColor",
+  "width": "width (nombre). fill : voir layout size.fill.",
+  "height": "height (nombre). fill : voir layout size.fill.",
+  "opacity": "opacity",
+  "shadow.sm": "boxShadow: '0 1px 2px rgba(0,0,0,0.08)' (0.76+, nouvelle architecture) ; sinon shadowColor '#000', shadowOpacity 0.08, shadowRadius 2, shadowOffset { width: 0, height: 1 }, elevation 1.",
+  "shadow.md": "boxShadow: '0 2px 8px rgba(0,0,0,0.10)' ; sinon shadowOpacity 0.10, shadowRadius 8, shadowOffset { width: 0, height: 2 }, elevation 3.",
+  "shadow.lg": "boxShadow: '0 6px 16px rgba(0,0,0,0.12)' ; sinon shadowOpacity 0.12, shadowRadius 16, shadowOffset { width: 0, height: 6 }, elevation 6."
+ },
+ "motion": {
+  "library": "react-native-reanimated (4.x ; 3.x convient aussi) : animations d'entrée (entering) et useAnimatedStyle. Si le projet utilise déjà Moti ou l'API Animated de React Native, garder sa bibliothèque.",
+  "effects": {
+   "fade": "entering={FadeIn.duration(d).delay(delay).easing(e)} sur une Animated.View qui enveloppe l'élément.",
+   "fadeUp": "entering={FadeInDown...} : dans Reanimated, FadeInDown part de 25 px plus bas et monte. Ne pas confondre avec FadeInUp, qui descend.",
+   "slideUp": "entering={SlideInDown...} : l'élément arrive du bas de l'écran (feuille, bannière du bas).",
+   "scaleIn": "entering={ZoomIn...} : l'élément grandit depuis le centre en apparaissant.",
+   "pressScale": "Pressable + useSharedValue(1) : onPressIn → withTiming(0.97, {duration, easing}), onPressOut → retour à 1 ; transform: [{ scale }] via useAnimatedStyle. Avec la courbe spring : withSpring.",
+   "stagger": "Pour l'enfant numéro i : delay(i * stagger), en plus du delay propre de l'enfant. Dans une FlatList, utiliser l'index de renderItem et limiter aux premiers éléments visibles."
+  },
+  "easings": {
+   "linear": "Easing.linear",
+   "ease-in": "Easing.in(Easing.ease)",
+   "ease-out": "Easing.out(Easing.ease)",
+   "ease-in-out": "Easing.inOut(Easing.ease)",
+   "spring": ".springify() sur une animation d'entrée, withSpring ailleurs. La durée du token sert d'ordre de grandeur : .duration() est ignoré avec springify."
+  },
+  "reduce_motion": "Par défaut, les animations Reanimated suivent le réglage du système (ReduceMotion.System) : avec « réduire les animations », elles sont coupées et l'élément s'affiche directement. Ne pas mettre ReduceMotion.Never, sauf pour un simple fondu qui remplace un mouvement (useReducedMotion() permet de choisir)."
+ },
+ "screenshot": {
+  "tool": "Simulateur iOS ou émulateur Android",
+  "how": "Application lancée sur l'écran voulu : xcrun simctl io booted screenshot capture.png (iOS), ou adb exec-out screencap -p > capture.png (Android). Maestro (takeScreenshot) automatise l'arrivée sur l'écran."
+ },
+ "visual_tests": {
+  "tool": "Maestro, ou Detox, avec comparaison d'images",
+  "how": "Un parcours par écran validé qui ouvre l'écran et prend une capture sur un appareil de la taille du design ; la capture est comparée à la référence avec une tolérance. Outil exact à confirmer à l'étape 20."
+ },
+ "limits": [
+  {
+   "topic": "Ombres",
+   "workaround": "Avant 0.76 (ou sans la nouvelle architecture), iOS utilise shadow* et Android elevation : le rendu diffère, ajuster sur chaque plateforme."
+  },
+  {
+   "topic": "Graisse de police",
+   "workaround": "Avec une police personnalisée sur Android, chaque graisse est souvent un fichier séparé : utiliser le fontFamily de la graisse (ex. Inter-SemiBold) plutôt que fontWeight."
+  },
+  {
+   "topic": "Hauteur de ligne",
+   "workaround": "lineHeight est en valeur absolue, comme dans le design : le copier tel quel."
+  },
+  {
+   "topic": "Pourcentages et fill",
+   "workaround": "Préférer flex et alignSelf à width: '100%' quand le parent a du padding."
+  }
+ ],
+ "accessibility": [
+  "Pressable : accessibilityRole=\"button\" et accessibilityLabel si le texte ne suffit pas.",
+  "Image : accessibilityLabel = alt ; image décorative : accessible={false}.",
+  "Zones tactiles d'au moins 44 x 44 (iOS) ou 48 x 48 (Android) : hitSlop pour agrandir sans changer le dessin.",
+  "Laisser allowFontScaling actif : pas de hauteur fixe sur les textes."
+ ],
+ "docs": [
+  "https://reactnative.dev/docs/flexbox",
+  "https://reactnative.dev/docs/layout-props",
+  "https://reactnative.dev/docs/view-style-props",
+  "https://docs.swmansion.com/react-native-reanimated/docs/layout-animations/entering-exiting-animations"
+ ]
 }

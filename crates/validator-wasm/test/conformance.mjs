@@ -9,7 +9,7 @@ import { initSync, validate, schemaVersion } from "../pkg/wordmobile_validator_w
 
 initSync({ module: readFileSync(new URL("../pkg/wordmobile_validator_wasm_bg.wasm", import.meta.url)) });
 
-test("version du format", () => assert.equal(schemaVersion(), "0.1"));
+test("version du format", () => assert.equal(schemaVersion(), "0.2"));
 
 for (const c of loadCases()) {
   test(c.name, () => {

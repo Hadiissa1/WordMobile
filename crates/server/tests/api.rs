@@ -527,7 +527,7 @@ async fn design_roundtrip_with_revisions() {
         r.json["document"], original,
         "le document relu est identique"
     );
-    assert_eq!(r.json["schema_version"], "0.1");
+    assert_eq!(r.json["schema_version"], "0.2");
 
     // Écrire sans dire quelle révision on remplace : refusé.
     let r = t.put_design(p, &u.token, &example(), None).await;
@@ -855,4 +855,38 @@ async fn database_constraints_refuse_absurd_data_even_without_the_api() {
     // Les migrations se rejouent sans effet.
     wordmobile_server::db::migrate(&t.db).await.unwrap();
     t.cleanup().await;
+}
+
+/// Un design 0.1 (sans animations) reste accepté tel quel : le serveur ne
+/// réécrit pas les documents, et garde leur version.
+#[tokio::test]
+async fn design_0_1_is_still_accepted() {
+    let t = TestApp::new().await;
+    let u = t.user("Ada").await;
+    let p = t.project(&u, "ancien").await;
+    let mut old: Value = serde_json::from_str(&example()).unwrap();
+    old["version"] = json!("0.1");
+    // Retire toutes les animations : elles n'existent pas en 0.1.
+    fn strip(v: &mut Value) {
+        if let Value::Object(m) = v {
+            m.remove("motion");
+            m.values_mut().for_each(strip);
+        } else if let Value::Array(a) = v {
+            a.iter_mut().for_each(strip);
+        }
+    }
+    strip(&mut old);
+    let r = t.put_design(p, &u.token, &old.to_string(), None).await;
+    assert_eq!(r.status, StatusCode::CREATED, "{}", r.json);
+    assert_eq!(r.json["schema_version"], "0.1");
+
+    // Avec des animations, une 0.1 est refusée (champ inconnu).
+    let mut mixed: Value = serde_json::from_str(&example()).unwrap();
+    mixed["version"] = json!("0.1");
+    let r = t
+        .put_design(p, &u.token, &mixed.to_string(), Some("\"1\""))
+        .await;
+    assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", r.json);
+    assert_eq!(r.json["error"]["code"], "invalid_design");
+    assert!(r.json.to_string().contains("unknown_field"));
 }

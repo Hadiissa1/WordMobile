@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import { ApiClient, ApiError, explain, type Project } from "../api/client";
 import { Auth, readAuthConfig, type SessionInfo } from "../auth/session";
 import { blankDesign, blankScreen } from "../model/blank";
+import { withDefaultMotion } from "../model/motion";
 import { CATALOG, makeElement, type CatalogEntry } from "../model/catalog";
 import { useDragDrop } from "./dnd";
 import { initialState, reducer } from "../model/store";
@@ -516,7 +517,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           {rightTab === "tokens" ? (
             <TokensPanel design={design} onChange={setTokens} />
           ) : selectedEl ? (
-            <Inspector key={`${screenIndex}`} root={screen.root} el={selectedEl} tokens={design.tokens} theme={theme} commit={setRoot} />
+            <Inspector key={`${screenIndex}`} root={screen.root} el={selectedEl} tokens={design.tokens} theme={theme} commit={setRoot} onAddMotion={() => setTokens(withDefaultMotion(design.tokens))} />
           ) : (
             <ScreenSettings screen={screen} canRemove={design.screens.length > 1} onChange={setScreen} onRemove={removeScreen} onPreviewTheme={setTheme} />
           )}

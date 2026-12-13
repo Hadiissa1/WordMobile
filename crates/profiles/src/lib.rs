@@ -8,10 +8,11 @@
 //! Un profil est un fichier **JSON de données** : WordMobile ne l'exécute
 //! jamais. Il est vérifié par [`check`] avant d'être servi :
 //!
-//! - format connu (`wordmobile-target-profile/1`), aucun champ inconnu ;
+//! - format connu (`wordmobile-target-profile/2`), aucun champ inconnu ;
 //! - **couverture complète** : chaque type d'élément du validateur, chaque
 //!   variante (boutons, champs, images), chaque règle de mise en page et
-//!   chaque propriété de style a une correspondance, ni plus ni moins ;
+//!   chaque propriété de style et chaque animation (effets, courbes) a une
+//!   correspondance, ni plus ni moins ;
 //! - textes non vides, sans caractère de contrôle, de taille bornée ; liens
 //!   en `https://` uniquement.
 //!
@@ -23,10 +24,11 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
-use wordmobile_validator::ELEMENT_TYPES;
+use wordmobile_validator::{EASINGS, ELEMENT_TYPES, ENTER_EFFECTS, PRESS_EFFECTS};
 
-/// Identifiant du format des profils.
-pub const FORMAT: &str = "wordmobile-target-profile/1";
+/// Identifiant du format des profils. `/2` ajoute la section `motion`
+/// (animations du format de design 0.2).
+pub const FORMAT: &str = "wordmobile-target-profile/2";
 
 /// Taille maximum d'un profil (JSON).
 pub const MAX_PROFILE_BYTES: usize = 64 * 1024;
@@ -76,7 +78,11 @@ pub const STYLE_KEYS: &[&str] = &[
 ];
 
 /// Groupes de tokens à couvrir.
-pub const TOKEN_KEYS: &[&str] = &["color", "space", "radius", "font", "dark"];
+pub const TOKEN_KEYS: &[&str] = &["color", "space", "radius", "font", "dark", "motion"];
+
+/// Clé de l'apparition en cascade dans `motion.effects`, en plus des effets
+/// d'apparition et de toucher du validateur.
+pub const STAGGER_KEY: &str = "stagger";
 
 /// Un profil de cible.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -106,6 +112,8 @@ pub struct TargetProfile {
     pub layout: BTreeMap<String, String>,
     /// Correspondance de chaque propriété de style.
     pub style: BTreeMap<String, String>,
+    /// Comment coder les animations du design.
+    pub motion: MotionMapping,
     /// Comment prendre une capture de l'écran réel (aller-retour, étape 7).
     pub screenshot: Method,
     /// Quel outil de test visuel utiliser (contrat de design, étape 20).
@@ -157,6 +165,19 @@ pub struct ElementMapping {
     /// Correspondance de chaque variante, pour les éléments qui en ont.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub variants: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MotionMapping {
+    /// Bibliothèque ou API à utiliser, et version minimum.
+    pub library: String,
+    /// Chaque effet (`fade`, `fadeUp`... `pressScale`, `stagger`).
+    pub effects: BTreeMap<String, String>,
+    /// Chaque courbe des tokens de mouvement (`ease-out`, `spring`...).
+    pub easings: BTreeMap<String, String>,
+    /// Comment respecter le réglage « réduire les animations » du système.
+    pub reduce_motion: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -224,6 +245,19 @@ pub fn check(p: &TargetProfile) -> Vec<String> {
     exact_keys(&mut out, "elements", p.elements.keys(), ELEMENT_TYPES);
     exact_keys(&mut out, "layout", p.layout.keys(), LAYOUT_KEYS);
     exact_keys(&mut out, "style", p.style.keys(), STYLE_KEYS);
+    let effects: Vec<&str> = ENTER_EFFECTS
+        .iter()
+        .chain(PRESS_EFFECTS)
+        .copied()
+        .chain([STAGGER_KEY])
+        .collect();
+    exact_keys(
+        &mut out,
+        "motion.effects",
+        p.motion.effects.keys(),
+        &effects,
+    );
+    exact_keys(&mut out, "motion.easings", p.motion.easings.keys(), EASINGS);
     for (ty, mapping) in &p.elements {
         let expected = ELEMENT_VARIANTS
             .iter()
@@ -308,6 +342,17 @@ fn texts(p: &TargetProfile) -> Vec<(String, String)> {
     }
     for (k, v) in &p.style {
         t.push((format!("style.{k}"), v.clone()));
+    }
+    t.push(("motion.library".into(), p.motion.library.clone()));
+    t.push((
+        "motion.reduce_motion".into(),
+        p.motion.reduce_motion.clone(),
+    ));
+    for (k, v) in &p.motion.effects {
+        t.push((format!("motion.effects.{k}"), v.clone()));
+    }
+    for (k, v) in &p.motion.easings {
+        t.push((format!("motion.easings.{k}"), v.clone()));
     }
     for (i, l) in p.limits.iter().enumerate() {
         t.push((format!("limits[{i}].topic"), l.topic.clone()));
@@ -403,7 +448,13 @@ mod tests {
         p.elements.remove("tabbar");
         p.layout.insert("justify.evenly".into(), "x".into());
         p.style.remove("shadow.lg");
+        p.motion.effects.remove("stagger");
+        p.motion.easings.insert("bounce".into(), "x".into());
         let problems = check(&p);
+        assert!(problems
+            .iter()
+            .any(|m| m.contains("motion.effects : « stagger » manque")));
+        assert!(problems.iter().any(|m| m.contains("« bounce »")));
         assert!(problems.iter().any(|m| m.contains("« tabbar » manque")));
         assert!(problems.iter().any(|m| m.contains("« justify.evenly »")));
         assert!(problems.iter().any(|m| m.contains("« shadow.lg » manque")));

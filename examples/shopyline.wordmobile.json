@@ -1,5 +1,5 @@
 {
-  "version": "0.1",
+  "version": "0.2",
   "project": "ShopyLine (exemple)",
   "tokens": {
     "color": {
@@ -22,7 +22,13 @@
         "caption": { "size": 12, "weight": 500 }
       }
     },
-    "dark": { "color": { "surface": "#1F2937", "background": "#111827", "text": "#F9FAFB" } }
+    "dark": { "color": { "surface": "#1F2937", "background": "#111827", "text": "#F9FAFB" } },
+    "motion": {
+      "fast": { "duration": 150, "easing": "ease-out" },
+      "normal": { "duration": 250, "easing": "ease-out" },
+      "slow": { "duration": 400, "easing": "ease-in-out" },
+      "bouncy": { "duration": 350, "easing": "spring" }
+    }
   },
   "screens": [
     {
@@ -49,6 +55,7 @@
                 "type": "card",
                 "role": "bannière promotionnelle",
                 "gap": "space.2",
+                "motion": { "enter": { "effect": "scaleIn", "timing": "motion.slow" } },
                 "style": { "bg": "color.primary", "radius": "radius.lg", "padding": "space.5" },
                 "children": [
                   { "id": "promo-title", "type": "text", "variant": "font.subtitle", "content": "-30 % ce week-end", "style": { "color": "color.onPrimary" } },
@@ -62,12 +69,14 @@
                 "role": "carrousel horizontal de cartes produit",
                 "scroll": true,
                 "gap": "space.3",
+                "motion": { "stagger": 80 },
                 "children": [
                   {
                     "id": "product-1",
                     "type": "card",
                     "role": "carte produit",
                     "gap": "space.2",
+                    "motion": { "enter": { "effect": "fadeUp", "timing": "motion.normal" }, "press": { "effect": "pressScale", "timing": "motion.fast" } },
                     "style": { "bg": "color.surface", "radius": "radius.md", "padding": "space.3", "width": 160, "shadow": "sm" },
                     "children": [
                       { "id": "product-1-img", "type": "image", "alt": "Photo du produit", "fit": "cover", "style": { "height": 120, "radius": "radius.sm" } },
@@ -80,6 +89,7 @@
                     "type": "card",
                     "role": "carte produit",
                     "gap": "space.2",
+                    "motion": { "enter": { "effect": "fadeUp", "timing": "motion.normal" }, "press": { "effect": "pressScale", "timing": "motion.fast" } },
                     "style": { "bg": "color.surface", "radius": "radius.md", "padding": "space.3", "width": 160, "shadow": "sm" },
                     "children": [
                       { "id": "product-2-img", "type": "image", "alt": "Photo du produit", "fit": "cover", "style": { "height": 120, "radius": "radius.sm" } },
@@ -120,7 +130,7 @@
           { "id": "title", "type": "text", "variant": "font.title", "content": "Content de te revoir" },
           { "id": "email", "type": "input", "kind": "email", "label": "E-mail", "placeholder": "toi@exemple.com", "style": { "radius": "radius.md", "borderWidth": 1, "borderColor": "color.border" } },
           { "id": "password", "type": "input", "kind": "password", "label": "Mot de passe", "style": { "radius": "radius.md", "borderWidth": 1, "borderColor": "color.border" } },
-          { "id": "submit", "type": "button", "variant": "primary", "label": "Se connecter", "role": "bouton principal", "style": { "bg": "color.primary", "color": "color.onPrimary", "radius": "radius.md", "width": "fill" } },
+          { "id": "submit", "type": "button", "variant": "primary", "label": "Se connecter", "role": "bouton principal", "motion": { "enter": { "effect": "fadeUp", "timing": "motion.normal", "delay": 200 }, "press": { "effect": "pressScale", "timing": "motion.bouncy" } }, "style": { "bg": "color.primary", "color": "color.onPrimary", "radius": "radius.md", "width": "fill" } },
           { "id": "signup", "type": "button", "variant": "ghost", "label": "Créer un compte" }
         ]
       }

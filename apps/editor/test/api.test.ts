@@ -37,7 +37,7 @@ describe("client de l'API", () => {
     expect((await api.saveDesign("p", blankDesign(), null)).revision).toBe(1);
     expect(header(calls[0], "If-Match")).toBeUndefined();
     expect(header(calls[0], "Content-Type")).toBe("application/json");
-    expect(JSON.parse(String(calls[0].init.body)).version).toBe("0.1");
+    expect(JSON.parse(String(calls[0].init.body)).version).toBe("0.2");
     await api.saveDesign("p", blankDesign(), 1);
     expect(header(calls[1], "If-Match")).toBe('"1"');
     expect(calls[1].init.method).toBe("PUT");

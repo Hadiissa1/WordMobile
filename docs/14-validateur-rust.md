@@ -11,7 +11,7 @@ flowchart LR
     SRC -->|"WebAssembly<br/>crates/validator-wasm ✅"| WEB["Éditeur web<br/>✅ étape 2"]
     SRC -->|"WebAssembly"| DESK["App bureau Tauri<br/>🔜"]
     TS["packages/schema<br/>Zod ✅"] -.->|"référence de parité,<br/>retirée plus tard"| SRC
-    CASES["conformance/cases.json ✅<br/>54 cas partagés"] --> SRC
+    CASES["conformance/cases.json ✅<br/>73 cas partagés"] --> SRC
     CASES --> TS
 ```
 
@@ -26,6 +26,8 @@ Les règles du format sont décrites dans le [modèle de données](04-modele-de-
 | Formats | ids (`A-Z a-z 0-9 _ -`), couleurs hex, références de tokens, bornes (opacité entre 0 et 1, dimensions ≥ 0) |
 | Tokens | Chaque référence existe (`color.primary`, `space.4`...) **et** est du bon groupe (une couleur ne peut pas pointer vers `space.2`) |
 | Cohérence | Ids uniques par écran, ids d'écran uniques, onglet actif existant, couleurs sombres reliées à une couleur claire |
+| Versions | `0.2` (actuelle) et `0.1` acceptées ; les animations (`motion`) n'existent qu'en `0.2`. `upgrade()` passe une `0.1` en `0.2`. Voir [les animations](19-animations.md) |
+| Animations (0.2) | Effets et courbes dans leur liste, `timing` vers un token `motion.*` existant, millisecondes entières et bornées, `press` seulement sur ce qu'on touche, `stagger` seulement sur les conteneurs |
 | Limites | Taille, profondeur, nombre d'éléments, longueur des textes (voir plus bas) |
 
 ### Le résultat
@@ -107,7 +109,7 @@ Le fichier d'exemple ShopyLine respecte déjà toutes ces règles. Le JSON Schem
 
 | Test | Où | Ce qu'il garantit |
 | --- | --- | --- |
-| **54 cas de conformance** | `conformance/cases.json` | Chaque cas part de l'exemple ShopyLine, change une seule chose (patch JSON) et donne le chemin et le code attendus. Le même fichier est joué par Rust, par le module WebAssembly et par la référence TypeScript : **les trois donnent le même verdict** |
+| **73 cas de conformance** | `conformance/cases.json` | Chaque cas part de l'exemple ShopyLine, change une seule chose (patch JSON) et donne le chemin et le code attendus. Le même fichier est joué par Rust, par le module WebAssembly et par la référence TypeScript : **les trois donnent le même verdict** |
 | Limites | `crates/validator/tests/robustness.rs` | 100 000 niveaux d'imbrication, arbre de 60 niveaux, fichier trop gros, trop d'éléments, texte trop long, liste de problèmes coupée : refus propre, sans plantage |
 | **Tests aléatoires** (proptest) | même fichier | Des milliers d'entrées générées à chaque lancement : texte quelconque, JSON quelconque, exemple avec une valeur aléatoire greffée n'importe où → jamais de plantage. Designs valides générés au hasard → toujours acceptés, et l'aller-retour vers les types Rust ne perd rien |
 | **Fuzzing** (cargo-fuzz) | `fuzz/` | Octets quelconques → jamais de plantage. Première campagne : 2,1 millions d'entrées en 3 minutes, aucun problème |

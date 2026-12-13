@@ -53,8 +53,8 @@ Le niveau document.
 | --- | --- | --- |
 | `DEVICES` | 5 | Appareils supportés et leurs dimensions |
 | `Screen` | 10 | Un écran : `id`, `name`, `device`, `theme`, `root` |
-| `SCHEMA_VERSION` | 19 | `"0.1"` |
-| `Design` | 21 | Le fichier complet : `version`, `project`, `tokens`, `screens`, `brief` |
+| `SCHEMA_VERSION` | 20 | `"0.2"` (version actuelle) ; `SUPPORTED_VERSIONS` = `["0.1", "0.2"]` et `upgradeDesign()` juste après |
+| `Design` | 29 | Le fichier complet : `version`, `project`, `tokens`, `screens`, `brief` |
 
 Les valeurs acceptées pour `device` sont tirées des clés de `DEVICES` : ajouter un appareil à `DEVICES` suffit à l'autoriser.
 

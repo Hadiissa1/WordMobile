@@ -70,6 +70,16 @@ test("concevoir un écran, l'enregistrer en ligne, gérer un conflit", { timeout
     await p.locator('.phone [data-wm-id="title"]').click();
     await p.locator(".inspector textarea").fill("Bonjour Hadi");
     assert.equal(await p.locator('.phone [data-wm-id="title"]').textContent(), "Bonjour Hadi");
+
+    // Animer la bannière : apparition « grandit », puis rejouer dans le vrai navigateur.
+    await p.locator('.phone [data-wm-id="banner"]').click({ position: { x: 4, y: 4 } });
+    await p.getByLabel("Apparition").selectOption("scaleIn");
+    await p.getByLabel("Rétrécit un peu au toucher").check();
+    await p.locator(".badge.ok").waitFor();
+    await p.getByRole("button", { name: /Rejouer les animations/ }).click();
+    const running = await p.locator('.phone [data-wm-id="banner"]').evaluate((el) => el.getAnimations().map((x) => x.animationName));
+    assert.deepEqual(running, ["wm-scale-in"]);
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/animation.png` });
     await p.getByRole("tab", { name: "Tokens" }).click();
     await p.locator('[data-preset="dark-premium"]').click();
     await p.locator(".badge.ok").waitFor();

@@ -14,7 +14,7 @@ Le « modèle de données » est donc le **format du fichier**, défini en Zod d
 classDiagram
     direction LR
     class Design {
-        version: "0.1"
+        version: "0.1" | "0.2"
         project: string
         tokens: Tokens
         screens: Screen[], au moins 1
@@ -26,6 +26,7 @@ classDiagram
         radius: map nom → number
         font: family + variants
         dark?: color map
+        motion?: map nom → durée + courbe (0.2)
     }
     class FontVariant {
         size: number
@@ -134,6 +135,10 @@ Le schéma impose aussi, depuis F1 :
 - **Couleurs sombres en hex**, comme les couleurs claires.
 - **Noms de tokens** en lettres, chiffres, `_` et `-` ; index d'espacement écrit simplement (`space.4`, pas `space.04`).
 
+## Animations (format 0.2)
+
+✅ Depuis le 13 décembre 2026, un élément peut porter un champ `motion` (apparition `enter`, toucher `press`, cascade `stagger`) et les tokens un groupe `motion` (durée et courbe). Tout est décrit dans [les animations](19-animations.md).
+
 ## Versionnement du format
 
-`version` vaut exactement `"0.1"` (`SCHEMA_VERSION` dans `design.ts`). Tout autre valeur est refusée. Aucune migration entre versions n'existe encore : voir [améliorations](07-qualite-tests-securite.md#améliorations-possibles).
+`version` vaut `"0.2"` (`SCHEMA_VERSION`, version actuelle) ou `"0.1"` (`SUPPORTED_VERSIONS`). Une `0.1` reste valide, mais sans les champs d'animation. Passer de `0.1` à `0.2` ne change que le numéro (`upgrade()` en Rust, `upgradeDesign()` en TypeScript) ; l'éditeur le fait à l'ouverture. Toute autre version est refusée. Voir [les animations](19-animations.md#versions-01-et-02).

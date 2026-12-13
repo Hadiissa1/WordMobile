@@ -125,5 +125,7 @@ export function applyPreset(current: Tokens, preset: StylePreset): Tokens {
     font: { family: p.font.family, variants: { ...current.font.variants, ...p.font.variants } },
   };
   if (Object.keys(darkColors).length) next.dark = { color: darkColors };
+  // Les préréglages ne touchent pas aux animations.
+  if (current.motion) next.motion = current.motion;
   return next;
 }

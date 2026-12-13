@@ -59,6 +59,10 @@ async function exercise(client, projectId) {
   assert.equal(s.target.id, "react-native");
   assert.equal(s.tokens_used["color.primary"], "#FF6B00");
   assert.match(s.brief, /Cible : React Native/);
+  // Animations (format 0.2) : rythme résolu, brief et profil de la cible.
+  assert.deepEqual(s.tokens_used["motion.normal"], { duration: 250, easing: "ease-out" });
+  assert.match(s.brief, /## Animations/);
+  assert.match(s.target.motion.effects.fadeUp, /FadeInDown/);
   // Le texte porte le même contenu, pour les clients qui ne lisent que lui.
   assert.deepEqual(JSON.parse(screen.content[0].text), s);
 

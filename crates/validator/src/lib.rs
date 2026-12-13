@@ -1,4 +1,4 @@
-//! Validateur du format de design WordMobile (version `0.1`).
+//! Validateur du format de design WordMobile (versions `0.1` et `0.2`).
 //!
 //! Une seule implémentation des règles, utilisée par le serveur Rust, le
 //! navigateur (compilée en WebAssembly, voir `wordmobile-validator-wasm`) et
@@ -29,8 +29,50 @@ pub use model::Design;
 use serde::Serialize;
 use serde_json::Value;
 
-/// Version du format acceptée par ce validateur.
-pub const SCHEMA_VERSION: &str = "0.1";
+/// Version actuelle du format : celle qu'écrivent l'éditeur et l'IA.
+pub const SCHEMA_VERSION: &str = "0.2";
+
+/// Versions lues par ce validateur. Une `0.1` reste valide telle quelle ;
+/// seuls les champs ajoutés en `0.2` (animations) lui sont refusés.
+pub const SUPPORTED_VERSIONS: &[&str] = &["0.1", "0.2"];
+
+/// Effets d'apparition (`motion.enter.effect`).
+pub const ENTER_EFFECTS: &[&str] = &["fade", "fadeUp", "slideUp", "scaleIn"];
+
+/// Effets au toucher (`motion.press.effect`).
+pub const PRESS_EFFECTS: &[&str] = &["pressScale"];
+
+/// Courbes permises dans un token de mouvement.
+pub const EASINGS: &[&str] = &["linear", "ease-in", "ease-out", "ease-in-out", "spring"];
+
+/// Durée et délai maximum d'une animation, en millisecondes.
+pub const MAX_MOTION_MS: u32 = 2000;
+
+/// Écart maximum entre deux enfants qui apparaissent en cascade, en millisecondes.
+pub const MAX_STAGGER_MS: u32 = 500;
+
+/// Champs de `motion` permis pour un type d'élément : `press` seulement sur ce
+/// qu'on touche, `stagger` seulement sur les conteneurs.
+pub fn motion_fields(element_type: &str) -> &'static [&'static str] {
+    match element_type {
+        "row" | "card" => &["enter", "press", "stagger"],
+        "column" | "list" => &["enter", "stagger"],
+        "button" | "image" | "icon" => &["enter", "press"],
+        _ => &["enter"],
+    }
+}
+
+/// Passe un design `0.1` en `0.2` (seul le numéro change : la `0.2` ne fait
+/// qu'ajouter des champs facultatifs). Renvoie `true` si la valeur a changé.
+pub fn upgrade(value: &mut Value) -> bool {
+    match value.get_mut("version") {
+        Some(v) if v == "0.1" => {
+            *v = Value::String(SCHEMA_VERSION.to_string());
+            true
+        }
+        _ => false,
+    }
+}
 
 /// Appareils connus et leur taille d'écran en points.
 pub const DEVICES: &[(&str, u32, u32)] = &[("iphone-15", 393, 852), ("pixel-8", 412, 915)];

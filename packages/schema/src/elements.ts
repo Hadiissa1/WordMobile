@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ColorValue, FontRef, SizeValue } from "./tokens.js";
+import { ColorValue, FontRef, Millis, MotionRef, SizeValue } from "./tokens.js";
 
 const Spacing = z.union([
   SizeValue,
@@ -33,21 +33,46 @@ const Layout = {
   scroll: z.boolean().optional(),
 };
 
+export const ENTER_EFFECTS = ["fade", "fadeUp", "slideUp", "scaleIn"] as const;
+export const PRESS_EFFECTS = ["pressScale"] as const;
+
+const Enter = z.strictObject({ effect: z.enum(ENTER_EFFECTS), timing: MotionRef, delay: Millis(2000).optional() });
+const Press = z.strictObject({ effect: z.enum(PRESS_EFFECTS), timing: MotionRef });
+
+/**
+ * Animations d'un élément (format 0.2). Les champs permis dépendent du type :
+ * `press` sur ce qu'on touche, `stagger` (écart en ms entre les enfants) sur les conteneurs.
+ */
+export const Motion = z.strictObject({ enter: Enter.optional(), press: Press.optional(), stagger: Millis(500).optional() });
+export type Motion = z.infer<typeof Motion>;
+const MotionEnter = Motion.pick({ enter: true });
+const MotionPress = Motion.pick({ enter: true, press: true });
+
+/** Mêmes règles que le validateur Rust (`motion_fields`). */
+export function motionFields(type: string): ReadonlyArray<keyof Motion> {
+  if (type === "row" || type === "card") return ["enter", "press", "stagger"];
+  if (type === "column" || type === "list") return ["enter", "stagger"];
+  if (type === "button" || type === "image" || type === "icon") return ["enter", "press"];
+  return ["enter"];
+}
+
 const Base = {
   id: z.string().min(1).regex(/^[A-Za-z0-9_-]+$/, "id : lettres, chiffres, _ et - uniquement"),
   /** Intention lisible par Claude Code, ex. "bouton principal", "carte produit". */
   role: z.string().optional(),
   style: Style.optional(),
+  motion: MotionEnter.optional(),
 };
+const Pressable = { ...Base, motion: MotionPress.optional() };
 
 /** Variante de texte : uniquement une référence font.<nom> (docs/07, problème 2). */
 const TextVariant = FontRef;
 
 export const TextEl = z.strictObject({ ...Base, type: z.literal("text"), content: z.string(), variant: TextVariant.optional() });
-export const ButtonEl = z.strictObject({ ...Base, type: z.literal("button"), label: z.string(), variant: z.enum(["primary", "secondary", "ghost"]).optional(), icon: z.string().optional() });
+export const ButtonEl = z.strictObject({ ...Pressable, type: z.literal("button"), label: z.string(), variant: z.enum(["primary", "secondary", "ghost"]).optional(), icon: z.string().optional() });
 export const InputEl = z.strictObject({ ...Base, type: z.literal("input"), placeholder: z.string().optional(), label: z.string().optional(), kind: z.enum(["text", "email", "password", "number", "search"]).optional() });
-export const ImageEl = z.strictObject({ ...Base, type: z.literal("image"), src: z.string().optional(), alt: z.string(), fit: z.enum(["cover", "contain"]).optional() });
-export const IconEl = z.strictObject({ ...Base, type: z.literal("icon"), name: z.string().min(1), size: SizeValue.optional() });
+export const ImageEl = z.strictObject({ ...Pressable, type: z.literal("image"), src: z.string().optional(), alt: z.string(), fit: z.enum(["cover", "contain"]).optional() });
+export const IconEl = z.strictObject({ ...Pressable, type: z.literal("icon"), name: z.string().min(1), size: SizeValue.optional() });
 export const HeaderEl = z.strictObject({ ...Base, type: z.literal("header"), title: z.string(), back: z.boolean().optional(), actions: z.array(z.string()).optional() });
 export const TabBarEl = z.strictObject({
   ...Base,
@@ -70,6 +95,7 @@ export interface Container {
   id: string;
   role?: string;
   style?: Style;
+  motion?: Motion;
   type: "column" | "row" | "card" | "list";
   gap?: z.infer<typeof SizeValue>;
   align?: "start" | "center" | "end" | "stretch";
@@ -84,6 +110,8 @@ export const Element: z.ZodType<Element> = z.lazy(() =>
 
 export const ContainerEl = z.strictObject({
   ...Base,
+  /** `press` n'est permis que sur `row` et `card` : vérifié dans validateDesign. */
+  motion: Motion.optional(),
   ...Layout,
   type: z.enum(["column", "row", "card", "list"]),
   children: z.array(Element),

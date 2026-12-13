@@ -27,6 +27,78 @@ pub struct Tokens {
     pub font: Font,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dark: Option<DarkTokens>,
+    /// Tokens de mouvement (format 0.2) : durée et courbe, par nom.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub motion: Option<BTreeMap<String, MotionToken>>,
+}
+
+/// Courbe d'une animation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Easing {
+    Linear,
+    EaseIn,
+    EaseOut,
+    EaseInOut,
+    Spring,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MotionToken {
+    /// Durée en millisecondes (entier, 0 à 2000).
+    pub duration: f64,
+    pub easing: Easing,
+}
+
+/// Effet d'apparition d'un élément.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum EnterEffect {
+    Fade,
+    FadeUp,
+    SlideUp,
+    ScaleIn,
+}
+
+/// Effet au toucher.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PressEffect {
+    PressScale,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Enter {
+    pub effect: EnterEffect,
+    /// Token `motion.<nom>`.
+    pub timing: String,
+    /// Délai avant le départ, en millisecondes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delay: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Press {
+    pub effect: PressEffect,
+    /// Token `motion.<nom>`.
+    pub timing: String,
+}
+
+/// Animations d'un élément (format 0.2). Quels champs sont permis dépend du
+/// type d'élément ; c'est le validateur qui le garantit.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Motion {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enter: Option<Enter>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub press: Option<Press>,
+    /// Écart entre l'apparition de deux enfants successifs, en millisecondes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stagger: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -181,6 +253,22 @@ impl Element {
         }
     }
 
+    /// Animations de l'élément, s'il en a.
+    pub fn motion(&self) -> Option<&Motion> {
+        match self {
+            Element::Column(c) | Element::Row(c) | Element::Card(c) | Element::List(c) => {
+                c.motion.as_ref()
+            }
+            Element::Text(e) => e.motion.as_ref(),
+            Element::Button(e) => e.motion.as_ref(),
+            Element::Input(e) => e.motion.as_ref(),
+            Element::Image(e) => e.motion.as_ref(),
+            Element::Icon(e) => e.motion.as_ref(),
+            Element::Header(e) => e.motion.as_ref(),
+            Element::TabBar(e) => e.motion.as_ref(),
+        }
+    }
+
     /// Enfants directs (vide pour une feuille).
     pub fn children(&self) -> &[Element] {
         match self {
@@ -216,6 +304,9 @@ macro_rules! element_struct {
             pub role: Option<String>,
             #[serde(default, skip_serializing_if = "Option::is_none")]
             pub style: Option<Style>,
+            /// Animations (format 0.2).
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            pub motion: Option<Motion>,
             $($(#[$fm])* pub $field: $ty,)*
         }
     };
