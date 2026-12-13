@@ -19,6 +19,7 @@ pub mod extract;
 pub mod oidc;
 pub mod ratelimit;
 pub mod routes;
+pub mod telemetry;
 pub mod validation;
 
 pub use app::{router, AppState};

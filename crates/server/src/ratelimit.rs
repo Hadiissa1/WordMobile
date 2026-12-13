@@ -85,6 +85,7 @@ pub struct Limits {
     user_rate: Rate,
     shared: Option<Shared>,
     trust_proxy: bool,
+    proxy_hops: usize,
 }
 
 fn quota(per_sec: u32, burst: u32) -> Quota {
@@ -149,6 +150,7 @@ impl Limits {
             user_rate: Rate::new(config.user_rate_per_sec, config.user_burst),
             shared,
             trust_proxy: config.trust_proxy,
+            proxy_hops: config.proxy_hops.max(1),
         })
     }
 
@@ -296,13 +298,20 @@ impl Limits {
     /// les précédentes peuvent être inventées par le client).
     pub fn client_ip(&self, headers: &HeaderMap, extensions: &Extensions) -> Option<IpAddr> {
         if self.trust_proxy {
-            if let Some(ip) = headers
+            // Toutes les adresses, dans l'ordre, même réparties sur
+            // plusieurs en-têtes ; on prend la n-ième en partant de la droite.
+            let chain: Vec<&str> = headers
                 .get_all("x-forwarded-for")
                 .iter()
-                .next_back()
-                .and_then(|v| v.to_str().ok())
-                .and_then(|v| v.rsplit(',').next())
-                .and_then(|v| v.trim().parse().ok())
+                .filter_map(|v| v.to_str().ok())
+                .flat_map(|v| v.split(','))
+                .map(str::trim)
+                .collect();
+            if let Some(ip) = chain
+                .len()
+                .checked_sub(self.proxy_hops)
+                .and_then(|i| chain.get(i))
+                .and_then(|v| v.parse().ok())
             {
                 return Some(ip);
             }

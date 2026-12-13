@@ -503,6 +503,34 @@ async fn ipv6_addresses_share_a_limit_per_64_block() {
 }
 
 #[tokio::test]
+async fn with_two_trusted_proxies_the_client_is_second_from_the_right() {
+    // Client -> Cloudflare -> Render : chacun ajoute une adresse.
+    let t = TestApp::with(|c| {
+        c.trust_proxy = true;
+        c.proxy_hops = 2;
+        c.ip_rate_per_sec = 1;
+        c.ip_burst = 1;
+    })
+    .await;
+    // Même client réel (198.51.100.7), adresse de tête inventée différente
+    // et dernier proxy différent : c'est bien la même limite.
+    let r1 = t
+        .send(get_health(Some("1.1.1.1, 198.51.100.7, 10.0.0.1")))
+        .await;
+    let r2 = t
+        .send(get_health(Some("8.8.8.8, 198.51.100.7, 10.0.0.2")))
+        .await;
+    assert_eq!(r1.status, StatusCode::OK);
+    assert_eq!(r2.status, StatusCode::TOO_MANY_REQUESTS);
+    // Un autre client réel n'est pas touché.
+    let r3 = t
+        .send(get_health(Some("1.1.1.1, 198.51.100.8, 10.0.0.1")))
+        .await;
+    assert_eq!(r3.status, StatusCode::OK);
+    t.cleanup().await;
+}
+
+#[tokio::test]
 async fn ready_reports_where_counters_live() {
     let t = TestApp::new().await;
     let r = t.call(Method::GET, "/ready", None, None).await;

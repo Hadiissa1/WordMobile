@@ -42,6 +42,11 @@ pub struct Config {
     /// Lire l'adresse du client dans `X-Forwarded-For` (seulement derrière
     /// un proxy de confiance, comme celui de Render).
     pub trust_proxy: bool,
+    /// Nombre de proxys de confiance qui ajoutent chacun une adresse à
+    /// `X-Forwarded-For` (1 par défaut). L'adresse du client est celle
+    /// placée par le plus lointain d'entre eux : la n-ième en partant de la
+    /// droite. Ce qui est plus à gauche peut être inventé par le client.
+    pub proxy_hops: usize,
     /// Nombre de révisions gardées dans l'historique de chaque design.
     pub keep_versions: i64,
     /// Nombre maximum de projets par équipe.
@@ -99,6 +104,7 @@ impl Config {
             user_rate_per_sec: 10,
             user_burst: 40,
             trust_proxy: false,
+            proxy_hops: 1,
             keep_versions: 100,
             max_projects_per_org: 1_000,
             max_tokens_per_user: 20,
@@ -137,6 +143,10 @@ impl Config {
             std::env::var("TRUST_PROXY").as_deref(),
             Ok("1") | Ok("true")
         );
+        c.proxy_hops = num("TRUST_PROXY_HOPS", c.proxy_hops)?;
+        if !(1..=5).contains(&c.proxy_hops) {
+            return Err(ConfigError::Invalid("TRUST_PROXY_HOPS"));
+        }
         if let Ok(role) = std::env::var("DB_APP_ROLE") {
             c.db_app_role = role;
         }
