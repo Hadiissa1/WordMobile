@@ -57,6 +57,7 @@ Le bouton ne dit pas « orange #FF6B00 » : il dit `color.primary`. Claude Code 
 | F5 | Mise en ligne (Docker, Render, Supabase), contrôles au démarrage, observabilité, sauvegardes testées, audits de sécurité | ✅ Prêt, 🔜 à brancher sur les comptes | voir [mise en ligne](16-mise-en-ligne.md) |
 | 2 | Éditeur manuel : canevas, palette, propriétés | ✅ Première tranche (voir [l'éditeur](17-editeur.md)) | `apps/editor` |
 | 3 | Serveur MCP distant pour Claude Code + profils React Native et Flutter | ✅ Existe (OAuth à brancher en ligne) | `crates/server/src/mcp`, `crates/profiles` (voir [le serveur MCP](18-serveur-mcp.md)) |
+| 3 bis | Animations (format 0.2) : tokens de mouvement, apparition, toucher, cascade | ✅ Existe | `crates/validator`, `apps/editor` (voir [les animations](19-animations.md)) |
 | 4 | Génération et restyle par l'IA, sur tout l'écran ou sur une zone sélectionnée (IA ciblée) | 🔜 Prévu | workers IA du serveur Rust (à créer) |
 | 5 | Démo sur deux projets de technos différentes | 🔜 Prévu | — |
 | 6 | Import du vrai projet (couleurs, polices, composants) | 🔜 Prévu | — |

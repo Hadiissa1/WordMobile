@@ -29,6 +29,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 16 | [Mise en ligne](16-mise-en-ligne.md) | Fondation F5 : mise en ligne pas à pas (Supabase, Render), contrôles au démarrage, journaux, traces et métriques, sauvegardes chiffrées et restauration, audits de sécurité (✅ prêt, 🔜 à brancher) |
 | 17 | [L'éditeur web](17-editeur.md) | Étape 2 : ce qu'on peut faire, lancer en local, brancher Supabase Auth, organisation du code, palette et préréglages, sécurité (CSP, CORS, pas de cookie), tests de bout en bout (✅ première tranche) |
 | 18 | [Le serveur MCP](18-serveur-mcp.md) | Étape 3 : brancher Claude Code (jeton ou OAuth), les six outils, le brief, les profils React Native et Flutter, le protocole (2026-07-28 et versions 2025), sécurité, tests (✅, OAuth à brancher) |
+| 19 | [Les animations](19-animations.md) | Format 0.2 : tokens de mouvement, apparition, toucher, cascade, règles du validateur, passage 0.1 → 0.2, profils React Native et Flutter, brief, éditeur (✅) |
 
 ## En une phrase
 

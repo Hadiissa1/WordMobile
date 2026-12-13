@@ -6,7 +6,7 @@ On conçoit un écran hors de son projet (à la main ou avec l'IA), puis on dema
 
 ## État
 
-Fondations F1 à F5 terminées, **étapes 2 et 3 sur 21** faites (prototype : étapes 1 à 5) : le format de design, son validateur Rust (aussi en WebAssembly), le serveur Rust, l'éditeur web, et **le serveur MCP** qui permet à Claude Code de lire les designs.
+Fondations F1 à F5 terminées, **étapes 2 et 3 sur 21** faites (prototype : étapes 1 à 5) : le format de design, son validateur Rust (aussi en WebAssembly), le serveur Rust, l'éditeur web, **le serveur MCP** qui permet à Claude Code de lire les designs, et **les animations** (format 0.2).
 
 | Étape | Contenu | État |
 | --- | --- | --- |
@@ -18,6 +18,7 @@ Fondations F1 à F5 terminées, **étapes 2 et 3 sur 21** faites (prototype : é
 | F5 | Mise en ligne (Docker, Render, Supabase), observabilité, sauvegardes testées, audits de sécurité (voir [mise en ligne](docs/16-mise-en-ligne.md)) | ✅ prêt, à brancher |
 | 2 | Éditeur manuel : canevas mobile, palette de 26 éléments avec recherche et glisser-déposer, propriétés, tokens et préréglages de style, validateur WASM, enregistrement en ligne (voir [l'éditeur](docs/17-editeur.md)) | ✅ première tranche |
 | 3 | Serveur MCP distant (lecture seule, jeton ou OAuth) + profils React Native et Flutter (voir [le serveur MCP](docs/18-serveur-mcp.md)) | ✅ prêt, OAuth à brancher |
+| 3 bis | Animations : tokens de mouvement, apparition, toucher, cascade ; format 0.2 (voir [les animations](docs/19-animations.md)) | ✅ |
 | 4 | Génération et restyle par l'IA | à venir |
 | 5 | Démo sur deux technos (React Native et Flutter) | à venir |
 | 6 à 21 | Import du projet, aller-retour avec le code, variantes, commentaires, parcours, aperçu téléphone, vérifications, mode révisions, IA qui apprend ton style, capture ou prompt importé, dictée, données réelles, contrat de design (voir [feuille de route](docs/09-feuille-de-route.md)) | à venir |
@@ -26,11 +27,11 @@ Fondations F1 à F5 terminées, **étapes 2 et 3 sur 21** faites (prototype : é
 
 Un design est un fichier `.wordmobile.json` avec :
 
-- **`tokens`** : couleurs, espacements, rayons, typographie (et surcharges sombres).
+- **`tokens`** : couleurs, espacements, rayons, typographie (et surcharges sombres), rythmes d'animation (`motion`, format 0.2).
 - **`screens`** : un arbre d'éléments par écran. Les styles pointent vers les tokens (`"bg": "color.primary"`), pas vers des valeurs en dur, pour que Claude Code puisse les mapper sur le thème du projet.
 - **`brief`** : un résumé en langage naturel, généré automatiquement.
 
-Éléments disponibles : `column`, `row`, `card`, `list` (conteneurs Flexbox), `text`, `button`, `input`, `image`, `icon`, `header`, `tabbar`. Chaque élément peut porter un `role` (« bouton principal », « carte produit ») qui donne l'intention à Claude Code.
+Éléments disponibles : `column`, `row`, `card`, `list` (conteneurs Flexbox), `text`, `button`, `input`, `image`, `icon`, `header`, `tabbar`. Chaque élément peut porter un `role` (« bouton principal », « carte produit ») qui donne l'intention à Claude Code, et des animations (`motion` : apparition, toucher, cascade).
 
 Exemple complet : [`examples/shopyline.wordmobile.json`](examples/shopyline.wordmobile.json) (écran d'accueil + écran de connexion).
 

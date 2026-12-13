@@ -4,6 +4,7 @@ import { CONTAINER_TYPES, isContainer, type ContainerType } from "../model/types
 import { colorRefs, fontRefs, resolveColor, sizeRefs, type Theme } from "../model/tokens";
 import { renameElement, updateElement, updateStyle, type Patch } from "../model/tree";
 import { ICON_NAMES } from "../render/icons";
+import { ENTER_EFFECTS, MAX_MOTION_MS, MAX_STAGGER_MS, motionFields, motionRefs, type EnterEffect } from "../model/motion";
 import { Checkbox, ColorInput, CommitInput, NumberInput, Select, SizeInput, TextInput } from "./fields";
 
 export interface InspectorProps {
@@ -13,6 +14,8 @@ export interface InspectorProps {
   theme: Theme;
   /** Applique un nouvel arbre. `mergeKey` regroupe les frappes en une seule étape d'annulation. */
   commit: (root: Element, mergeKey?: string, select?: string) => void;
+  /** Ajoute au design les rythmes d'animation par défaut. */
+  onAddMotion?: () => void;
 }
 
 const TYPE_NAMES: Record<Element["type"], string> = {
@@ -33,7 +36,7 @@ export function typeName(t: Element["type"]): string {
   return TYPE_NAMES[t];
 }
 
-export function Inspector({ root, el, tokens, theme, commit }: InspectorProps) {
+export function Inspector({ root, el, tokens, theme, commit, onAddMotion }: InspectorProps) {
   const set = (patch: Patch, field: string) => commit(updateElement(root, el.id, patch), `${el.id}:${field}`);
   const setStyle = (patch: Patch, field: string) => commit(updateStyle(root, el.id, patch), `${el.id}:style.${field}`);
   const style: Style = el.style ?? {};
@@ -66,6 +69,8 @@ export function Inspector({ root, el, tokens, theme, commit }: InspectorProps) {
         <h4>Contenu</h4>
         <Specific el={el} root={root} tokens={tokens} set={set} commit={commit} />
       </section>
+
+      <MotionSection el={el} tokens={tokens} set={set} onAddMotion={onAddMotion} />
 
       <section>
         <h4>Style</h4>
@@ -338,5 +343,81 @@ function TabsEditor({ el, set }: { el: Extract<Element, { type: "tabbar" }>; set
         onChange={(v) => set({ active: Number(v) }, "active")}
       />
     </div>
+  );
+}
+
+type MotionValue = NonNullable<Element["motion"]> & { press?: { effect: "pressScale"; timing: string }; stagger?: number };
+
+/** Animations de l'élément : apparition, toucher (ce qu'on touche), cascade (conteneurs). */
+function MotionSection({ el, tokens, set, onAddMotion }: { el: Element; tokens: Tokens; set: (p: Patch, field: string) => void; onAddMotion?: () => void }) {
+  const refs = motionRefs(tokens);
+  const fields = motionFields(el.type);
+  const m = (el.motion ?? {}) as MotionValue;
+  const write = (next: MotionValue, field: string) => {
+    const clean: Record<string, unknown> = { ...next };
+    if (next.enter && next.enter.delay === undefined) clean.enter = { effect: next.enter.effect, timing: next.enter.timing };
+    for (const k of Object.keys(clean)) if (clean[k] === undefined) delete clean[k];
+    set({ motion: Object.keys(clean).length ? clean : undefined }, `motion.${field}`);
+  };
+  const defaultRef = refs.includes("motion.normal") ? "motion.normal" : refs[0];
+  const fastRef = refs.includes("motion.fast") ? "motion.fast" : refs[0];
+  if (refs.length === 0) {
+    return (
+      <section className="motion-section">
+        <h4>Animation</h4>
+        {el.motion ? <p className="muted">Ce design n'a pas de rythme d'animation : les animations de l'élément ne peuvent pas être lues.</p> : null}
+        <p className="muted">Ajoutez des rythmes (durée et courbe) pour animer les éléments.</p>
+        {onAddMotion ? (
+          <button type="button" onClick={onAddMotion}>
+            Ajouter les rythmes par défaut
+          </button>
+        ) : null}
+      </section>
+    );
+  }
+  const timingOptions = refs.map((r) => ({ value: r, label: r }));
+  return (
+    <section className="motion-section">
+      <h4>Animation</h4>
+      <Select<EnterEffect>
+        label="Apparition"
+        value={m.enter?.effect ?? ""}
+        options={[{ value: "", label: "aucune" }, ...ENTER_EFFECTS]}
+        onChange={(v) => write({ ...m, enter: v ? { effect: v, timing: m.enter?.timing ?? defaultRef, delay: m.enter?.delay } : undefined }, "enter")}
+      />
+      {m.enter ? (
+        <>
+          <Select label="Rythme de l'apparition" value={m.enter.timing} options={timingOptions} onChange={(v) => v && m.enter && write({ ...m, enter: { ...m.enter, timing: v } }, "enter.timing")} />
+          <NumberInput
+            label="Délai avant l'apparition (ms)"
+            value={m.enter.delay}
+            min={0}
+            max={MAX_MOTION_MS}
+            step={50}
+            onChange={(v) => m.enter && write({ ...m, enter: { ...m.enter, delay: v === undefined ? undefined : Math.round(Math.min(MAX_MOTION_MS, Math.max(0, v))) } }, "enter.delay")}
+          />
+        </>
+      ) : null}
+      {fields.includes("press") ? (
+        <>
+          <Checkbox
+            label="Rétrécit un peu au toucher"
+            checked={m.press !== undefined}
+            onChange={(on) => write({ ...m, press: on ? { effect: "pressScale", timing: m.press?.timing ?? fastRef } : undefined }, "press")}
+          />
+          {m.press ? <Select label="Rythme du toucher" value={m.press.timing} options={timingOptions} onChange={(v) => v && m.press && write({ ...m, press: { ...m.press, timing: v } }, "press.timing")} /> : null}
+        </>
+      ) : null}
+      {fields.includes("stagger") ? (
+        <NumberInput
+          label="Enfants en cascade : écart (ms)"
+          value={m.stagger}
+          min={0}
+          max={MAX_STAGGER_MS}
+          step={10}
+          onChange={(v) => write({ ...m, stagger: v === undefined ? undefined : Math.round(Math.min(MAX_STAGGER_MS, Math.max(0, v))) }, "stagger")}
+        />
+      ) : null}
+    </section>
   );
 }

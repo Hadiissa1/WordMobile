@@ -882,6 +882,371 @@
      "code": "invalid_value"
     }
    ]
+  },
+  {
+   "name": "un design 0.1 sans animations reste valide",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/version",
+     "value": "0.1"
+    },
+    {
+     "op": "remove",
+     "path": "/tokens/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/2/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/4/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/4/children/0/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/4/children/1/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/1/root/children/4/motion"
+    }
+   ],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "les animations n'existent pas en 0.1",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/version",
+     "value": "0.1"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "tokens.motion",
+     "code": "unknown_field"
+    },
+    {
+     "path": "screens[0].root.children[1].children[2].motion",
+     "code": "unknown_field"
+    },
+    {
+     "path": "screens[0].root.children[1].children[4].motion",
+     "code": "unknown_field"
+    },
+    {
+     "path": "screens[0].root.children[1].children[4].children[0].motion",
+     "code": "unknown_field"
+    },
+    {
+     "path": "screens[0].root.children[1].children[4].children[1].motion",
+     "code": "unknown_field"
+    },
+    {
+     "path": "screens[1].root.children[4].motion",
+     "code": "unknown_field"
+    }
+   ]
+  },
+  {
+   "name": "version de format future refusée",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/version",
+     "value": "0.3"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "version",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "animation : token de mouvement inconnu",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/0/root/children/1/children/2/motion/enter/timing",
+     "value": "motion.turbo"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[2].motion.enter.timing",
+     "code": "unknown_token"
+    }
+   ]
+  },
+  {
+   "name": "animation : rythme du mauvais groupe",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/0/root/children/1/children/2/motion/enter/timing",
+     "value": "color.primary"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[2].motion.enter.timing",
+     "code": "wrong_token_group"
+    }
+   ]
+  },
+  {
+   "name": "animation : rythme qui n'est pas un token",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/0/root/children/1/children/2/motion/enter/timing",
+     "value": "250ms"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[2].motion.enter.timing",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "animation : effet d'apparition inconnu",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/0/root/children/1/children/2/motion/enter/effect",
+     "value": "explode"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[2].motion.enter.effect",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "animation : effet au toucher inconnu",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/children/4/motion/press/effect",
+     "value": "shake"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[4].motion.press.effect",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "animation : effet sans rythme",
+   "patch": [
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/2/motion/enter/timing"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[2].motion.enter.timing",
+     "code": "missing_field"
+    }
+   ]
+  },
+  {
+   "name": "animation : toucher sur un texte refusé",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/1/motion",
+     "value": {
+      "press": {
+       "effect": "pressScale",
+       "timing": "motion.fast"
+      }
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[1].motion.press",
+     "code": "unknown_field"
+    }
+   ]
+  },
+  {
+   "name": "animation : cascade sur un bouton refusée",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/4/motion/stagger",
+     "value": 50
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[4].motion.stagger",
+     "code": "unknown_field"
+    }
+   ]
+  },
+  {
+   "name": "animation : champ inconnu dans motion",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/4/motion/loop",
+     "value": true
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[4].motion.loop",
+     "code": "unknown_field"
+    }
+   ]
+  },
+  {
+   "name": "animation : délai trop long",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/2/motion/enter/delay",
+     "value": 5000
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[2].motion.enter.delay",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "animation : cascade trop longue",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/0/root/children/1/children/4/motion/stagger",
+     "value": 900
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[4].motion.stagger",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "token de mouvement : durée non entière",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/tokens/motion/fast/duration",
+     "value": 12.5
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "tokens.motion.fast.duration",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "token de mouvement : durée trop longue",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/tokens/motion/slow/duration",
+     "value": 2500
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "tokens.motion.slow.duration",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "token de mouvement : courbe inconnue",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/tokens/motion/bouncy/easing",
+     "value": "bounce"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "tokens.motion.bouncy.easing",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "token de mouvement : champ manquant",
+   "patch": [
+    {
+     "op": "remove",
+     "path": "/tokens/motion/normal/easing"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "tokens.motion.normal.easing",
+     "code": "missing_field"
+    }
+   ]
+  },
+  {
+   "name": "token de mouvement utilisé comme couleur",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/1/root/children/4/style/bg",
+     "value": "motion.fast"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[4].style.bg",
+     "code": "wrong_token_group"
+    }
+   ]
   }
  ]
 }

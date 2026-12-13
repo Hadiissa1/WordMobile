@@ -1,11 +1,13 @@
 /**
  * Tokens du design : couleurs (claires et sombres), espacements, rayons,
- * polices. Et les préréglages de style, qui remplacent les tokens d'un coup.
+ * polices, rythmes d'animation. Et les préréglages de style, qui remplacent
+ * les tokens d'un coup (sauf les animations).
  */
 import { useState } from "react";
 import type { Design, Tokens } from "../model/types";
 import { PRESETS, applyPreset } from "../model/presets";
 import { countRefs } from "../model/tokens";
+import { EASINGS, MAX_MOTION_MS, withDefaultMotion, type Easing } from "../model/motion";
 
 const NAME = /^[A-Za-z0-9_-]+$/;
 const HEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
@@ -156,6 +158,8 @@ export function TokensPanel({ design, onChange }: { design: Design; onChange: (t
           </tbody>
         </table>
       </section>
+
+      <MotionTokens tokens={t} used={used} onChange={onChange} />
     </div>
   );
 }
@@ -272,5 +276,102 @@ function NumberTable({ values, prefix, used, onSet, onRemove, onAdd }: { values:
         </button>
       </div>
     </>
+  );
+}
+
+/** Rythmes d'animation (tokens motion.*) : durée en ms et courbe. */
+function MotionTokens({ tokens: t, used, onChange }: { tokens: Tokens; used: (ref: string) => number; onChange: (t: Tokens, mergeKey?: string) => void }) {
+  const motion = t.motion ?? {};
+  const entries = Object.entries(motion);
+  const [name, setName] = useState("");
+  const set = (k: string, patch: Partial<{ duration: number; easing: Easing }>) => onChange({ ...t, motion: { ...motion, [k]: { ...motion[k], ...patch } } }, `token.motion.${k}`);
+  const nameOk = NAME.test(name) && !Object.hasOwn(motion, name);
+  return (
+    <section className="motion-tokens">
+      <h4>Rythmes d'animation (motion)</h4>
+      {entries.length === 0 ? (
+        <>
+          <p className="muted">Aucun rythme : ajoutez ceux par défaut pour animer les éléments.</p>
+          <button type="button" onClick={() => onChange(withDefaultMotion(t))}>
+            Ajouter les rythmes par défaut
+          </button>
+        </>
+      ) : (
+        <>
+          <table className="token-table">
+            <thead>
+              <tr>
+                <th>Rythme</th>
+                <th>Durée (ms)</th>
+                <th>Courbe</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map(([k, v]) => {
+                const n = used(`motion.${k}`);
+                return (
+                  <tr key={k}>
+                    <td>motion.{k}</td>
+                    <td>
+                      <input
+                        type="number"
+                        aria-label={`motion.${k} : durée`}
+                        min={0}
+                        max={MAX_MOTION_MS}
+                        step={10}
+                        value={v.duration}
+                        onChange={(e) => {
+                          const d = Number(e.target.value);
+                          if (e.target.value !== "" && Number.isInteger(d) && d >= 0 && d <= MAX_MOTION_MS) set(k, { duration: d });
+                        }}
+                      />
+                    </td>
+                    <td>
+                      <select aria-label={`motion.${k} : courbe`} value={v.easing} onChange={(e) => set(k, { easing: e.target.value as Easing })}>
+                        {EASINGS.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        disabled={n > 0}
+                        title={n > 0 ? `Utilisé ${n} fois : retirez d'abord les animations qui s'en servent` : "Retirer"}
+                        onClick={() => {
+                          const next = { ...motion };
+                          delete next[k];
+                          onChange({ ...t, motion: next });
+                        }}
+                      >
+                        ✕
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <div className="row-fields">
+            <input type="text" aria-label="Nom du nouveau rythme" placeholder="ex. sheet" value={name} onChange={(e) => setName(e.target.value)} />
+            <button
+              type="button"
+              disabled={!nameOk}
+              onClick={() => {
+                onChange({ ...t, motion: { ...motion, [name]: { duration: 250, easing: "ease-out" } } });
+                setName("");
+              }}
+            >
+              + Ajouter
+            </button>
+          </div>
+        </>
+      )}
+      <p className="muted">Gardez les animations courtes (150 à 400 ms). Claude Code les traduit dans la techno du projet et respecte le réglage « réduire les animations ».</p>
+    </section>
   );
 }

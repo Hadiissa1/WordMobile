@@ -6,7 +6,7 @@ export const TokenName = z.string().regex(/^[A-Za-z0-9_-]+$/, "nom de token : le
 /** Référence vers un token du thème, ex. "color.primary", "space.4", "radius.md", "font.title". */
 export const TokenRef = z
   .string()
-  .regex(/^(color|space|radius|font)\.[A-Za-z0-9_-]+$/, "Référence de token attendue, ex. color.primary")
+  .regex(/^(color|space|radius|font|motion)\.[A-Za-z0-9_-]+$/, "Référence de token attendue, ex. color.primary")
   .describe("Référence vers un token du thème");
 export type TokenRef = z.infer<typeof TokenRef>;
 
@@ -19,6 +19,23 @@ export const FontRef = z
   .string()
   .regex(/^font\.[A-Za-z0-9_-]+$/, "variante de texte attendue : token font.<nom>, ex. font.title")
   .describe("Référence vers une variante de police");
+
+/** Référence vers un rythme d'animation : motion.<nom> (format 0.2). */
+export const MotionRef = z
+  .string()
+  .regex(/^motion\.[A-Za-z0-9_-]+$/, "rythme attendu : token motion.<nom>, ex. motion.normal")
+  .describe("Référence vers un token de mouvement");
+
+/** Millisecondes : entier entre 0 et max. */
+export const Millis = (max: number) => z.number().int().min(0).max(max);
+
+export const EASINGS = ["linear", "ease-in", "ease-out", "ease-in-out", "spring"] as const;
+
+/** Token de mouvement : durée (ms) et courbe. */
+export const MotionToken = z.strictObject({
+  duration: Millis(2000),
+  easing: z.enum(EASINGS),
+});
 
 export const HexColor = z.string().regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/, "Couleur hex attendue");
 
@@ -44,5 +61,7 @@ export const Tokens = z.strictObject({
   }),
   /** Variante sombre optionnelle : surcharge des couleurs (mêmes noms que `color`). */
   dark: z.strictObject({ color: z.record(TokenName, HexColor) }).optional(),
+  /** Tokens de mouvement (format 0.2) : nom → durée et courbe. */
+  motion: z.record(TokenName, MotionToken).optional(),
 });
 export type Tokens = z.infer<typeof Tokens>;

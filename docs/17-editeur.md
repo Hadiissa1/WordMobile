@@ -26,19 +26,20 @@ flowchart LR
 
 | Fonction | Comment |
 | --- | --- |
-| Partir d'un téléphone vierge | « Nouveau » : un écran iPhone 15 avec une zone de contenu défilante, et les tokens du préréglage « Minimal clair » |
+| Partir d'un téléphone vierge | « Nouveau » : un écran iPhone 15 avec une zone de contenu défilante, les tokens du préréglage « Minimal clair » et les rythmes d'animation par défaut (format 0.2) |
 | Ajouter des éléments | Palette à gauche, rangée par catégories (mise en page, texte, actions, saisie, images, navigation, modèles). **Glisser** un élément sur le téléphone ou dans les calques le pose à l'endroit voulu. Un clic ajoute l'élément dans le conteneur sélectionné, ou juste après l'élément sélectionné. Sans sélection : la barre de titre va en haut, la barre d'onglets en bas, le reste dans la zone de contenu |
 | Chercher un élément par sa description | « le menu du bas avec les icônes » → Barre d'onglets ; « photo de profil ronde » → Avatar. Les accents et majuscules ne comptent pas |
 | Modifier un élément | Clic sur l'élément dans le téléphone ou dans les calques, puis panneau « Propriétés » : texte, variante, rôle (l'intention pour Claude Code), couleurs, arrondi, marges, largeur et hauteur (`fill`, `hug` ou valeur), flex, bordure, opacité, ombre, et les réglages propres à chaque type (onglets, actions de la barre de titre...) |
 | Réorganiser | **Glisser-déposer** un élément dans le téléphone ou dans les calques (voir [plus bas](#le-glisser-déposer)). Ou, au clavier et à la souris, onglet « Calques » : monter, descendre, ranger dans le conteneur au-dessus, sortir du conteneur, dupliquer, supprimer |
+| Animer | Panneau « Propriétés » → **Animation** : apparition (fondu, fondu en montant, arrive du bas, grandit), rythme et délai ; rétrécit au toucher (boutons, cartes, lignes, images, icônes) ; enfants en cascade (conteneurs). Le téléphone joue les animations ; « Rejouer les animations » les relance. Détails : [les animations](19-animations.md) |
 | Changer le style d'un coup | Onglet « Tokens » → préréglages. Les éléments gardent leurs références (`color.primary`...) : seul le rendu change |
-| Régler les tokens | Couleurs claires et sombres, espacements, rayons, police et variantes de texte. Ajouter ou retirer un token |
+| Régler les tokens | Couleurs claires et sombres, espacements, rayons, police et variantes de texte, rythmes d'animation (durée, courbe). Ajouter ou retirer un token |
 | Plusieurs écrans | Onglets au-dessus du téléphone ; sans élément sélectionné, le panneau de droite règle l'écran (nom, id, appareil, thème) |
 | Aperçu clair ou sombre | Bouton « Clair / Sombre » : les surcharges `tokens.dark` s'appliquent |
 | Annuler, rétablir | Boutons ou `Ctrl+Z`, `Ctrl+Maj+Z` / `Ctrl+Y`. Les frappes dans un même champ comptent pour une seule étape |
 | Vérifier en continu | Badge en haut à droite : le **validateur Rust** (le même que celui du serveur) vérifie le design à chaque modification. Les problèmes sont listés sous le téléphone ; un clic sélectionne l'élément fautif, encadré en rouge |
 | Ne rien perdre | Le brouillon est gardé dans le navigateur à chaque modification |
-| Fichiers | « Ouvrir… » un `.wordmobile.json` (vérifié avant d'être ouvert) ; « Exporter » le télécharge |
+| Fichiers | « Ouvrir… » un `.wordmobile.json` (vérifié avant d'être ouvert ; une version `0.1` passe en `0.2`) ; « Exporter » le télécharge |
 | Enregistrer en ligne | « Se connecter », puis « Projets en ligne » : choisir l'équipe, ouvrir un projet, ou créer un projet avec le design en cours. « Enregistrer » (`Ctrl+S`) envoie une nouvelle révision |
 | Travailler à plusieurs sans s'écraser | Si quelqu'un a enregistré entre-temps, rien n'est écrasé : un bandeau propose de charger sa version ou de garder la sienne |
 
@@ -112,8 +113,9 @@ apps/editor/
       presets.ts           préréglages de style
       blank.ts             design et écran vierges
       tokens.ts            résolution des tokens pour l'aperçu
+      motion.ts            animations : rythmes par défaut, effets, passage 0.1 → 0.2
     render/
-      Renderer.tsx         aperçu d'un écran (Flexbox + tokens)
+      Renderer.tsx         aperçu d'un écran (Flexbox + tokens + animations CSS)
       icons.tsx            petit jeu d'icônes dessinées pour l'aperçu
     validator/index.ts     le validateur Rust en WebAssembly
     api/client.ts          client de l'API (jeton, révisions, erreurs)
@@ -177,9 +179,10 @@ Quand Claude Code se connecte au serveur MCP par OAuth, Supabase envoie la perso
 | Client et connexion | `test/api.test.ts`, `test/auth.test.ts` | Jeton sans cookie, `If-Match`, conflit 412, design refusé 422, limite 429, panne réseau, jeton gardé en mémoire seulement |
 | Glisser-déposer | `test/dnd.test.tsx` | Placement avant / après / dedans, décalage dans le même parent, refus de ranger un conteneur en lui-même, zones selon le pointeur ; dans l'interface : palette → téléphone, téléphone → carte puis annuler, calques |
 | Interface (Testing Library) | `test/app.test.tsx` | Ajouter, modifier, annuler ; raccourcis ; token retiré → élément encadré ; préréglage ; brouillon gardé ; création d'un projet et conflit |
+| Animations | `test/motion.test.tsx` | Design neuf en 0.2 et valide, ouverture d'une 0.1, préréglages sans effet sur les rythmes, aperçu (effets, délais, cascade, ressort), panneau Animation puis annuler, rythmes dans l'onglet Tokens |
 | Consentement OAuth (étape 3) | `test/consent.test.tsx` | Autoriser, refuser, mise en garde si le retour n'est pas l'ordinateur, connexion d'abord puis retour à la demande, demande déjà acceptée, lien incomplet, sans Supabase, demande expirée, retrait d'un accès |
 | CORS (Rust) | `crates/server/tests/cors.rs` | Éditeur autorisé ; sites inconnus refusés ; `ETag` lisible ; erreurs 401 et 429 lisibles ; jamais de cookies |
-| **De bout en bout** | `e2e/editor.e2e.mjs` | La version publiée dans Chromium, le vrai serveur et PostgreSQL : construire un écran, glisser une puce dans la bannière et déplacer la recherche, appliquer un préréglage, créer le projet, une deuxième personne enregistre, la première reçoit le conflit et charge la version en ligne ; aucune erreur dans la console |
+| **De bout en bout** | `e2e/editor.e2e.mjs` | La version publiée dans Chromium, le vrai serveur et PostgreSQL : construire un écran, glisser une puce dans la bannière et déplacer la recherche, animer la bannière et vérifier que l'animation tourne, appliquer un préréglage, créer le projet, une deuxième personne enregistre, la première reçoit le conflit et charge la version en ligne ; aucune erreur dans la console |
 
 ```bash
 pnpm --filter @wordmobile/editor typecheck
@@ -195,7 +198,7 @@ La CI (job « Éditeur web ») fait tout cela à chaque push et PR, essai de bou
 ## Ce qui n'est pas encore fait
 
 - **Résumé (`brief`)** : ✅ généré par le serveur MCP à chaque lecture d'écran (étape 3, voir [le serveur MCP](18-serveur-mcp.md#le-brief)) ; pas encore affiché dans l'éditeur.
-- **Tokens de mouvement** et prévisualisation animée (Motion) : **après l'étape 3**, avec la version 0.2 du format (décision de Hadi, 13 décembre 2026). Export DESIGN.md ; catalogue UI/UX Pro Max.
+- ~~Tokens de mouvement et prévisualisation animée~~ ✅ (format 0.2, [document 19](19-animations.md)) ; l'aperçu est en CSS, sans bibliothèque. Encore 🔜 : export DESIGN.md ; catalogue UI/UX Pro Max.
 - **Types d'éléments v0.2** (bottom sheet, toast, chip...) : changement du format, à décider.
 - **App bureau Tauri** : plus tard, avec la même interface (décision : le web d'abord).
 - **Mise en ligne de l'éditeur** : c'est un site statique (`apps/editor/dist`). Le jour venu : l'héberger (par exemple en site statique Render), régler `VITE_API_URL` et les variables Supabase à la construction, servir `index.html` pour `/oauth/consent`, ajouter son adresse dans `CORS_ALLOWED_ORIGINS` du serveur et dans les *Redirect URLs* de Supabase (`https://<éditeur>/**`). Voir la [liste de mise en ligne](16-mise-en-ligne.md).

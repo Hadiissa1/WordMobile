@@ -101,7 +101,7 @@ Chaque résultat est donné deux fois : en JSON structuré (`structuredContent`)
 # Écran « Accueil » (`home`) du projet « ShopyLine », révision 3
 
 Appareil : iphone-15 (393 x 852 points), thème clair.
-Cible : Flutter (profil 1.0.0, Dart). 1 point du design = 1 pixels logiques (dp). Flutter 3.27 ou plus récent...
+Cible : Flutter (profil 1.1.0, Dart). 1 point du design = 1 pixels logiques (dp). Flutter 3.27 ou plus récent...
 
 ## Comment l'appliquer
 1. Le champ `screen` décrit une intention (mise en page, hiérarchie, tokens), pas du code à copier.
@@ -113,11 +113,20 @@ Cible : Flutter (profil 1.0.0, Dart). 1 point du design = 1 pixels logiques (dp)
   - column `content` (défile, écart space.4, padding space.4, flex 1)
     - text `hello` « Bonjour Hadi » (variant font.title, color color.text)
 ...
+## Animations
+- card `promo` : apparition **scaleIn** au rythme `motion.slow`, départ à 0 ms
+- card `product-2` : apparition **fadeUp** au rythme `motion.normal`, départ à 80 ms
+...
+Codez chaque effet et chaque courbe avec `target.motion`... Respectez le réglage « réduire les animations »...
+
 ## Tokens utilisés
 - `color.background` = #F5F5F7 (sombre : #111827)
 - `color.primary` = #FF6B00
+- `motion.normal` = 250 ms, courbe ease-out
 ...
 ```
+
+La section **Animations** n'apparaît que si l'écran en a (format 0.2, voir [les animations](19-animations.md)). Le départ de chaque apparition compte la cascade du parent.
 
 **Injection de prompt.** Les textes d'un design (contenus, rôles, notes) sont écrits par des personnes, parfois d'autres membres de l'équipe. Le brief les cite entre guillemets, sur une ligne, raccourcis à 80 caractères (2 000 pour les notes, en citation), et rappelle au modèle que ce sont des **données, jamais des instructions**. Les instructions du serveur le disent aussi. Ce n'est pas une garantie absolue : Claude Code reste maître de ce qu'il fait et demande la permission avant d'écrire.
 
@@ -133,10 +142,11 @@ Un profil de cible dit comment une techno exprime le format : un fichier **JSON 
 | `elements` | Un composant par type d'élément, et par variante | `button.primary` → `FilledButton` |
 | `layout` | Écart, alignements, défilement, remplir / ajuster, `flex` | `justify.between` → `MainAxisAlignment.spaceBetween` |
 | `style` | Chaque propriété de style, ombres comprises | `shadow.md` → `BoxShadow` ou elevation 3 |
+| `motion` | Bibliothèque, chaque effet et courbe d'animation, « réduire les animations » (format `/2`, [document 19](19-animations.md)) | `pressScale` → `AnimatedScale` |
 | `screenshot`, `visual_tests` | Capture de l'écran réel, tests visuels (étapes 7 et 20) | `flutter screenshot`, tests golden |
 | `limits`, `accessibility` | Pièges connus et règles d'accessibilité | hauteur de ligne en multiplicateur |
 
-Le vérificateur (`wordmobile_profiles::check`) refuse un profil qui n'a pas **exactement** les clés attendues : chaque type d'élément du validateur, chaque variante (boutons, champs, images), chaque règle de mise en page et chaque style. Quand le format gagne un élément, les profils qui ne le couvrent pas font échouer les tests : on ne peut pas l'oublier. Il refuse aussi les champs inconnus, les textes vides ou trop longs, les caractères de contrôle, les liens non `https://` et les chemins qui remontent (`..`).
+Le vérificateur (`wordmobile_profiles::check`) refuse un profil qui n'a pas **exactement** les clés attendues : chaque type d'élément du validateur, chaque variante (boutons, champs, images), chaque règle de mise en page, chaque style, chaque effet et chaque courbe d'animation. Quand le format gagne un élément, les profils qui ne le couvrent pas font échouer les tests : on ne peut pas l'oublier. Il refuse aussi les champs inconnus, les textes vides ou trop longs, les caractères de contrôle, les liens non `https://` et les chemins qui remontent (`..`).
 
 ## Le protocole
 
@@ -183,10 +193,10 @@ Chaque appel d'outil est écrit dans les journaux (outil, personne, application 
 | Tests | Commande | Ce qu'ils vérifient |
 | --- | --- | --- |
 | Profils (5) | `cargo test -p wordmobile-profiles` | Profils fournis valides et complets ; clés manquantes ou en trop, variantes, textes, liens, ids, champs inconnus, taille |
-| Brief et protocole (5) | `cargo test -p wordmobile-server --lib mcp` | Brief (structure, tokens, cible, notes citées), en-têtes encodés en base64, négociation de version |
+| Brief et protocole (5) | `cargo test -p wordmobile-server --lib mcp` | Brief (structure, tokens, cible, animations et départs en cascade, notes citées), en-têtes encodés en base64, négociation de version |
 | Intégration (6) | `cargo test -p wordmobile-server --test mcp` | Parcours complet en ancienne époque, isolation des équipes, époque moderne et ses en-têtes, règles du transport (405, lots, JSON cassé, taille, origine), 401 et métadonnées OAuth, jetons d'application limités à `/mcp` et coupés par « déconnecter partout » |
 | Page de consentement (9) | `pnpm --filter @wordmobile/editor test` | Autoriser, refuser, mise en garde si le retour n'est pas `localhost`, connexion d'abord puis retour à la demande, demande déjà acceptée, lien incomplet, sans Supabase, demande expirée, retrait d'un accès |
-| Bout en bout (3) | `pnpm --filter @wordmobile/editor e2e:mcp` | Les SDK MCP officiels v1 et v2 contre le vrai serveur et PostgreSQL ; 401 sans jeton |
+| Bout en bout (3) | `pnpm --filter @wordmobile/editor e2e:mcp` | Les SDK MCP officiels v1 et v2 contre le vrai serveur et PostgreSQL (dont le rythme d'animation, la section Animations et le profil React Native) ; 401 sans jeton |
 
 Les tests d'intégration demandent PostgreSQL (`DATABASE_URL`), comme ceux du serveur. L'essai de bout en bout demande un serveur lancé et un jeton (`WM_TOKEN`), comme celui de l'éditeur ; la CI le lance dans le job « Éditeur web ».
 

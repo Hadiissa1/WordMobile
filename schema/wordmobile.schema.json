@@ -4,7 +4,10 @@
   "properties": {
     "version": {
       "type": "string",
-      "const": "0.1"
+      "enum": [
+        "0.1",
+        "0.2"
+      ]
     },
     "project": {
       "type": "string",
@@ -134,6 +137,37 @@
             "color"
           ],
           "additionalProperties": false
+        },
+        "motion": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/__schema0"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "duration": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2000
+              },
+              "easing": {
+                "type": "string",
+                "enum": [
+                  "linear",
+                  "ease-in",
+                  "ease-out",
+                  "ease-in-out",
+                  "spring"
+                ]
+              }
+            },
+            "required": [
+              "duration",
+              "easing"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
@@ -227,6 +261,9 @@
             "style": {
               "$ref": "#/$defs/__schema7"
             },
+            "motion": {
+              "$ref": "#/$defs/__schema11"
+            },
             "type": {
               "type": "string",
               "const": "text"
@@ -258,6 +295,9 @@
             },
             "style": {
               "$ref": "#/$defs/__schema7"
+            },
+            "motion": {
+              "$ref": "#/$defs/__schema14"
             },
             "type": {
               "type": "string",
@@ -296,6 +336,9 @@
             },
             "style": {
               "$ref": "#/$defs/__schema7"
+            },
+            "motion": {
+              "$ref": "#/$defs/__schema11"
             },
             "type": {
               "type": "string",
@@ -336,6 +379,9 @@
             "style": {
               "$ref": "#/$defs/__schema7"
             },
+            "motion": {
+              "$ref": "#/$defs/__schema14"
+            },
             "type": {
               "type": "string",
               "const": "image"
@@ -373,6 +419,9 @@
             "style": {
               "$ref": "#/$defs/__schema7"
             },
+            "motion": {
+              "$ref": "#/$defs/__schema14"
+            },
             "type": {
               "type": "string",
               "const": "icon"
@@ -403,6 +452,9 @@
             },
             "style": {
               "$ref": "#/$defs/__schema7"
+            },
+            "motion": {
+              "$ref": "#/$defs/__schema11"
             },
             "type": {
               "type": "string",
@@ -440,6 +492,9 @@
             "style": {
               "$ref": "#/$defs/__schema7"
             },
+            "motion": {
+              "$ref": "#/$defs/__schema11"
+            },
             "type": {
               "type": "string",
               "const": "tabbar"
@@ -449,7 +504,7 @@
               "maxItems": 6,
               "type": "array",
               "items": {
-                "$ref": "#/$defs/__schema11"
+                "$ref": "#/$defs/__schema16"
               }
             },
             "active": {
@@ -476,6 +531,23 @@
             },
             "style": {
               "$ref": "#/$defs/__schema7"
+            },
+            "motion": {
+              "type": "object",
+              "properties": {
+                "enter": {
+                  "$ref": "#/$defs/__schema12"
+                },
+                "press": {
+                  "$ref": "#/$defs/__schema15"
+                },
+                "stagger": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 500
+                }
+              },
+              "additionalProperties": false
             },
             "gap": {
               "$ref": "#/$defs/__schema9"
@@ -668,6 +740,78 @@
       ]
     },
     "__schema11": {
+      "type": "object",
+      "properties": {
+        "enter": {
+          "$ref": "#/$defs/__schema12"
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema12": {
+      "type": "object",
+      "properties": {
+        "effect": {
+          "type": "string",
+          "enum": [
+            "fade",
+            "fadeUp",
+            "slideUp",
+            "scaleIn"
+          ]
+        },
+        "timing": {
+          "$ref": "#/$defs/__schema13"
+        },
+        "delay": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000
+        }
+      },
+      "required": [
+        "effect",
+        "timing"
+      ],
+      "additionalProperties": false
+    },
+    "__schema13": {
+      "type": "string",
+      "pattern": "^motion\\.[A-Za-z0-9_-]+$",
+      "description": "Référence vers un token de mouvement"
+    },
+    "__schema14": {
+      "type": "object",
+      "properties": {
+        "enter": {
+          "$ref": "#/$defs/__schema12"
+        },
+        "press": {
+          "$ref": "#/$defs/__schema15"
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema15": {
+      "type": "object",
+      "properties": {
+        "effect": {
+          "type": "string",
+          "enum": [
+            "pressScale"
+          ]
+        },
+        "timing": {
+          "$ref": "#/$defs/__schema13"
+        }
+      },
+      "required": [
+        "effect",
+        "timing"
+      ],
+      "additionalProperties": false
+    },
+    "__schema16": {
       "type": "object",
       "properties": {
         "label": {

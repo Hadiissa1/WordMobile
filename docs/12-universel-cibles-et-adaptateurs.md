@@ -1,7 +1,7 @@
 # 12. Un outil universel : cibles et adaptateurs
 
 > **Décision du 12 décembre 2026 :** WordMobile n'est pas lié à ShopyLine. C'est un produit **pour tous les projets, tous les langages et tous les développeurs**. ShopyLine devient un exemple parmi d'autres.
-> Ce document était une proposition. **✅ Existe depuis l'étape 3** : le format des profils de cible (`wordmobile-target-profile/1`, `crates/profiles`), les profils **React Native et Flutter** (choix de Hadi, 12 décembre 2026) et les outils `list_targets`, `get_target_profile` et `get_screen` avec sa cible (voir [le serveur MCP](18-serveur-mcp.md)). **🔜 Encore prévu** : le profil de projet et `push_project_profile` (étape 6), les changements du format (v0.2), les autres technos (étape 21).
+> Ce document était une proposition. **✅ Existe depuis l'étape 3** : le format des profils de cible (`wordmobile-target-profile/2` depuis les animations, `crates/profiles`), les profils **React Native et Flutter** (choix de Hadi, 12 décembre 2026) et les outils `list_targets`, `get_target_profile` et `get_screen` avec sa cible (voir [le serveur MCP](18-serveur-mcp.md)). **🔜 Encore prévu** : le profil de projet et `push_project_profile` (étape 6), les changements du format (v0.2), les autres technos (étape 21).
 
 ## Le principe
 
@@ -84,7 +84,7 @@ Si la techno n'a pas encore de profil de cible, WordMobile le dit clairement et 
 | `component` : un élément peut pointer vers un composant du profil de projet | Dessiner avec les briques du projet (étape 6) |
 | Unités neutres (points logiques), converties par le profil de cible | dp, pt et px ne sont pas la même chose |
 
-Ces changements rejoignent la version 0.2 du format, déjà prévue.
+Ces changements sont encore 🔜. La version 0.2 du format existe depuis le 13 décembre 2026, avec les animations seulement ([document 19](19-animations.md)) ; ces champs viendront avec leurs étapes.
 
 ## Nouveaux outils MCP
 

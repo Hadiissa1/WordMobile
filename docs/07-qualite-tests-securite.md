@@ -101,7 +101,7 @@ Par ordre de priorité :
 3. Ajouter ESLint et Prettier.
 4. ~~Vérifier dans la CI que `schema/wordmobile.schema.json` est à jour.~~ ✅ F1
 5. Générer le `brief` automatiquement à partir de l'arbre (prévu dans le plan).
-6. Prévoir une fonction de migration entre versions du format avant de passer à `0.2`.
+6. ~~Prévoir une fonction de migration entre versions du format avant de passer à `0.2`.~~ ✅ `upgrade()` (Rust) et `upgradeDesign()` (TypeScript), voir [les animations](19-animations.md#versions-01-et-02).
 7. ~~Limiter la profondeur.~~ ✅ F1, dans le validateur Rust (le `walk` TypeScript reste récursif, voir plus haut).
 8. Lancer le fuzzing régulièrement (par exemple chaque nuit dans la CI) et garder les entrées trouvées comme cas de test.
 9. Décider d'une règle pour `image.src` (schémas d'URL permis), avant que l'éditeur affiche des images.

@@ -16,10 +16,18 @@ export const Screen = z.strictObject({
 });
 export type Screen = z.infer<typeof Screen>;
 
-export const SCHEMA_VERSION = "0.1" as const;
+/** Version actuelle, celle qu'écrivent l'éditeur et l'IA. */
+export const SCHEMA_VERSION = "0.2" as const;
+/** Versions lues : une 0.1 reste valide, sans les champs d'animation de la 0.2. */
+export const SUPPORTED_VERSIONS = ["0.1", "0.2"] as const;
+
+/** Passe un design 0.1 en 0.2 : seul le numéro change (la 0.2 n'ajoute que des champs facultatifs). */
+export function upgradeDesign<T extends { version: string }>(design: T): T {
+  return design.version === "0.1" ? { ...design, version: SCHEMA_VERSION } : design;
+}
 
 export const Design = z.strictObject({
-  version: z.literal(SCHEMA_VERSION),
+  version: z.enum(SUPPORTED_VERSIONS),
   project: z.string().min(1),
   tokens: Tokens,
   screens: z.array(Screen).min(1),

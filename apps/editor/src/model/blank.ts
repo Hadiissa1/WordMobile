@@ -1,3 +1,4 @@
+import { DEFAULT_MOTION, SCHEMA_VERSION } from "./motion";
 import { PRESETS } from "./presets";
 import type { Design, Screen } from "./types";
 import type { DeviceId } from "./types";
@@ -20,12 +21,12 @@ export function blankScreen(id: string, name: string, device: DeviceId = "iphone
   };
 }
 
-/** Un design neuf : un écran vide et les tokens du préréglage « Minimal clair ». */
+/** Un design neuf : un écran vide, les tokens du préréglage « Minimal clair » et les rythmes d'animation par défaut. */
 export function blankDesign(project = "Nouveau design"): Design {
   return {
-    version: "0.1",
+    version: SCHEMA_VERSION as Design["version"],
     project,
-    tokens: structuredClone(PRESETS[0].tokens),
+    tokens: { ...structuredClone(PRESETS[0].tokens), motion: structuredClone(DEFAULT_MOTION) },
     screens: [blankScreen("screen-1", "Écran 1")],
   };
 }

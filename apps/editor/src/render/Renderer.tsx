@@ -10,6 +10,7 @@
 import type { CSSProperties, DragEvent, MouseEvent, ReactNode } from "react";
 import { isContainer, type Element, type Style, type Tokens } from "../model/types";
 import { resolveColor, resolveFont, resolveSize, type Theme } from "../model/tokens";
+import { cssEasing, resolveMotion } from "../model/motion";
 import { Icon } from "./icons";
 import type { DragHandlers } from "../ui/dnd";
 
@@ -23,6 +24,38 @@ export interface RenderOptions {
   onSelect?: (id: string) => void;
   /** Glisser-déposer (absent : aperçu seul). */
   dnd?: DragHandlers;
+  /** Jouer les animations du design (sinon l'écran s'affiche directement). */
+  animate?: boolean;
+}
+
+/**
+ * Animation d'apparition et effet au toucher, en CSS. `start` est le départ
+ * dû à la cascade du parent (position × stagger), ajouté au délai propre.
+ * Le CSS coupe tout si le système demande de réduire les animations.
+ */
+function motionProps(el: Element, o: RenderOptions, start: number): { classes: string[]; css: Record<string, string> } {
+  const classes: string[] = [];
+  const css: Record<string, string> = {};
+  const m = el.motion;
+  if (!o.animate || !m) return { classes, css };
+  if (m.enter) {
+    const t = resolveMotion(o.tokens, m.enter.timing);
+    if (t) {
+      classes.push("wm-enter", `wm-enter-${m.enter.effect}`);
+      css["--wm-enter-dur"] = `${t.duration}ms`;
+      css["--wm-enter-delay"] = `${start + (m.enter.delay ?? 0)}ms`;
+      css["--wm-enter-ease"] = cssEasing(t.easing);
+    }
+  }
+  if ("press" in m && m.press) {
+    const t = resolveMotion(o.tokens, m.press.timing);
+    if (t) {
+      classes.push("wm-press");
+      css["--wm-press-dur"] = `${t.duration}ms`;
+      css["--wm-press-ease"] = cssEasing(t.easing);
+    }
+  }
+  return { classes, css };
 }
 
 const ALIGN: Record<string, CSSProperties["alignItems"]> = { start: "flex-start", center: "center", end: "flex-end", stretch: "stretch" };
@@ -122,7 +155,8 @@ function content(el: Element, o: RenderOptions, dir: Dir | null): { css: CSSProp
       if (el.scroll) css.overflow = d === "row" ? "auto hidden" : "hidden auto";
       if (el.type === "card" && !el.style?.bg) css.background = c(o, "color.surface", "#FFFFFF");
       const sep: CSSProperties = { borderTop: `1px solid ${c(o, "color.border", "#E5E7EB")}`, paddingTop: gap ?? 8 };
-      const kids = el.children.map((child, i) => renderElement(child, o, d, el.type === "list" && i > 0 ? sep : undefined));
+      const stagger = el.motion && "stagger" in el.motion ? (el.motion.stagger ?? 0) : 0;
+      const kids = el.children.map((child, i) => renderElement(child, o, d, el.type === "list" && i > 0 ? sep : undefined, stagger * i));
       return { css, body: el.children.length ? kids : <span className="wm-empty-container">Conteneur vide</span> };
     }
     case "text":
@@ -232,15 +266,17 @@ function content(el: Element, o: RenderOptions, dir: Dir | null): { css: CSSProp
   }
 }
 
-export function renderElement(el: Element, o: RenderOptions, parentDir: Dir | null = null, extra?: CSSProperties): ReactNode {
+export function renderElement(el: Element, o: RenderOptions, parentDir: Dir | null = null, extra?: CSSProperties, start = 0): ReactNode {
   const { css, body } = content(el, o, parentDir);
-  const style = { ...css, ...extra, ...boxStyle(el, o, parentDir) };
+  const motion = motionProps(el, o, start);
+  const style = { ...css, ...extra, ...boxStyle(el, o, parentDir), ...motion.css } as CSSProperties;
   // Le texte prend la couleur du style ; sinon celle du thème.
   if (el.type === "text" && !style.color) style.color = c(o, "color.text", "#111827");
   const classes = ["wm-el"];
   if (o.selected === el.id) classes.push("wm-selected");
   if (o.flagged?.has(el.id)) classes.push("wm-flagged");
   if (isContainer(el)) classes.push("wm-container");
+  classes.push(...motion.classes);
   const d = o.dnd;
   if (d?.indicator?.id === el.id) classes.push(`wm-drop-${d.indicator.zone}`);
   if (d?.dragging === el.id) classes.push("wm-dragging");

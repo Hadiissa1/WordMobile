@@ -110,7 +110,7 @@ fn le_rapport_se_serialise_en_json_stable() {
     assert_eq!(v["ok"], json!(false));
     assert_eq!(v["issues"][0]["path"], json!("version"));
     assert_eq!(v["issues"][0]["code"], json!("invalid_value"));
-    assert!(v["issues"][0]["message"].as_str().unwrap().contains("0.1"));
+    assert!(v["issues"][0]["message"].as_str().unwrap().contains("0.2"));
 }
 
 #[test]
@@ -151,6 +151,9 @@ fn arb_json() -> impl Strategy<Value = Value> {
             "tabbar",
             "iphone-15",
             "0.1",
+            "0.2",
+            "motion.fast",
+            "fadeUp",
         ])
         .prop_map(Value::from),
     ];
@@ -160,7 +163,8 @@ fn arb_json() -> impl Strategy<Value = Value> {
             prop::collection::btree_map(
                 prop::sample::select(vec![
                     "id", "type", "children", "style", "bg", "content", "variant", "tokens",
-                    "screens", "root", "version", "tabs", "active", "x", "zzz",
+                    "screens", "root", "version", "tabs", "active", "x", "zzz", "motion", "enter",
+                    "press", "stagger", "effect", "timing",
                 ])
                 .prop_map(String::from),
                 inner,
@@ -344,4 +348,38 @@ proptest! {
         prop_assert!(validate_json(&again).ok);
         prop_assert_eq!(parse_design(&again).unwrap(), model);
     }
+}
+
+#[test]
+fn upgrade_passe_un_design_0_1_en_0_2_sans_rien_d_autre() {
+    use wordmobile_validator::{upgrade, SCHEMA_VERSION};
+    let mut d = json!({ "version": "0.1", "project": "x" });
+    assert!(upgrade(&mut d));
+    assert_eq!(d, json!({ "version": SCHEMA_VERSION, "project": "x" }));
+    // Déjà à jour, version inconnue ou pas un objet : rien ne change.
+    assert!(!upgrade(&mut d));
+    let mut future = json!({ "version": "9.9" });
+    assert!(!upgrade(&mut future));
+    assert!(!upgrade(&mut json!([1, 2])));
+}
+
+#[test]
+fn les_animations_sont_lues_en_types_rust() {
+    use wordmobile_validator::model::{EnterEffect, PressEffect};
+    let d = parse_design(&example().to_string()).unwrap();
+    let motion = d.tokens.motion.as_ref().unwrap();
+    assert_eq!(motion["fast"].duration, 150.0);
+    let mut seen = Vec::new();
+    d.screens[1].root.walk(|el, _| {
+        if let Some(m) = el.motion() {
+            seen.push((el.id().to_string(), m.clone()));
+        }
+    });
+    assert_eq!(seen.len(), 1);
+    let (id, m) = &seen[0];
+    assert_eq!(id, "submit");
+    let enter = m.enter.as_ref().unwrap();
+    assert_eq!(enter.effect, EnterEffect::FadeUp);
+    assert_eq!(enter.delay, Some(200.0));
+    assert_eq!(m.press.as_ref().unwrap().effect, PressEffect::PressScale);
 }

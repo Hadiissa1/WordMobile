@@ -1,120 +1,180 @@
 {
-  "format": "wordmobile-target-profile/1",
-  "id": "flutter",
-  "name": "Flutter",
-  "version": "1.0.0",
-  "language": "Dart",
-  "min_version": "Flutter 3.27 ou plus récent (paramètre spacing de Row et Column). Avant 3.27 : SizedBox entre les enfants.",
-  "detect": [
-    { "file": "pubspec.yaml", "contains": "sdk: flutter" }
-  ],
-  "units": {
-    "name": "pixels logiques (dp)",
-    "per_point": 1,
-    "notes": "1 point du design = 1 pixel logique Flutter. Ne jamais multiplier par la densité de l'écran : Flutter le fait déjà."
+ "format": "wordmobile-target-profile/2",
+ "id": "flutter",
+ "name": "Flutter",
+ "version": "1.1.0",
+ "language": "Dart",
+ "min_version": "Flutter 3.27 ou plus récent (paramètre spacing de Row et Column). Avant 3.27 : SizedBox entre les enfants.",
+ "detect": [
+  {
+   "file": "pubspec.yaml",
+   "contains": "sdk: flutter"
+  }
+ ],
+ "units": {
+  "name": "pixels logiques (dp)",
+  "per_point": 1,
+  "notes": "1 point du design = 1 pixel logique Flutter. Ne jamais multiplier par la densité de l'écran : Flutter le fait déjà."
+ },
+ "tokens": {
+  "suggested_file": "lib/theme/app_theme.dart (ou le fichier de thème que le projet a déjà)",
+  "groups": {
+   "color": "ColorScheme de ThemeData pour les rôles standards (primary, onPrimary, surface...). Les couleurs sans équivalent vont dans une ThemeExtension (ex. AppColors) lue avec Theme.of(context).extension<AppColors>().",
+   "space": "Constantes double regroupées (ex. abstract final class AppSpace { static const s4 = 16.0; }). space.N du design = l'entrée N de la liste.",
+   "radius": "Constantes double ou Radius (ex. AppRadius.md = 12.0), utilisées avec BorderRadius.circular.",
+   "font": "TextTheme de ThemeData : une entrée par variante (fontSize, fontWeight, height). fontFamily dans ThemeData. height = lineHeight / size (Flutter attend un multiplicateur).",
+   "dark": "darkTheme de MaterialApp avec un second ThemeData ; themeMode: ThemeMode.system par défaut. Seules les couleurs changent.",
+   "motion": "Classe AppMotion avec des Duration et des Curve : static const fast = Duration(milliseconds: 150); fastCurve = Curves.easeOut..."
+  }
+ },
+ "elements": {
+  "column": {
+   "use": "Column",
+   "notes": "mainAxisSize: MainAxisSize.min si la hauteur n'est pas fill. Enfants qui doivent remplir : Expanded."
   },
-  "tokens": {
-    "suggested_file": "lib/theme/app_theme.dart (ou le fichier de thème que le projet a déjà)",
-    "groups": {
-      "color": "ColorScheme de ThemeData pour les rôles standards (primary, onPrimary, surface...). Les couleurs sans équivalent vont dans une ThemeExtension (ex. AppColors) lue avec Theme.of(context).extension<AppColors>().",
-      "space": "Constantes double regroupées (ex. abstract final class AppSpace { static const s4 = 16.0; }). space.N du design = l'entrée N de la liste.",
-      "radius": "Constantes double ou Radius (ex. AppRadius.md = 12.0), utilisées avec BorderRadius.circular.",
-      "font": "TextTheme de ThemeData : une entrée par variante (fontSize, fontWeight, height). fontFamily dans ThemeData. height = lineHeight / size (Flutter attend un multiplicateur).",
-      "dark": "darkTheme de MaterialApp avec un second ThemeData ; themeMode: ThemeMode.system par défaut. Seules les couleurs changent."
-    }
+  "row": {
+   "use": "Row",
+   "notes": "Un texte long dans une Row doit être dans Expanded ou Flexible, sinon débordement."
   },
-  "elements": {
-    "column": { "use": "Column", "notes": "mainAxisSize: MainAxisSize.min si la hauteur n'est pas fill. Enfants qui doivent remplir : Expanded." },
-    "row": { "use": "Row", "notes": "Un texte long dans une Row doit être dans Expanded ou Flexible, sinon débordement." },
-    "card": { "use": "Card, ou Container avec BoxDecoration", "notes": "Container + BoxDecoration (color, borderRadius, border, boxShadow) quand le style du design est précis ; Card si le projet utilise déjà Card." },
-    "list": { "use": "ListView.builder", "notes": "ListView.builder pour des données longues ou dynamiques. Dans une zone qui défile déjà : Column (ou shrinkWrap: true avec NeverScrollableScrollPhysics)." },
-    "text": { "use": "Text", "notes": "style: Theme.of(context).textTheme.<variante>, puis copyWith(color: ...) pour la couleur." },
-    "button": {
-      "use": "FilledButton, OutlinedButton ou TextButton",
-      "notes": "icon du design : constructeur .icon (ex. FilledButton.icon). Forme et rayon via style: ButtonStyle(shape: ...).",
-      "variants": {
-        "primary": "FilledButton",
-        "secondary": "OutlinedButton (ou FilledButton.tonal si le projet préfère)",
-        "ghost": "TextButton"
-      }
-    },
-    "input": {
-      "use": "TextField",
-      "notes": "label du design : InputDecoration(labelText). placeholder : hintText. Bordure et rayon : InputDecoration(border: OutlineInputBorder(borderRadius: ...)).",
-      "variants": {
-        "text": "keyboardType: TextInputType.text",
-        "email": "keyboardType: TextInputType.emailAddress, autofillHints: [AutofillHints.email]",
-        "password": "obscureText: true, autofillHints: [AutofillHints.password]",
-        "number": "keyboardType: TextInputType.number",
-        "search": "SearchBar, ou TextField avec prefixIcon: Icon(Icons.search) et textInputAction: TextInputAction.search"
-      }
-    },
-    "image": {
-      "use": "Image.network ou Image.asset",
-      "notes": "semanticLabel: alt. Sans src dans le design : laisser un emplacement (Placeholder ou Container coloré) et le signaler.",
-      "variants": {
-        "cover": "fit: BoxFit.cover",
-        "contain": "fit: BoxFit.contain"
-      }
-    },
-    "icon": { "use": "Icon", "notes": "Icons.<nom> de Material, ou la bibliothèque d'icônes du projet. Nom du design à rapprocher du nom le plus proche." },
-    "header": { "use": "AppBar", "notes": "title: Text(title). back: leading BackButton (ou automaticallyImplyLeading). actions : IconButton avec tooltip." },
-    "tabbar": { "use": "NavigationBar", "notes": "Material 3 : NavigationBar avec NavigationDestination(icon, label). active = selectedIndex. Si le projet utilise go_router, brancher avec StatefulShellRoute." }
+  "card": {
+   "use": "Card, ou Container avec BoxDecoration",
+   "notes": "Container + BoxDecoration (color, borderRadius, border, boxShadow) quand le style du design est précis ; Card si le projet utilise déjà Card."
   },
-  "layout": {
-    "gap": "spacing: sur Row et Column (Flutter 3.27+) ; ListView.separated pour une liste.",
-    "align.start": "crossAxisAlignment: CrossAxisAlignment.start",
-    "align.center": "crossAxisAlignment: CrossAxisAlignment.center",
-    "align.end": "crossAxisAlignment: CrossAxisAlignment.end",
-    "align.stretch": "crossAxisAlignment: CrossAxisAlignment.stretch",
-    "justify.start": "mainAxisAlignment: MainAxisAlignment.start",
-    "justify.center": "mainAxisAlignment: MainAxisAlignment.center",
-    "justify.end": "mainAxisAlignment: MainAxisAlignment.end",
-    "justify.between": "mainAxisAlignment: MainAxisAlignment.spaceBetween",
-    "justify.around": "mainAxisAlignment: MainAxisAlignment.spaceAround",
-    "scroll": "SingleChildScrollView autour du conteneur (padding dans le SingleChildScrollView), ou ListView.",
-    "size.fill": "Dans l'axe du parent : Expanded. Dans l'autre axe : width: double.infinity, ou crossAxisAlignment.stretch sur le parent.",
-    "size.hug": "Taille naturelle : ne rien imposer ; mainAxisSize: MainAxisSize.min sur Row et Column.",
-    "flex": "Expanded(flex: n), ou Flexible si l'enfant peut rester plus petit."
+  "list": {
+   "use": "ListView.builder",
+   "notes": "ListView.builder pour des données longues ou dynamiques. Dans une zone qui défile déjà : Column (ou shrinkWrap: true avec NeverScrollableScrollPhysics)."
   },
-  "style": {
-    "bg": "color de Container/BoxDecoration, backgroundColor de Scaffold et des boutons.",
-    "color": "color de TextStyle et de Icon ; foregroundColor des boutons.",
-    "radius": "BorderRadius.circular(r). radius.full (999) : StadiumBorder ou BorderRadius.circular(999).",
-    "padding": "Padding ou paramètre padding : EdgeInsets.all, EdgeInsets.symmetric(horizontal: x, vertical: y), EdgeInsets.only(...).",
-    "margin": "Padding extérieur, ou margin de Container.",
-    "border_width": "Border.all(width: w) dans BoxDecoration ; side: BorderSide(width: w) pour les boutons.",
-    "border_color": "Border.all(color: c) ; BorderSide(color: c).",
-    "width": "SizedBox(width: w) ou contrainte de Container. fill : voir layout size.fill.",
-    "height": "SizedBox(height: h). fill : voir layout size.fill.",
-    "opacity": "Opacity(opacity: o), ou couleur avec .withValues(alpha: o) (moins coûteux).",
-    "shadow.sm": "BoxShadow(color: noir 8 %, blurRadius: 2, offset: Offset(0, 1)), ou elevation 1.",
-    "shadow.md": "BoxShadow(color: noir 10 %, blurRadius: 8, offset: Offset(0, 2)), ou elevation 3.",
-    "shadow.lg": "BoxShadow(color: noir 12 %, blurRadius: 16, offset: Offset(0, 6)), ou elevation 6."
+  "text": {
+   "use": "Text",
+   "notes": "style: Theme.of(context).textTheme.<variante>, puis copyWith(color: ...) pour la couleur."
   },
-  "screenshot": {
-    "tool": "flutter screenshot, ou test golden",
-    "how": "Appareil ou émulateur lancé avec flutter run : flutter screenshot -o capture.png. Sans appareil : un test widget avec matchesGoldenFile produit une image de l'écran."
+  "button": {
+   "use": "FilledButton, OutlinedButton ou TextButton",
+   "notes": "icon du design : constructeur .icon (ex. FilledButton.icon). Forme et rayon via style: ButtonStyle(shape: ...).",
+   "variants": {
+    "primary": "FilledButton",
+    "secondary": "OutlinedButton (ou FilledButton.tonal si le projet préfère)",
+    "ghost": "TextButton"
+   }
   },
-  "visual_tests": {
-    "tool": "Tests golden (flutter_test)",
-    "how": "Un test par écran validé : pumpWidget de l'écran avec la taille de l'appareil du design (393 x 852 pour iphone-15, 412 x 915 pour pixel-8), puis expectLater(find.byType(...), matchesGoldenFile('...png')). flutter test --update-goldens crée les références."
+  "input": {
+   "use": "TextField",
+   "notes": "label du design : InputDecoration(labelText). placeholder : hintText. Bordure et rayon : InputDecoration(border: OutlineInputBorder(borderRadius: ...)).",
+   "variants": {
+    "text": "keyboardType: TextInputType.text",
+    "email": "keyboardType: TextInputType.emailAddress, autofillHints: [AutofillHints.email]",
+    "password": "obscureText: true, autofillHints: [AutofillHints.password]",
+    "number": "keyboardType: TextInputType.number",
+    "search": "SearchBar, ou TextField avec prefixIcon: Icon(Icons.search) et textInputAction: TextInputAction.search"
+   }
   },
-  "limits": [
-    { "topic": "Hauteur de ligne", "workaround": "TextStyle.height est un multiplicateur : height = lineHeight / size. Ajouter leadingDistribution: TextLeadingDistribution.even pour centrer comme le design." },
-    { "topic": "Graisse de police", "workaround": "FontWeight n'existe que par centaines (w100 à w900) : arrondir à la centaine la plus proche. La police doit déclarer ces graisses dans pubspec.yaml." },
-    { "topic": "Ombres", "workaround": "Le rendu des ombres diffère d'une plateforme à l'autre : ajuster blurRadius et l'opacité à l'œil sur un vrai appareil." },
-    { "topic": "gap avant Flutter 3.27", "workaround": "Insérer SizedBox(height: g) ou SizedBox(width: g) entre les enfants." }
-  ],
-  "accessibility": [
-    "Image : semanticLabel = alt ; image décorative : excludeFromSemantics: true.",
-    "IconButton : toujours un tooltip (lu par les lecteurs d'écran).",
-    "Zones tactiles d'au moins 48 x 48 (règle Material) ; ne pas réduire materialTapTargetSize.",
-    "Tester avec l'agrandissement du texte du système (MediaQuery.textScaler) : pas de hauteur fixe sur les textes."
-  ],
-  "docs": [
-    "https://docs.flutter.dev/ui/layout",
-    "https://docs.flutter.dev/cookbook/design/themes",
-    "https://api.flutter.dev/flutter/flutter_test/matchesGoldenFile.html"
-  ]
+  "image": {
+   "use": "Image.network ou Image.asset",
+   "notes": "semanticLabel: alt. Sans src dans le design : laisser un emplacement (Placeholder ou Container coloré) et le signaler.",
+   "variants": {
+    "cover": "fit: BoxFit.cover",
+    "contain": "fit: BoxFit.contain"
+   }
+  },
+  "icon": {
+   "use": "Icon",
+   "notes": "Icons.<nom> de Material, ou la bibliothèque d'icônes du projet. Nom du design à rapprocher du nom le plus proche."
+  },
+  "header": {
+   "use": "AppBar",
+   "notes": "title: Text(title). back: leading BackButton (ou automaticallyImplyLeading). actions : IconButton avec tooltip."
+  },
+  "tabbar": {
+   "use": "NavigationBar",
+   "notes": "Material 3 : NavigationBar avec NavigationDestination(icon, label). active = selectedIndex. Si le projet utilise go_router, brancher avec StatefulShellRoute."
+  }
+ },
+ "layout": {
+  "gap": "spacing: sur Row et Column (Flutter 3.27+) ; ListView.separated pour une liste.",
+  "align.start": "crossAxisAlignment: CrossAxisAlignment.start",
+  "align.center": "crossAxisAlignment: CrossAxisAlignment.center",
+  "align.end": "crossAxisAlignment: CrossAxisAlignment.end",
+  "align.stretch": "crossAxisAlignment: CrossAxisAlignment.stretch",
+  "justify.start": "mainAxisAlignment: MainAxisAlignment.start",
+  "justify.center": "mainAxisAlignment: MainAxisAlignment.center",
+  "justify.end": "mainAxisAlignment: MainAxisAlignment.end",
+  "justify.between": "mainAxisAlignment: MainAxisAlignment.spaceBetween",
+  "justify.around": "mainAxisAlignment: MainAxisAlignment.spaceAround",
+  "scroll": "SingleChildScrollView autour du conteneur (padding dans le SingleChildScrollView), ou ListView.",
+  "size.fill": "Dans l'axe du parent : Expanded. Dans l'autre axe : width: double.infinity, ou crossAxisAlignment.stretch sur le parent.",
+  "size.hug": "Taille naturelle : ne rien imposer ; mainAxisSize: MainAxisSize.min sur Row et Column.",
+  "flex": "Expanded(flex: n), ou Flexible si l'enfant peut rester plus petit."
+ },
+ "style": {
+  "bg": "color de Container/BoxDecoration, backgroundColor de Scaffold et des boutons.",
+  "color": "color de TextStyle et de Icon ; foregroundColor des boutons.",
+  "radius": "BorderRadius.circular(r). radius.full (999) : StadiumBorder ou BorderRadius.circular(999).",
+  "padding": "Padding ou paramètre padding : EdgeInsets.all, EdgeInsets.symmetric(horizontal: x, vertical: y), EdgeInsets.only(...).",
+  "margin": "Padding extérieur, ou margin de Container.",
+  "border_width": "Border.all(width: w) dans BoxDecoration ; side: BorderSide(width: w) pour les boutons.",
+  "border_color": "Border.all(color: c) ; BorderSide(color: c).",
+  "width": "SizedBox(width: w) ou contrainte de Container. fill : voir layout size.fill.",
+  "height": "SizedBox(height: h). fill : voir layout size.fill.",
+  "opacity": "Opacity(opacity: o), ou couleur avec .withValues(alpha: o) (moins coûteux).",
+  "shadow.sm": "BoxShadow(color: noir 8 %, blurRadius: 2, offset: Offset(0, 1)), ou elevation 1.",
+  "shadow.md": "BoxShadow(color: noir 10 %, blurRadius: 8, offset: Offset(0, 2)), ou elevation 3.",
+  "shadow.lg": "BoxShadow(color: noir 12 %, blurRadius: 16, offset: Offset(0, 6)), ou elevation 6."
+ },
+ "motion": {
+  "library": "Widgets d'animation du SDK Flutter (AnimationController, FadeTransition, SlideTransition, ScaleTransition, AnimatedScale). Si le projet utilise déjà flutter_animate, ses effets fadeIn, slideY et scale conviennent aussi.",
+  "effects": {
+   "fade": "FadeTransition piloté par un AnimationController (duration du token) lancé dans initState, après Future.delayed(delay) si besoin.",
+   "fadeUp": "FadeTransition + SlideTransition avec Tween<Offset>(begin: Offset(0, 0.1), end: Offset.zero) : l'élément monte un peu en apparaissant.",
+   "slideUp": "SlideTransition depuis Offset(0, 1) (le bas de l'écran). Pour une vraie feuille du bas, showModalBottomSheet anime déjà l'entrée.",
+   "scaleIn": "ScaleTransition de 0.9 à 1 avec FadeTransition.",
+   "pressScale": "AnimatedScale(scale: pressed ? 0.97 : 1, duration, curve) ; pressed change avec onTapDown / onTapUp / onTapCancel d'un GestureDetector, ou avec le WidgetStateController d'un bouton Material.",
+   "stagger": "Un contrôleur par parent ; l'enfant numéro i utilise un Interval qui commence à i * stagger ms (ou un délai i * stagger). Limiter aux premiers éléments visibles d'une ListView."
+  },
+  "easings": {
+   "linear": "Curves.linear",
+   "ease-in": "Curves.easeIn",
+   "ease-out": "Curves.easeOut",
+   "ease-in-out": "Curves.easeInOut",
+   "spring": "Curves.easeOutBack pour un léger rebond, ou une SpringSimulation pour un vrai ressort. La durée du token sert d'ordre de grandeur."
+  },
+  "reduce_motion": "Lire MediaQuery.disableAnimationsOf(context) : si true, afficher l'élément directement (duration: Duration.zero) et ne pas faire de pressScale. Les versions récentes de Flutter exposent aussi MediaQueryData.reduceMotion (réglage iOS « Réduire les animations ») : s'il existe dans la version du projet, remplacer un mouvement par un simple fondu."
+ },
+ "screenshot": {
+  "tool": "flutter screenshot, ou test golden",
+  "how": "Appareil ou émulateur lancé avec flutter run : flutter screenshot -o capture.png. Sans appareil : un test widget avec matchesGoldenFile produit une image de l'écran."
+ },
+ "visual_tests": {
+  "tool": "Tests golden (flutter_test)",
+  "how": "Un test par écran validé : pumpWidget de l'écran avec la taille de l'appareil du design (393 x 852 pour iphone-15, 412 x 915 pour pixel-8), puis expectLater(find.byType(...), matchesGoldenFile('...png')). flutter test --update-goldens crée les références."
+ },
+ "limits": [
+  {
+   "topic": "Hauteur de ligne",
+   "workaround": "TextStyle.height est un multiplicateur : height = lineHeight / size. Ajouter leadingDistribution: TextLeadingDistribution.even pour centrer comme le design."
+  },
+  {
+   "topic": "Graisse de police",
+   "workaround": "FontWeight n'existe que par centaines (w100 à w900) : arrondir à la centaine la plus proche. La police doit déclarer ces graisses dans pubspec.yaml."
+  },
+  {
+   "topic": "Ombres",
+   "workaround": "Le rendu des ombres diffère d'une plateforme à l'autre : ajuster blurRadius et l'opacité à l'œil sur un vrai appareil."
+  },
+  {
+   "topic": "gap avant Flutter 3.27",
+   "workaround": "Insérer SizedBox(height: g) ou SizedBox(width: g) entre les enfants."
+  }
+ ],
+ "accessibility": [
+  "Image : semanticLabel = alt ; image décorative : excludeFromSemantics: true.",
+  "IconButton : toujours un tooltip (lu par les lecteurs d'écran).",
+  "Zones tactiles d'au moins 48 x 48 (règle Material) ; ne pas réduire materialTapTargetSize.",
+  "Tester avec l'agrandissement du texte du système (MediaQuery.textScaler) : pas de hauteur fixe sur les textes."
+ ],
+ "docs": [
+  "https://docs.flutter.dev/ui/layout",
+  "https://docs.flutter.dev/cookbook/design/themes",
+  "https://api.flutter.dev/flutter/flutter_test/matchesGoldenFile.html",
+  "https://api.flutter.dev/flutter/widgets/MediaQueryData/disableAnimations.html"
+ ]
 }
