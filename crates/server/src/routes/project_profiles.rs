@@ -9,7 +9,6 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use serde_json::Value;
 use uuid::Uuid;
 
 use super::access::{project_role, Need};
@@ -51,11 +50,11 @@ pub async fn put(
     if text.len() > wordmobile_profiles::MAX_PROJECT_PROFILE_BYTES {
         return Err(crate::extract::payload_too_large());
     }
-    let value: Value = serde_json::from_str(&text)
-        .map_err(|e| ApiError::bad_request(format!("JSON invalide : {e}")))?;
     let mut tx = begin_as(&state.db, user.user_id).await?;
     project_role(&mut tx, user.user_id, project_id, Need::Write).await?;
-    let profile = project_profile::check(value)?;
+    // Le texte n'est lu que par le vérificateur du format (taille bornée,
+    // champs inconnus refusés), jamais directement ici.
+    let profile = project_profile::check_text(&text)?;
     let org = project_profile::project_org(&mut tx, project_id).await?;
     let stored = project_profile::save(&mut tx, &user, project_id, org, &profile, false).await?;
     tx.commit().await?;

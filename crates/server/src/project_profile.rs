@@ -38,6 +38,11 @@ pub fn check(value: Value) -> Result<ProjectProfile, ApiError> {
     wordmobile_profiles::parse_project_value(value).map_err(refused)
 }
 
+/// Lit et vérifie un profil reçu en texte (API) : même règles que [`check`].
+pub fn check_text(text: &str) -> Result<ProjectProfile, ApiError> {
+    wordmobile_profiles::parse_project(text).map_err(refused)
+}
+
 fn refused(problems: Vec<String>) -> ApiError {
     let total = problems.len();
     let mut shown: Vec<String> = problems.into_iter().take(MAX_PROBLEMS).collect();
