@@ -6,7 +6,7 @@ On conçoit un écran hors de son projet (à la main ou avec l'IA), puis on dema
 
 ## État
 
-Fondations F1 à F5 terminées, **étapes 2 et 3 sur 21** faites (prototype : étapes 1 à 5) : le format de design, son validateur Rust (aussi en WebAssembly), le serveur Rust, l'éditeur web, **le serveur MCP** qui permet à Claude Code de lire les designs, et **les animations** (format 0.2).
+Fondations F1 à F5 terminées, **prototype complet (étapes 1 à 5 sur 21)** : le format de design, son validateur Rust (aussi en WebAssembly), le serveur Rust, l'éditeur web, **le serveur MCP** qui permet à Claude Code de lire les designs, **les animations** (format 0.2), **l'IA** qui génère ou restyle un écran, et **la démo** : le même écran ShopyLine en React Native et en Flutter (`demos/`).
 
 | Étape | Contenu | État |
 | --- | --- | --- |
