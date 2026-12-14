@@ -259,3 +259,25 @@ jobs:
           name: editeur-captures
           path: /tmp/shots
           if-no-files-found: ignore
+
+  demo-react-native:
+    name: Démo React Native (écran ShopyLine)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: demos/react-native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: demos/react-native/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test -- --ci
+      - name: L'application se compile (version web)
+        run: npx expo export --platform web --output-dir /tmp/demo-rn-web
+        env:
+          EXPO_OFFLINE: "1"
+          CI: "1"
