@@ -86,7 +86,7 @@ L'éditeur (étape 2) est la base de presque tout. L'import du projet (6) et l'a
 | Étape | Fonction | Ce qu'elle apporte | Dépend de | Effet sur le format (`packages/schema`) |
 | --- | --- | --- | --- | --- |
 | 4 (ajout) | IA ciblée | « Rends cette zone plus moderne » sur une sélection seulement | 4 | Aucun : l'IA reçoit et renvoie un sous-arbre, validable avec le schéma existant |
-| 6 | Import du vrai projet | Lire couleurs, polices et composants de **n'importe quel projet** pour que l'éditeur dessine avec ces briques | 3 | Tokens importés ; nouvelle liste des composants du projet |
+| 6 ✅ (première tranche, [document 22](22-import-projet.md)) | Import du vrai projet | Lire couleurs, polices et composants de **n'importe quel projet** pour que l'éditeur dessine avec ces briques | 3 | Tokens importés ; nouvelle liste des composants du projet |
 | 7 | Aller-retour avec le code | Après application par Claude Code, relire l'écran réel et montrer les différences | 3, 6 | Capture de l'écran réel à comparer à celle du design |
 | 8 | Historique et variantes | Comparer plusieurs versions d'un écran côte à côte, comme les révisions de Word | 2 | Versions et variantes par écran |
 | 9 | Commentaires et notes | Une note posée sur un élément, transmise à Claude Code comme consigne | 2, 3 | Nouveau champ de notes sur les éléments |

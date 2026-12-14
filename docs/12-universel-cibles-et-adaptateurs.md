@@ -1,7 +1,7 @@
 # 12. Un outil universel : cibles et adaptateurs
 
 > **Décision du 12 décembre 2026 :** WordMobile n'est pas lié à ShopyLine. C'est un produit **pour tous les projets, tous les langages et tous les développeurs**. ShopyLine devient un exemple parmi d'autres.
-> Ce document était une proposition. **✅ Existe depuis l'étape 3** : le format des profils de cible (`wordmobile-target-profile/2` depuis les animations, `crates/profiles`), les profils **React Native et Flutter** (choix de Hadi, 12 décembre 2026) et les outils `list_targets`, `get_target_profile` et `get_screen` avec sa cible (voir [le serveur MCP](18-serveur-mcp.md)). **🔜 Encore prévu** : le profil de projet et `push_project_profile` (étape 6), les changements du format (v0.2), les autres technos (étape 21).
+> Ce document était une proposition. **✅ Existe depuis l'étape 3** : le format des profils de cible (`wordmobile-target-profile/2` depuis les animations, `crates/profiles`), les profils **React Native et Flutter** (choix de Hadi, 12 décembre 2026) et les outils `list_targets`, `get_target_profile` et `get_screen` avec sa cible (voir [le serveur MCP](18-serveur-mcp.md)). **✅ Existe depuis l'étape 6** : le profil de projet, `push_project_profile` et `get_screen` avec le profil de projet ([document 22](22-import-projet.md)). **🔜 Encore prévu** : les autres changements du format (`component`, `project.targets`…), les autres technos (étape 21).
 
 ## Le principe
 
@@ -92,8 +92,8 @@ Ces changements sont encore 🔜. La version 0.2 du format existe depuis le 13 d
 | --- | --- | --- |
 | `list_targets` ✅ | WordMobile → Claude Code | Technos prises en charge et version de leur profil |
 | `get_target_profile(cible)` ✅ | WordMobile → Claude Code | Le profil d'une techno |
-| `get_screen(id, cible)` ✅ | WordMobile → Claude Code | Le design + le profil de cible (✅) et de projet (🔜 étape 6, `null` pour l'instant) en un appel |
-| `push_project_profile` 🔜 | Claude Code → WordMobile | Techno détectée, thème, composants du projet (étape 6) |
+| `get_screen(id, cible)` ✅ | WordMobile → Claude Code | Le design + le profil de cible et le profil de projet en un appel |
+| `push_project_profile` ✅ | Claude Code → WordMobile | Techno détectée, thème, composants du projet (étape 6) |
 
 ## Impact sur la feuille de route
 
@@ -101,7 +101,7 @@ Ces changements sont encore 🔜. La version 0.2 du format existe depuis le 13 d
 | --- | --- | --- |
 | 3 ✅ | Serveur MCP | Serveur MCP **+ format des profils de cible + profils React Native et Flutter** (fait) |
 | 5 | Démo ShopyLine | **Démo sur deux projets de technos différentes** (ShopyLine peut en être un) |
-| 6 | Import de ShopyLine | **Import de n'importe quel projet** : détection de la techno + profil de projet |
+| 6 ✅ | Import de ShopyLine | **Import de n'importe quel projet** : détection de la techno + profil de projet ([document 22](22-import-projet.md)) |
 | 7, 20 | Captures et tests | Méthode de capture et de test **fournie par chaque profil de cible** |
 | 19 | Données réelles de ShopyLine | **Données réelles du projet**, quel qu'il soit |
 | 21 (nouvelle) | — | **Catalogue de profils ouvert** : ajouter les autres technos, accepter les contributions relues |

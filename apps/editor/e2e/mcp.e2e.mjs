@@ -43,7 +43,10 @@ async function exercise(client, projectId) {
   const { tools } = await client.listTools();
   assert.deepEqual(
     tools.map((t) => t.name),
-    ["list_projects", "list_screens", "get_screen", "get_tokens", "list_targets", "get_target_profile"],
+    [
+      "list_projects", "list_screens", "get_screen", "get_tokens",
+      "list_targets", "get_target_profile", "get_project_profile", "push_project_profile",
+    ],
   );
 
   const projects = await client.callTool({ name: "list_projects", arguments: {} });
@@ -66,6 +69,19 @@ async function exercise(client, projectId) {
   // Le texte porte le même contenu, pour les clients qui ne lisent que lui.
   assert.deepEqual(JSON.parse(screen.content[0].text), s);
 
+  // Étape 6 : Claude Code envoie le profil du vrai projet, puis le brief s'en sert.
+  const profile = JSON.parse(await readFile(new URL("../../../examples/projects/demo-react-native.project.json", import.meta.url), "utf8"));
+  const pushed = await client.callTool({ name: "push_project_profile", arguments: { project_id: projectId, profile } });
+  assert.equal(pushed.isError, false, JSON.stringify(pushed.content));
+  assert.equal(pushed.structuredContent.target, "react-native");
+  const read = await client.callTool({ name: "get_project_profile", arguments: { project_id: projectId } });
+  assert.equal(read.structuredContent.project_profile.profile.name, profile.name);
+  const withProject = await client.callTool({ name: "get_screen", arguments: { project_id: projectId, screen_id: "home" } });
+  assert.match(withProject.structuredContent.brief, /## Le vrai projet/);
+  assert.match(withProject.structuredContent.brief, /ProductCard/);
+  const refused = await client.callTool({ name: "push_project_profile", arguments: { project_id: projectId, profile: { ...profile, detected_from: ["../secret"] } } });
+  assert.equal(refused.isError, true);
+
   const bad = await client.callTool({ name: "get_screen", arguments: { project_id: projectId, screen_id: "nope" } });
   assert.equal(bad.isError, true);
   assert.match(bad.content[0].text, /Écrans du projet : home/);
@@ -78,7 +94,7 @@ test("le client MCP officiel v1 (initialize) lit un écran", { timeout: 30_000 }
   await client.connect(new LegacyTransport(new URL(`${API}/mcp`), { requestInit: { headers: auth } }));
   try {
     assert.equal(client.getServerVersion()?.name, "wordmobile");
-    assert.match(client.getInstructions() ?? "", /lecture seule/);
+    assert.match(client.getInstructions() ?? "", /Une seule écriture possible/);
     await exercise(client, projectId);
   } finally {
     await client.close();

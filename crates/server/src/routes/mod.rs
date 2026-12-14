@@ -9,5 +9,6 @@ pub mod invitations;
 pub mod me;
 pub mod members;
 pub mod orgs;
+pub mod project_profiles;
 pub mod projects;
 pub mod tokens;

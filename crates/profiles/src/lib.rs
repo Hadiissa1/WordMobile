@@ -23,6 +23,12 @@
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
+pub mod project;
+pub use project::{
+    check_project, parse_project, parse_project_value, target_supported, ProjectComponent,
+    ProjectProfile, ProjectTheme, MAX_PROJECT_PROFILE_BYTES, PROJECT_FORMAT,
+};
+
 use serde::{Deserialize, Serialize};
 use wordmobile_validator::{EASINGS, ELEMENT_TYPES, ENTER_EFFECTS, PRESS_EFFECTS};
 
@@ -364,7 +370,7 @@ fn texts(p: &TargetProfile) -> Vec<(String, String)> {
     t
 }
 
-fn text_problem(s: &str) -> Option<&'static str> {
+pub(crate) fn text_problem(s: &str) -> Option<&'static str> {
     if s.trim().is_empty() {
         Some("texte vide")
     } else if s.chars().count() > MAX_TEXT_CHARS {
@@ -376,7 +382,7 @@ fn text_problem(s: &str) -> Option<&'static str> {
     }
 }
 
-fn is_id(s: &str) -> bool {
+pub(crate) fn is_id(s: &str) -> bool {
     let b = s.as_bytes();
     (2..=40).contains(&b.len())
         && b[0].is_ascii_lowercase()
