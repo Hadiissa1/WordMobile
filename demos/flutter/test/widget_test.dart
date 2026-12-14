@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shopyline_demo/main.dart';
 
@@ -25,7 +25,10 @@ void main() {
       expect(find.text(text), findsOneWidget);
     }
 
-    expect(find.widgetWithText(OutlinedButton, 'Voir les offres'), findsOneWidget);
+    expect(
+      find.widgetWithText(OutlinedButton, 'Voir les offres'),
+      findsOneWidget,
+    );
     expect(
       find.byWidgetPredicate(
         (widget) =>
@@ -37,7 +40,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('affiche les quatre onglets dans l’ordre du modèle', (tester) async {
+  testWidgets('affiche les quatre onglets dans l’ordre du modèle', (
+    tester,
+  ) async {
     await tester.pumpWidget(const ShopyLineApp());
     await tester.pumpAndSettle();
 

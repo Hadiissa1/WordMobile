@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 abstract final class AppColors {
   static const primary = Color(0xFFFF6B00);
@@ -75,18 +75,19 @@ abstract final class AppMotion {
 ThemeData shopyLineTheme(Brightness brightness) {
   final isDark = brightness == Brightness.dark;
   final textColor = isDark ? AppColors.darkText : AppColors.text;
-  final colorScheme = ColorScheme.fromSeed(
-    seedColor: AppColors.primary,
-    brightness: brightness,
-  ).copyWith(
-    primary: AppColors.primary,
-    onPrimary: AppColors.onPrimary,
-    surface: isDark ? AppColors.darkSurface : AppColors.surface,
-    onSurface: textColor,
-    onSurfaceVariant: AppColors.muted,
-    outline: AppColors.border,
-    outlineVariant: AppColors.border,
-  );
+  final colorScheme =
+      ColorScheme.fromSeed(
+        seedColor: AppColors.primary,
+        brightness: brightness,
+      ).copyWith(
+        primary: AppColors.primary,
+        onPrimary: AppColors.onPrimary,
+        surface: isDark ? AppColors.darkSurface : AppColors.surface,
+        onSurface: textColor,
+        onSurfaceVariant: AppColors.muted,
+        outline: AppColors.border,
+        outlineVariant: AppColors.border,
+      );
   final theme = ThemeData(
     useMaterial3: true,
     colorScheme: colorScheme,
