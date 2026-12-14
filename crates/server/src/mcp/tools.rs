@@ -1,4 +1,5 @@
-//! Les outils MCP de l'étape 3. Tous en **lecture seule**.
+//! Les outils MCP. Tous en **lecture seule**, sauf `push_project_profile`
+//! (étape 6), qui enregistre le profil du vrai projet (rôle d'éditeur).
 //!
 //! | Outil | Rôle |
 //! | --- | --- |
@@ -8,6 +9,8 @@
 //! | `get_tokens` | Tous les tokens d'un projet (couleurs, espacements, rayons, polices) |
 //! | `list_targets` | Technos prises en charge (profils de cible) |
 //! | `get_target_profile` | Le profil d'une techno |
+//! | `get_project_profile` | Le profil du vrai projet (thème, composants maison), s'il a été envoyé |
+//! | `push_project_profile` | Envoie le profil du vrai projet (étape 6) |
 //!
 //! Une erreur « métier » (projet introuvable, droits, argument faux) est
 //! rendue comme résultat d'outil avec `isError: true`, pour que le modèle
@@ -22,6 +25,7 @@ use super::{RpcError, INVALID_PARAMS};
 use crate::auth::AuthUser;
 use crate::db::begin_as;
 use crate::error::ApiError;
+use crate::project_profile;
 use crate::routes::access::{project_role, Need};
 use crate::AppState;
 
@@ -31,6 +35,17 @@ const MAX_PROJECTS: i64 = 200;
 fn read_only() -> Value {
     json!({
         "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+    })
+}
+
+/// `push_project_profile` remplace le profil précédent : même envoi, même
+/// résultat.
+fn writes_profile() -> Value {
+    json!({
+        "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": true,
         "openWorldHint": false,
@@ -126,6 +141,33 @@ pub(super) fn list(modern: bool) -> Value {
             },
             "annotations": read_only(),
         },
+        {
+            "name": "get_project_profile",
+            "title": "Lire le profil du vrai projet",
+            "description": "Renvoie le profil du vrai projet envoyé avec push_project_profile : techno, fichiers du thème, tokens du projet, composants maison et conventions. Absent si rien n'a encore été envoyé.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "project_id": project_id_schema() },
+                "required": ["project_id"],
+                "additionalProperties": false,
+            },
+            "annotations": read_only(),
+        },
+        {
+            "name": "push_project_profile",
+            "title": "Envoyer le profil du vrai projet",
+            "description": PUSH_DESCRIPTION,
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project_id": project_id_schema(),
+                    "profile": project_profile_schema(),
+                },
+                "required": ["project_id", "profile"],
+                "additionalProperties": false,
+            },
+            "annotations": writes_profile(),
+        },
     ]);
     let mut result = json!({ "tools": tools });
     if modern {
@@ -180,6 +222,8 @@ pub(super) async fn call(
             list_targets()
         }),
         "get_target_profile" => get_target_profile(args),
+        "get_project_profile" => get_project_profile(state, user, args),
+        "push_project_profile" => push_project_profile(state, user, args),
         _ => {
             return Err(RpcError::new(
                 INVALID_PARAMS,
@@ -395,8 +439,15 @@ fn get_screen<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -> B
             .ok_or_else(|| {
                 ToolError("screen_id : id d'écran attendu (voir list_screens)".into())
             })?;
-        let profile = target(args, false)?;
+        let mut profile = target(args, false)?;
         let p = load(state, user, project).await?;
+        let project_profile = read_profile(state, user, project).await?;
+        // Sans cible demandée, celle déclarée par le projet (si WordMobile la connaît).
+        if profile.is_none() {
+            profile = project_profile
+                .as_ref()
+                .and_then(|s| wordmobile_profiles::find(&s.target));
+        }
         let Some(screen) = p.design.screens.iter().find(|s| s.id == screen_id) else {
             let ids: Vec<&str> = p.design.screens.iter().map(|s| s.id.as_str()).collect();
             return Err(ToolError(format!(
@@ -416,6 +467,7 @@ fn get_screen<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -> B
             tokens_used: &used,
             profile,
             design_notes: p.design.brief.as_deref(),
+            project: project_profile.as_ref().map(|s| &s.profile),
         });
         let device = brief::device_size(screen);
         Ok(json!({
@@ -428,7 +480,7 @@ fn get_screen<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -> B
             "tokens": p.design.tokens,
             "target": profile,
             "available_targets": target_ids(),
-            "project_profile": Value::Null,
+            "project_profile": project_profile,
             "brief": text,
         }))
     })
@@ -469,5 +521,122 @@ fn get_target_profile(args: &Value) -> BoxFut<'_> {
         only(args, &["target"])?;
         let profile = target(args, true)?.expect("cible obligatoire");
         Ok(json!({ "profile": profile }))
+    })
+}
+
+const PUSH_DESCRIPTION: &str = "Envoie à WordMobile le profil du vrai projet ouvert dans l'éditeur de code, pour que les designs utilisent ses briques. \
+Avant d'appeler : (1) reconnaissez la techno avec les règles detect de list_targets (package.json avec react-native, pubspec.yaml avec flutter...) ; \
+(2) trouvez le thème du projet et recopiez ses valeurs dans profile.theme.tokens, au format des tokens d'un design (color, space, radius, font, dark, motion ; chaque groupe est facultatif, n'inventez aucune valeur) ; \
+(3) listez les composants maison qui jouent le rôle d'un élément du format (button, card, input, header, tabbar...), avec leur fichier et leurs propriétés. \
+Chemins relatifs à la racine du projet. Aucun secret, aucun contenu de fichier. Le nouvel envoi remplace le précédent. Rôle d'éditeur nécessaire.";
+
+/// Schéma du profil de projet, pour guider le modèle. Le serveur le
+/// revérifie entièrement (crates/profiles, module project).
+fn project_profile_schema() -> Value {
+    let elements: Vec<&str> = wordmobile_validator::ELEMENT_TYPES.to_vec();
+    let path = json!({ "type": "string", "minLength": 1, "maxLength": 200, "description": "Chemin relatif à la racine du projet." });
+    json!({
+        "type": "object",
+        "properties": {
+            "format": { "const": wordmobile_profiles::PROJECT_FORMAT },
+            "target": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,39}$", "description": "Techno du projet : react-native, flutter, ou une autre (swiftui, compose...)." },
+            "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+            "detected_from": { "type": "array", "items": path, "minItems": 1, "maxItems": 20 },
+            "theme": {
+                "type": "object",
+                "properties": {
+                    "files": { "type": "array", "items": path, "maxItems": 20 },
+                    "tokens": { "type": "object", "description": "Mêmes groupes et mêmes règles que les tokens d'un design (voir get_tokens), tous facultatifs." }
+                },
+                "required": ["files"],
+                "additionalProperties": false
+            },
+            "components": {
+                "type": "array",
+                "maxItems": wordmobile_profiles::project::MAX_COMPONENTS,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "name": { "type": "string", "description": "Nom dans le code (AppButton)." },
+                        "file": path,
+                        "element": { "type": "string", "enum": elements, "description": "Élément du format que ce composant remplace." },
+                        "description": { "type": "string", "maxLength": 500 },
+                        "props": { "type": "array", "items": { "type": "string" }, "maxItems": 30 },
+                        "variants": { "type": "object", "description": "Pour button, input, image : comment obtenir chaque variante du format (secondary, search...).", "additionalProperties": { "type": "string" } },
+                        "usage": { "type": "string", "maxLength": 1000 }
+                    },
+                    "required": ["name", "file", "element"],
+                    "additionalProperties": false
+                }
+            },
+            "conventions": { "type": "array", "items": { "type": "string", "maxLength": 500 }, "maxItems": 30 }
+        },
+        "required": ["format", "target", "name", "detected_from", "theme"],
+        "additionalProperties": false
+    })
+}
+
+/// Le profil du vrai projet, lu avec les droits de la personne.
+async fn read_profile(
+    state: &AppState,
+    user: &AuthUser,
+    project: Uuid,
+) -> Result<Option<project_profile::Stored>, ToolError> {
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    project_role(&mut tx, user.user_id, project, Need::Read).await?;
+    let stored = project_profile::load(&mut tx, project).await?;
+    tx.commit().await?;
+    Ok(stored)
+}
+
+fn get_project_profile<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -> BoxFut<'a> {
+    Box::pin(async move {
+        only(args, &["project_id"])?;
+        let project = project_id(args)?;
+        match read_profile(state, user, project).await? {
+            Some(stored) => Ok(json!({ "project_profile": stored })),
+            None => Ok(json!({
+                "project_profile": Value::Null,
+                "notes": "Aucun profil envoyé pour ce projet. Utilisez push_project_profile depuis le vrai projet.",
+            })),
+        }
+    })
+}
+
+fn push_project_profile<'a>(
+    state: &'a AppState,
+    user: &'a AuthUser,
+    args: &'a Value,
+) -> BoxFut<'a> {
+    Box::pin(async move {
+        only(args, &["project_id", "profile"])?;
+        let project = project_id(args)?;
+        let value = args
+            .get("profile")
+            .filter(|v| v.is_object())
+            .cloned()
+            .ok_or_else(|| {
+                ToolError("profile : objet attendu (voir le schéma de l'outil)".into())
+            })?;
+        let mut tx = begin_as(&state.db, user.user_id).await?;
+        project_role(&mut tx, user.user_id, project, Need::Write).await?;
+        let profile = project_profile::check(value)?;
+        let org = project_profile::project_org(&mut tx, project).await?;
+        let stored = project_profile::save(&mut tx, user, project, org, &profile, true).await?;
+        tx.commit().await?;
+        let supported = stored.target_supported;
+        Ok(json!({
+            "project_id": stored.project_id,
+            "revision": stored.revision,
+            "target": stored.target,
+            "target_supported": supported,
+            "components": stored.profile.components.len(),
+            "token_groups": stored.profile.theme.tokens.keys().collect::<Vec<_>>(),
+            "notes": if supported {
+                "Profil enregistré. L'éditeur WordMobile peut maintenant reprendre le thème du projet, et get_screen citera ses composants."
+            } else {
+                "Profil enregistré, mais WordMobile n'a pas encore de profil de cible pour cette techno : get_screen donnera le design seul, à traduire sans profil de cible."
+            },
+        }))
     })
 }

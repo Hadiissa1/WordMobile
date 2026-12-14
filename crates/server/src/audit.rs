@@ -37,6 +37,8 @@ pub enum Action {
     ProjectRenamed,
     ProjectDeleted,
     AiRequested,
+    ProjectProfilePushed,
+    ProjectProfileDeleted,
 }
 
 impl Action {
@@ -58,6 +60,8 @@ impl Action {
             Action::ProjectRenamed => "project.renamed",
             Action::ProjectDeleted => "project.deleted",
             Action::AiRequested => "ai.requested",
+            Action::ProjectProfilePushed => "project_profile.pushed",
+            Action::ProjectProfileDeleted => "project_profile.deleted",
         }
     }
 }

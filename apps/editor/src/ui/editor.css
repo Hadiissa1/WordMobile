@@ -236,3 +236,14 @@ h4 { margin: 14px 0 6px; font-size: 11px; text-transform: uppercase; letter-spac
 .ai-changes code { font-size: 11px; color: var(--muted); }
 @keyframes wm-ai-pulse { 50% { opacity: 0.6; } }
 @media (prefers-reduced-motion: reduce) { .ai-wait { animation: none; } }
+
+/* Panneau Projet (étape 6) */
+.project-panel { display: flex; flex-direction: column; gap: 8px; }
+.project-panel h3 { margin: 6px 0 0; }
+.project-colors { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; }
+.project-colors li { display: flex; align-items: center; gap: 4px; }
+.project-colors .swatch { width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--line); display: inline-block; }
+.project-changes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
+.project-changes code { font-size: 11px; }
+.project-components { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.project-components li { display: flex; flex-direction: column; gap: 2px; }

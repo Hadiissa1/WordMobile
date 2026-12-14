@@ -33,6 +33,7 @@ flowchart LR
 | Réorganiser | **Glisser-déposer** un élément dans le téléphone ou dans les calques (voir [plus bas](#le-glisser-déposer)). Ou, au clavier et à la souris, onglet « Calques » : monter, descendre, ranger dans le conteneur au-dessus, sortir du conteneur, dupliquer, supprimer |
 | Animer | Panneau « Propriétés » → **Animation** : apparition (fondu, fondu en montant, arrive du bas, grandit), rythme et délai ; rétrécit au toucher (boutons, cartes, lignes, images, icônes) ; enfants en cascade (conteneurs). Le téléphone joue les animations ; « Rejouer les animations » les relance. Détails : [les animations](19-animations.md) |
 | Demander à l'IA | Onglet **✦ IA** (projet en ligne) : créer un nouvel écran, restyler l'écran, ou restyler seulement l'élément sélectionné. La proposition s'applique sur le canevas avec une explication par changement ; « Garder » ou « Annuler la proposition ». Détails : [l'IA](20-ia.md) |
+| Reprendre le thème du vrai projet | Onglet **Projet** (projet en ligne) : le profil envoyé par Claude Code (techno, couleurs, composants maison), la liste des changements, puis « Reprendre le thème du projet » et « Annuler ». Détails : [l'import](22-import-projet.md) |
 | Changer le style d'un coup | Onglet « Tokens » → préréglages. Les éléments gardent leurs références (`color.primary`...) : seul le rendu change |
 | Régler les tokens | Couleurs claires et sombres, espacements, rayons, police et variantes de texte, rythmes d'animation (durée, courbe). Ajouter ou retirer un token |
 | Plusieurs écrans | Onglets au-dessus du téléphone ; sans élément sélectionné, le panneau de droite règle l'écran (nom, id, appareil, thème) |
@@ -115,6 +116,7 @@ apps/editor/
       blank.ts             design et écran vierges
       tokens.ts            résolution des tokens pour l'aperçu
       motion.ts            animations : rythmes par défaut, effets, passage 0.1 → 0.2
+      project.ts           profil du vrai projet : reprise du thème, composants par élément (étape 6)
     render/
       Renderer.tsx         aperçu d'un écran (Flexbox + tokens + animations CSS)
       icons.tsx            petit jeu d'icônes dessinées pour l'aperçu
@@ -127,9 +129,11 @@ apps/editor/
       dnd.ts               glisser-déposer (palette, téléphone, calques)
       Palette.tsx, Layers.tsx, Inspector.tsx, TokensPanel.tsx, CloudPanel.tsx, IssuesPanel.tsx, fields.tsx
       ConsentPage.tsx      page de consentement OAuth et applications connectées (étape 3)
+      ProjectPanel.tsx     onglet Projet : profil du vrai projet, reprise du thème (étape 6)
   test/                    tests (Vitest + jsdom), avec le vrai validateur WASM
   e2e/editor.e2e.mjs       essai de bout en bout (Chromium + serveur Rust + PostgreSQL)
   e2e/mcp.e2e.mjs          serveur MCP avec les SDK MCP officiels (étape 3)
+  e2e/project.e2e.mjs      profil du vrai projet puis reprise du thème (étape 6)
 ```
 
 Toutes les opérations du modèle sont **pures** : elles renvoient un nouvel arbre sans modifier l'ancien. C'est ce qui rend annuler / rétablir fiable, et ce que l'historique (étape 8) réutilisera.
@@ -181,10 +185,11 @@ Quand Claude Code se connecte au serveur MCP par OAuth, Supabase envoie la perso
 | Glisser-déposer | `test/dnd.test.tsx` | Placement avant / après / dedans, décalage dans le même parent, refus de ranger un conteneur en lui-même, zones selon le pointeur ; dans l'interface : palette → téléphone, téléphone → carte puis annuler, calques |
 | Interface (Testing Library) | `test/app.test.tsx` | Ajouter, modifier, annuler ; raccourcis ; token retiré → élément encadré ; préréglage ; brouillon gardé ; création d'un projet et conflit |
 | Animations | `test/motion.test.tsx` | Design neuf en 0.2 et valide, ouverture d'une 0.1, préréglages sans effet sur les rythmes, aperçu (effets, délais, cascade, ressort), panneau Animation puis annuler, rythmes dans l'onglet Tokens |
+| Import du projet (étape 6) | `test/project.test.tsx` | Reprise du thème (valeurs du projet, tokens ajoutés, rien retiré, design valide), composants par élément, onglet Projet (sans profil, avec profil, reprendre puis annuler) |
 | IA (étape 4) | `test/ai.test.tsx` | Demande minimale (tokens + un écran), tokens jamais remplacés, proposition appliquée au design actuel, zone disparue refusée, panneau complet avec file simulée puis annulation |
 | Consentement OAuth (étape 3) | `test/consent.test.tsx` | Autoriser, refuser, mise en garde si le retour n'est pas l'ordinateur, connexion d'abord puis retour à la demande, demande déjà acceptée, lien incomplet, sans Supabase, demande expirée, retrait d'un accès |
 | CORS (Rust) | `crates/server/tests/cors.rs` | Éditeur autorisé ; sites inconnus refusés ; `ETag` lisible ; erreurs 401 et 429 lisibles ; jamais de cookies |
-| **De bout en bout** | `e2e/editor.e2e.mjs` | La version publiée dans Chromium, le vrai serveur et PostgreSQL : construire un écran, glisser une puce dans la bannière et déplacer la recherche, animer la bannière et vérifier que l'animation tourne, appliquer un préréglage, créer le projet, une deuxième personne enregistre, la première reçoit le conflit et charge la version en ligne ; aucune erreur dans la console ; `e2e/ai.e2e.mjs` (avec `WM_AI=1` et le faux Claude `e2e/fake-claude.mjs`) : restyler une zone, annuler, créer un écran, enregistrer |
+| **De bout en bout** | `e2e/editor.e2e.mjs` | La version publiée dans Chromium, le vrai serveur et PostgreSQL : construire un écran, glisser une puce dans la bannière et déplacer la recherche, animer la bannière et vérifier que l'animation tourne, appliquer un préréglage, créer le projet, une deuxième personne enregistre, la première reçoit le conflit et charge la version en ligne ; aucune erreur dans la console ; `e2e/ai.e2e.mjs` (avec `WM_AI=1` et le faux Claude `e2e/fake-claude.mjs`) : restyler une zone, annuler, créer un écran, enregistrer ; `e2e/project.e2e.mjs` : recevoir le profil de la démo React Native, le voir dans l'onglet Projet, reprendre son thème puis annuler |
 
 ```bash
 pnpm --filter @wordmobile/editor typecheck

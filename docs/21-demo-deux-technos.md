@@ -22,7 +22,7 @@ flowchart LR
 
 | Partie | État |
 | --- | --- |
-| Démo React Native (`demos/react-native`) | ✅ écran, thème clair et sombre, animations, 8 tests, job CI |
+| Démo React Native (`demos/react-native`) | ✅ écran, thème clair et sombre, animations, 12 tests (dont 4 pour son profil de projet, étape 6), job CI |
 | Démo Flutter (`demos/flutter`) | ✅ écrite par Codex (CLI d'OpenAI) sur l'ordinateur de Hadi, relue et complétée ici : 10 tests, job CI |
 | Captures côte à côte | ✅ ci-dessous |
 

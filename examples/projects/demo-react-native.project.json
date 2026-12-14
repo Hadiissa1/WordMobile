@@ -1,0 +1,77 @@
+{
+  "format": "wordmobile-project-profile/1",
+  "target": "react-native",
+  "name": "WordMobile demo RN",
+  "detected_from": ["package.json", "app.json"],
+  "theme": {
+    "files": ["src/theme/tokens.ts", "src/theme/usePalette.ts"],
+    "tokens": {
+      "color": {
+        "primary": "#FF6B00",
+        "onPrimary": "#FFFFFF",
+        "surface": "#FFFFFF",
+        "background": "#F5F5F7",
+        "text": "#111827",
+        "muted": "#6B7280",
+        "border": "#E5E7EB"
+      },
+      "space": [0, 4, 8, 12, 16, 24, 32],
+      "radius": { "sm": 8, "md": 12, "lg": 20, "full": 999 },
+      "font": {
+        "family": "Inter",
+        "variants": {
+          "title": { "size": 24, "weight": 700, "lineHeight": 32 },
+          "subtitle": { "size": 17, "weight": 600 },
+          "body": { "size": 15, "weight": 400, "lineHeight": 22 },
+          "caption": { "size": 12, "weight": 500 }
+        }
+      },
+      "dark": {
+        "color": { "surface": "#1F2937", "background": "#111827", "text": "#F9FAFB" }
+      },
+      "motion": {
+        "fast": { "duration": 150, "easing": "ease-out" },
+        "normal": { "duration": 250, "easing": "ease-out" },
+        "slow": { "duration": 400, "easing": "ease-in-out" },
+        "bouncy": { "duration": 350, "easing": "spring" }
+      }
+    }
+  },
+  "components": [
+    {
+      "name": "Header",
+      "file": "src/components/Header.tsx",
+      "element": "header",
+      "description": "En-tête en ligne (sans navigateur) : titre à gauche, boutons d'action à droite.",
+      "props": ["testID", "title", "actions"],
+      "usage": "<Header testID=\"top\" title=\"ShopyLine\" actions={['search', 'cart']} />"
+    },
+    {
+      "name": "TabBar",
+      "file": "src/components/TabBar.tsx",
+      "element": "tabbar",
+      "description": "Barre d'onglets en bas de l'écran, une ligne de Pressable avec icône Ionicons et libellé.",
+      "props": ["testID", "tabs", "active", "onChange", "bottomInset"],
+      "usage": "<TabBar testID=\"tabs\" tabs={tabs} active={index} onChange={setIndex} bottomInset={insets.bottom} />"
+    },
+    {
+      "name": "ProductCard",
+      "file": "src/components/ProductCard.tsx",
+      "element": "card",
+      "description": "Carte produit : image, nom et prix, avec apparition fadeUp et effet pressScale.",
+      "props": ["product", "index", "stagger"]
+    },
+    {
+      "name": "PromoCard",
+      "file": "src/components/PromoCard.tsx",
+      "element": "card",
+      "description": "Bannière promotionnelle sur fond primaire, avec un bouton d'appel à l'action.",
+      "props": ["title", "cta", "onPress"]
+    }
+  ],
+  "conventions": [
+    "Chaque testID reprend l'id de l'élément du design.",
+    "Les couleurs passent par usePalette() pour suivre le thème clair ou sombre.",
+    "Les animations utilisent Enter et PressScale de src/components/motion.tsx."
+  ]
+}

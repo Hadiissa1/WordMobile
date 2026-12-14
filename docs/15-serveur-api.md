@@ -122,9 +122,10 @@ Toutes les routes métier sont sous `/v1` et demandent un jeton dans `Authorizat
 | `PUT /v1/projects/{id}/design` | éditeur | Enregistre un design validé (voir plus bas) |
 | `GET /v1/projects/{id}/design/versions?limit=&before=` | lecteur | Historique (sans les documents) |
 | `GET /v1/projects/{id}/design/versions/{rev}` | lecteur | Une révision complète |
+| `GET`, `PUT`, `DELETE /v1/projects/{id}/project-profile` | lecteur / éditeur / éditeur | Étape 6 : profil du vrai projet (thème et composants), voir [l'import](22-import-projet.md#api) |
 | `POST /v1/validate` | compte | Valide un design sans l'enregistrer (rapport du validateur) |
 | `POST /v1/projects/{id}/ai/jobs`, `GET /v1/ai/jobs/{id}`, `GET /v1/ai/usage` | éditeur / auteur / compte | Étape 4 : demandes à l'IA, voir [l'IA](20-ia.md#lapi) |
-| `POST /mcp` | lecteur | Serveur MCP pour Claude Code, lecture seule (étape 3, voir [le serveur MCP](18-serveur-mcp.md)) |
+| `POST /mcp` | lecteur | Serveur MCP pour Claude Code, lecture seule sauf l'envoi du profil de projet (étapes 3 et 6, voir [le serveur MCP](18-serveur-mcp.md)) |
 | `GET /.well-known/oauth-protected-resource[/mcp]` | aucun | Où demander un jeton pour le serveur MCP (RFC 9728) ; 404 sans `PUBLIC_URL` |
 | `GET /v1/tokens` | compte | Ses jetons actifs (jamais le jeton entier) |
 | `POST /v1/tokens` | compte | Nouveau jeton (montré une seule fois ; 1 à 365 jours) |

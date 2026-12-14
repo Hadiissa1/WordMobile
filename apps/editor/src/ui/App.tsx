@@ -5,6 +5,7 @@ import { Auth, readAuthConfig, type SessionInfo } from "../auth/session";
 import { applyProposal } from "../model/ai";
 import { blankDesign, blankScreen } from "../model/blank";
 import { withDefaultMotion } from "../model/motion";
+import { adoptIntoDesign, type StoredProjectProfile } from "../model/project";
 import { CATALOG, makeElement, type CatalogEntry } from "../model/catalog";
 import { useDragDrop } from "./dnd";
 import { initialState, reducer } from "../model/store";
@@ -25,6 +26,7 @@ import { DEVICES, type DeviceId, type Design, type Element, type Screen, type To
 import { canOpen, loadValidator, validateDesign, validateText, type Issue, type Report } from "../validator";
 import { Canvas } from "./Canvas";
 import { AiPanel } from "./AiPanel";
+import { ProjectPanel } from "./ProjectPanel";
 import { CloudPanel, type CloudLink } from "./CloudPanel";
 import { Inspector } from "./Inspector";
 import { IssuesPanel } from "./IssuesPanel";
@@ -68,7 +70,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const [serverIssues, setServerIssues] = useState<Issue[] | null>(null);
   const [theme, setTheme] = useState<Theme>(screen?.theme ?? "light");
   const [leftTab, setLeftTab] = useState<"add" | "layers">("add");
-  const [rightTab, setRightTab] = useState<"props" | "tokens" | "ai">("props");
+  const [rightTab, setRightTab] = useState<"props" | "tokens" | "ai" | "project">("props");
   const [cloudOpen, setCloudOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [toast, setToast] = useState<Toast>(null);
@@ -150,6 +152,27 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
       dispatch({ type: "edit", design: r.design, screen: r.screen, select: r.select });
     }
     return r;
+  }, []);
+
+  // Thème du vrai projet repris (étape 6) : annulable comme une proposition de l'IA.
+  const adopted = useRef<Design | null>(null);
+  const adoptProject = useCallback((stored: StoredProjectProfile) => {
+    const r = adoptIntoDesign(designRef.current, stored.profile.theme.tokens);
+    if (r.changes.length) {
+      setServerIssues(null);
+      adopted.current = r.design;
+      dispatch({ type: "edit", design: r.design });
+    }
+    return r.changes;
+  }, []);
+  const undoAdopt = useCallback(() => {
+    if (adopted.current && adopted.current === designRef.current) {
+      dispatch({ type: "undo" });
+      adopted.current = null;
+      return true;
+    }
+    setToast({ kind: "error", text: "Le design a changé depuis : utilisez Annuler (Ctrl+Z) pour revenir en arrière pas à pas." });
+    return false;
   }, []);
 
   const undoAi = useCallback(() => {
@@ -543,12 +566,18 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             <button role="tab" aria-selected={rightTab === "ai"} onClick={() => setRightTab("ai")}>
               ✦ IA
             </button>
+            <button role="tab" aria-selected={rightTab === "project"} onClick={() => setRightTab("project")}>
+              Projet
+            </button>
           </div>
           {/* Toujours monté (caché sinon) : une demande en cours continue d'être suivie. */}
           <div hidden={rightTab !== "ai"}>
             <AiPanel api={api} active={rightTab === "ai"} signedIn={!!session} link={link} design={design} screenIndex={screenIndex} selected={selected} onApply={applyAi} onUndo={undoAi} onOpenCloud={() => setCloudOpen(true)} />
           </div>
-          {rightTab === "ai" ? null : rightTab === "tokens" ? (
+          {rightTab === "project" ? (
+            <ProjectPanel api={api} active signedIn={!!session} link={link} design={design} onAdopt={adoptProject} onUndo={undoAdopt} onOpenCloud={() => setCloudOpen(true)} />
+          ) : null}
+          {rightTab === "ai" || rightTab === "project" ? null : rightTab === "tokens" ? (
             <TokensPanel design={design} onChange={setTokens} />
           ) : selectedEl ? (
             <Inspector key={`${screenIndex}`} root={screen.root} el={selectedEl} tokens={design.tokens} theme={theme} commit={setRoot} onAddMotion={() => setTokens(withDefaultMotion(design.tokens))} />

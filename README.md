@@ -20,8 +20,9 @@ Fondations F1 à F5 terminées, **prototype complet (étapes 1 à 5 sur 21)** : 
 | 3 | Serveur MCP distant (lecture seule, jeton ou OAuth) + profils React Native et Flutter (voir [le serveur MCP](docs/18-serveur-mcp.md)) | ✅ prêt, OAuth à brancher |
 | 3 bis | Animations : tokens de mouvement, apparition, toucher, cascade ; format 0.2 (voir [les animations](docs/19-animations.md)) | ✅ |
 | 4 | IA : générer un écran, restyler un écran ou une zone sélectionnée, propositions vérifiées et annulables (voir [l'IA](docs/20-ia.md)) | ✅ clé à régler en ligne |
-| 5 | Démo sur deux technos (React Native et Flutter) | à venir |
-| 6 à 21 | Import du projet, aller-retour avec le code, variantes, commentaires, parcours, aperçu téléphone, vérifications, mode révisions, IA qui apprend ton style, capture ou prompt importé, dictée, données réelles, contrat de design (voir [feuille de route](docs/09-feuille-de-route.md)) | à venir |
+| 5 | Démo sur deux technos : l'écran Accueil de ShopyLine en React Native et en Flutter (voir [la démo](docs/21-demo-deux-technos.md)) | ✅ |
+| 6 | Import de n'importe quel projet : Claude Code envoie le thème et les composants du projet, l'éditeur reprend le thème, le brief cite les composants (voir [l'import](docs/22-import-projet.md)) | ✅ première tranche |
+| 7 à 21 | Aller-retour avec le code, variantes, commentaires, parcours, aperçu téléphone, vérifications, mode révisions, IA qui apprend ton style, capture ou prompt importé, dictée, données réelles, contrat de design (voir [feuille de route](docs/09-feuille-de-route.md)) | à venir |
 
 ## Le format
 

@@ -104,6 +104,12 @@ pub fn router(state: AppState) -> Router {
             "/projects/{project_id}/design/versions/{revision}",
             get(routes::designs::get_version),
         )
+        .route(
+            "/projects/{project_id}/project-profile",
+            get(routes::project_profiles::get)
+                .put(routes::project_profiles::put)
+                .delete(routes::project_profiles::delete),
+        )
         .route("/validate", post(routes::designs::validate))
         .route("/projects/{project_id}/ai/jobs", post(routes::ai::create))
         .route("/ai/jobs/{job_id}", get(routes::ai::get))

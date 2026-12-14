@@ -6,6 +6,7 @@
  * stable pour que l'éditeur réagisse au bon cas (conflit, design refusé...).
  */
 import type { Design } from "../model/types";
+import type { StoredProjectProfile } from "../model/project";
 import type { Issue } from "../validator";
 
 export interface Me {
@@ -179,6 +180,15 @@ export class ApiClient {
       body: design,
       ifMatch: revision ?? undefined,
     }).then((r) => r.data);
+  }
+  /** Profil du vrai projet envoyé par Claude Code (étape 6), ou `null`. */
+  async getProjectProfile(projectId: string): Promise<StoredProjectProfile | null> {
+    try {
+      return (await this.request<StoredProjectProfile>("GET", `/v1/projects/${encodeURIComponent(projectId)}/project-profile`)).data;
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "no_project_profile") return null;
+      throw e;
+    }
   }
   aiUsage() {
     return this.request<AiUsage>("GET", "/v1/ai/usage").then((r) => r.data);

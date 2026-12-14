@@ -91,7 +91,7 @@ Les deux lisent et écrivent les mêmes fichiers. L'éditeur surveille le dossie
 | 3 | Serveur MCP | — | server (mcp), core | design, captures |
 | 4 | ✅ IA + IA ciblée ([document 20](20-ia.md)) | editor (onglet IA) | server (`ai` : file, workers, vérifications) | design, `ai_jobs` |
 | 5 | ✅ Démo sur deux technos ([document 21](21-demo-deux-technos.md)) : React Native et Flutter | — | — | `demos/react-native`, `demos/flutter` |
-| 6 | Import du vrai projet | editor (affiche) | server (mcp) : Claude Code envoie | tokens, composants |
+| 6 | ✅ Import du vrai projet ([document 22](22-import-projet.md)) : profil de projet | editor (onglet Projet) | server (mcp `push_project_profile`, table `project_profiles`) | tokens, composants |
 | 7 | Aller-retour avec le code | editor (vue diff) | core (diff), server (mcp) | captures réelles |
 | 8 | Historique et variantes | editor | core (versions) | versions |
 | 9 | Commentaires et notes | editor | schema (champ notes), server (mcp) | design |
@@ -119,8 +119,8 @@ Le serveur MCP passe des outils de lecture (étape 3, ✅ six outils, voir [le s
 | `get_tokens` ✅ | WordMobile → Claude Code | 3 | Couleurs, espacements, rayons, polices |
 | `list_targets`, `get_target_profile` ✅ | WordMobile → Claude Code | 3 | Technos prises en charge et leurs profils |
 | `get_screenshot` | WordMobile → Claude Code | 7, 20 | Capture du design (référence) ; prévu à l'étape 3, reporté : il faut un rendu côté serveur |
-| `push_project_theme` | Claude Code → WordMobile | 6 | Tokens lus dans le projet |
-| `push_project_components` | Claude Code → WordMobile | 6 | Liste des composants du projet et de leurs props |
+| `push_project_profile` ✅ | Claude Code → WordMobile | 6 | Techno, tokens lus dans le projet, composants et leurs props, en un seul profil (remplace `push_project_theme` et `push_project_components` prévus ici) |
+| `get_project_profile` ✅ | WordMobile → Claude Code | 6 | Le profil de projet enregistré |
 | `push_implementation_screenshot` | Claude Code → WordMobile | 7 | Capture de l'écran réel après application |
 | `push_sample_data` | Claude Code → WordMobile | 19 | Exemples de données réelles (produits) |
 | `get_contract` | WordMobile → Claude Code | 20 | Écrans validés et captures de référence, pour écrire les tests dans le projet |
