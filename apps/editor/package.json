@@ -16,7 +16,7 @@
     "e2e:mcp": "node --test e2e/mcp.e2e.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.120.0",
+    "@supabase/supabase-js": "^2.120.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -25,7 +25,7 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^22.0.0",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
     "@wordmobile/schema": "workspace:*",
