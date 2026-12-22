@@ -19,9 +19,11 @@ pub mod error;
 pub mod extract;
 pub mod mcp;
 pub mod oidc;
+pub mod png;
 pub mod project_profile;
 pub mod ratelimit;
 pub mod routes;
+pub mod screen_capture;
 pub mod telemetry;
 pub mod validation;
 

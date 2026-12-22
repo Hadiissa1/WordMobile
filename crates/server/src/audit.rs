@@ -39,6 +39,8 @@ pub enum Action {
     AiRequested,
     ProjectProfilePushed,
     ProjectProfileDeleted,
+    ScreenCapturePushed,
+    ScreenCaptureDeleted,
 }
 
 impl Action {
@@ -62,6 +64,8 @@ impl Action {
             Action::AiRequested => "ai.requested",
             Action::ProjectProfilePushed => "project_profile.pushed",
             Action::ProjectProfileDeleted => "project_profile.deleted",
+            Action::ScreenCapturePushed => "screen_capture.pushed",
+            Action::ScreenCaptureDeleted => "screen_capture.deleted",
         }
     }
 }

@@ -26,6 +26,8 @@ import { DEVICES, type DeviceId, type Design, type Element, type Screen, type To
 import { canOpen, loadValidator, validateDesign, validateText, type Issue, type Report } from "../validator";
 import { Canvas } from "./Canvas";
 import { AiPanel } from "./AiPanel";
+import { ComparePanel, CompareView } from "./ComparePanel";
+import { useComparison } from "./useComparison";
 import { ProjectPanel } from "./ProjectPanel";
 import { CloudPanel, type CloudLink } from "./CloudPanel";
 import { Inspector } from "./Inspector";
@@ -70,7 +72,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const [serverIssues, setServerIssues] = useState<Issue[] | null>(null);
   const [theme, setTheme] = useState<Theme>(screen?.theme ?? "light");
   const [leftTab, setLeftTab] = useState<"add" | "layers">("add");
-  const [rightTab, setRightTab] = useState<"props" | "tokens" | "ai" | "project">("props");
+  const [rightTab, setRightTab] = useState<"props" | "tokens" | "ai" | "project" | "compare">("props");
   const [cloudOpen, setCloudOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [toast, setToast] = useState<Toast>(null);
@@ -85,6 +87,15 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     return off;
   }, [auth]);
   const api = useMemo(() => new ApiClient(apiUrl, () => auth.accessToken(), fetchImpl), [apiUrl, auth, fetchImpl]);
+
+  // Étape 7 : l'écran ouvert face à la capture de l'écran réel.
+  const comparison = useComparison({ api, active: rightTab === "compare", signedIn: !!session, link, screen, tokens: design.tokens, theme });
+  const [picked, setPicked] = useState<string | null>(null);
+  const pick = useCallback((key: string) => {
+    setPicked(key);
+    // `top#3` : partie de l'élément `top`.
+    dispatch({ type: "select", id: key.split("#")[0] });
+  }, []);
 
   // Le validateur WebAssembly (mêmes règles que le serveur).
   useEffect(() => {
@@ -391,7 +402,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     } else if (mod && e.key.toLowerCase() === "y") {
       e.preventDefault();
       dispatch({ type: "redo" });
-    } else if (!selected) {
+    } else if (!selected || rightTab === "compare") {
       return;
     } else if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
@@ -543,7 +554,11 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
               + Écran
             </button>
           </nav>
-          <Canvas screen={screen} dnd={dnd} tokens={design.tokens} theme={theme} selected={selected} flagged={flagged} onSelect={(id) => dispatch({ type: "select", id })} />
+          {rightTab === "compare" ? (
+            <CompareView state={comparison} screen={screen} tokens={design.tokens} theme={theme} picked={picked} onPick={pick} />
+          ) : (
+            <Canvas screen={screen} dnd={dnd} tokens={design.tokens} theme={theme} selected={selected} flagged={flagged} onSelect={(id) => dispatch({ type: "select", id })} />
+          )}
           <IssuesPanel
             issues={issues}
             source={serverIssues ? "server" : "local"}
@@ -569,6 +584,9 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             <button role="tab" aria-selected={rightTab === "project"} onClick={() => setRightTab("project")}>
               Projet
             </button>
+            <button role="tab" aria-selected={rightTab === "compare"} onClick={() => setRightTab("compare")}>
+              Comparer
+            </button>
           </div>
           {/* Toujours monté (caché sinon) : une demande en cours continue d'être suivie. */}
           <div hidden={rightTab !== "ai"}>
@@ -577,7 +595,10 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           {rightTab === "project" ? (
             <ProjectPanel api={api} active signedIn={!!session} link={link} design={design} onAdopt={adoptProject} onUndo={undoAdopt} onOpenCloud={() => setCloudOpen(true)} />
           ) : null}
-          {rightTab === "ai" || rightTab === "project" ? null : rightTab === "tokens" ? (
+          {rightTab === "compare" ? (
+            <ComparePanel state={comparison} signedIn={!!session} link={link} screen={screen} tokens={design.tokens} theme={theme} picked={picked} onPick={pick} />
+          ) : null}
+          {rightTab === "ai" || rightTab === "project" || rightTab === "compare" ? null : rightTab === "tokens" ? (
             <TokensPanel design={design} onChange={setTokens} />
           ) : selectedEl ? (
             <Inspector key={`${screenIndex}`} root={screen.root} el={selectedEl} tokens={design.tokens} theme={theme} commit={setRoot} onAddMotion={() => setTokens(withDefaultMotion(design.tokens))} />

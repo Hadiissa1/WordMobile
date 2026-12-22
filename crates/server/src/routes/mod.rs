@@ -3,6 +3,7 @@
 pub mod access;
 pub mod ai;
 pub mod audit;
+pub mod captures;
 pub mod designs;
 pub mod health;
 pub mod invitations;

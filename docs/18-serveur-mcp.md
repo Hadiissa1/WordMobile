@@ -11,7 +11,7 @@ flowchart LR
         APP["Projet<br/>(React Native, Flutter...)"]
     end
     subgraph SRV["Serveur Rust (crates/server) ✅"]
-        MCP["POST /mcp ✅<br/>8 outils, une seule écriture"]
+        MCP["POST /mcp ✅<br/>9 outils, deux écritures"]
         PRM["/.well-known/<br/>oauth-protected-resource ✅"]
         PROF["Profils de cible ✅<br/>crates/profiles"]
     end
@@ -30,7 +30,7 @@ flowchart LR
 
 ## Brancher Claude Code
 
-Il y a deux façons, qui donnent le même accès (lecture, plus l'envoi du profil de projet) :
+Il y a deux façons, qui donnent le même accès (lecture, plus l'envoi du profil de projet et des captures) :
 
 ### 1. Avec un jeton d'API (marche dès aujourd'hui)
 
@@ -80,7 +80,7 @@ La page de consentement montre **qui** demande (nom déclaré par l'application)
 
 ## Les outils
 
-Tous les outils sont en **lecture seule** (`readOnlyHint: true`), sauf `push_project_profile` (étape 6), et vérifient les droits comme l'API : il faut être au moins « lecteur » de l'équipe du projet (« éditeur » pour `push_project_profile`). Un projet d'une autre équipe répond « introuvable », comme dans l'API.
+Tous les outils sont en **lecture seule** (`readOnlyHint: true`), sauf `push_project_profile` (étape 6) et `push_implementation_screenshot` (étape 7), et vérifient les droits comme l'API : il faut être au moins « lecteur » de l'équipe du projet (« éditeur » pour ces deux-là). Un projet d'une autre équipe répond « introuvable », comme dans l'API.
 
 | Outil | Arguments | Renvoie |
 | --- | --- | --- |
@@ -91,7 +91,8 @@ Tous les outils sont en **lecture seule** (`readOnlyHint: true`), sauf `push_pro
 | `list_targets` | aucun | Technos prises en charge : id, version du profil, langage, version minimum, comment les reconnaître |
 | `get_target_profile` | `target` | Le profil complet d'une techno |
 | `get_project_profile` | `project_id` | Le profil du vrai projet envoyé par Claude Code, ou `null` ([document 22](22-import-projet.md)) |
-| `push_project_profile` | `project_id`, `profile` | **Seule écriture** : envoie le profil du vrai projet (techno, thème, composants maison), vérifié puis enregistré ; rôle « éditeur », journalisé ([document 22](22-import-projet.md)) |
+| `push_project_profile` | `project_id`, `profile` | Envoie le profil du vrai projet (techno, thème, composants maison), vérifié puis enregistré ; rôle « éditeur », journalisé ([document 22](22-import-projet.md)) |
+| `push_implementation_screenshot` | `project_id`, `screen_id`, `theme` (facultatif) | Un lien à usage unique et la commande `curl` pour envoyer la capture de l'écran réel ; rôle « éditeur » ([document 23](23-comparer-ecran-reel.md)) |
 
 Chaque résultat est donné deux fois : en JSON structuré (`structuredContent`) et en texte (le même JSON), pour les clients qui ne lisent que le texte. Une erreur « métier » (projet sans design, écran inconnu, argument faux) revient comme résultat d'outil avec `isError: true` et un message qui dit quoi faire (par exemple la liste des écrans), pour que le modèle corrige son appel.
 
@@ -183,7 +184,7 @@ Chaque appel d'outil est écrit dans les journaux (outil, personne, application 
 | Fichier | Rôle |
 | --- | --- |
 | `crates/server/src/mcp/mod.rs` | Transport : origine, jeton, corps, JSON-RPC, époques et en-têtes, `initialize`, `server/discover`, métadonnées OAuth |
-| `crates/server/src/mcp/tools.rs` | Les huit outils, leurs schémas et la lecture des designs avec les droits de la personne |
+| `crates/server/src/mcp/tools.rs` | Les neuf outils, leurs schémas et la lecture des designs avec les droits de la personne |
 | `crates/server/src/mcp/brief.rs` | Le brief : structure, tokens utilisés, consignes |
 | `crates/server/src/auth.rs` | `authenticate` (tous jetons) et `AuthUser` (refuse les jetons d'application sur `/v1`) |
 | `crates/profiles/src/lib.rs` | Format des profils, vérification, profils fournis |
@@ -206,8 +207,9 @@ Les tests d'intégration demandent PostgreSQL (`DATABASE_URL`), comme ceux du se
 
 - **Mise en ligne** : `PUBLIC_URL` et les réglages OAuth de Supabase (serveur OAuth, inscription automatique, page de consentement) sont à faire par Hadi ([mise en ligne, partie 7](16-mise-en-ligne.md#7-connexion-de-claude-code-oauth-étape-3)). Le premier vrai essai OAuth avec Claude Code se fera à ce moment-là.
 - **Public du jeton** : les jetons de Supabase portent `aud: authenticated`, pas l'adresse du serveur MCP. La spécification MCP demande un jeton lié à la ressource (RFC 8707) ; on compense en limitant les jetons d'application à `/mcp` (lecture, plus l'envoi du profil de projet). À revoir si Supabase ajoute les indicateurs de ressource.
-- **`get_screenshot`** (capture du design) : demande un rendu côté serveur ; reporté à l'étape 7 (aller-retour), avec les captures de l'écran réel.
+- **`get_screenshot`** (capture du design) : demande un rendu côté serveur ; toujours reporté. L'étape 7 s'en passe : la comparaison se fait dans l'éditeur.
 - **Profil de projet** : ✅ fait à l'étape 6 ([document 22](22-import-projet.md)).
-- **Autres écritures par Claude Code** (proposer un design, envoyer une capture) : plus tard, avec des droits séparés et le journal d'audit.
+- **Capture de l'écran réel** : ✅ faite à l'étape 7 ([document 23](23-comparer-ecran-reel.md)).
+- **Autres écritures par Claude Code** (proposer un design) : plus tard, avec des droits séparés et le journal d'audit.
 - **Autres technos** (SwiftUI, Compose, web) : étape 21, catalogue de profils ouvert.
 - **Tables `MCP_GRANT`** du [modèle produit](11-architecture-produit.md) : non créées, les accès OAuth sont gardés par Supabase (liste et retrait dans l'éditeur).

@@ -33,6 +33,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 20 | [L'IA](20-ia.md) | Étape 4 : générer un écran, restyler un écran ou une zone (IA ciblée), file de tâches dans PostgreSQL, vérifications de la réponse, quotas, réglages du modèle, sécurité, tests avec un faux Claude (✅, clé à régler en ligne) |
 | 22 | [Importer n'importe quel projet](22-import-projet.md) | Étape 6 : profil de projet (techno, thème, composants maison) envoyé par Claude Code avec `push_project_profile`, onglet Projet de l'éditeur, brief « Le vrai projet », sécurité (✅ première tranche) |
 | 21 | [Démo sur deux technos](21-demo-deux-technos.md) | Étape 5 : l'écran Accueil ShopyLine en React Native et en Flutter (écrite avec Codex), tests qui relisent le design (✅), ce que les démos ont appris sur le format |
+| 23 | [Comparer l'écran réel au design](23-comparer-ecran-reel.md) | Étape 7 : capture envoyée par Claude Code, comparaison élément par élément dans le navigateur, tolérances, onglet Comparer, demande de correction, sécurité (✅ première tranche) |
 
 ## En une phrase
 

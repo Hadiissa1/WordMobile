@@ -82,6 +82,17 @@ export interface AiUsage {
   available?: boolean;
 }
 
+/** Étape 7 : capture de l'écran réel envoyée par Claude Code. */
+export interface CaptureInfo {
+  screen_id: string;
+  theme: "light" | "dark";
+  width: number;
+  height: number;
+  size_bytes: number;
+  design_revision: number;
+  uploaded_at: string;
+}
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -95,6 +106,15 @@ export class ApiError extends Error {
   }
 }
 
+/** Corps JSON d'une réponse ; `null` s'il est vide ou illisible. */
+function parse(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
 export type TokenSource = () => Promise<string | null>;
 
 export class ApiClient {
@@ -104,7 +124,8 @@ export class ApiClient {
     private fetchImpl: typeof fetch = (...a) => fetch(...a),
   ) {}
 
-  private async request<T>(method: string, path: string, opts: { body?: unknown; ifMatch?: number } = {}): Promise<{ data: T; etag: string | null }> {
+  /** Envoie une requête ; toute réponse d'erreur devient une `ApiError`. */
+  private async send(method: string, path: string, opts: { body?: unknown; ifMatch?: number }): Promise<Response> {
     const headers: Record<string, string> = { Accept: "application/json" };
     const token = await this.token();
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -123,17 +144,8 @@ export class ApiClient {
     } catch {
       throw new ApiError(0, "network", "Serveur injoignable. Vérifiez l'adresse de l'API et votre connexion.");
     }
-    const text = await res.text();
-    let json: unknown = null;
-    if (text) {
-      try {
-        json = JSON.parse(text);
-      } catch {
-        json = null;
-      }
-    }
     if (!res.ok) {
-      const err = (json as { error?: { code?: string; message?: string; issues?: Issue[]; current_revision?: number } } | null)?.error;
+      const err = (parse(await res.text()) as { error?: { code?: string; message?: string; issues?: Issue[]; current_revision?: number } } | null)?.error;
       const retry = Number(res.headers.get("Retry-After"));
       throw new ApiError(
         res.status,
@@ -144,7 +156,12 @@ export class ApiClient {
         Number.isFinite(retry) && retry > 0 ? retry : undefined,
       );
     }
-    return { data: json as T, etag: res.headers.get("ETag") };
+    return res;
+  }
+
+  private async request<T>(method: string, path: string, opts: { body?: unknown; ifMatch?: number } = {}): Promise<{ data: T; etag: string | null }> {
+    const res = await this.send(method, path, opts);
+    return { data: parse(await res.text()) as T, etag: res.headers.get("ETag") };
   }
 
   me() {
@@ -190,6 +207,16 @@ export class ApiClient {
       throw e;
     }
   }
+  /** Captures de l'écran réel (étape 7), sans les images. */
+  captures(projectId: string) {
+    return this.request<{ items: CaptureInfo[] }>("GET", `/v1/projects/${encodeURIComponent(projectId)}/captures`).then((r) => r.data.items);
+  }
+  async captureImage(projectId: string, screenId: string, theme: string): Promise<Blob> {
+    return (await this.send("GET", capturePath(projectId, screenId, theme), {})).blob();
+  }
+  deleteCapture(projectId: string, screenId: string, theme: string) {
+    return this.request<unknown>("DELETE", capturePath(projectId, screenId, theme)).then(() => undefined);
+  }
   aiUsage() {
     return this.request<AiUsage>("GET", "/v1/ai/usage").then((r) => r.data);
   }
@@ -203,6 +230,10 @@ export class ApiClient {
   logoutAll() {
     return this.request<unknown>("POST", "/v1/me/logout-all").then(() => undefined);
   }
+}
+
+function capturePath(projectId: string, screenId: string, theme: string): string {
+  return `/v1/projects/${encodeURIComponent(projectId)}/captures/${encodeURIComponent(screenId)}/${encodeURIComponent(theme)}`;
 }
 
 /** Message français lisible pour une erreur de l'API. */

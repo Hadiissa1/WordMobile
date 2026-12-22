@@ -104,13 +104,14 @@ exemple `detected_from[0] : chemin relatif simple attendu (ex. src/theme/tokens.
 
 ## Les outils MCP
 
-Le serveur MCP ([document 18](18-serveur-mcp.md)) a maintenant **8 outils**.
-Six restent en lecture seule ; deux concernent le profil de projet :
+Le serveur MCP ([document 18](18-serveur-mcp.md)) avait **8 outils** à la fin
+de cette étape (9 depuis l'[étape 7](23-comparer-ecran-reel.md)). Deux
+concernent le profil de projet :
 
 | Outil | Arguments | Effet |
 | --- | --- | --- |
 | `get_project_profile` | `project_id` | Le profil enregistré (ou `null`), sa version, qui l'a envoyé et quand |
-| `push_project_profile` | `project_id`, `profile` | Vérifie puis enregistre le profil. **La seule écriture** possible par MCP : rôle « éditeur » nécessaire, annotée `readOnlyHint: false`, `destructiveHint: false`, `idempotentHint: true`. Le nouvel envoi remplace le précédent (la version augmente) |
+| `push_project_profile` | `project_id`, `profile` | Vérifie puis enregistre le profil. Écriture : rôle « éditeur » nécessaire, annotée `readOnlyHint: false`, `destructiveHint: false`, `idempotentHint: true`. Le nouvel envoi remplace le précédent (la version augmente) |
 
 `get_screen` a changé :
 
@@ -167,8 +168,8 @@ Puis dans l'éditeur : onglet **Projet** → **Vérifier à nouveau** →
   PostgreSQL (règles par ligne de la migration 0006, `updated_by` doit être
   la personne connectée). Un projet d'une autre équipe répond « introuvable ».
 - **Jetons d'application OAuth** (Claude Code) : toujours limités à `/mcp`.
-  Ils peuvent maintenant écrire **un seul type de donnée**, le profil de
-  projet, et seulement si la personne est éditrice. Ils ne peuvent ni
+  Ils peuvent écrire le profil de projet (et, depuis l'étape 7, envoyer des
+  captures), et seulement si la personne est éditrice. Ils ne peuvent ni
   modifier un design, ni supprimer, ni inviter.
 - **Journal d'audit** : `project_profile.pushed` (techno, version, nombre de
   composants, par `mcp` ou `api`) et `project_profile.deleted`.

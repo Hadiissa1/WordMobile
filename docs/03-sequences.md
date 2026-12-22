@@ -71,7 +71,7 @@ L'option `reused: "ref"` factorise les sous-schémas répétés (comme `Style`) 
 
 ## 3.3 Appliquer un écran avec Claude Code ✅
 
-Code : `crates/server/src/mcp/` (étape 3, voir [le serveur MCP](18-serveur-mcp.md)). Le serveur MCP fait partie du serveur Rust. Il lit les designs déjà validés à l'enregistrement, avec les droits de la personne, et ajoute le profil de la techno visée (React Native ou Flutter). Le profil du **projet** (ses composants) viendra à l'étape 6, la capture du design à l'étape 7.
+Code : `crates/server/src/mcp/` (étape 3, voir [le serveur MCP](18-serveur-mcp.md)). Le serveur MCP fait partie du serveur Rust. Il lit les designs déjà validés à l'enregistrement, avec les droits de la personne, et ajoute le profil de la techno visée (React Native ou Flutter). Le profil du **projet** (ses composants) est ajouté depuis l'étape 6 ([document 22](22-import-projet.md)). Après l'application, Claude Code envoie la capture de l'écran réel pour la comparer au design : séquence dans le [document 23](23-comparer-ecran-reel.md).
 
 ```mermaid
 sequenceDiagram
