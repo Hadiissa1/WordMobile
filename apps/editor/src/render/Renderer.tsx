@@ -139,6 +139,15 @@ function fontCss(o: RenderOptions, ref: string | undefined, fallback?: string): 
   return { fontSize: f.size, fontWeight: f.weight, lineHeight: f.lineHeight ? `${f.lineHeight}px` : 1.3 };
 }
 
+/** Icône d'une barre : repérée à part par la comparaison avec l'écran réel. */
+function part(name: string, icon: ReactNode, key?: number): ReactNode {
+  return (
+    <span key={key} data-wm-part={name} data-wm-icon="" style={{ display: "inline-flex" }}>
+      {icon}
+    </span>
+  );
+}
+
 function content(el: Element, o: RenderOptions, dir: Dir | null): { css: CSSProperties; body: ReactNode } {
   const t = o.tokens;
   switch (el.type) {
@@ -242,11 +251,11 @@ function content(el: Element, o: RenderOptions, dir: Dir | null): { css: CSSProp
         css: { display: "flex", alignItems: "center", gap: 8, minHeight: 56, padding: "0 12px", background: c(o, "color.surface", "#FFFFFF"), borderBottom: `1px solid ${c(o, "color.border", "#E5E7EB")}` },
         body: (
           <>
-            {el.back ? <Icon name="back" /> : null}
-            <span style={{ flex: 1, ...fontCss(o, "font.subtitle") }}>{el.title}</span>
-            {(el.actions ?? []).map((a, i) => (
-              <Icon key={`${a}-${i}`} name={a} />
-            ))}
+            {el.back ? part("retour", <Icon name="back" />) : null}
+            <span style={{ flex: 1, ...fontCss(o, "font.subtitle") }}>
+              <span data-wm-part="titre">{el.title}</span>
+            </span>
+            {(el.actions ?? []).map((a, i) => part(a, <Icon name={a} />, i))}
           </>
         ),
       };
@@ -254,7 +263,7 @@ function content(el: Element, o: RenderOptions, dir: Dir | null): { css: CSSProp
       return {
         css: { display: "flex", minHeight: 64, background: c(o, "color.surface", "#FFFFFF"), borderTop: `1px solid ${c(o, "color.border", "#E5E7EB")}` },
         body: el.tabs.map((tab, i) => (
-          <span key={i} className="wm-tab" style={{ color: i === (el.active ?? 0) ? c(o, "color.primary", "#2563EB") : c(o, "color.muted", "#6B7280"), ...fontCss(o, "font.caption") }}>
+          <span key={i} className="wm-tab" data-wm-part={tab.label} style={{ color: i === (el.active ?? 0) ? c(o, "color.primary", "#2563EB") : c(o, "color.muted", "#6B7280"), ...fontCss(o, "font.caption") }}>
             <Icon name={tab.icon} size={22} />
             <span>{tab.label}</span>
           </span>

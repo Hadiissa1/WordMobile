@@ -34,7 +34,7 @@ Règle suivie : **le langage le plus sûr là où il y a du risque** (serveur, d
 | App bureau | **Tauri 2** (Rust + la même interface web) | Même langage que le serveur ; système de permissions fin ; mises à jour signées ; léger | Electron : embarque un navigateur entier, plus lourd, surface d'attaque plus large |
 | Base de données | **PostgreSQL** | Fiable, transactions, **sécurité au niveau des lignes** pour isoler les équipes | Base NoSQL : moins de garanties de cohérence pour les comptes et les droits |
 | Cache, limites, files | **Redis** (ou équivalent compatible) | Limitation de débit, sessions, file des tâches IA, diffusion temps réel | — |
-| Captures et images | **Stockage d'objets compatible S3**, chiffré | Ne surcharge pas la base ; liens d'accès signés et temporaires | Images dans PostgreSQL : base énorme, sauvegardes lentes |
+| Captures et images | **Stockage d'objets compatible S3**, chiffré | Ne surcharge pas la base ; liens d'accès signés et temporaires. 🔜 En attendant, les captures de l'étape 7 sont dans PostgreSQL, bornées ([document 23](23-comparer-ecran-reel.md#sécurité)) | Images dans PostgreSQL : base énorme, sauvegardes lentes |
 | Connexion des utilisateurs | **Fournisseur d'identité OpenID Connect** (géré ou auto-hébergé) | Ne jamais écrire sa propre gestion des mots de passe ; passkeys et double authentification fournies | Authentification maison : source classique de failles |
 | Protection en bordure | **CDN + pare-feu applicatif (WAF) + anti-DDoS** | Absorbe les attaques avant qu'elles n'atteignent les serveurs | — |
 | Observabilité | **OpenTelemetry** (traces, métriques, journaux) | Voir en temps réel ce qui ralentit ou casse ; standard ouvert | — |

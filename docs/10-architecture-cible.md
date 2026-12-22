@@ -92,7 +92,7 @@ Les deux lisent et écrivent les mêmes fichiers. L'éditeur surveille le dossie
 | 4 | ✅ IA + IA ciblée ([document 20](20-ia.md)) | editor (onglet IA) | server (`ai` : file, workers, vérifications) | design, `ai_jobs` |
 | 5 | ✅ Démo sur deux technos ([document 21](21-demo-deux-technos.md)) : React Native et Flutter | — | — | `demos/react-native`, `demos/flutter` |
 | 6 | ✅ Import du vrai projet ([document 22](22-import-projet.md)) : profil de projet | editor (onglet Projet) | server (mcp `push_project_profile`, table `project_profiles`) | tokens, composants |
-| 7 | Aller-retour avec le code | editor (vue diff) | core (diff), server (mcp) | captures réelles |
+| 7 | ✅ Aller-retour avec le code ([document 23](23-comparer-ecran-reel.md)) | editor (onglet Comparer, comparaison dans le navigateur) | server (mcp `push_implementation_screenshot`, table `screen_captures`) | captures réelles |
 | 8 | Historique et variantes | editor | core (versions) | versions |
 | 9 | Commentaires et notes | editor | schema (champ notes), server (mcp) | design |
 | 10 | Parcours entre écrans | editor, preview | schema (actions) | design |
@@ -121,7 +121,7 @@ Le serveur MCP passe des outils de lecture (étape 3, ✅ six outils, voir [le s
 | `get_screenshot` | WordMobile → Claude Code | 7, 20 | Capture du design (référence) ; prévu à l'étape 3, reporté : il faut un rendu côté serveur |
 | `push_project_profile` ✅ | Claude Code → WordMobile | 6 | Techno, tokens lus dans le projet, composants et leurs props, en un seul profil (remplace `push_project_theme` et `push_project_components` prévus ici) |
 | `get_project_profile` ✅ | WordMobile → Claude Code | 6 | Le profil de projet enregistré |
-| `push_implementation_screenshot` | Claude Code → WordMobile | 7 | Capture de l'écran réel après application |
+| `push_implementation_screenshot` ✅ | Claude Code → WordMobile | 7 | Lien à usage unique pour envoyer la capture de l'écran réel |
 | `push_sample_data` | Claude Code → WordMobile | 19 | Exemples de données réelles (produits) |
 | `get_contract` | WordMobile → Claude Code | 20 | Écrans validés et captures de référence, pour écrire les tests dans le projet |
 
@@ -187,6 +187,8 @@ sequenceDiagram
 
 ### Aller-retour avec le code (étape 7)
 
+> ✅ Fait autrement que ce schéma d'origine : la comparaison se fait dans le navigateur, élément par élément, et l'image est envoyée par un lien à usage unique. Voir le [document 23](23-comparer-ecran-reel.md).
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -206,7 +208,7 @@ sequenceDiagram
     E-->>Dev: vue côte à côte, zones différentes surlignées
 ```
 
-Comparer deux captures est le point le plus incertain de l'architecture : les polices et le rendu diffèrent entre le navigateur et le téléphone. Il faudra fixer une tolérance au moment de l'étape 7.
+Comparer deux captures est le point le plus incertain de l'architecture : les polices et le rendu diffèrent entre le navigateur et le téléphone. Les tolérances ont été fixées à l'étape 7 sur les captures des deux démos ([document 23](23-comparer-ecran-reel.md#comment-la-comparaison-marche)).
 
 ### Mode révisions (étape 13)
 
@@ -299,6 +301,6 @@ flowchart LR
 | --- | --- |
 | Premières technos prises en charge (voir doc 12) | 3 |
 | App web locale ou app bureau (Tauri) | 2 |
-| Méthode de comparaison de captures et tolérance | 7 |
+| ~~Méthode de comparaison de captures et tolérance~~ : ✅ élément par élément, dans le navigateur ([document 23](23-comparer-ecran-reel.md)) | 7 |
 | Méthode de transcription de la voix | 18 |
 | Forme exacte des changements « proposés » | 13 |

@@ -1,5 +1,7 @@
 //! Les outils MCP. Tous en **lecture seule**, sauf `push_project_profile`
-//! (étape 6), qui enregistre le profil du vrai projet (rôle d'éditeur).
+//! (étape 6), qui enregistre le profil du vrai projet, et
+//! `push_implementation_screenshot` (étape 7), qui prépare l'envoi d'une
+//! capture de l'écran réel. Les deux demandent le rôle d'éditeur.
 //!
 //! | Outil | Rôle |
 //! | --- | --- |
@@ -11,6 +13,7 @@
 //! | `get_target_profile` | Le profil d'une techno |
 //! | `get_project_profile` | Le profil du vrai projet (thème, composants maison), s'il a été envoyé |
 //! | `push_project_profile` | Envoie le profil du vrai projet (étape 6) |
+//! | `push_implementation_screenshot` | Donne un lien pour envoyer la capture de l'écran réel (étape 7) |
 //!
 //! Une erreur « métier » (projet introuvable, droits, argument faux) est
 //! rendue comme résultat d'outil avec `isError: true`, pour que le modèle
@@ -18,6 +21,7 @@
 
 use serde_json::{json, Value};
 use uuid::Uuid;
+use wordmobile_validator::model::{Screen, Theme};
 use wordmobile_validator::Design;
 
 use super::brief;
@@ -27,6 +31,7 @@ use crate::db::begin_as;
 use crate::error::ApiError;
 use crate::project_profile;
 use crate::routes::access::{project_role, Need};
+use crate::screen_capture;
 use crate::AppState;
 
 /// Projets renvoyés au plus par `list_projects`.
@@ -37,6 +42,16 @@ fn read_only() -> Value {
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
+        "openWorldHint": false,
+    })
+}
+
+/// Chaque appel crée un nouveau lien d'envoi ; rien n'est supprimé.
+fn creates_upload_link() -> Value {
+    json!({
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
         "openWorldHint": false,
     })
 }
@@ -168,6 +183,22 @@ pub(super) fn list(modern: bool) -> Value {
             },
             "annotations": writes_profile(),
         },
+        {
+            "name": "push_implementation_screenshot",
+            "title": "Envoyer la capture de l'écran réel",
+            "description": SCREENSHOT_DESCRIPTION,
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project_id": project_id_schema(),
+                    "screen_id": { "type": "string", "minLength": 1, "maxLength": 64, "description": "Id de l'écran du design (donné par list_screens)." },
+                    "theme": { "type": "string", "enum": ["light", "dark"], "description": "Thème de l'application au moment de la capture. Par défaut : celui de l'écran dans le design, sinon clair." },
+                },
+                "required": ["project_id", "screen_id"],
+                "additionalProperties": false,
+            },
+            "annotations": creates_upload_link(),
+        },
     ]);
     let mut result = json!({ "tools": tools });
     if modern {
@@ -224,6 +255,7 @@ pub(super) async fn call(
         "get_target_profile" => get_target_profile(args),
         "get_project_profile" => get_project_profile(state, user, args),
         "push_project_profile" => push_project_profile(state, user, args),
+        "push_implementation_screenshot" => push_screenshot(state, user, args),
         _ => {
             return Err(RpcError::new(
                 INVALID_PARAMS,
@@ -281,6 +313,13 @@ fn project_id(args: &Value) -> Result<Uuid, ToolError> {
         .and_then(Value::as_str)
         .and_then(|s| Uuid::parse_str(s).ok())
         .ok_or_else(|| ToolError("project_id : id de projet attendu (voir list_projects)".into()))
+}
+
+fn screen_id(args: &Value) -> Result<&str, ToolError> {
+    args.get("screen_id")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty() && s.len() <= 64)
+        .ok_or_else(|| ToolError("screen_id : id d'écran attendu (voir list_screens)".into()))
 }
 
 fn target(
@@ -367,6 +406,23 @@ struct Loaded {
     design: Design,
 }
 
+impl Loaded {
+    fn screen(&self, id: &str) -> Result<&Screen, ToolError> {
+        self.design
+            .screens
+            .iter()
+            .find(|s| s.id == id)
+            .ok_or_else(|| {
+                let ids: Vec<&str> = self.design.screens.iter().map(|s| s.id.as_str()).collect();
+                ToolError(format!(
+                    "écran introuvable : {}. Écrans du projet : {}",
+                    super::truncate(id, 64),
+                    ids.join(", ")
+                ))
+            })
+    }
+}
+
 async fn load(state: &AppState, user: &AuthUser, project: Uuid) -> Result<Loaded, ToolError> {
     let mut tx = begin_as(&state.db, user.user_id).await?;
     project_role(&mut tx, user.user_id, project, Need::Read).await?;
@@ -432,13 +488,7 @@ fn get_screen<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -> B
     Box::pin(async move {
         only(args, &["project_id", "screen_id", "target"])?;
         let project = project_id(args)?;
-        let screen_id = args
-            .get("screen_id")
-            .and_then(Value::as_str)
-            .filter(|s| !s.is_empty() && s.len() <= 64)
-            .ok_or_else(|| {
-                ToolError("screen_id : id d'écran attendu (voir list_screens)".into())
-            })?;
+        let screen_id = screen_id(args)?;
         let mut profile = target(args, false)?;
         let p = load(state, user, project).await?;
         let project_profile = read_profile(state, user, project).await?;
@@ -448,14 +498,7 @@ fn get_screen<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -> B
                 .as_ref()
                 .and_then(|s| wordmobile_profiles::find(&s.target));
         }
-        let Some(screen) = p.design.screens.iter().find(|s| s.id == screen_id) else {
-            let ids: Vec<&str> = p.design.screens.iter().map(|s| s.id.as_str()).collect();
-            return Err(ToolError(format!(
-                "écran introuvable : {}. Écrans du projet : {}",
-                super::truncate(screen_id, 64),
-                ids.join(", ")
-            )));
-        };
+        let screen = p.screen(screen_id)?;
         let screen_value =
             serde_json::to_value(screen).map_err(|_| ToolError("écran illisible".into()))?;
         let used = brief::tokens_used(&screen_value["root"], &p.design.tokens);
@@ -637,6 +680,70 @@ fn push_project_profile<'a>(
             } else {
                 "Profil enregistré, mais WordMobile n'a pas encore de profil de cible pour cette techno : get_screen donnera le design seul, à traduire sans profil de cible."
             },
+        }))
+    })
+}
+
+const SCREENSHOT_DESCRIPTION: &str = "Prépare l'envoi d'une capture de l'écran réel, une fois le design appliqué dans l'application, pour que la personne la compare au design dans WordMobile. \
+Prenez d'abord la capture en PNG (target.screenshot de get_screen dit comment) : appareil de la taille du design si possible, écran en haut du défilement, animations terminées, thème indiqué, et des données d'exemple plutôt que des données privées. \
+Cet outil ne prend pas l'image : il renvoie une commande curl à lancer dans le terminal, avec un lien à usage unique valable quelques minutes. \
+La capture remplace la précédente du même écran et du même thème. Rôle d'éditeur nécessaire.";
+
+fn push_screenshot<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -> BoxFut<'a> {
+    Box::pin(async move {
+        only(args, &["project_id", "screen_id", "theme"])?;
+        let project = project_id(args)?;
+        let screen_id = screen_id(args)?;
+        let theme = match args.get("theme") {
+            None | Some(Value::Null) => None,
+            Some(v) => Some(
+                v.as_str()
+                    .and_then(screen_capture::parse_theme)
+                    .ok_or_else(|| ToolError("theme : light ou dark attendu".into()))?,
+            ),
+        };
+        let p = load(state, user, project).await?;
+        let screen = p.screen(screen_id)?;
+        let theme = theme.unwrap_or(match screen.theme {
+            Some(Theme::Dark) => "dark",
+            _ => "light",
+        });
+        let mut tx = begin_as(&state.db, user.user_id).await?;
+        project_role(&mut tx, user.user_id, project, Need::Write).await?;
+        let ticket =
+            screen_capture::create_ticket(&mut tx, user, project, screen_id, theme, p.revision)
+                .await?;
+        tx.commit().await?;
+        // Sans PUBLIC_URL (en local), Claude Code connaît l'adresse : c'est
+        // celle du serveur MCP.
+        let url = format!(
+            "{}/v1/captures",
+            state
+                .config
+                .public_url
+                .as_deref()
+                .unwrap_or("<adresse du serveur WordMobile>")
+        );
+        let (width, height) = brief::device_size(screen);
+        Ok(json!({
+            "screen_id": screen_id,
+            "theme": theme,
+            "device": { "id": screen.device, "width": width, "height": height, "unit": "points" },
+            "upload": {
+                "method": "POST",
+                "url": url,
+                "headers": {
+                    "Authorization": format!("Bearer {}", ticket.secret),
+                    "Content-Type": "image/png",
+                },
+                "max_bytes": screen_capture::MAX_PNG_BYTES,
+                "expires_at": ticket.expires_at,
+            },
+            "command": format!(
+                "curl --fail-with-body -X POST '{url}' -H 'Authorization: Bearer {}' -H 'Content-Type: image/png' --data-binary @capture.png",
+                ticket.secret
+            ),
+            "notes": "Remplacez capture.png par le chemin de la capture, puis lancez la commande. Lien à usage unique : ne l'écrivez dans aucun fichier. Ensuite, dites à la personne d'ouvrir l'onglet Comparer de l'éditeur WordMobile.",
         }))
     })
 }

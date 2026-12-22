@@ -123,9 +123,11 @@ Toutes les routes métier sont sous `/v1` et demandent un jeton dans `Authorizat
 | `GET /v1/projects/{id}/design/versions?limit=&before=` | lecteur | Historique (sans les documents) |
 | `GET /v1/projects/{id}/design/versions/{rev}` | lecteur | Une révision complète |
 | `GET`, `PUT`, `DELETE /v1/projects/{id}/project-profile` | lecteur / éditeur / éditeur | Étape 6 : profil du vrai projet (thème et composants), voir [l'import](22-import-projet.md#api) |
+| `GET /v1/projects/{id}/captures`, `GET`, `DELETE /v1/projects/{id}/captures/{écran}/{thème}` | lecteur / lecteur / éditeur | Étape 7 : captures de l'écran réel, voir [la comparaison](23-comparer-ecran-reel.md#api) |
+| `POST /v1/captures` | lien d'envoi `wmu_...` | Étape 7 : envoi d'une capture PNG, une seule fois par lien |
 | `POST /v1/validate` | compte | Valide un design sans l'enregistrer (rapport du validateur) |
 | `POST /v1/projects/{id}/ai/jobs`, `GET /v1/ai/jobs/{id}`, `GET /v1/ai/usage` | éditeur / auteur / compte | Étape 4 : demandes à l'IA, voir [l'IA](20-ia.md#lapi) |
-| `POST /mcp` | lecteur | Serveur MCP pour Claude Code, lecture seule sauf l'envoi du profil de projet (étapes 3 et 6, voir [le serveur MCP](18-serveur-mcp.md)) |
+| `POST /mcp` | lecteur | Serveur MCP pour Claude Code, lecture seule sauf l'envoi du profil de projet et des captures (étapes 3, 6 et 7, voir [le serveur MCP](18-serveur-mcp.md)) |
 | `GET /.well-known/oauth-protected-resource[/mcp]` | aucun | Où demander un jeton pour le serveur MCP (RFC 9728) ; 404 sans `PUBLIC_URL` |
 | `GET /v1/tokens` | compte | Ses jetons actifs (jamais le jeton entier) |
 | `POST /v1/tokens` | compte | Nouveau jeton (montré une seule fois ; 1 à 365 jours) |
@@ -387,7 +389,7 @@ erDiagram
     AUDIT_LOG { bigint id timestamptz at uuid actor_id uuid org_id text action uuid target_id text via inet ip jsonb details }
 ```
 
-Ce sont les tables du [modèle de données produit](11-architecture-produit.md#modèle-de-données-postgresql) utiles dès maintenant. Les autres (commentaires, propositions, captures, accès MCP, tâches IA) viendront avec leurs étapes. Le journal d'audit (migration `0003`) n'a volontairement pas de lien fort vers les équipes : il survit à leur suppression.
+Ce sont les tables du [modèle de données produit](11-architecture-produit.md#modèle-de-données-postgresql) utiles dès maintenant. Les tâches IA (`0005`), le profil de projet (`0006`) et les captures (`0007`) ont leurs propres documents. Les autres (commentaires, propositions, accès MCP) viendront avec leurs étapes. Le journal d'audit (migration `0003`) n'a volontairement pas de lien fort vers les équipes : il survit à leur suppression.
 
 - **Contraintes en base** : rôle parmi `owner` / `editor` / `viewer`, noms de 1 à 100 caractères, empreinte de jeton de 32 octets, révision ≥ 1, document JSON objet. Même un bug dans le code ne peut pas écrire ces valeurs absurdes.
 - **Suppressions en cascade** : supprimer un projet supprime son design et son historique ; supprimer une personne supprime ses jetons et ses adhésions.
@@ -435,7 +437,8 @@ Les tests Redis lisent `REDIS_URL`. Sans elle, ils sont sautés en local (avec u
 - `tests/security.rs` (15) : journal d'audit, limites partagées dans Redis, en-têtes (F4) ;
 - `tests/deploy.rs` (3) : contrôles au démarrage (F5) ;
 - `tests/cors.rs` (6) : règles CORS pour l'éditeur (étape 2) ;
-- `tests/mcp.rs` (6) : le serveur MCP (étape 3, détail dans [le serveur MCP](18-serveur-mcp.md#tests)).
+- `tests/mcp.rs` (6) : le serveur MCP (étape 3, détail dans [le serveur MCP](18-serveur-mcp.md#tests)) ;
+- `tests/captures.rs` (6) : captures de l'écran réel (étape 7, détail dans [la comparaison](23-comparer-ecran-reel.md#tests)).
 
 | Famille | Ce qui est vérifié |
 | --- | --- |
@@ -477,4 +480,5 @@ La CI (`.github/workflows/ci.yml`, job « Serveur Rust + PostgreSQL + Redis ») 
 | `src/routes/` | Une ressource par fichier ; `access.rs` porte la règle des droits |
 | `src/mcp/` | Serveur MCP (étape 3) : transport, outils, brief (voir [le serveur MCP](18-serveur-mcp.md#organisation-du-code)) |
 | `src/ai/`, `src/routes/ai.rs`, `migrations/0005_ai_jobs.sql` | IA (étape 4) : appel à Claude, consignes et vérifications, workers, file `ai_jobs` (voir [l'IA](20-ia.md)) |
+| `src/screen_capture.rs`, `src/png.rs`, `src/routes/captures.rs`, `migrations/0007_screen_captures.sql` | Captures de l'écran réel (étape 7, voir [la comparaison](23-comparer-ecran-reel.md)) |
 | `migrations/` | Schéma SQL versionné ; `0002` : comptes, invitations, règles par ligne ; `0003` : journal d'audit |

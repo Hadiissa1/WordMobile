@@ -61,7 +61,7 @@ Le bouton ne dit pas « orange #FF6B00 » : il dit `color.primary`. Claude Code 
 | 4 | Génération et restyle par l'IA, sur tout l'écran ou sur une zone sélectionnée (IA ciblée) | ✅ Existe (clé de l'API Claude à régler en ligne) | `crates/server/src/ai`, `apps/editor/src/ui/AiPanel.tsx` (voir [l'IA](20-ia.md)) |
 | 5 | Démo sur deux projets de technos différentes | 🔜 Prévu | — |
 | 6 | Import du vrai projet (couleurs, polices, composants) | 🔜 Prévu | — |
-| 7 | Aller-retour avec le code : comparer le design et l'écran réel | 🔜 Prévu | — |
+| 7 | Aller-retour avec le code : comparer le design et l'écran réel | ✅ Première tranche | `apps/editor/src/compare`, `crates/server/src/screen_capture.rs` (voir [la comparaison](23-comparer-ecran-reel.md)) |
 | 8 | Historique et variantes d'un écran | 🔜 Prévu | — |
 | 9 | Commentaires et notes transmis à Claude Code | 🔜 Prévu | — |
 | 10 | Parcours entre écrans (navigation simulée) | 🔜 Prévu | — |

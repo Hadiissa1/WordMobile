@@ -132,7 +132,7 @@ Sans cette partie, Claude Code se branche déjà avec un jeton `wm_` (voir [le s
 - [ ] Sur Render : `PUBLIC_URL` réglé (partie 2), `OIDC_ISSUER` déjà réglé.
 - [ ] Vérifier : `https://<service>.onrender.com/.well-known/oauth-protected-resource/mcp` donne `resource` et `authorization_servers` ; puis `claude mcp add --transport http wordmobile https://<service>.onrender.com/mcp`, `/mcp` dans Claude Code, se connecter, **Autoriser**.
 
-Ce qu'une application connectée peut faire : **lire** les designs par `/mcp`, rien d'autre (elle reçoit 403 `mcp_only` sur l'API). La liste *Applications connectées* de l'éditeur permet de retirer un accès ; « déconnecter partout » coupe aussi les applications. Le jeton d'accès de Supabase vit 1 heure par défaut.
+Ce qu'une application connectée peut faire : **lire** les designs par `/mcp` et, si la personne est éditrice, envoyer le profil du projet et des captures de l'écran réel ; rien d'autre (elle reçoit 403 `mcp_only` sur l'API). La liste *Applications connectées* de l'éditeur permet de retirer un accès ; « déconnecter partout » coupe aussi les applications. Le jeton d'accès de Supabase vit 1 heure par défaut.
 
 ### 8. IA (étape 4)
 

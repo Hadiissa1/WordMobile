@@ -125,19 +125,24 @@ pub async fn authenticate(parts: &Parts, state: &AppState) -> Result<AuthUser, A
         // Limite de débit par compte, en plus de celle par adresse IP.
         state.limits.check_user(user.user_id).await?;
         user.ip = state.limits.client_ip(&parts.headers, &parts.extensions);
-        user.request_id = parts
-            .headers
-            .get("x-request-id")
-            .and_then(|v| v.to_str().ok())
-            .filter(|v| {
-                // Peut venir du client : seulement des caractères sûrs.
-                !v.is_empty()
-                    && v.len() <= 64
-                    && v.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-            })
-            .map(str::to_owned);
+        user.request_id = request_id(parts);
         Ok(user)
     }
+}
+
+/// Identifiant de la requête, pour le journal d'audit.
+pub(crate) fn request_id(parts: &Parts) -> Option<String> {
+    parts
+        .headers
+        .get("x-request-id")
+        .and_then(|v| v.to_str().ok())
+        .filter(|v| {
+            // Peut venir du client : seulement des caractères sûrs.
+            !v.is_empty()
+                && v.len() <= 64
+                && v.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        })
+        .map(str::to_owned)
 }
 
 async fn api_token(state: &AppState, token: &str) -> Result<AuthUser, ApiError> {

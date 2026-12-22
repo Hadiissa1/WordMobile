@@ -110,6 +110,16 @@ pub fn router(state: AppState) -> Router {
                 .put(routes::project_profiles::put)
                 .delete(routes::project_profiles::delete),
         )
+        .route(
+            "/projects/{project_id}/captures",
+            get(routes::captures::list),
+        )
+        .route(
+            "/projects/{project_id}/captures/{screen_id}/{theme}",
+            get(routes::captures::image).delete(routes::captures::delete),
+        )
+        // Étape 7 : envoi d'une capture avec un billet à usage unique (`wmu_`).
+        .route("/captures", post(routes::captures::upload))
         .route("/validate", post(routes::designs::validate))
         .route("/projects/{project_id}/ai/jobs", post(routes::ai::create))
         .route("/ai/jobs/{job_id}", get(routes::ai::get))
