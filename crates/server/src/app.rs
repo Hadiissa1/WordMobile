@@ -102,7 +102,16 @@ pub fn router(state: AppState) -> Router {
         )
         .route(
             "/projects/{project_id}/design/versions/{revision}",
-            get(routes::designs::get_version),
+            get(routes::designs::get_version).patch(routes::designs::label_version),
+        )
+        // Étape 8 : variantes d'un écran, à côté du design.
+        .route(
+            "/projects/{project_id}/variants",
+            get(routes::variants::list).post(routes::variants::create),
+        )
+        .route(
+            "/projects/{project_id}/variants/{variant_id}",
+            get(routes::variants::get).delete(routes::variants::delete),
         )
         .route(
             "/projects/{project_id}/project-profile",

@@ -93,6 +93,24 @@ export interface CaptureInfo {
   uploaded_at: string;
 }
 
+/** Étape 8 : une révision enregistrée du design. */
+export interface VersionInfo {
+  revision: number;
+  /** Nom de l'auteur, s'il est encore visible. */
+  author: string | null;
+  created_at: string;
+  /** Version nommée : gardée tant qu'elle a ce nom. */
+  label: string | null;
+}
+/** Étape 8 : une variante d'un écran, rangée à côté du design. */
+export interface VariantInfo {
+  id: string;
+  screen_id: string;
+  name: string;
+  author: string | null;
+  created_at: string;
+}
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -198,6 +216,33 @@ export class ApiClient {
       ifMatch: revision ?? undefined,
     }).then((r) => r.data);
   }
+  /** Révisions enregistrées, de la plus récente à la plus ancienne, sans les documents. */
+  versions(projectId: string, opts: { limit: number; before?: number; named?: boolean }) {
+    const q = new URLSearchParams({ limit: String(opts.limit) });
+    if (opts.before !== undefined) q.set("before", String(opts.before));
+    if (opts.named) q.set("named", "true");
+    return this.request<VersionInfo[]>("GET", `${versionsPath(projectId)}?${q}`).then((r) => r.data);
+  }
+  versionDocument(projectId: string, revision: number) {
+    return this.request<{ document: Design }>("GET", `${versionsPath(projectId)}/${revision}`).then((r) => r.data.document);
+  }
+  /** Nomme une version, ou retire son nom (`null`). */
+  labelVersion(projectId: string, revision: number, label: string | null) {
+    return this.request<unknown>("PATCH", `${versionsPath(projectId)}/${revision}`, { body: { label } }).then(() => undefined);
+  }
+  variants(projectId: string) {
+    return this.request<{ items: VariantInfo[] }>("GET", variantsPath(projectId)).then((r) => r.data.items);
+  }
+  variantDocument(projectId: string, id: string) {
+    return this.request<{ document: Design }>("GET", `${variantsPath(projectId)}/${encodeURIComponent(id)}`).then((r) => r.data.document);
+  }
+  /** `document` : les tokens et un seul écran. */
+  createVariant(projectId: string, name: string, document: Design) {
+    return this.request<VariantInfo>("POST", variantsPath(projectId), { body: { name, document } }).then((r) => r.data);
+  }
+  deleteVariant(projectId: string, id: string) {
+    return this.request<unknown>("DELETE", `${variantsPath(projectId)}/${encodeURIComponent(id)}`).then(() => undefined);
+  }
   /** Profil du vrai projet envoyé par Claude Code (étape 6), ou `null`. */
   async getProjectProfile(projectId: string): Promise<StoredProjectProfile | null> {
     try {
@@ -232,6 +277,14 @@ export class ApiClient {
   }
 }
 
+function versionsPath(projectId: string): string {
+  return `/v1/projects/${encodeURIComponent(projectId)}/design/versions`;
+}
+
+function variantsPath(projectId: string): string {
+  return `/v1/projects/${encodeURIComponent(projectId)}/variants`;
+}
+
 function capturePath(projectId: string, screenId: string, theme: string): string {
   return `/v1/projects/${encodeURIComponent(projectId)}/captures/${encodeURIComponent(screenId)}/${encodeURIComponent(theme)}`;
 }
@@ -260,6 +313,9 @@ export function explain(e: unknown): string {
       return "Une demande à l'IA est déjà en cours : attendez qu'elle se termine.";
     case "ai_quota":
     case "ai_team_quota":
+    case "variant_too_large":
+    case "too_many_variants":
+    case "too_many_named_versions":
       return e.message.charAt(0).toUpperCase() + e.message.slice(1) + ".";
     default:
       return e.message;

@@ -41,6 +41,7 @@ pub enum Action {
     ProjectProfileDeleted,
     ScreenCapturePushed,
     ScreenCaptureDeleted,
+    ScreenVariantDeleted,
 }
 
 impl Action {
@@ -66,6 +67,7 @@ impl Action {
             Action::ProjectProfileDeleted => "project_profile.deleted",
             Action::ScreenCapturePushed => "screen_capture.pushed",
             Action::ScreenCaptureDeleted => "screen_capture.deleted",
+            Action::ScreenVariantDeleted => "screen_variant.deleted",
         }
     }
 }

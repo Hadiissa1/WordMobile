@@ -120,8 +120,10 @@ Toutes les routes métier sont sous `/v1` et demandent un jeton dans `Authorizat
 | `DELETE /v1/projects/{id}` | propriétaire | Supprime le projet, son design et son historique |
 | `GET /v1/projects/{id}/design` | lecteur | Design courant + révision (en-tête `ETag`) |
 | `PUT /v1/projects/{id}/design` | éditeur | Enregistre un design validé (voir plus bas) |
-| `GET /v1/projects/{id}/design/versions?limit=&before=` | lecteur | Historique (sans les documents) |
+| `GET /v1/projects/{id}/design/versions?limit=&before=&named=` | lecteur | Historique (sans les documents) ; `named=true` : seulement les versions nommées |
 | `GET /v1/projects/{id}/design/versions/{rev}` | lecteur | Une révision complète |
+| `PATCH /v1/projects/{id}/design/versions/{rev}` | éditeur | Étape 8 : nomme une version (`{"label": "..."}`), ou retire son nom (`null`) |
+| `GET`, `POST /v1/projects/{id}/variants`, `GET`, `DELETE /v1/projects/{id}/variants/{variante}` | lecteur / éditeur / lecteur / éditeur | Étape 8 : variantes d'un écran, voir [l'historique](24-historique-et-variantes.md#api) |
 | `GET`, `PUT`, `DELETE /v1/projects/{id}/project-profile` | lecteur / éditeur / éditeur | Étape 6 : profil du vrai projet (thème et composants), voir [l'import](22-import-projet.md#api) |
 | `GET /v1/projects/{id}/captures`, `GET`, `DELETE /v1/projects/{id}/captures/{écran}/{thème}` | lecteur / lecteur / éditeur | Étape 7 : captures de l'écran réel, voir [la comparaison](23-comparer-ecran-reel.md#api) |
 | `POST /v1/captures` | lien d'envoi `wmu_...` | Étape 7 : envoi d'une capture PNG, une seule fois par lien |
@@ -183,7 +185,7 @@ sequenceDiagram
 
 - Premier design d'un projet : `PUT` **sans** `If-Match` → 201, révision 1.
 - Ensuite : `If-Match: "N"` obligatoire (428 sinon). Une requête envoyée deux fois ne crée donc jamais deux révisions : la seconde reçoit 412.
-- Chaque révision est gardée dans `design_versions`. Seules les 100 dernières sont gardées (réglable), pour que la base ne grossisse pas sans fin.
+- Chaque révision est gardée dans `design_versions`. Seules les 100 dernières sont gardées (réglable), plus celles qui ont un nom (étape 8, 50 au plus), pour que la base ne grossisse pas sans fin.
 - Le corps est le document `.wordmobile.json` lui-même. Il est validé **avant** d'ouvrir la transaction, sur un fil dédié pour ne pas ralentir les autres requêtes.
 
 ## Comptes et connexion (F3)
@@ -374,6 +376,7 @@ erDiagram
     ORGANIZATIONS ||--o{ PROJECTS : "possède"
     PROJECTS ||--o| DESIGNS : "design courant"
     DESIGNS ||--o{ DESIGN_VERSIONS : "historique"
+    PROJECTS ||--o{ SCREEN_VARIANTS : "variantes"
 
     ORGANIZATIONS ||--o{ INVITATIONS : "invite"
     ORGANIZATIONS ||..o{ AUDIT_LOG : "trace (sans lien fort)"
@@ -384,12 +387,13 @@ erDiagram
     API_TOKENS { uuid id bytea token_hash text prefix timestamptz expires_at timestamptz revoked_at }
     PROJECTS { uuid id uuid org_id text name }
     DESIGNS { uuid id uuid project_id jsonb document bigint revision }
-    DESIGN_VERSIONS { uuid design_id bigint revision jsonb document }
+    DESIGN_VERSIONS { uuid design_id bigint revision jsonb document text label }
+    SCREEN_VARIANTS { uuid id uuid project_id text screen_id text name jsonb document }
     INVITATIONS { uuid id uuid org_id text role text email bytea token_hash timestamptz expires_at timestamptz accepted_at }
     AUDIT_LOG { bigint id timestamptz at uuid actor_id uuid org_id text action uuid target_id text via inet ip jsonb details }
 ```
 
-Ce sont les tables du [modèle de données produit](11-architecture-produit.md#modèle-de-données-postgresql) utiles dès maintenant. Les tâches IA (`0005`), le profil de projet (`0006`) et les captures (`0007`) ont leurs propres documents. Les autres (commentaires, propositions, accès MCP) viendront avec leurs étapes. Le journal d'audit (migration `0003`) n'a volontairement pas de lien fort vers les équipes : il survit à leur suppression.
+Ce sont les tables du [modèle de données produit](11-architecture-produit.md#modèle-de-données-postgresql) utiles dès maintenant. Les tâches IA (`0005`), le profil de projet (`0006`), les captures (`0007`) et les variantes (`0008`) ont leurs propres documents. Les autres (commentaires, propositions, accès MCP) viendront avec leurs étapes. Le journal d'audit (migration `0003`) n'a volontairement pas de lien fort vers les équipes : il survit à leur suppression.
 
 - **Contraintes en base** : rôle parmi `owner` / `editor` / `viewer`, noms de 1 à 100 caractères, empreinte de jeton de 32 octets, révision ≥ 1, document JSON objet. Même un bug dans le code ne peut pas écrire ces valeurs absurdes.
 - **Suppressions en cascade** : supprimer un projet supprime son design et son historique ; supprimer une personne supprime ses jetons et ses adhésions.
@@ -439,6 +443,7 @@ Les tests Redis lisent `REDIS_URL`. Sans elle, ils sont sautés en local (avec u
 - `tests/cors.rs` (6) : règles CORS pour l'éditeur (étape 2) ;
 - `tests/mcp.rs` (6) : le serveur MCP (étape 3, détail dans [le serveur MCP](18-serveur-mcp.md#tests)) ;
 - `tests/captures.rs` (6) : captures de l'écran réel (étape 7, détail dans [la comparaison](23-comparer-ecran-reel.md#tests)).
+- `tests/history.rs` (6) : versions nommées et variantes (étape 8, détail dans [l'historique](24-historique-et-variantes.md#tests)).
 
 | Famille | Ce qui est vérifié |
 | --- | --- |
@@ -481,4 +486,5 @@ La CI (`.github/workflows/ci.yml`, job « Serveur Rust + PostgreSQL + Redis ») 
 | `src/mcp/` | Serveur MCP (étape 3) : transport, outils, brief (voir [le serveur MCP](18-serveur-mcp.md#organisation-du-code)) |
 | `src/ai/`, `src/routes/ai.rs`, `migrations/0005_ai_jobs.sql` | IA (étape 4) : appel à Claude, consignes et vérifications, workers, file `ai_jobs` (voir [l'IA](20-ia.md)) |
 | `src/screen_capture.rs`, `src/png.rs`, `src/routes/captures.rs`, `migrations/0007_screen_captures.sql` | Captures de l'écran réel (étape 7, voir [la comparaison](23-comparer-ecran-reel.md)) |
+| `src/routes/variants.rs`, `migrations/0008_history_variants.sql` | Versions nommées et variantes (étape 8, voir [l'historique](24-historique-et-variantes.md)) |
 | `migrations/` | Schéma SQL versionné ; `0002` : comptes, invitations, règles par ligne ; `0003` : journal d'audit |

@@ -114,6 +114,7 @@ erDiagram
     ORGANIZATION ||--o{ PROJECT : "possède"
     PROJECT ||--|| DESIGN : "design courant"
     DESIGN ||--o{ DESIGN_VERSION : "historique (8)"
+    PROJECT ||--o{ SCREEN_VARIANT : "variantes d'écran (8)"
     DESIGN ||--o{ COMMENT : "notes (9)"
     DESIGN ||--o{ PROPOSAL : "révisions IA (13)"
     PROJECT ||--o{ ASSET : "captures, images"

@@ -34,6 +34,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 22 | [Importer n'importe quel projet](22-import-projet.md) | Étape 6 : profil de projet (techno, thème, composants maison) envoyé par Claude Code avec `push_project_profile`, onglet Projet de l'éditeur, brief « Le vrai projet », sécurité (✅ première tranche) |
 | 21 | [Démo sur deux technos](21-demo-deux-technos.md) | Étape 5 : l'écran Accueil ShopyLine en React Native et en Flutter (écrite avec Codex), tests qui relisent le design (✅), ce que les démos ont appris sur le format |
 | 23 | [Comparer l'écran réel au design](23-comparer-ecran-reel.md) | Étape 7 : capture envoyée par Claude Code, comparaison élément par élément dans le navigateur, tolérances, onglet Comparer, demande de correction, sécurité (✅ première tranche) |
+| 24 | [Historique et variantes d'un écran](24-historique-et-variantes.md) | Étape 8 : versions nommées, variantes, comparaison côte à côte, liste des changements, reprise d'un ancien écran (✅) |
 
 ## En une phrase
 

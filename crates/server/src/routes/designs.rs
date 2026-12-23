@@ -9,7 +9,7 @@
 use axum::extract::State;
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::Json;
+use axum::Json as AxumJson;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -20,7 +20,7 @@ use super::access::{project_role, Need};
 use crate::auth::AuthUser;
 use crate::db::begin_as;
 use crate::error::{ApiError, ApiResult};
-use crate::extract::{Path, Query, RawJson};
+use crate::extract::{clean_name, Json, Path, Query, RawJson};
 use crate::validation;
 use crate::AppState;
 
@@ -73,7 +73,7 @@ pub async fn get(
     })?;
     tx.commit().await?;
     let tag = etag(design.revision);
-    Ok(([(header::ETAG, tag)], Json(design)).into_response())
+    Ok(([(header::ETAG, tag)], AxumJson(design)).into_response())
 }
 
 /// Lit `If-Match`. Accepte `"3"`, `W/"3"` ou `3`.
@@ -203,12 +203,15 @@ pub async fn put(
     .bind(user.user_id)
     .execute(&mut *tx)
     .await?;
-    // On ne garde que les N dernières révisions.
-    sqlx::query("DELETE FROM design_versions WHERE design_id = $1 AND revision <= $2")
-        .bind(saved.id)
-        .bind(saved.revision - state.config.keep_versions)
-        .execute(&mut *tx)
-        .await?;
+    // On ne garde que les N dernières révisions, et celles qui ont un nom.
+    sqlx::query(
+        "DELETE FROM design_versions
+          WHERE design_id = $1 AND revision <= $2 AND label IS NULL",
+    )
+    .bind(saved.id)
+    .bind(saved.revision - state.config.keep_versions)
+    .execute(&mut *tx)
+    .await?;
     sqlx::query("UPDATE projects SET updated_at = now() WHERE id = $1")
         .bind(project_id)
         .execute(&mut *tx)
@@ -216,7 +219,7 @@ pub async fn put(
     tx.commit().await?;
 
     let tag = etag(saved.revision);
-    Ok((status, [(header::ETAG, tag)], Json(saved)).into_response())
+    Ok((status, [(header::ETAG, tag)], AxumJson(saved)).into_response())
 }
 
 #[derive(Deserialize)]
@@ -226,6 +229,8 @@ pub struct VersionParams {
     pub limit: Option<i64>,
     /// Ne renvoyer que les révisions plus anciennes que celle-ci.
     pub before: Option<i64>,
+    /// `true` : seulement les versions nommées.
+    pub named: Option<bool>,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -234,7 +239,11 @@ pub struct VersionMeta {
     pub schema_version: String,
     pub size_bytes: i32,
     pub created_by: Option<Uuid>,
+    /// Nom de l'auteur, s'il est encore visible (membre d'une même équipe).
+    pub author: Option<String>,
     pub created_at: DateTime<Utc>,
+    /// Nom donné à cette version (étape 8) ; elle n'est alors jamais élaguée.
+    pub label: Option<String>,
 }
 
 pub async fn list_versions(
@@ -242,7 +251,7 @@ pub async fn list_versions(
     user: AuthUser,
     Path(project_id): Path<Uuid>,
     Query(params): Query<VersionParams>,
-) -> ApiResult<Json<Vec<VersionMeta>>> {
+) -> ApiResult<AxumJson<Vec<VersionMeta>>> {
     let limit = params.limit.unwrap_or(20);
     if !(1..=100).contains(&limit) {
         return Err(ApiError::bad_request("limit : entre 1 et 100"));
@@ -250,21 +259,25 @@ pub async fn list_versions(
     let mut tx = begin_as(&state.db, user.user_id).await?;
     project_role(&mut tx, user.user_id, project_id, Need::Read).await?;
     let versions: Vec<VersionMeta> = sqlx::query_as(
-        "SELECT v.revision, v.schema_version, v.size_bytes, v.created_by, v.created_at
+        "SELECT v.revision, v.schema_version, v.size_bytes, v.created_by,
+                u.display_name AS author, v.created_at, v.label
            FROM design_versions v
            JOIN designs d ON d.id = v.design_id
+           LEFT JOIN users u ON u.id = v.created_by
           WHERE d.project_id = $1
             AND ($2::bigint IS NULL OR v.revision < $2)
+            AND (NOT $4 OR v.label IS NOT NULL)
           ORDER BY v.revision DESC
           LIMIT $3",
     )
     .bind(project_id)
     .bind(params.before)
     .bind(limit)
+    .bind(params.named.unwrap_or(false))
     .fetch_all(&mut *tx)
     .await?;
     tx.commit().await?;
-    Ok(Json(versions))
+    Ok(AxumJson(versions))
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -274,6 +287,7 @@ pub struct VersionOut {
     pub size_bytes: i32,
     pub created_by: Option<Uuid>,
     pub created_at: DateTime<Utc>,
+    pub label: Option<String>,
     pub document: Value,
 }
 
@@ -281,11 +295,12 @@ pub async fn get_version(
     State(state): State<AppState>,
     user: AuthUser,
     Path((project_id, revision)): Path<(Uuid, i64)>,
-) -> ApiResult<Json<VersionOut>> {
+) -> ApiResult<AxumJson<VersionOut>> {
     let mut tx = begin_as(&state.db, user.user_id).await?;
     project_role(&mut tx, user.user_id, project_id, Need::Read).await?;
     let version: VersionOut = sqlx::query_as(
-        "SELECT v.revision, v.schema_version, v.size_bytes, v.created_by, v.created_at, v.document
+        "SELECT v.revision, v.schema_version, v.size_bytes, v.created_by, v.created_at,
+                v.label, v.document
            FROM design_versions v
            JOIN designs d ON d.id = v.design_id
           WHERE d.project_id = $1 AND v.revision = $2",
@@ -296,17 +311,84 @@ pub async fn get_version(
     .await?
     .ok_or_else(|| ApiError::not_found("révision introuvable"))?;
     tx.commit().await?;
-    Ok(Json(version))
+    Ok(AxumJson(version))
+}
+
+/// Versions nommées gardées au plus par projet.
+pub const MAX_NAMED_VERSIONS: i64 = 50;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Label {
+    /// `null` (ou absent) retire le nom : la version redevient ordinaire.
+    pub label: Option<String>,
+}
+
+/// Nomme une version (ou retire son nom). Une version nommée échappe à
+/// l'élagage des anciennes révisions.
+pub async fn label_version(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path((project_id, revision)): Path<(Uuid, i64)>,
+    Json(body): Json<Label>,
+) -> ApiResult<StatusCode> {
+    let label = body
+        .label
+        .as_deref()
+        .map(|l| clean_name(l, "label"))
+        .transpose()?;
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    project_role(&mut tx, user.user_id, project_id, Need::Write).await?;
+    // Même verrou que l'enregistrement : la borne tient, et la version ne
+    // peut pas être élaguée pendant qu'on la nomme.
+    let design: Uuid =
+        sqlx::query_scalar("SELECT id FROM designs WHERE project_id = $1 FOR UPDATE")
+            .bind(project_id)
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or_else(|| ApiError::not_found("révision introuvable"))?;
+    if label.is_some() {
+        let named: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM design_versions
+              WHERE design_id = $1 AND label IS NOT NULL AND revision <> $2",
+        )
+        .bind(design)
+        .bind(revision)
+        .fetch_one(&mut *tx)
+        .await?;
+        if named >= MAX_NAMED_VERSIONS {
+            return Err(ApiError::conflict(
+                "too_many_named_versions",
+                format!(
+                    "{MAX_NAMED_VERSIONS} versions nommées au plus : retirez d'abord un ancien nom"
+                ),
+            ));
+        }
+    }
+    let done =
+        sqlx::query("UPDATE design_versions SET label = $3 WHERE design_id = $1 AND revision = $2")
+            .bind(design)
+            .bind(revision)
+            .bind(&label)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected()
+            > 0;
+    if !done {
+        return Err(ApiError::not_found("révision introuvable"));
+    }
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Valide un design sans l'enregistrer. Répond toujours 200 avec le
 /// rapport du validateur (`ok` et `issues`).
-pub async fn validate(_user: AuthUser, RawJson(text): RawJson) -> ApiResult<Json<Report>> {
+pub async fn validate(_user: AuthUser, RawJson(text): RawJson) -> ApiResult<AxumJson<Report>> {
     let issues = match validation::validate(text).await? {
         Ok(_) => Vec::new(),
         Err(issues) => issues,
     };
-    Ok(Json(Report {
+    Ok(AxumJson(Report {
         ok: issues.is_empty(),
         issues,
     }))

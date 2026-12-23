@@ -75,6 +75,8 @@ h4 { margin: 14px 0 6px; font-size: 11px; text-transform: uppercase; letter-spac
 .right { border-left: 1px solid var(--line); }
 .center { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; position: sticky; top: 0; background: var(--panel); padding: 10px 0 8px; z-index: 2; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+/* Six onglets à droite : deux rangées de trois. */
+.right .tabs { display: grid; grid-template-columns: repeat(3, 1fr); }
 .tabs button { flex: 1 1 auto; padding: 5px 4px; white-space: nowrap; border: none; background: none; font-weight: 600; color: var(--muted); }
 .tabs button[aria-selected="true"] { color: var(--accent); background: var(--accent-soft); }
 
@@ -265,3 +267,29 @@ h4 { margin: 14px 0 6px; font-size: 11px; text-transform: uppercase; letter-spac
 .compare-list li { display: flex; gap: 8px; align-items: flex-start; padding: 5px 6px; border-radius: 6px; }
 .compare-list li.picked { background: var(--accent-soft); }
 .compare-notes { margin: 0; padding-left: 16px; }
+
+/* Historique et variantes (étape 8) */
+.history-screen { transform-origin: top left; }
+.history-missing { padding: 24px; text-align: center; }
+.wm-el.wm-mark-added { outline: 2px solid var(--ok); outline-offset: -2px; }
+.wm-el.wm-mark-removed { outline: 2px dashed var(--danger); outline-offset: -2px; }
+.wm-el.wm-mark-changed { outline: 2px solid var(--warn); outline-offset: -2px; }
+.wm-el.wm-mark-moved { outline: 2px dotted var(--warn); outline-offset: -2px; }
+.wm-el.wm-selected[class*="wm-mark-"] { outline: 3px solid var(--accent); outline-offset: -3px; }
+.history-panel { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.history-panel p, .history-panel h4 { margin: 0; }
+.history-panel h4 { margin-top: 8px; }
+.history-panel .row-fields { flex-wrap: wrap; }
+.history-panel form.row-fields { flex-wrap: nowrap; }
+.history-panel form.row-fields input { flex: 1; }
+.history-panel form.row-fields button { white-space: nowrap; }
+.history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.history-row { width: 100%; text-align: left; }
+.history-row .small { display: block; }
+.history-row[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.history-chosen { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.history-chosen .compare-list { max-height: 260px; overflow-y: auto; }
+.history-kind { flex-shrink: 0; min-width: 54px; font-size: 11px; font-weight: 600; color: var(--warn); padding-top: 1px; }
+.history-kind.added { color: var(--ok); }
+.history-kind.removed { color: var(--danger); }
+.history-tokens { margin: 0; padding-left: 16px; }

@@ -93,7 +93,7 @@ Les deux lisent et écrivent les mêmes fichiers. L'éditeur surveille le dossie
 | 5 | ✅ Démo sur deux technos ([document 21](21-demo-deux-technos.md)) : React Native et Flutter | — | — | `demos/react-native`, `demos/flutter` |
 | 6 | ✅ Import du vrai projet ([document 22](22-import-projet.md)) : profil de projet | editor (onglet Projet) | server (mcp `push_project_profile`, table `project_profiles`) | tokens, composants |
 | 7 | ✅ Aller-retour avec le code ([document 23](23-comparer-ecran-reel.md)) | editor (onglet Comparer, comparaison dans le navigateur) | server (mcp `push_implementation_screenshot`, table `screen_captures`) | captures réelles |
-| 8 | Historique et variantes | editor | core (versions) | versions |
+| 8 | ✅ Historique et variantes ([document 24](24-historique-et-variantes.md)) | editor (onglet Historique, diff dans le navigateur) | server (`design_versions`, table `screen_variants`) | versions, variantes |
 | 9 | Commentaires et notes | editor | schema (champ notes), server (mcp) | design |
 | 10 | Parcours entre écrans | editor, preview | schema (actions) | design |
 | 11 | Aperçu sur téléphone | preview | server (HTTP local, QR) | — |
@@ -157,7 +157,7 @@ Garder les versions, propositions et données **dans des fichiers séparés** é
 | ✅ `motion` : animations (apparition, toucher, cascade) et tokens `motion` ([document 19](19-animations.md)) | `Base`, `Tokens` | après 3 |
 | ✅ `SCHEMA_VERSION = "0.2"` + `upgrade()` / `upgradeDesign()` (une `0.1` reste lisible) | `crates/validator`, `design.ts` | après 3 |
 
-Les versions (8), propositions (13) et contrats (20) restent **hors du format de design**, dans `core`, pour que Claude Code lise toujours un fichier simple.
+Les versions (8), propositions (13) et contrats (20) restent **hors du format de design** (pour l'étape 8 ✅ : dans la base du serveur), pour que Claude Code lise toujours un fichier simple.
 
 ## Parcours des données : quatre flux clés
 
@@ -236,7 +236,7 @@ sequenceDiagram
     S->>A: mémoriser acceptés / refusés (étape 15)
 ```
 
-Le mode révisions réutilise le même moteur de diff que l'historique (8) et l'aller-retour (7). C'est la pièce la plus partagée de `core`.
+Le mode révisions réutilisera le diff d'arbres de l'historique (8), écrit en TypeScript dans l'éditeur (`apps/editor/src/model/history.ts`). L'aller-retour (7), lui, compare des images.
 
 ### Aperçu et dictée sur téléphone (étapes 11 et 18)
 
