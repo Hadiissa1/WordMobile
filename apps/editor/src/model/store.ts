@@ -6,21 +6,28 @@
  * (même `mergeKey`) ne font qu'une seule étape d'annulation.
  */
 import { upgradeDesign } from "./motion";
+import type { Review } from "./review";
 import type { Design } from "./types";
 
 export const HISTORY_LIMIT = 200;
 
-export interface EditorState {
+/** Une étape de l'historique : les changements à relire s'annulent avec le design. */
+export interface Step {
   design: Design;
+  /** Changements proposés par l'IA, pas encore acceptés ni refusés (un par écran au plus). */
+  reviews: Review[];
+}
+
+export interface EditorState extends Step {
   screen: number;
   selected: string | null;
-  past: Design[];
-  future: Design[];
+  past: Step[];
+  future: Step[];
   lastMergeKey: string | null;
 }
 
 export type Action =
-  | { type: "edit"; design: Design; mergeKey?: string; select?: string | null; screen?: number }
+  | { type: "edit"; design: Design; reviews?: Review[]; mergeKey?: string; select?: string | null; screen?: number }
   | { type: "load"; design: Design }
   | { type: "select"; id: string | null; screen?: number }
   | { type: "screen"; index: number }
@@ -28,9 +35,11 @@ export type Action =
   | { type: "redo" };
 
 /** Un design ouvert (fichier, brouillon, serveur) passe d'abord en version actuelle. */
-export function initialState(design: Design): EditorState {
-  return { design: upgradeDesign(design), screen: 0, selected: null, past: [], future: [], lastMergeKey: null };
+export function initialState(design: Design, reviews: Review[] = []): EditorState {
+  return { design: upgradeDesign(design), reviews, screen: 0, selected: null, past: [], future: [], lastMergeKey: null };
 }
+
+const stepOf = ({ design, reviews }: EditorState): Step => ({ design, reviews });
 
 function clampScreen(design: Design, i: number): number {
   return Math.max(0, Math.min(i, design.screens.length - 1));
@@ -39,12 +48,17 @@ function clampScreen(design: Design, i: number): number {
 export function reducer(state: EditorState, action: Action): EditorState {
   switch (action.type) {
     case "edit": {
-      if (action.design === state.design) return state;
+      const asked = action.reviews ?? state.reviews;
+      if (action.design === state.design && asked === state.reviews) return state;
+      // Un écran supprimé emporte ses changements à relire.
+      const orphan = asked.some((r) => !action.design.screens.some((s) => s.id === r.screenId));
+      const reviews = orphan ? asked.filter((r) => action.design.screens.some((s) => s.id === r.screenId)) : asked;
       const merge = action.mergeKey !== undefined && action.mergeKey === state.lastMergeKey;
-      const past = merge ? state.past : [...state.past, state.design].slice(-HISTORY_LIMIT);
+      const past = merge ? state.past : [...state.past, stepOf(state)].slice(-HISTORY_LIMIT);
       const screen = clampScreen(action.design, action.screen ?? state.screen);
       return {
         design: action.design,
+        reviews,
         screen,
         selected: action.select !== undefined ? action.select : state.selected,
         past,
@@ -68,10 +82,10 @@ export function reducer(state: EditorState, action: Action): EditorState {
       if (!prev) return state;
       return {
         ...state,
-        design: prev,
+        ...prev,
         past: state.past.slice(0, -1),
-        future: [state.design, ...state.future],
-        screen: clampScreen(prev, state.screen),
+        future: [stepOf(state), ...state.future],
+        screen: clampScreen(prev.design, state.screen),
         lastMergeKey: null,
       };
     }
@@ -80,10 +94,10 @@ export function reducer(state: EditorState, action: Action): EditorState {
       if (!next) return state;
       return {
         ...state,
-        design: next,
-        past: [...state.past, state.design],
+        ...next,
+        past: [...state.past, stepOf(state)],
         future: state.future.slice(1),
-        screen: clampScreen(next, state.screen),
+        screen: clampScreen(next.design, state.screen),
         lastMergeKey: null,
       };
     }

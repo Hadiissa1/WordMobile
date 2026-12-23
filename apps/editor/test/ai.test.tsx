@@ -105,6 +105,8 @@ describe("panneau IA", () => {
     await screen.findByText(/0 \/ 30 aujourd'hui/);
     fireEvent.click(screen.getByRole("radio", { name: /Restyler la sélection/ }));
     fireEvent.change(screen.getByLabelText(/Votre demande/), { target: { value: "Plus visible" } });
+    // Sans relecture : la proposition s'applique d'un coup.
+    fireEvent.click(screen.getByRole("checkbox", { name: "Relire les changements un par un" }));
     fireEvent.click(screen.getByRole("button", { name: "Demander à l'IA" }));
 
     expect(await screen.findByText(/Bouton plein, coins très ronds/, {}, { timeout: 5000 })).toBeTruthy();

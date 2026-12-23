@@ -120,6 +120,7 @@ racine de l'écran, reconnue).
 - **Une variante ne se renomme pas et ne se met pas à jour** : en garder une
   nouvelle et supprimer l'ancienne.
 - **Changement par changement** : on reprend un écran entier. Accepter ou
-  refuser un par un est l'étape 13 (mode révisions).
+  refuser un par un existe pour les changements de l'IA
+  ([document 32](32-relire.md)).
 - **Place dans la base** : au pire, 50 variantes de 512 Kio et 150 révisions
   par projet. À surveiller sur l'offre gratuite de Supabase.

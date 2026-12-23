@@ -120,6 +120,8 @@ test("avec l'IA : ajouter à la place choisie, puis modifier la sélection", { s
     await p.getByLabel(/Votre demande/).fill("Ajoute que la livraison est offerte");
     await p.getByRole("button", { name: "Demander à l'IA" }).click();
     await p.locator('.phone [data-wm-id="ai-note"]').waitFor({ timeout: 30_000 });
+    // Le changement attend d'être accepté (docs/32).
+    await p.getByRole("button", { name: "Tout accepter" }).click();
     assert.deepEqual(await kids(p, "banner"), ["banner-title", "banner-cta", "ai-note"]);
 
     // Le serveur accepte le tout.
