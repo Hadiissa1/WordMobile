@@ -70,8 +70,8 @@ Le bouton ne dit pas « orange #FF6B00 » : il dit `color.primary`. Claude Code 
 | 13 | Mode révisions : accepter ou refuser un par un les changements de l'IA | ✅ Existe | `apps/editor/src/model/review.ts`, `apps/editor/src/ui/ReviewPanel.tsx` (voir [relire](32-relire.md)) |
 | 14 | États oubliés : l'IA propose les écrans de chargement, d'erreur, de panier vide | ✅ Existe | `apps/editor/src/model/states.ts`, `apps/editor/src/ui/StatesPanel.tsx` (voir [les états](34-etats.md)) |
 | 15 | Mémoire du style : l'IA apprend tes choix | ✅ Existe | `crates/server/src/style_memory.rs`, `apps/editor/src/model/taste.ts` (voir [la mémoire du style](35-memoire-du-style.md)) |
-| 16 | Capture → écran : recréer une app photographiée avec ton thème | 🔜 Prévu | — |
-| 17 | Prompt importé d'une autre plateforme, généré avec ton thème | 🔜 Prévu | — |
+| 16 | Capture → écran : recréer une app photographiée avec ton thème | ✅ Existe | `apps/editor/src/model/capture.ts`, `apps/editor/src/ui/CapturePicker.tsx` (voir [capture vers écran](36-capture-vers-ecran.md)) |
+| 17 | Prompt importé d'une autre plateforme, généré avec ton thème | ✅ Existe | `apps/editor/src/ui/ImportedPrompt.tsx`, `crates/server/src/ai/task.rs` (voir [prompt importé](37-prompt-importe.md)) |
 | 18 | Dictée vocale depuis le téléphone | 🔜 Prévu | — |
 | 19 | Données réelles du projet pour voir les cas limites | 🔜 Prévu | — |
 | 20 | Contrat de design : tests de captures pour protéger les écrans validés | 🔜 Prévu | — |

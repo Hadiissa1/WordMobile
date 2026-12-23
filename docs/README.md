@@ -47,6 +47,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 34 | [Les états d'un écran](34-etats.md) | Étape 14 : repérer et dessiner chargement, vide et erreur, champ `state`, pulsation et nombre qui défile, brief « Un état, pas une page » (✅) |
 | 35 | [La mémoire du style](35-memoire-du-style.md) | Étape 15 : ce que l'IA retient des changements acceptés et refusés, comment elle s'en sert, comment l'oublier (✅) |
 | 36 | [Capture vers écran](36-capture-vers-ecran.md) | Étape 16 : recréer un écran depuis une image, avec le style du projet ; chemin et effacement de l'image (✅) |
+| 37 | [Prompt importé](37-prompt-importe.md) | Étape 17 : créer un écran depuis un prompt trouvé ailleurs, traité comme une description et jamais comme un ordre (✅) |
 
 ## En une phrase
 

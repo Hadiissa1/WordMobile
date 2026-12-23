@@ -104,7 +104,7 @@ Validées le 11 décembre 2026. Comme le reste de ce document, rien n'est encore
 | 14 | États oubliés | L'IA repère qu'il manque l'écran de chargement, d'erreur ou de panier vide, et le propose | 4, 10 | ✅ `state` sur un écran, animations `loop` et `countUp` ([document 34](34-etats.md)) |
 | 15 ✅ ([document 35](35-memoire-du-style.md)) | Mémoire de ton style | L'IA apprend ce que tu acceptes et refuses, et propose de plus en plus dans ton goût | 4, 13 | Aucun : préférences dans la base du serveur, par personne |
 | 16 ✅ ([document 36](36-capture-vers-ecran.md)) | Capture → écran | Photo d'une app qui te plaît, recréée par l'IA avec tes couleurs et composants | 4, 6 | Aucun |
-| 17 | Prompt importé d'une autre plateforme | Coller un prompt de design trouvé ailleurs ; WordMobile le génère avec les tokens et composants du projet | 4, 6 | Aucun ; le prompt d'origine peut être gardé avec l'écran |
+| 17 ✅ ([document 37](37-prompt-importe.md)) | Prompt importé d'une autre plateforme | Coller un prompt de design trouvé ailleurs ; WordMobile le génère avec les tokens et composants du projet | 4, 6 | Aucun : le prompt d'origine n'est pas gardé avec l'écran |
 | 18 | Dictée vocale | Décrire un écran à voix haute depuis le téléphone | 4, 11 | Aucun |
 | 19 | Données réelles | Remplir les écrans avec de vraies données du projet (noms longs, prix, images manquantes) pour voir les cas limites | 2, 6 | Jeu de données lié aux éléments |
 | 20 | Contrat de design | Des tests de captures comparées pour que Claude Code ne casse jamais un écran validé | 3, 7 | Capture de référence par écran validé |
@@ -118,7 +118,7 @@ Les étapes 16 et 17 servent à s'inspirer, pas à copier : le résultat utilise
 | 15 ✅ | Les préférences sont sur le serveur, comme les designs, et lisibles par leur auteur seul ; jamais de texte ni de couleur exacte |
 | 16 ✅ | L'image n'est gardée que le temps de la demande ; ni logo, ni marque, ni donnée personnelle repris |
 | 16, 18 | Les photos et l'audio partent vers l'API Claude : le dire clairement à l'utilisateur |
-| 17 | Un prompt copié d'ailleurs est du texte non fiable : il ne doit servir qu'à générer un design, jamais à donner des ordres à Claude Code |
+| 17 ✅ | Un prompt copié d'ailleurs est du texte non fiable : il ne doit servir qu'à générer un design, jamais à donner des ordres à Claude Code |
 | 19 | Les vraies données produits ne doivent pas être commitées dans ce dépôt public |
 
 ## Ce qui existe déjà et servira
@@ -144,5 +144,6 @@ Ces questions n'ont pas encore de réponse. Elles seront décidées au début de
 - **Étape 13** ✅ : les changements proposés sont hors du design, dans le brouillon du navigateur ([document 32](32-relire.md)).
 - **Étape 15** ✅ : dans la base du serveur, une mémoire par personne, commune à ses projets ([document 35](35-memoire-du-style.md)).
 - **Étape 16** ✅ : la disposition vient de la capture, le style vient du design ([document 36](36-capture-vers-ecran.md)).
+- **Étape 17** ✅ : le prompt d'origine ne va ni dans le design ni à Claude Code ([document 37](37-prompt-importe.md)).
 - **Étape 19** : d'où viennent les données réelles (export du projet, API) ?
 - **Format** ✅ : `SCHEMA_VERSION` est passé à `0.2` avec les animations (13 décembre 2026, voir [les animations](19-animations.md)) ; une `0.1` reste lisible et `upgrade()` la passe en `0.2`. L'étape 9 y a ajouté `notes` ✅ et l'étape 10 `action` ✅. L'étape 13 n'a rien ajouté. Les étapes 19 et 20 ajouteront leurs champs de la même façon (champs facultatifs, nouvelle version si besoin).

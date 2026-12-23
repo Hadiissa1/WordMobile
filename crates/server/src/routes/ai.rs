@@ -17,7 +17,10 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use crate::ai::task::{find_element, Kind, Place, Request, MAX_CONTEXT_BYTES, MAX_PROMPT_CHARS};
+use crate::ai::task::{
+    clean_import, find_element, Kind, Place, Request, MAX_CONTEXT_BYTES, MAX_IMPORT_CHARS,
+    MAX_PROMPT_CHARS,
+};
 use crate::audit::{self, Action, Entry};
 use crate::auth::AuthUser;
 use crate::db::begin_as;
@@ -34,7 +37,8 @@ pub const MAX_IMAGE_BASE64: usize = MAX_IMAGE_BYTES.div_ceil(3) * 4;
 #[serde(deny_unknown_fields)]
 pub struct CreateJob {
     pub kind: String,
-    /// Peut manquer quand une capture dit déjà tout (`recreate`).
+    /// Peut manquer quand une capture ou un prompt importé dit déjà tout
+    /// (`recreate`, `import`).
     #[serde(default)]
     pub prompt: String,
     /// Tokens + l'écran ouvert dans l'éditeur (un seul écran).
@@ -47,6 +51,9 @@ pub struct CreateJob {
     /// Capture à recréer : un PNG en base64 (`recreate` seulement).
     #[serde(default)]
     pub image: Option<String>,
+    /// Prompt trouvé ailleurs (`import` seulement).
+    #[serde(default)]
+    pub imported: Option<String>,
     #[serde(default)]
     pub other_screen_ids: Vec<String>,
     /// Tenir compte de la mémoire du style (étape 15) ; oui par défaut.
@@ -120,18 +127,38 @@ fn check_image(kind: Kind, image: Option<&str>) -> Result<Option<Vec<u8>>, ApiEr
     Ok(Some(clean.bytes))
 }
 
+/// Vérifie et nettoie le prompt importé.
+fn check_imported(kind: Kind, imported: Option<&str>) -> Result<Option<String>, ApiError> {
+    let text = match (kind, imported) {
+        (Kind::Import, text) => clean_import(text.unwrap_or_default()),
+        (_, Some(_)) => {
+            return Err(ApiError::bad_request(
+                "imported : seulement pour créer un écran depuis un prompt importé",
+            ))
+        }
+        _ => return Ok(None),
+    };
+    if text.is_empty() || text.chars().count() > MAX_IMPORT_CHARS {
+        return Err(ApiError::bad_request(format!(
+            "imported : le prompt importé, entre 1 et {MAX_IMPORT_CHARS} caractères"
+        )));
+    }
+    Ok(Some(text))
+}
+
 /// Une demande vérifiée : ce qui sera enregistré dans la tâche, et la capture.
 type Checked = (Kind, Request, Option<Vec<u8>>);
 
 fn check_request(body: CreateJob) -> Result<Checked, ApiError> {
     let kind = Kind::parse(&body.kind).ok_or_else(|| {
         ApiError::bad_request(
-            "kind : « generate », « restyle », « edit », « insert » ou « recreate »",
+            "kind : « generate », « restyle », « edit », « insert », « recreate » ou « import »",
         )
     })?;
     let prompt = body.prompt.trim().to_owned();
     let n = prompt.chars().count();
-    if (n == 0 && kind != Kind::Recreate) || n > MAX_PROMPT_CHARS {
+    let optional = matches!(kind, Kind::Recreate | Kind::Import);
+    if (n == 0 && !optional) || n > MAX_PROMPT_CHARS {
         return Err(ApiError::bad_request(format!(
             "prompt : entre 1 et {MAX_PROMPT_CHARS} caractères"
         )));
@@ -145,6 +172,7 @@ fn check_request(body: CreateJob) -> Result<Checked, ApiError> {
         ));
     }
     let image = check_image(kind, body.image.as_deref())?;
+    let imported = check_imported(kind, body.imported.as_deref())?;
     // Un seul écran : ses liens peuvent mener aux autres écrans du design.
     let report = wordmobile_validator::validate_excerpt(&body.design);
     if !report.ok {
@@ -180,7 +208,7 @@ fn check_request(body: CreateJob) -> Result<Checked, ApiError> {
     }
     let root = &body.design["screens"][0]["root"];
     match (kind, &body.element_id) {
-        (Kind::Generate | Kind::Insert | Kind::Recreate, Some(_)) => {
+        (Kind::Generate | Kind::Insert | Kind::Recreate | Kind::Import, Some(_)) => {
             return Err(ApiError::bad_request(
                 "element_id : seulement pour un restyle ou une modification",
             ))
@@ -211,6 +239,7 @@ fn check_request(body: CreateJob) -> Result<Checked, ApiError> {
             element_id: body.element_id,
             place: body.place,
             other_screen_ids: body.other_screen_ids,
+            imported,
             taste: Vec::new(),
         },
         image,
@@ -344,6 +373,9 @@ pub fn error_message(code: &str) -> &'static str {
         "ai_not_a_screen" => {
             "Cette image ne montre pas d'écran d'application. Choisissez une capture plus lisible."
         }
+        "ai_not_a_design" => {
+            "Ce texte ne décrit pas d'écran ni de style. Collez un prompt de design, ou utilisez « Créer un nouvel écran »."
+        }
         "ai_too_long" => {
             "La réponse de l'IA était trop longue. Demandez quelque chose de plus simple."
         }
@@ -431,6 +463,7 @@ mod tests {
             "ai_refused",
             "ai_invalid_output",
             "ai_not_a_screen",
+            "ai_not_a_design",
             "ai_too_long",
             "ai_unavailable",
             "ai_expired",

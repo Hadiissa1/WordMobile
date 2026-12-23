@@ -447,6 +447,10 @@ impl Ai {
                     out.error = Some("ai_not_a_screen");
                     return out;
                 }
+                Ok(v) if kind == Kind::Import && task::is_not_a_design(&v) => {
+                    out.error = Some("ai_not_a_design");
+                    return out;
+                }
                 Ok(v) => match task::check(kind, &req, &v) {
                     Ok(proposal) => {
                         out.result = serde_json::to_value(proposal).ok();

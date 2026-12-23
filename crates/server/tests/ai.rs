@@ -727,3 +727,74 @@ async fn a_capture_belongs_to_its_request() {
     assert_eq!((status.as_str(), kept), ("failed", false));
     t.cleanup().await;
 }
+
+/// Étape 17 : un prompt trouvé ailleurs part comme une description, à part de
+/// la demande, sans ce qu'il cache.
+#[tokio::test]
+async fn an_imported_prompt_becomes_a_screen() {
+    let screen = json!({ "screen": { "id": "home", "name": "Studio", "device": "iphone-15",
+        "root": { "id": "page", "type": "column", "children": [
+            { "id": "top", "type": "header", "title": "Nos séances" }
+        ] } },
+        "changes": [{ "id": "top", "why": "Adapté : le menu du site devient une barre de titre" },
+                    { "why": "Ignoré : la vidéo de fond" }] });
+    let (url, claude) = fake_claude(
+        vec![
+            text_reply(&json!({ "screen": {} }).to_string()),
+            text_reply(&screen.to_string()),
+            text_reply(r#"{ "not_a_design": true }"#),
+        ],
+        Duration::ZERO,
+    )
+    .await;
+    let t = app_with(&url, |_| {}).await;
+    let u = t.user("hadi").await;
+    let p = t.project(&u, "ShopyLine").await;
+    let import = json!({ "kind": "import", "design": context(),
+        "imported": "Hero sombre\r\navec une vidéo\u{200B} de fond\u{0}" });
+
+    let r = ask(&t, &u, p, import.clone()).await;
+    assert_eq!(r.status, StatusCode::ACCEPTED, "{}", r.json);
+    let done = wait(&t, &u, r.json["id"].as_str().unwrap()).await;
+    assert_eq!(done["result"]["screen"]["id"], "home-2", "{done}");
+    assert_eq!(
+        done["result"]["changes"][1]["why"],
+        "Ignoré : la vidéo de fond"
+    );
+    let r = ask(&t, &u, p, import).await;
+    let failed = wait(&t, &u, r.json["id"].as_str().unwrap()).await;
+    assert_eq!(failed["error"]["code"], "ai_not_a_design", "{failed}");
+
+    // Le tour de correction porte aussi le texte ; les consignes système, jamais.
+    let seen = claude.requests();
+    assert_eq!(seen.len(), 3);
+    for (_, body) in &seen {
+        let text = body["messages"][0]["content"].as_str().unwrap();
+        assert!(text.contains(
+            "<description_importee>\nHero sombre\navec une vidéo de fond\n</description_importee>"
+        ));
+        assert!(!body["system"].to_string().contains("Hero sombre"));
+    }
+
+    // Refusées avant la file.
+    let long = "é".repeat(30_001);
+    for (kind, imported) in [
+        ("import", None),
+        ("import", Some("\u{200B} \n")),
+        ("import", Some(long.as_str())),
+        ("generate", Some("Hero sombre")),
+    ] {
+        let mut body = json!({ "kind": kind, "prompt": "x", "design": context() });
+        if let Some(text) = imported {
+            body["imported"] = json!(text);
+        }
+        let r = ask(&t, &u, p, body).await;
+        assert_eq!(r.status, StatusCode::BAD_REQUEST, "{kind} {}", r.json);
+    }
+    assert_eq!(claude.requests().len(), 3);
+    // La plus longue permise passe, écran compris.
+    let body = json!({ "kind": "import", "design": context(), "imported": "é".repeat(30_000) });
+    let r = ask(&t, &u, p, body).await;
+    assert_eq!(r.status, StatusCode::ACCEPTED, "{}", r.json);
+    t.cleanup().await;
+}

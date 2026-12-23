@@ -33,7 +33,8 @@ Fondations F1 à F5 terminées, **prototype complet (étapes 1 à 5 sur 21)** : 
 | 14 | États oubliés : repérer et dessiner le chargement, le vide et l'erreur de chaque écran (voir [les états](docs/34-etats.md)) | ✅ |
 | 15 | Mémoire du style : l'IA retient ce que tu acceptes et refuses, et en tient compte (voir [la mémoire du style](docs/35-memoire-du-style.md)) | ✅ |
 | 16 | Recréer un écran depuis une capture, avec les couleurs du projet (voir [capture vers écran](docs/36-capture-vers-ecran.md)) | ✅ |
-| 17 à 21 | Prompt importé, dictée, données réelles, contrat de design (voir [feuille de route](docs/09-feuille-de-route.md)) | à venir |
+| 17 | Créer un écran depuis un prompt trouvé ailleurs, avec le style du projet (voir [prompt importé](docs/37-prompt-importe.md)) | ✅ |
+| 18 à 21 | Dictée, données réelles, contrat de design (voir [feuille de route](docs/09-feuille-de-route.md)) | à venir |
 
 ## Le format
 

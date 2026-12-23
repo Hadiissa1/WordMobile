@@ -102,7 +102,7 @@ Les deux lisent et écrivent les mêmes fichiers. L'éditeur surveille le dossie
 | 14 ✅ | États oubliés ([document 34](34-etats.md)) | editor (règles) | ai (au choix) | design |
 | 15 ✅ | Mémoire du style ([document 35](35-memoire-du-style.md)) | editor (leçons) | server (table `style_lessons`), ai | préférences, par personne |
 | 16 ✅ | Capture → écran ([document 36](36-capture-vers-ecran.md)) | editor (onglet IA) | ai (image), server (`ai_jobs.image`, effacée à la fin) | design |
-| 17 | Prompt importé | editor | ai, server | design (+ prompt d'origine) |
+| 17 ✅ | Prompt importé ([document 37](37-prompt-importe.md)) | editor (onglet IA) | ai, server | design |
 | 18 | Dictée vocale | preview (micro) | transcription à choisir, puis ai | design |
 | 19 | Données réelles | editor | server (mcp) : Claude Code envoie | jeux de données |
 | 20 | Contrat de design | — | server (mcp), core | captures de référence |

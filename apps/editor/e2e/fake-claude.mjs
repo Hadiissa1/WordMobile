@@ -75,12 +75,77 @@ function recreated(screen) {
   };
 }
 
+// Étape 17 : l'écran que décrit le prompt de import.e2e.mjs, avec les couleurs du projet.
+function imported(screen) {
+  const text = (id, content, variant, color) => ({ id, type: "text", content, variant: `font.${variant}`, style: { color: `color.${color}` } });
+  const session = (id, name, when, price) => ({
+    id,
+    type: "card",
+    style: { bg: "color.surface", radius: "radius.md", padding: "space.4", shadow: "sm" },
+    children: [
+      {
+        id: `${id}-line`,
+        type: "row",
+        justify: "between",
+        align: "center",
+        children: [
+          { id: `${id}-texts`, type: "column", gap: "space.1", children: [text(`${id}-name`, name, "subtitle", "text"), text(`${id}-when`, when, "caption", "muted")] },
+          text(`${id}-price`, price, "subtitle", "primary"),
+        ],
+      },
+    ],
+  });
+  return {
+    screen: {
+      id: "studio",
+      name: "Studio de yoga",
+      device: screen.device,
+      root: {
+        id: "page",
+        type: "column",
+        style: { bg: "color.background", height: "fill" },
+        children: [
+          { id: "header", type: "header", title: "Le studio", actions: ["bell"] },
+          {
+            id: "content",
+            type: "column",
+            scroll: true,
+            gap: "space.4",
+            style: { padding: "space.4", flex: 1 },
+            children: [
+              { id: "hero-photo", type: "image", alt: "Photo : une séance au lever du soleil", style: { height: 200, width: "fill", radius: "radius.md" } },
+              text("hero-title", "Respirez. Bougez. Recommencez.", "title", "text"),
+              text("hero-lead", "Des séances courtes, pour tous les niveaux.", "body", "muted"),
+              { id: "book", type: "button", label: "Réserver une séance", variant: "primary", style: { radius: "radius.md" } },
+              text("next", "Prochaines séances", "subtitle", "text"),
+              session("sunrise", "Yoga du matin", "Mardi, 7 h 30", "15 €"),
+              session("slow", "Étirements doux", "Jeudi, 18 h 00", "12 €"),
+            ],
+          },
+          { id: "tabbar", type: "tabbar", active: 0, tabs: [{ label: "Accueil", icon: "home" }, { label: "Séances", icon: "calendar" }, { label: "Profil", icon: "user" }] },
+        ],
+      },
+    },
+    tokens: {},
+    changes: [
+      { id: "hero-title", why: "Gardé : une grande accroche, puis les séances en cartes" },
+      { id: "header", why: "Adapté : le menu du site devient une barre de titre et des onglets" },
+      { id: "book", why: "Adapté : le violet du prompt devient votre couleur principale" },
+      { why: "Ignoré : la vidéo de fond, le curseur animé et les commandes d'installation" },
+    ],
+  };
+}
+
 function answer(message, image) {
   const design = JSON.parse(message.match(/<design>\n([\s\S]*?)\n<\/design>/)[1]);
   const screen = design.screens[0];
   if (message.includes("Recrée-le en un NOUVEL écran")) {
     if (image?.source.media_type !== "image/png" || !image.source.data.startsWith("iVBOR")) throw new Error("capture absente");
     return message.includes("Un simple paysage") ? { not_a_screen: true } : recreated(screen);
+  }
+  if (message.includes("Dessine cette idée en un NOUVEL écran")) {
+    const text = message.match(/<description_importee>\n([\s\S]*?)\n<\/description_importee>/)[1];
+    return text.includes("recette") ? { not_a_design: true } : imported(screen);
   }
   if (message.includes("Crée un NOUVEL écran")) {
     return {

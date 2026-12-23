@@ -1,6 +1,6 @@
 /**
  * Panneau IA (étape 4) : décrire ce qu'on veut, et l'IA crée un nouvel
- * écran, recrée celui d'une capture, restyle l'écran entier ou la zone sélectionnée, modifie cette zone
+ * écran, recrée celui d'une capture, dessine celui d'un prompt importé, restyle l'écran entier ou la zone sélectionnée, modifie cette zone
  * contenu compris, ou ajoute un élément à la place choisie sur le téléphone.
  *
  * La demande part au serveur (la clé de l'API Claude n'est jamais dans le
@@ -19,9 +19,11 @@ import type { Place } from "../model/zone";
 import type { CloudLink } from "./CloudPanel";
 import { CapturePicker, useCapture } from "./CapturePicker";
 import { captureUrl } from "../model/capture";
+import { MAX_IMPORT, MAX_PROMPT, overflows } from "../model/importedPrompt";
+import { ImportedPrompt } from "./ImportedPrompt";
 import { StyleMemoryBox, type StyleMemoryState } from "./StyleMemory";
 
-export type AiMode = "generate" | "recreate" | "screen" | "zone" | "edit" | "insert";
+export type AiMode = "generate" | "recreate" | "import" | "screen" | "zone" | "edit" | "insert";
 type Mode = AiMode;
 
 /** Demande venue du canevas. Avec un texte, elle part tout de suite si un projet en ligne est ouvert. */
@@ -35,23 +37,27 @@ export interface AiAsk {
 const PLACEHOLDERS: Record<Mode, string> = {
   generate: "Ex. : un écran de paiement avec le récapitulatif du panier, le choix de la carte et un gros bouton Payer.",
   recreate: "Facultatif. Ex. : garde seulement la liste, et ajoute une barre de recherche en haut.",
+  import: "Facultatif. Ex. : seulement la page des tarifs, et garde les couleurs du prompt.",
   screen: "Ex. : plus moderne et aéré, coins plus ronds, un accent violet.",
   zone: "Ex. : rends cette bannière plus visible, avec une entrée animée.",
   edit: "Ex. : ajoute un sous-titre et remplace l'image par un objet 3D.",
   insert: "Ex. : un diagramme des étapes de livraison, avec les couleurs de l'écran.",
 };
 
-const KINDS: Record<Mode, AiKind> = { generate: "generate", recreate: "recreate", screen: "restyle", zone: "restyle", edit: "edit", insert: "insert" };
+const KINDS: Record<Mode, AiKind> = { generate: "generate", recreate: "recreate", import: "import", screen: "restyle", zone: "restyle", edit: "edit", insert: "insert" };
 
 const HINTS: Record<Mode, string> = {
   generate: "L'IA reprend les tokens et le style de l'écran ouvert.",
   recreate: "L'IA reprend la disposition de la capture, avec vos couleurs, votre police et le style de vos composants.",
+  import: "L'IA reprend l'idée du prompt, avec vos couleurs, votre police et le style de vos composants.",
   screen: "Les textes et les éléments restent les mêmes : seule la présentation change.",
   zone: "Les textes et les éléments restent les mêmes : seule la présentation change.",
   edit: "L'IA peut changer le contenu et la présentation de la sélection. Le reste de l'écran ne bouge pas.",
   insert: "L'IA crée un élément à la place choisie. Le reste de l'écran ne bouge pas.",
 };
 
+/** Demandes qui ajoutent un écran. */
+const NEW_SCREEN = new Set<Mode>(["generate", "recreate", "import"]);
 /** Demandes qui changent l'existant : leurs changements se relisent un par un. */
 const REVIEWED = new Set<Mode>(["screen", "zone", "edit"]);
 const TRACK_KEY = "wordmobile.ai.track";
@@ -123,6 +129,9 @@ export function AiPanel({
   const [mode, setMode] = useState<Mode>("screen");
   const [track, setTrack] = useState(readTrack);
   const [prompt, setPrompt] = useState("");
+  const [imported, setImported] = useState("");
+  /** Le prompt importé vient d'un collage trop long pour la demande. */
+  const [moved, setMoved] = useState(false);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [now, setNow] = useState(Date.now());
   const alive = useRef(true);
@@ -210,12 +219,18 @@ export function AiPanel({
   const sending = useRef(false);
   // Un état demandé depuis l'outil États le reste si la suite de la phrase est retouchée.
   const stateFor = (mode: Mode, prompt: string) => (mode === "generate" && ask?.state && ask.prompt && prompt.startsWith(ask.prompt.split(" », ")[0]) ? ask.state : undefined);
-  const isReady = (m: Mode, text: string) => (m === "recreate" ? !!shot.capture && !shot.reading : !!text.trim());
+  const source = imported.trim();
+  const isReady = (m: Mode, text: string) => {
+    if (m === "recreate") return !!shot.capture && !shot.reading;
+    if (m === "import") return !!source && source.length <= MAX_IMPORT;
+    return !!text.trim();
+  };
   const send = async (mode: Mode, prompt: string) => {
     if (!link || !screen || !isReady(mode, prompt) || waiting || sending.current || isBlocked(mode)) return;
     sending.current = true;
     const body = buildRequest(design, screenIndex, KINDS[mode], prompt, mode === "zone" ? zoneId : mode === "edit" ? selected : null, mode === "insert" ? place : null);
     if (mode === "recreate") body.image = shot.capture!.data;
+    if (mode === "import") body.imported = source;
     if (!taste.on) body.style_memory = false;
     try {
       const r = await api.aiCreate(link.projectId, body);
@@ -269,6 +284,9 @@ export function AiPanel({
           <input type="radio" name="ai-mode" checked={mode === "recreate"} onChange={() => setMode("recreate")} /> Recréer un écran depuis une capture
         </label>
         <label>
+          <input type="radio" name="ai-mode" checked={mode === "import"} onChange={() => setMode("import")} /> Créer un écran depuis un prompt trouvé ailleurs
+        </label>
+        <label>
           <input type="radio" name="ai-mode" checked={mode === "screen"} onChange={() => setMode("screen")} /> Restyler l'écran « {screen?.name} »
         </label>
         <label className={zoneId ? undefined : "muted"}>
@@ -282,6 +300,17 @@ export function AiPanel({
         </label>
       </fieldset>
       {mode === "recreate" ? <CapturePicker state={shot} disabled={waiting} /> : null}
+      {mode === "import" ? (
+        <ImportedPrompt
+          value={imported}
+          moved={moved}
+          disabled={waiting}
+          onChange={(text) => {
+            setImported(text);
+            setMoved(false);
+          }}
+        />
+      ) : null}
       {mode === "insert" ? (
         <div className="chips" role="group" aria-label="Quoi ajouter">
           {STARTERS.map((s) => (
@@ -304,7 +333,23 @@ export function AiPanel({
       ) : null}
       <label className="field">
         <span className="field-label">Votre demande</span>
-        <textarea ref={input} rows={5} maxLength={2000} value={prompt} placeholder={PLACEHOLDERS[mode]} disabled={waiting} onChange={(e) => setPrompt(e.target.value)} />
+        <textarea
+          ref={input}
+          rows={mode === "import" ? 3 : 5}
+          maxLength={MAX_PROMPT}
+          value={prompt}
+          placeholder={PLACEHOLDERS[mode]}
+          disabled={waiting}
+          onPaste={(e) => {
+            const text = e.clipboardData.getData("text/plain");
+            if ((mode === "import" && source) || !overflows(e.currentTarget, text)) return;
+            e.preventDefault();
+            setImported(text);
+            setMoved(true);
+            setMode("import");
+          }}
+          onChange={(e) => setPrompt(e.target.value)}
+        />
         <span className="field-hint">{HINTS[mode]}</span>
       </label>
       {REVIEWED.has(mode) ? (
@@ -382,7 +427,7 @@ export function AiPanel({
       {status.kind === "done" ? (
         <div className="ai-result" role="status">
           <p>
-            <strong>{status.mode === "generate" || status.mode === "recreate" ? "Nouvel écran ajouté." : "Proposition appliquée."}</strong> Vérifiez le résultat sur le canevas.
+            <strong>{NEW_SCREEN.has(status.mode) ? "Nouvel écran ajouté." : "Proposition appliquée."}</strong> Vérifiez le résultat sur le canevas.
           </p>
           {status.mode === "recreate" && shot.capture ? <img className="capture-source" src={captureUrl(shot.capture)} alt="Capture d'origine, pour comparer" /> : null}
           {status.lost ? (

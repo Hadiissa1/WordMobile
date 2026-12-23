@@ -304,6 +304,7 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 .capture-drop > div { min-width: 0; }
 .capture-drop p { margin: 0 0 6px; overflow-wrap: anywhere; }
 .capture-drop img { max-width: 72px; max-height: 128px; border-radius: 6px; border: 1px solid var(--line); }
+.imported-prompt > p { margin: 0; }
 .capture-source { align-self: center; max-width: 100%; max-height: 320px; border-radius: 8px; border: 1px solid var(--line); }
 @keyframes wm-ai-pulse { 50% { opacity: 0.6; } }
 @media (prefers-reduced-motion: reduce) { .ai-wait { animation: none; } }
