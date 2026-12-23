@@ -10,6 +10,8 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json as AxumJson;
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine;
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -21,12 +23,19 @@ use crate::auth::AuthUser;
 use crate::db::begin_as;
 use crate::error::{ApiError, ApiResult};
 use crate::extract::{Json, Path};
-use crate::{style_memory, AppState};
+use crate::{png, style_memory, AppState};
+
+/// Poids maximum de la capture à recréer (aussi dans la migration 0012).
+pub const MAX_IMAGE_BYTES: usize = 3 * 1024 * 1024;
+/// La même, une fois écrite en base64 dans la demande.
+pub const MAX_IMAGE_BASE64: usize = MAX_IMAGE_BYTES.div_ceil(3) * 4;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CreateJob {
     pub kind: String,
+    /// Peut manquer quand une capture dit déjà tout (`recreate`).
+    #[serde(default)]
     pub prompt: String,
     /// Tokens + l'écran ouvert dans l'éditeur (un seul écran).
     pub design: Value,
@@ -35,6 +44,9 @@ pub struct CreateJob {
     /// Où ajouter (`insert` seulement).
     #[serde(default)]
     pub place: Option<Place>,
+    /// Capture à recréer : un PNG en base64 (`recreate` seulement).
+    #[serde(default)]
+    pub image: Option<String>,
     #[serde(default)]
     pub other_screen_ids: Vec<String>,
     /// Tenir compte de la mémoire du style (étape 15) ; oui par défaut.
@@ -72,14 +84,54 @@ fn quota(code: &'static str, message: &str, retry_after: u64) -> ApiError {
     e
 }
 
-/// Vérifie la demande et renvoie ce qui sera enregistré dans la tâche.
-fn check_request(body: CreateJob) -> Result<(Kind, Request), ApiError> {
+/// Vérifie la capture et la réécrit sans ses métadonnées.
+fn check_image(kind: Kind, image: Option<&str>) -> Result<Option<Vec<u8>>, ApiError> {
+    let data = match (kind, image) {
+        (Kind::Recreate, Some(data)) => data,
+        (Kind::Recreate, None) => {
+            return Err(ApiError::bad_request(
+                "image : la capture à recréer (PNG en base64)",
+            ))
+        }
+        (_, Some(_)) => {
+            return Err(ApiError::bad_request(
+                "image : seulement pour recréer un écran",
+            ))
+        }
+        _ => return Ok(None),
+    };
+    if data.len() > MAX_IMAGE_BASE64 {
+        return Err(ApiError::new(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "image_too_large",
+            "capture trop lourde (3 Mio au plus)",
+        ));
+    }
+    let bytes = BASE64
+        .decode(data)
+        .map_err(|_| ApiError::bad_request("image : base64 illisible"))?;
+    let clean = png::clean(&bytes).map_err(|why| {
+        ApiError::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "invalid_png",
+            format!("capture refusée : {why}"),
+        )
+    })?;
+    Ok(Some(clean.bytes))
+}
+
+/// Une demande vérifiée : ce qui sera enregistré dans la tâche, et la capture.
+type Checked = (Kind, Request, Option<Vec<u8>>);
+
+fn check_request(body: CreateJob) -> Result<Checked, ApiError> {
     let kind = Kind::parse(&body.kind).ok_or_else(|| {
-        ApiError::bad_request("kind : « generate », « restyle », « edit » ou « insert »")
+        ApiError::bad_request(
+            "kind : « generate », « restyle », « edit », « insert » ou « recreate »",
+        )
     })?;
     let prompt = body.prompt.trim().to_owned();
     let n = prompt.chars().count();
-    if n == 0 || n > MAX_PROMPT_CHARS {
+    if (n == 0 && kind != Kind::Recreate) || n > MAX_PROMPT_CHARS {
         return Err(ApiError::bad_request(format!(
             "prompt : entre 1 et {MAX_PROMPT_CHARS} caractères"
         )));
@@ -92,6 +144,7 @@ fn check_request(body: CreateJob) -> Result<(Kind, Request), ApiError> {
             "prompt : caractères de contrôle interdits",
         ));
     }
+    let image = check_image(kind, body.image.as_deref())?;
     // Un seul écran : ses liens peuvent mener aux autres écrans du design.
     let report = wordmobile_validator::validate_excerpt(&body.design);
     if !report.ok {
@@ -127,7 +180,7 @@ fn check_request(body: CreateJob) -> Result<(Kind, Request), ApiError> {
     }
     let root = &body.design["screens"][0]["root"];
     match (kind, &body.element_id) {
-        (Kind::Generate | Kind::Insert, Some(_)) => {
+        (Kind::Generate | Kind::Insert | Kind::Recreate, Some(_)) => {
             return Err(ApiError::bad_request(
                 "element_id : seulement pour un restyle ou une modification",
             ))
@@ -160,6 +213,7 @@ fn check_request(body: CreateJob) -> Result<(Kind, Request), ApiError> {
             other_screen_ids: body.other_screen_ids,
             taste: Vec::new(),
         },
+        image,
     ))
 }
 
@@ -172,7 +226,7 @@ pub async fn create(
     let ai = state.ai.clone().ok_or_else(disabled)?;
     // Vérification (validateur compris) hors transaction, sur un fil dédié.
     let with_taste = body.style_memory;
-    let (kind, mut request) = tokio::task::spawn_blocking(move || check_request(body))
+    let (kind, mut request, image) = tokio::task::spawn_blocking(move || check_request(body))
         .await
         .map_err(|_| ApiError::internal())??;
 
@@ -226,6 +280,16 @@ pub async fn create(
         }
         _ => return Err(ApiError::internal()),
     };
+    if let Some(png) = image {
+        let attached: bool = sqlx::query_scalar("SELECT wm_ai_attach_image($1, $2)")
+            .bind(job_id)
+            .bind(png)
+            .fetch_one(&mut *tx)
+            .await?;
+        if !attached {
+            return Err(ApiError::internal());
+        }
+    }
     let org: Uuid = sqlx::query_scalar("SELECT org_id FROM projects WHERE id = $1")
         .bind(project_id)
         .fetch_one(&mut *tx)
@@ -276,6 +340,9 @@ pub fn error_message(code: &str) -> &'static str {
         "ai_refused" => "L'IA a refusé cette demande. Reformulez-la.",
         "ai_invalid_output" => {
             "L'IA n'a pas réussi à produire un design valide. Réessayez ou précisez la demande."
+        }
+        "ai_not_a_screen" => {
+            "Cette image ne montre pas d'écran d'application. Choisissez une capture plus lisible."
         }
         "ai_too_long" => {
             "La réponse de l'IA était trop longue. Demandez quelque chose de plus simple."
@@ -363,6 +430,7 @@ mod tests {
         for code in [
             "ai_refused",
             "ai_invalid_output",
+            "ai_not_a_screen",
             "ai_too_long",
             "ai_unavailable",
             "ai_expired",

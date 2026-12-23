@@ -156,7 +156,13 @@ pub fn router(state: AppState) -> Router {
         // Lu par le téléphone, avec le secret du QR code (`wmp_`).
         .route("/phone-preview", get(routes::phone_previews::watch))
         .route("/validate", post(routes::designs::validate))
-        .route("/projects/{project_id}/ai/jobs", post(routes::ai::create))
+        .route(
+            "/projects/{project_id}/ai/jobs",
+            // Étape 16 : la demande peut porter une capture.
+            post(routes::ai::create).layer(DefaultBodyLimit::max(
+                state.config.max_body_bytes + routes::ai::MAX_IMAGE_BASE64,
+            )),
+        )
         .route("/ai/jobs/{job_id}", get(routes::ai::get))
         .route("/ai/usage", get(routes::ai::usage))
         .route(

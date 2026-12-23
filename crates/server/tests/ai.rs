@@ -8,6 +8,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use axum::http::{HeaderMap, Method, StatusCode};
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine;
 use common::{TestApp, User};
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -585,5 +587,143 @@ async fn the_style_memory_reaches_the_ai_unless_turned_off() {
         !message(2).contains("<gouts>"),
         "les goûts d'Ada restent à Ada"
     );
+    t.cleanup().await;
+}
+
+/// Étape 16 : une capture part à l'IA avec la demande, puis s'efface.
+#[tokio::test]
+async fn a_capture_is_recreated_then_forgotten() {
+    const CAPTURE: &[u8] = include_bytes!("../../../demos/react-native/captures/accueil-clair.png");
+    let screen = json!({ "screen": { "id": "home", "name": "Fil d'actualité", "device": "iphone-15",
+        "root": { "id": "page", "type": "column", "children": [
+            { "id": "top", "type": "header", "title": "Pour vous" }
+        ] } },
+        "changes": [{ "id": "top", "why": "Couleurs du projet à la place du bleu" }] });
+    let (url, claude) = fake_claude(
+        vec![
+            text_reply(&json!({ "screen": {} }).to_string()),
+            text_reply(&screen.to_string()),
+            text_reply(r#"{ "not_a_screen": true }"#),
+        ],
+        Duration::ZERO,
+    )
+    .await;
+    let t = app_with(&url, |_| {}).await;
+    let u = t.user("hadi").await;
+    let p = t.project(&u, "ShopyLine").await;
+    let encoded = BASE64.encode(CAPTURE);
+    // Sans texte : la capture dit déjà tout.
+    let recreate = json!({ "kind": "recreate", "design": context(), "image": encoded });
+
+    let r = ask(&t, &u, p, recreate.clone()).await;
+    assert_eq!(r.status, StatusCode::ACCEPTED, "{}", r.json);
+    let done = wait(&t, &u, r.json["id"].as_str().unwrap()).await;
+    assert_eq!(done["result"]["screen"]["id"], "home-2", "{done}");
+    let r = ask(&t, &u, p, recreate).await;
+    let failed = wait(&t, &u, r.json["id"].as_str().unwrap()).await;
+    assert_eq!(failed["error"]["code"], "ai_not_a_screen", "{failed}");
+
+    // L'image accompagne aussi le tour de correction, avant le texte.
+    let seen = claude.requests();
+    assert_eq!(seen.len(), 3);
+    for (_, body) in &seen {
+        let content = &body["messages"][0]["content"];
+        assert_eq!(content[0]["source"]["media_type"], "image/png");
+        let sent = content[0]["source"]["data"].as_str().unwrap();
+        assert!(BASE64.decode(sent).unwrap().starts_with(b"\x89PNG"));
+        assert!(content[1]["text"]
+            .as_str()
+            .unwrap()
+            .contains("L'image jointe"));
+    }
+    // Réussie ou non, une demande terminée ne garde pas l'image.
+    let (jobs, kept): (i64, i64) = sqlx::query_as("SELECT count(*), count(image) FROM ai_jobs")
+        .fetch_one(&t.db)
+        .await
+        .unwrap();
+    assert_eq!((jobs, kept), (2, 0));
+
+    // Refusées avant la file.
+    let not_png = BASE64.encode(b"\xff\xd8\xff\xe0 JPEG");
+    let heavy = "A".repeat(4 * 1024 * 1024 + 4);
+    for (kind, image, expected) in [
+        ("recreate", None, StatusCode::BAD_REQUEST),
+        ("recreate", Some("pas du base64 !"), StatusCode::BAD_REQUEST),
+        (
+            "recreate",
+            Some(not_png.as_str()),
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (
+            "recreate",
+            Some(heavy.as_str()),
+            StatusCode::PAYLOAD_TOO_LARGE,
+        ),
+        ("generate", Some(encoded.as_str()), StatusCode::BAD_REQUEST),
+    ] {
+        let mut body = json!({ "kind": kind, "prompt": "x", "design": context() });
+        if let Some(image) = image {
+            body["image"] = json!(image);
+        }
+        let r = ask(&t, &u, p, body).await;
+        assert_eq!(r.status, expected, "{kind} {}", r.json);
+    }
+    assert_eq!(claude.requests().len(), 3);
+    t.cleanup().await;
+}
+
+/// Personne ne lit ni ne change la capture d'un autre par les fonctions.
+#[tokio::test]
+async fn a_capture_belongs_to_its_request() {
+    let t = TestApp::new().await;
+    let (ada, bob) = (t.user("ada").await, t.user("bob").await);
+    let p = t.project(&ada, "Boutique").await;
+    let job: Uuid = sqlx::query_scalar(
+        "INSERT INTO ai_jobs (project_id, org_id, user_id, kind, request)
+         VALUES ($1, $2, $3, 'recreate', '{}') RETURNING id",
+    )
+    .bind(p)
+    .bind(ada.org)
+    .bind(ada.id)
+    .fetch_one(&t.db)
+    .await
+    .unwrap();
+    for (who, expected) in [(&bob, false), (&ada, true), (&ada, false)] {
+        let mut tx = wordmobile_server::db::begin_as(&t.app_db, who.id)
+            .await
+            .unwrap();
+        let done: bool = sqlx::query_scalar("SELECT wm_ai_attach_image($1, 'x')")
+            .bind(job)
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap();
+        assert_eq!(done, expected);
+        tx.commit().await.unwrap();
+    }
+    let mut tx = wordmobile_server::db::begin_as(&t.app_db, bob.id)
+        .await
+        .unwrap();
+    let err = sqlx::query("SELECT wm_ai_image($1)")
+        .bind(job)
+        .execute(&mut *tx)
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("workers"), "{err}");
+    drop(tx);
+    // Une demande qui a trop attendu perd aussi son image.
+    sqlx::query("UPDATE ai_jobs SET created_at = now() - interval '1 hour'")
+        .execute(&t.db)
+        .await
+        .unwrap();
+    sqlx::query("SELECT wm_ai_maintenance(600, 2, 7)")
+        .execute(&t.app_db)
+        .await
+        .unwrap();
+    let (status, kept): (String, bool) =
+        sqlx::query_as("SELECT status, image IS NOT NULL FROM ai_jobs")
+            .fetch_one(&t.db)
+            .await
+            .unwrap();
+    assert_eq!((status.as_str(), kept), ("failed", false));
     t.cleanup().await;
 }
