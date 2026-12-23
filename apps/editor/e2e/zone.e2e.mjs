@@ -1,5 +1,5 @@
 // Essai de bout en bout : choisir une partie de l'écran ou une place vide,
-// puis y ajouter ou la modifier, à la main et avec l'IA (docs/28).
+// puis y ajouter ou la modifier, à la main et avec l'IA (docs/29).
 //
 //   WM_AI=1 : la partie IA (serveur branché sur e2e/fake-claude.mjs)
 //   WM_EDITOR_URL, WM_TOKEN, CHROMIUM_PATH, WM_SCREENSHOTS : comme les autres essais

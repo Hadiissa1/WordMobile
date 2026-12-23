@@ -190,6 +190,8 @@ fn arb_json() -> impl Strategy<Value = Value> {
                     "navigate",
                     "back",
                     "transition",
+                    "actions",
+                    "icon",
                 ])
                 .prop_map(String::from),
                 inner,
@@ -292,7 +294,8 @@ fn build(shape: &Shape, next: &mut u32) -> Value {
             json!({ "id": id, "type": "icon", "name": "star", "size": f64::from(*k) })
         }
         Shape::Header(b) => {
-            json!({ "id": id, "type": "header", "title": "Titre", "back": b, "actions": ["a"] })
+            json!({ "id": id, "type": "header", "title": "Titre", "back": b,
+                "actions": ["a", { "icon": "b", "action": { "navigate": "s0" } }] })
         }
         Shape::TabBar(n, a) => {
             let tabs: Vec<Value> = (0..*n)

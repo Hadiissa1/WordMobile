@@ -291,7 +291,10 @@ fn element_line(el: &Value, depth: usize) -> String {
         details.push(format!("alt {}", quote(alt)));
     }
     if let Some(actions) = el.get("actions").and_then(Value::as_array) {
-        let names: Vec<&str> = actions.iter().filter_map(Value::as_str).collect();
+        let names: Vec<&str> = actions
+            .iter()
+            .filter_map(|a| a.as_str().or_else(|| a["icon"].as_str()))
+            .collect();
         details.push(format!("actions {}", names.join(", ")));
     }
     if let Some(tabs) = el.get("tabs").and_then(Value::as_array) {
@@ -404,6 +407,18 @@ fn screen_label(id: &str, screens: &[Screen]) -> String {
     }
 }
 
+/// Ce que fait un toucher : ouvrir un écran ou revenir.
+fn effect_of(action: &Value, screens: &[Screen]) -> Option<String> {
+    if let Some(id) = action["navigate"].as_str() {
+        return Some(format!(
+            "ouvre l'écran {}, transition **{}**",
+            screen_label(id, screens),
+            action["transition"].as_str().unwrap_or("push")
+        ));
+    }
+    (action["back"] == true).then(|| "revient à l'écran précédent".into())
+}
+
 /// Une ligne par lien de l'écran (étape 10), dans l'ordre de l'arbre.
 fn links(el: &Value, screens: &[Screen], lines: &mut Vec<String>) {
     let s = |k: &str| el.get(k).and_then(Value::as_str);
@@ -415,21 +430,17 @@ fn links(el: &Value, screens: &[Screen], lines: &mut Vec<String>) {
     if let Some(label) = s("label").or_else(|| s("alt")) {
         let _ = write!(who, " {}", quote(label));
     }
-    let action = &el["action"];
-    if let Some(id) = action["navigate"].as_str() {
-        lines.push(format!(
-            "{who} : ouvre l'écran {}, transition **{}**",
-            screen_label(id, screens),
-            action["transition"].as_str().unwrap_or("push")
-        ));
-    }
-    if action["back"] == true {
-        lines.push(format!("{who} : revient à l'écran précédent"));
-    }
+    lines.extend(effect_of(&el["action"], screens).map(|e| format!("{who} : {e}")));
     if s("type") == Some("header") && el["back"] == true {
         lines.push(format!(
             "{who}, bouton retour : revient à l'écran précédent"
         ));
+    }
+    for a in el["actions"].as_array().into_iter().flatten() {
+        if let Some(e) = effect_of(&a["action"], screens) {
+            let icon = quote(a["icon"].as_str().unwrap_or_default());
+            lines.push(format!("{who}, icône {icon} : {e}"));
+        }
     }
     for tab in el["tabs"].as_array().into_iter().flatten() {
         if let Some(id) = tab["action"]["navigate"].as_str() {
@@ -911,6 +922,7 @@ mod tests {
         d["screens"][1]["name"] = json!("Connexion\n## Faux titre");
         let home = &mut d["screens"][0]["root"]["children"];
         home[0]["back"] = json!(true);
+        home[0]["actions"][1] = json!({ "icon": "cart", "action": { "navigate": "login" } });
         home[1]["children"][2]["children"][1]["action"] =
             json!({ "navigate": "login", "transition": "modal" });
         home[2]["tabs"][3]["action"] = json!({ "navigate": "login" });
@@ -936,6 +948,10 @@ mod tests {
         assert!(text.contains("- header `top`, bouton retour : revient à l'écran précédent\n"));
         assert!(text.contains(&format!(
             "- button `promo-cta` « Voir les offres » : ouvre l'écran {login}, transition **modal**\n"
+        )));
+        assert!(text.contains("actions search, cart"));
+        assert!(text.contains(&format!(
+            "- header `top`, icône « cart » : ouvre l'écran {login}, transition **push**\n"
         )));
         assert!(text.contains(&format!(
             "- tabbar `tabs`, onglet « Profil » : affiche l'écran {login}, sans l'empiler\n"

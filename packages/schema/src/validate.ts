@@ -74,14 +74,17 @@ function tokenFields(el: Element, path: string): Array<[string, string]> {
   return out;
 }
 
-/** Les liens d'un élément, avec leur chemin (un par onglet relié pour une barre d'onglets). */
+/** Les liens d'un élément, avec leur chemin (un par onglet ou par icône de barre de titre reliés). */
 function actionsOf(el: Element, path: string): Array<[string, Action]> {
   if (el.type === "tabbar") return el.tabs.flatMap((t, i) => (t.action ? [[`${path}.tabs[${i}].action`, t.action] as [string, Action]] : []));
+  if (el.type === "header") return (el.actions ?? []).flatMap((a, i) => (typeof a === "string" ? [] : [[`${path}.actions[${i}].action`, a.action] as [string, Action]]));
   return "action" in el && el.action ? [[`${path}.action`, el.action]] : [];
 }
 
 function checkAction(el: Element, path: string, a: Action, screenIds: ReadonlySet<string>, v01: boolean, issues: Issue[]): void {
-  if (v01 || (el.type !== "tabbar" && !hasAction(el.type))) {
+  if (v01 && el.type === "header") {
+    issues.push({ path: path.replace(/\.action$/, ""), message: "texte attendu (les liens arrivent avec le format 0.2)" });
+  } else if (v01 || (el.type !== "tabbar" && el.type !== "header" && !hasAction(el.type))) {
     issues.push({ path, message: `champ inconnu : "action" (${v01 ? "les liens arrivent avec le format 0.2" : "permis sur ce qu'on touche"})` });
   } else if (a.back) {
     for (const k of ["navigate", "transition"] as const) if (a[k] !== undefined) issues.push({ path: `${path}.${k}`, message: `« ${k} » ne va pas avec « back »` });

@@ -5,11 +5,11 @@
  * Un lien vise l'**id** d'un écran. Le format refuse un lien vers un écran
  * absent : supprimer ou renommer un écran met donc ses liens à jour ici.
  */
-import type { Action } from "@wordmobile/schema";
+import type { Action, HeaderAction } from "@wordmobile/schema";
 import { walk } from "./tree";
 import { isContainer, type Design, type Element, type Screen } from "./types";
 
-export type { Action };
+export type { Action, HeaderAction };
 export type Transition = NonNullable<Action["transition"]>;
 
 export const TRANSITIONS: { value: Transition; label: string }[] = [
@@ -28,6 +28,11 @@ export function actionOf(el: Element): Action | undefined {
   return "action" in el ? el.action : undefined;
 }
 
+/** Nom d'une icône de barre de titre, reliée ou non. */
+export function iconOf(a: HeaderAction): string {
+  return typeof a === "string" ? a : a.icon;
+}
+
 export interface Link {
   el: Element;
   /** Id de l'écran ouvert ; `null` : retour à l'écran précédent. */
@@ -35,6 +40,8 @@ export interface Link {
   transition: Transition;
   /** Onglet qui porte le lien. */
   tab?: number;
+  /** Icône d'une barre de titre qui porte le lien. */
+  icon?: number;
 }
 
 /** Les liens d'un écran, dans l'ordre de l'arbre, bouton retour d'une barre de titre compris. */
@@ -44,6 +51,7 @@ export function screenLinks(root: Element): Link[] {
     const a = actionOf(el);
     if (a) out.push({ el, to: a.navigate ?? null, transition: a.transition ?? "push" });
     if (el.type === "header" && el.back) out.push({ el, to: null, transition: "push" });
+    if (el.type === "header") el.actions?.forEach((x, icon) => typeof x !== "string" && out.push({ el, to: x.action.navigate ?? null, transition: x.action.transition ?? "push", icon }));
     if (el.type === "tabbar") el.tabs.forEach((t, tab) => t.action && out.push({ el, to: t.action.navigate, transition: "none", tab }));
   });
   return out;
@@ -68,6 +76,16 @@ function mapTargets(el: Element, f: (id: string) => string | undefined): Element
         const { action, ...rest } = t;
         const to = f(action.navigate);
         return to === undefined ? rest : { ...rest, action: { navigate: to } };
+      }),
+    };
+  }
+  if (next.type === "header" && next.actions?.some((x) => typeof x !== "string" && x.action.navigate !== undefined && f(x.action.navigate) !== x.action.navigate)) {
+    next = {
+      ...next,
+      actions: next.actions.map((x) => {
+        if (typeof x === "string" || x.action.navigate === undefined) return x;
+        const to = f(x.action.navigate);
+        return to === undefined ? x.icon : { ...x, action: { ...x.action, navigate: to } };
       }),
     };
   }
@@ -162,6 +180,11 @@ export function startFlow(screenId: string, key = 0): Flow {
 export function openScreen(f: Flow, screenId: string, transition: Transition): Flow {
   const step = { key: f.next, screenId, transition };
   return { stack: [...f.stack, step].slice(-MAX_STACK), arriving: step.key, leaving: null, next: f.next + 1 };
+}
+
+/** Pose le parcours à un moment précis d'un scénario, sans transition. */
+export function placeFlow(f: Flow, stack: { screenId: string; transition: Transition }[]): Flow {
+  return { stack: stack.map((s, i) => ({ ...s, key: f.next + i })), arriving: null, leaving: null, next: f.next + stack.length };
 }
 
 /** Un onglet change de section : il remplace la pile au lieu de s'y ajouter. */

@@ -496,7 +496,28 @@
             "actions": {
               "type": "array",
               "items": {
-                "type": "string"
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "icon": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "action": {
+                        "$ref": "#/$defs/__schema19"
+                      }
+                    },
+                    "required": [
+                      "icon",
+                      "action"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
               }
             }
           },

@@ -1,4 +1,4 @@
-# 28. Choisir une zone, y ajouter 2D, 3D, diagrammes et tableaux
+# 29. Choisir une zone, y ajouter 2D, 3D, diagrammes et tableaux
 
 ✅ Existe. On désigne sur le téléphone la partie à modifier, ou une place vide,
 et on y travaille des deux façons : à la main ou avec l'IA.
@@ -65,8 +65,8 @@ Un tracé `path` n'accepte que des commandes et des nombres.
 - **Réglages** : `src/ui/VisualEditors.tsx`. Retirer une étape retire ses
   flèches ; ajouter une colonne ajoute une case à chaque ligne.
 - **Zone** : toute la décision est dans `src/model/zone.ts`, sans navigateur.
-- **Comparer** ([document 23](23-comparer-ecran-reel.md)) : la position et la
-  taille d'un visuel sont comparées, pas ses pixels.
+- **Comparer** ([document 23](23-comparer-ecran-reel.md)) : les visuels ne sont pas
+  jugés, comme les photos ; seul le tableau l'est.
 
 ## Avec l'IA
 

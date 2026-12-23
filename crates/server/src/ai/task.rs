@@ -244,6 +244,7 @@ fn strip_team_fields(el: &mut Value) {
         for tab in tabs_mut(o) {
             tab.remove("action");
         }
+        unlink_icons(o);
         if let Some(children) = o.get_mut("children").and_then(Value::as_array_mut) {
             children.iter_mut().for_each(strip_team_fields);
         }
@@ -256,6 +257,40 @@ fn tabs_mut(el: &mut Map<String, Value>) -> impl Iterator<Item = &mut Map<String
         .into_iter()
         .flatten()
         .filter_map(Value::as_object_mut)
+}
+
+/// Icônes d'une barre de titre : `{ icon, action }` redevient un simple nom.
+fn unlink_icons(el: &mut Map<String, Value>) {
+    let actions = el.get_mut("actions").and_then(Value::as_array_mut);
+    for a in actions.into_iter().flatten() {
+        if let Some(icon) = a.get("icon").cloned() {
+            *a = icon;
+        }
+    }
+}
+
+/// Le nom d'une icône de barre de titre, reliée ou non.
+fn icon_name(action: &Value) -> &Value {
+    action.get("icon").unwrap_or(action)
+}
+
+/// Rend leurs liens aux icônes restées dans la barre : à la même place, sinon
+/// la première du même nom.
+fn relink_icons(el: &mut Map<String, Value>, original: &Value) {
+    unlink_icons(el);
+    let Some(from) = original["actions"].as_array() else {
+        return;
+    };
+    let actions = el.get_mut("actions").and_then(Value::as_array_mut);
+    for (i, a) in actions.into_iter().flatten().enumerate() {
+        let known = from
+            .get(i)
+            .filter(|f| icon_name(f) == a)
+            .or_else(|| from.iter().find(|f| icon_name(f) == a));
+        if let Some(known) = known {
+            *a = known.clone();
+        }
+    }
 }
 
 /// Remet sur chaque élément de `el` les notes et liens qu'il a dans `original`.
@@ -276,6 +311,7 @@ fn keep_team_fields(el: &mut Value, original: &Value) {
         if !wordmobile_validator::has_action(o["type"].as_str().unwrap_or_default()) {
             o.remove("action");
         }
+        relink_icons(o, &from);
         // Un restyle garde les onglets dans l'ordre ; une modification peut
         // en ajouter ou en retirer : on suit alors le libellé.
         let old = from["tabs"].as_array().cloned().unwrap_or_default();
@@ -1028,6 +1064,11 @@ mod tests {
             .as_array_mut()
             .unwrap();
         // Des écrans que la demande ne contient pas.
+        children.push(
+            json!({ "id": "top", "type": "header", "title": "Accueil", "actions": [
+                "search", { "icon": "cart", "action": { "navigate": "cart" } }
+            ]}),
+        );
         children[1]["action"] = json!({ "navigate": "cart", "transition": "modal" });
         children.push(json!({ "id": "tabs", "type": "tabbar", "tabs": [
             { "label": "Accueil", "icon": "home" },
@@ -1037,6 +1078,9 @@ mod tests {
         let reply = json!({ "element": { "id": "page", "type": "column", "children": [
             { "id": "hello", "type": "text", "content": "Bonjour" },
             { "id": "cta", "type": "button", "label": "Commencer", "action": { "back": true } },
+            { "id": "top", "type": "header", "title": "Accueil", "actions": [
+                "cart", { "icon": "search", "action": { "navigate": "nope" } }
+            ]},
             { "id": "tabs", "type": "tabbar", "tabs": [
                 { "label": "Accueil", "icon": "house", "action": { "navigate": "nope" } },
                 { "label": "Profil", "icon": "user" }
@@ -1046,6 +1090,10 @@ mod tests {
         assert_eq!(
             find_element(&el, "cta").unwrap()["action"],
             json!({ "navigate": "cart", "transition": "modal" })
+        );
+        assert_eq!(
+            find_element(&el, "top").unwrap()["actions"],
+            json!([{ "icon": "cart", "action": { "navigate": "cart" } }, "search"])
         );
         assert_eq!(
             find_element(&el, "tabs").unwrap()["tabs"],

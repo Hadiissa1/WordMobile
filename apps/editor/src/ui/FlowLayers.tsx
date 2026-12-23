@@ -8,7 +8,7 @@ import type { FlowState } from "./useFlow";
 /** Écrans gardés montés sous celui affiché : au retour, ils retrouvent leur défilement. */
 const KEPT = 8;
 
-export function FlowLayers({ state, design, theme }: { state: FlowState; design: Design; theme: Theme }) {
+export function FlowLayers({ state, design, theme, spot }: { state: FlowState; design: Design; theme: Theme; spot?: string | null }) {
   const { flow } = state;
   const top = flow.stack.at(-1)!;
   const layers: { step: Step; role: string }[] = flow.stack.slice(-KEPT).map((step, i, all) => {
@@ -23,7 +23,7 @@ export function FlowLayers({ state, design, theme }: { state: FlowState; design:
     const live = role.startsWith("top");
     return (
       <div key={step.key} className={`flow-layer ${role.split(" ").map((r) => `flow-${r}`).join(" ")}`} inert={!live} data-flow-screen={live ? screen.id : undefined}>
-        <ScreenView root={screen.root} tokens={design.tokens} theme={screen.theme ?? theme} onLink={state.follow} animate />
+        <ScreenView root={screen.root} tokens={design.tokens} theme={screen.theme ?? theme} onLink={state.follow} spot={live ? spot : null} animate />
       </div>
     );
   });

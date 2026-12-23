@@ -106,7 +106,7 @@ Fichier : `packages/schema/src/elements.ts`. Tous partagent `id` (lettres, chiff
 | `icon` | `name`, `size` | `logo` |
 | `header` | `title`, `back`, `actions` | `top` |
 | `tabbar` | `tabs` (2 à 6, `label` + `icon`), `active` | `tabs` |
-| `drawing`, `scene`, `chart`, `table`, `diagram` | Voir [Choisir une zone, visuels 2D et 3D](28-zone-et-visuels.md) (format 0.2) | — |
+| `drawing`, `scene`, `chart`, `table`, `diagram` | Voir [Choisir une zone, visuels 2D et 3D](29-zone-et-visuels.md) (format 0.2) | — |
 
 `alt` est obligatoire sur `image` et sur les visuels (sauf `table`) : chacun a un texte alternatif dès la conception.
 
