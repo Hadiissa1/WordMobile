@@ -1,5 +1,5 @@
 /** Navigation simulée de l'onglet « Parcours » (étape 10). */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { goBack, keepExisting, openScreen, openTab, placeFlow, startFlow, type Flow, type Link } from "../model/links";
 import type { Design, Screen } from "../model/types";
 
@@ -33,7 +33,8 @@ export function useFlow(design: Design, screen: Screen | undefined, active: bool
     setFlow((f) => startFlow(first, f.next));
     setMessage(null);
   }, [first]);
-  useEffect(() => {
+  // Avant l'affichage : un toucher immédiat ne doit pas être effacé par ce départ.
+  useLayoutEffect(() => {
     if (active) restart();
   }, [active, restart]);
 
