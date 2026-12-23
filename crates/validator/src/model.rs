@@ -274,6 +274,11 @@ pub enum Element {
     Header(Header),
     #[serde(rename = "tabbar")]
     TabBar(TabBar),
+    Drawing(Drawing),
+    Scene(Scene),
+    Chart(Chart),
+    Table(Table),
+    Diagram(Diagram),
 }
 
 impl Element {
@@ -288,6 +293,11 @@ impl Element {
             Element::Icon(e) => &e.id,
             Element::Header(e) => &e.id,
             Element::TabBar(e) => &e.id,
+            Element::Drawing(e) => &e.id,
+            Element::Scene(e) => &e.id,
+            Element::Chart(e) => &e.id,
+            Element::Table(e) => &e.id,
+            Element::Diagram(e) => &e.id,
         }
     }
 
@@ -304,6 +314,11 @@ impl Element {
             Element::Icon(e) => e.motion.as_ref(),
             Element::Header(e) => e.motion.as_ref(),
             Element::TabBar(e) => e.motion.as_ref(),
+            Element::Drawing(e) => e.motion.as_ref(),
+            Element::Scene(e) => e.motion.as_ref(),
+            Element::Chart(e) => e.motion.as_ref(),
+            Element::Table(e) => e.motion.as_ref(),
+            Element::Diagram(e) => e.motion.as_ref(),
         }
     }
 
@@ -318,6 +333,11 @@ impl Element {
             Element::Icon(e) => &e.notes,
             Element::Header(e) => &e.notes,
             Element::TabBar(e) => &e.notes,
+            Element::Drawing(e) => &e.notes,
+            Element::Scene(e) => &e.notes,
+            Element::Chart(e) => &e.notes,
+            Element::Table(e) => &e.notes,
+            Element::Diagram(e) => &e.notes,
         };
         notes.as_deref().unwrap_or_default()
     }
@@ -556,4 +576,208 @@ fn integral_index<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u32>,
     } else {
         Err(serde::de::Error::custom("index d'onglet entier attendu"))
     }
+}
+
+/* ---------- Éléments visuels ---------- */
+
+element_struct!(
+    /// Dessin 2D : des formes dans un repère `view` (y vers le bas).
+    Drawing {
+        alt: String,
+        view: View,
+        shapes: Vec<Shape>,
+    }
+);
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct View {
+    pub width: f64,
+    pub height: f64,
+}
+
+/// Une forme ; les champs présents dépendent de `shape` (garanti par le
+/// validateur).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Shape {
+    pub shape: ShapeKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stroke: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stroke_width: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opacity: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub radius: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cx: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cy: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rx: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ry: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub points: Option<Vec<[f64; 2]>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub d: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anchor: Option<Anchor>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ShapeKind {
+    Rect,
+    Ellipse,
+    Line,
+    Polygon,
+    Path,
+    Text,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Anchor {
+    Start,
+    Middle,
+    End,
+}
+
+element_struct!(
+    /// Scène 3D : des volumes simples, y vers le haut.
+    Scene {
+        alt: String,
+        objects: Vec<Object3d>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        camera: Option<Camera>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        spin: Option<bool>,
+    }
+);
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Object3d {
+    pub shape: Solid,
+    pub size: [f64; 3],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<[f64; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotation: Option<[f64; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Solid {
+    Box,
+    Sphere,
+    Cylinder,
+    Cone,
+    Torus,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Camera {
+    pub yaw: f64,
+    pub pitch: f64,
+}
+
+element_struct!(
+    /// Graphique : une série de valeurs.
+    Chart {
+        alt: String,
+        kind: ChartKind,
+        data: Vec<Point>,
+    }
+);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ChartKind {
+    Bar,
+    Line,
+    Area,
+    Donut,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Point {
+    pub label: String,
+    pub value: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+}
+
+element_struct!(
+    /// Tableau : autant de cellules par ligne que de colonnes.
+    Table {
+        columns: Vec<String>,
+        rows: Vec<Vec<String>>,
+    }
+);
+
+element_struct!(
+    /// Diagramme : des nœuds reliés, placés automatiquement.
+    Diagram {
+        alt: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        direction: Option<Direction>,
+        nodes: Vec<Node>,
+        links: Vec<NodeLink>,
+    }
+);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Direction {
+    Down,
+    Right,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Node {
+    pub id: String,
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<NodeShape>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum NodeShape {
+    Box,
+    Pill,
+    Diamond,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NodeLink {
+    pub from: String,
+    pub to: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
 }

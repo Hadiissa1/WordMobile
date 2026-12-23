@@ -92,7 +92,7 @@ Attention au piège de `space` : c'est un **index** dans un tableau, pas un nom.
 
 Une valeur de style peut aussi être littérale : un hex (`"#123456"`) pour une couleur, un nombre pour une taille. Les références sont préférées, car elles se relient au thème du projet.
 
-## Les 11 types d'éléments
+## Les 16 types d'éléments
 
 Fichier : `packages/schema/src/elements.ts`. Tous partagent `id` (lettres, chiffres, `_`, `-`), `role` et `style` optionnels.
 
@@ -106,8 +106,9 @@ Fichier : `packages/schema/src/elements.ts`. Tous partagent `id` (lettres, chiff
 | `icon` | `name`, `size` | `logo` |
 | `header` | `title`, `back`, `actions` | `top` |
 | `tabbar` | `tabs` (2 à 6, `label` + `icon`), `active` | `tabs` |
+| `drawing`, `scene`, `chart`, `table`, `diagram` | Voir [Choisir une zone, visuels 2D et 3D](29-zone-et-visuels.md) (format 0.2) | — |
 
-`alt` est obligatoire sur `image` : chaque image a un texte alternatif dès la conception.
+`alt` est obligatoire sur `image` et sur les visuels (sauf `table`) : chacun a un texte alternatif dès la conception.
 
 ## Appareils
 

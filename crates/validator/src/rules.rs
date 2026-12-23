@@ -2,6 +2,8 @@
 //! la structure (types, champs, formats) et la cohérence (ids uniques,
 //! tokens résolus, bornes).
 
+mod visuals;
+
 use std::collections::HashSet;
 
 use serde_json::{Map, Value};
@@ -9,7 +11,7 @@ use serde_json::{Map, Value};
 use crate::{
     has_action, motion_fields, Code, Issue, Limits, DEVICES, EASINGS, ELEMENT_TYPES, ENTER_EFFECTS,
     MAX_MOTION_MS, MAX_NOTES, MAX_NOTE_CHARS, MAX_STAGGER_MS, PRESS_EFFECTS, SCHEMA_VERSION,
-    SUPPORTED_VERSIONS, TRANSITIONS,
+    SUPPORTED_VERSIONS, TRANSITIONS, VISUAL_TYPES,
 };
 
 pub(crate) const ROOT: &str = "(racine)";
@@ -873,7 +875,9 @@ impl Checker<'_> {
         let Some(ty) = self.string(ty_value, &tp, false) else {
             return;
         };
-        if !ELEMENT_TYPES.contains(&ty) {
+        // Les éléments visuels n'existent pas en `0.1`.
+        let missing_in_v1 = !self.v2 && VISUAL_TYPES.contains(&ty);
+        if !ELEMENT_TYPES.contains(&ty) || missing_in_v1 {
             let shown: String = ty.chars().take(60).collect();
             self.push(
                 tp,
@@ -896,7 +900,7 @@ impl Checker<'_> {
             "image" => &["src", "alt", "fit"],
             "icon" => &["name", "size"],
             "header" => &["title", "back", "actions"],
-            _ => &["tabs", "active"], // tabbar
+            _ => visuals::fields(ty).unwrap_or(&["tabs", "active"]), // tabbar
         };
         let mut allowed = vec!["id", "type", "role", "style"];
         if self.v2 {
@@ -1021,7 +1025,8 @@ impl Checker<'_> {
                     }
                 }
             }
-            _ => self.tabbar(map, path),
+            "tabbar" => self.tabbar(map, path),
+            _ => self.visual(ty, map, path),
         }
     }
 

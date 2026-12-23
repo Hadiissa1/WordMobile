@@ -37,7 +37,7 @@ Les éléments d'interface.
 | `Container` (interface) | 69 | Type TypeScript des conteneurs, écrit à la main |
 | `Element` (schéma Zod) | 81 | Union discriminée par `type`, en `z.lazy` pour permettre la récursion |
 | `ContainerEl` | 85 | Schéma Zod des conteneurs, avec `children: z.array(Element)` |
-| `ELEMENT_TYPES` | 92 | Liste des 11 types, pour l'éditeur (palette) 🔜 |
+| `ELEMENT_TYPES` | 92 | Liste des 16 types, pour l'éditeur (palette) 🔜 |
 
 ### Pourquoi `z.lazy` et une interface écrite à la main
 

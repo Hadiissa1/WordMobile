@@ -4,14 +4,14 @@
  * mots-clés pour la recherche par description (« le truc en bas avec les
  * icônes » → barre d'onglets).
  *
- * Le format v0.1 a 11 types d'éléments. Les entrées plus précises (puce,
+ * Le format a 16 types d'éléments. Les entrées plus précises (puce,
  * avatar, carte produit...) sont des assemblages de ces types, avec un
  * `role` qui dit l'intention à Claude Code.
  */
 import { allIds } from "./tree";
 import type { Element, Tokens } from "./types";
 
-export type CategoryId = "layout" | "text" | "actions" | "inputs" | "media" | "navigation" | "patterns";
+export type CategoryId = "layout" | "text" | "actions" | "inputs" | "media" | "visuals" | "navigation" | "patterns";
 
 export const CATEGORIES: { id: CategoryId; name: string }[] = [
   { id: "layout", name: "Mise en page" },
@@ -19,6 +19,7 @@ export const CATEGORIES: { id: CategoryId; name: string }[] = [
   { id: "actions", name: "Actions" },
   { id: "inputs", name: "Saisie" },
   { id: "media", name: "Images et icônes" },
+  { id: "visuals", name: "Dessins et données" },
   { id: "navigation", name: "Navigation" },
   { id: "patterns", name: "Modèles" },
 ];
@@ -129,6 +130,91 @@ export const CATALOG: CatalogEntry[] = [
     make: (c) => ({ id: c.id("avatar"), type: "image", alt: "Photo de profil", role: "avatar", fit: "cover", style: { width: 48, height: 48, radius: c.t.radius("full", 999) } }),
   },
   { key: "icon", category: "media", name: "Icône", term: "Icon", keywords: "icône pictogramme symbole petit dessin", make: (c) => ({ id: c.id("icon"), type: "icon", name: "heart", size: 24, style: { color: c.t.color("text", "#111827") } }) },
+  // Dessins et données
+  {
+    key: "drawing", category: "visuals", name: "Dessin 2D", term: "Illustration",
+    keywords: "dessin 2d design illustration forme vectoriel svg paysage logo croquis",
+    make: (c) => ({
+      id: c.id("drawing"), type: "drawing", alt: "Paysage avec un soleil et des collines", view: { width: 320, height: 180 },
+      style: { radius: c.t.radius("md", 12), bg: c.t.color("surface", "#FFFFFF") },
+      shapes: [
+        { shape: "ellipse", cx: 236, cy: 58, rx: 26, ry: 26, fill: "#F2A600" },
+        { shape: "path", d: "M0 130 Q70 60 150 116 T320 96 V180 H0 Z", fill: c.t.color("primary", "#2563EB"), opacity: 0.35 },
+        { shape: "path", d: "M0 156 Q90 104 180 146 T320 134 V180 H0 Z", fill: c.t.color("primary", "#2563EB") },
+      ],
+    }),
+  },
+  {
+    key: "scene", category: "visuals", name: "Scène 3D", term: "3D scene",
+    keywords: "3d design objet volume cube sphère cylindre relief rendu tourner",
+    make: (c) => ({
+      id: c.id("scene"), type: "scene", alt: "Un cube, une boule et un cône posés sur un socle", camera: { yaw: 30, pitch: 22 },
+      objects: [
+        { shape: "cylinder", size: [6, 0.4, 6], position: [0, -0.2, 0], color: c.t.color("border", "#E5E7EB") },
+        { shape: "box", size: [1.8, 1.8, 1.8], position: [-1, 0.9, 0.2], rotation: [0, 20, 0], color: c.t.color("primary", "#2563EB") },
+        { shape: "sphere", size: [1.5, 1.5, 1.5], position: [1.1, 0.75, 1], color: "#F47230" },
+        { shape: "cone", size: [1.4, 2.4, 1.4], position: [0.9, 1.2, -1.2], color: "#00B894" },
+      ],
+    }),
+  },
+  {
+    key: "object-3d", category: "visuals", name: "Produit 3D qui tourne", term: "3D product viewer",
+    keywords: "3d objet produit flacon bouteille tourne rotation présentation",
+    make: (c) => ({
+      id: c.id("product-3d"), type: "scene", alt: "Flacon en 3D qui tourne", spin: true, camera: { yaw: 20, pitch: 14 },
+      objects: [
+        { shape: "cylinder", size: [2, 2.6, 1.3], position: [0, 1.3, 0], color: c.t.color("primary", "#2563EB") },
+        { shape: "cylinder", size: [0.7, 0.4, 0.7], position: [0, 2.8, 0], color: "#D1D5DB" },
+        { shape: "box", size: [1, 0.8, 0.8], position: [0, 3.4, 0], color: "#374151" },
+      ],
+    }),
+  },
+  ...(["bar", "area", "line", "donut"] as const).map((kind): CatalogEntry => {
+    const [name, term, keywords] = {
+      bar: ["Graphique en barres", "Bar chart", "graphique barres histogramme statistiques ventes données chiffres"],
+      area: ["Graphique en aire", "Area chart", "graphique aire courbe évolution tendance données chiffres"],
+      line: ["Graphique en courbe", "Line chart", "graphique courbe ligne évolution tendance données chiffres"],
+      donut: ["Graphique en anneau", "Donut chart", "graphique anneau camembert répartition parts pourcentage"],
+    }[kind];
+    return {
+      key: `chart-${kind}`, category: "visuals", name, term, keywords,
+      make: (c) =>
+        kind === "donut"
+          ? { id: c.id("chart"), type: "chart", kind, alt: "Répartition des ventes par canal", data: [{ label: "Boutique", value: 45 }, { label: "Site", value: 35 }, { label: "Réseaux", value: 20 }] }
+          : { id: c.id("chart"), type: "chart", kind, alt: "Ventes par jour de la semaine", data: ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"].map((label, i) => ({ label, value: [12, 19, 15, 24, 31, 27][i] })) },
+    };
+  }),
+  {
+    key: "table", category: "visuals", name: "Tableau", term: "Data table",
+    keywords: "tableau table grille lignes colonnes cellules comparaison données",
+    make: (c) => ({
+      id: c.id("table"), type: "table", columns: ["Article", "Qté", "Prix"], rows: [["T-shirt", "2", "39,80 €"], ["Casquette", "1", "19,90 €"], ["Sac", "1", "49,00 €"]],
+      style: { bg: c.t.color("surface", "#FFFFFF"), radius: c.t.radius("md", 12), borderWidth: 1, borderColor: c.t.color("border", "#E5E7EB") },
+    }),
+  },
+  {
+    key: "diagram", category: "visuals", name: "Diagramme d'étapes", term: "Flowchart",
+    keywords: "diagramme schéma étapes processus organigramme flux flèches workflow décision",
+    make: (c) => ({
+      id: c.id("diagram"), type: "diagram", alt: "Étapes d'une commande",
+      nodes: [
+        { id: "start", label: "Commande reçue", shape: "pill" },
+        { id: "check", label: "En stock ?", shape: "diamond" },
+        { id: "ship", label: "Expédier" },
+        { id: "wait", label: "Prévenir le client" },
+      ],
+      links: [{ from: "start", to: "check" }, { from: "check", to: "ship", label: "oui" }, { from: "check", to: "wait", label: "non" }],
+    }),
+  },
+  {
+    key: "org-chart", category: "visuals", name: "Hiérarchie", term: "Tree diagram",
+    keywords: "hiérarchie arbre organigramme équipe structure diagramme schéma",
+    make: (c) => ({
+      id: c.id("tree"), type: "diagram", alt: "Organisation de l'équipe",
+      nodes: [{ id: "lead", label: "Direction" }, { id: "design", label: "Design" }, { id: "dev", label: "Technique" }, { id: "sales", label: "Ventes" }],
+      links: [{ from: "lead", to: "design" }, { from: "lead", to: "dev" }, { from: "lead", to: "sales" }],
+    }),
+  },
   // Navigation
   {
     key: "header", category: "navigation", name: "Barre de titre", term: "Top app bar",

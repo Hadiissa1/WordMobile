@@ -85,7 +85,7 @@ Les étapes 1 à 5 forment le prototype ; les étapes 6 à 20 sont détaillées 
 | --- | --- |
 | **Design** | Un fichier `.wordmobile.json` : des tokens, un ou plusieurs écrans, un brief |
 | **Écran** (`Screen`) | Une page mobile, avec un appareil cible et un arbre d'éléments |
-| **Élément** (`Element`) | Un nœud de l'arbre : texte, bouton, conteneur… (11 types) |
+| **Élément** (`Element`) | Un nœud de l'arbre : texte, bouton, conteneur… (16 types) |
 | **Conteneur** | Un élément qui a des enfants : `column`, `row`, `card`, `list` |
 | **Token** | Une valeur nommée du thème : couleur, espacement, rayon, police |
 | **Référence de token** | Une chaîne comme `color.primary` ou `space.4` qui pointe vers un token |

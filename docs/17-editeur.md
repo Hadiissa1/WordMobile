@@ -144,7 +144,7 @@ Toutes les opérations du modèle sont **pures** : elles renvoient un nouvel arb
 
 ## La palette d'éléments
 
-Le format v0.1 a 11 types d'éléments. La palette en propose 26 : les types de base, et des **assemblages** plus précis construits avec eux. Chaque entrée porte :
+Le format a 16 types d'éléments. La palette propose plus d'entrées que cela : les types de base, et des **assemblages** plus précis construits avec eux. Chaque entrée porte :
 
 - un nom français (« Barre d'onglets ») ;
 - le **nom anglais courant** de l'élément, tiré du vocabulaire de NameThatUI ([docs 13](https://github.com/Hadiissa1/WordMobile/blob/claude/project-thread-lu04ro/docs/13-recherche-design-et-prompts.md), « Bottom navigation »), que l'IA et Claude Code comprennent sans ambiguïté ;

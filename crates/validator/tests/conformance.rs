@@ -45,6 +45,7 @@ fn apply(doc: &mut Value, op: &Value) {
             }
             m.insert(last.clone(), op["value"].clone());
         }
+        ("add", Value::Array(a)) => a.insert(last.parse().unwrap(), op["value"].clone()),
         ("replace", Value::Array(a)) => a[last.parse::<usize>().unwrap()] = op["value"].clone(),
         other => panic!("opération non gérée : {:?}", other.0),
     }
