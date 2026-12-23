@@ -10,6 +10,7 @@ pub mod invitations;
 pub mod me;
 pub mod members;
 pub mod orgs;
+pub mod phone_previews;
 pub mod project_profiles;
 pub mod projects;
 pub mod tokens;

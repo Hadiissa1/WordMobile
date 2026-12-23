@@ -37,6 +37,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 24 | [Historique et variantes d'un écran](24-historique-et-variantes.md) | Étape 8 : versions nommées, variantes, comparaison côte à côte, liste des changements, reprise d'un ancien écran (✅) |
 | 25 | [Notes sur les éléments](25-notes.md) | Étape 9 : consignes posées sur un élément ou sur l'écran, onglet Notes, section « Notes à appliquer » du brief, notes réglées, sécurité (✅) |
 | 26 | [Parcours entre écrans](26-parcours.md) | Étape 10 : relier un élément à un écran, onglet Parcours (navigation simulée), section « Navigation » du brief, profils de cible `/3` (✅) |
+| 27 | [Aperçu sur téléphone](27-apercu-telephone.md) | Étape 11 : QR code, page `/telephone` en taille réelle, suivi en direct, lien secret à durée courte, essai en Wi-Fi (✅) |
 
 ## En une phrase
 

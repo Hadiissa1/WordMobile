@@ -34,6 +34,8 @@ import { restoreScreen, variantDocument, type Snapshot } from "../model/history"
 import { FlowPanel, FlowView } from "./FlowPanel";
 import { useFlow } from "./useFlow";
 import { linksTo, pruneLinks, renameTarget } from "../model/links";
+import { PhoneDialog } from "./PhoneDialog";
+import { usePhonePreview } from "./usePhonePreview";
 import { NotesPanel } from "./NotesPanel";
 import { countOpen } from "../model/notes";
 import { ProjectPanel } from "./ProjectPanel";
@@ -82,6 +84,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const [leftTab, setLeftTab] = useState<"add" | "layers">("add");
   const [rightTab, setRightTab] = useState<"props" | "flow" | "tokens" | "notes" | "ai" | "project" | "compare" | "history">("props");
   const [cloudOpen, setCloudOpen] = useState(false);
+  const [phoneOpen, setPhoneOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [toast, setToast] = useState<Toast>(null);
   const [conflict, setConflict] = useState<number | null>(null);
@@ -120,6 +123,9 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   }, []);
 
   const report: Report | null = useMemo(() => (validatorReady ? validateDesign(design) : null), [validatorReady, design]);
+
+  // Étape 11 : le téléphone suit le design en cours, même pas enregistré.
+  const phone = usePhonePreview({ api, projectId: session ? link?.projectId : undefined, design, screenId: screen?.id, theme, valid: !!report?.ok });
 
   // Brouillon restauré illisible : on repart d'un design vierge.
   useEffect(() => {
@@ -593,6 +599,9 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             <button type="button" onClick={addScreen} title="Ajouter un écran">
               + Écran
             </button>
+            <button type="button" className="on-phone" onClick={() => setPhoneOpen(true)} title="Voir le design en direct sur un vrai téléphone">
+              {phone.live ? (phone.live.watching ? "● Téléphone connecté" : "○ Téléphone attendu") : "Sur téléphone"}
+            </button>
           </nav>
           {rightTab === "compare" ? (
             <CompareView state={comparison} screen={screen} tokens={design.tokens} theme={theme} picked={picked} onPick={pick} />
@@ -703,6 +712,20 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
         </aside>
       </main>
 
+      {phoneOpen ? (
+        <PhoneDialog
+          state={phone}
+          apiUrl={apiUrl}
+          signedIn={!!session}
+          link={link}
+          valid={!!report?.ok}
+          onOpenCloud={() => {
+            setPhoneOpen(false);
+            setCloudOpen(true);
+          }}
+          onClose={() => setPhoneOpen(false)}
+        />
+      ) : null}
       {cloudOpen ? <CloudPanel auth={auth} api={api} session={session} link={link} onOpen={(p) => void openProject(p)} onCreate={createProject} onClose={() => setCloudOpen(false)} /> : null}
     </div>
   );

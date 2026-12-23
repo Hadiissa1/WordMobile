@@ -129,6 +129,8 @@ Toutes les routes métier sont sous `/v1` et demandent un jeton dans `Authorizat
 | `POST /v1/captures` | lien d'envoi `wmu_...` | Étape 7 : envoi d'une capture PNG, une seule fois par lien |
 | `POST /v1/validate` | compte | Valide un design sans l'enregistrer (rapport du validateur) |
 | `POST /v1/projects/{id}/ai/jobs`, `GET /v1/ai/jobs/{id}`, `GET /v1/ai/usage` | éditeur / auteur / compte | Étape 4 : demandes à l'IA, voir [l'IA](20-ia.md#lapi) |
+| `POST /v1/projects/{id}/phone-preview`, `GET`, `PUT`, `DELETE /v1/projects/{id}/phone-preview/{aperçu}` | éditeur (`DELETE` : lecteur, pour son propre lien) | Étape 11 : aperçu sur téléphone, voir [l'aperçu](27-apercu-telephone.md) |
+| `GET /v1/phone-preview` | lien d'aperçu `wmp_...` | Étape 11 : ce que lit le téléphone |
 | `POST /mcp` | lecteur | Serveur MCP pour Claude Code, lecture seule sauf l'envoi du profil de projet et des captures (étapes 3, 6 et 7, voir [le serveur MCP](18-serveur-mcp.md)) |
 | `GET /.well-known/oauth-protected-resource[/mcp]` | aucun | Où demander un jeton pour le serveur MCP (RFC 9728) ; 404 sans `PUBLIC_URL` |
 | `GET /v1/tokens` | compte | Ses jetons actifs (jamais le jeton entier) |
@@ -358,7 +360,7 @@ Un navigateur n'autorise une page à appeler l'API que si le serveur le permet. 
 CORS_ALLOWED_ORIGINS=https://editeur.exemple.app,http://localhost:5173
 ```
 
-- Origines **exactes**, séparées par des virgules, 20 au plus : `https://hôte` ou `https://hôte:port`, sans chemin. `http://` n'est accepté que pour `localhost` et `127.0.0.1`. `*` et toute valeur mal formée **empêchent le démarrage**.
+- Origines **exactes**, séparées par des virgules, 20 au plus : `https://hôte` ou `https://hôte:port`, sans chemin. `http://` n'est accepté que pour `localhost`, `127.0.0.1` et une adresse IP privée ([téléphone en Wi-Fi](27-apercu-telephone.md#essayer-sur-son-réseau-wi-fi)). `*` et toute valeur mal formée **empêchent le démarrage**.
 - Vide (par défaut) : aucun site ; seuls les clients hors navigateur (scripts, Claude Code) appellent l'API.
 - **Aucun cookie** (`Access-Control-Allow-Credentials` absent) : l'éditeur envoie son jeton dans `Authorization`.
 - En-têtes permis : `Authorization`, `Content-Type`, `If-Match`. En-têtes lisibles par l'éditeur : `ETag`, `Retry-After`, `X-Request-Id`.
@@ -486,5 +488,6 @@ La CI (`.github/workflows/ci.yml`, job « Serveur Rust + PostgreSQL + Redis ») 
 | `src/mcp/` | Serveur MCP (étape 3) : transport, outils, brief (voir [le serveur MCP](18-serveur-mcp.md#organisation-du-code)) |
 | `src/ai/`, `src/routes/ai.rs`, `migrations/0005_ai_jobs.sql` | IA (étape 4) : appel à Claude, consignes et vérifications, workers, file `ai_jobs` (voir [l'IA](20-ia.md)) |
 | `src/screen_capture.rs`, `src/png.rs`, `src/routes/captures.rs`, `migrations/0007_screen_captures.sql` | Captures de l'écran réel (étape 7, voir [la comparaison](23-comparer-ecran-reel.md)) |
+| `src/routes/phone_previews.rs`, `migrations/0009_phone_previews.sql` | Aperçu sur téléphone (étape 11, voir [l'aperçu](27-apercu-telephone.md)) |
 | `src/routes/variants.rs`, `migrations/0008_history_variants.sql` | Versions nommées et variantes (étape 8, voir [l'historique](24-historique-et-variantes.md)) |
 | `migrations/` | Schéma SQL versionné ; `0002` : comptes, invitations, règles par ligne ; `0003` : journal d'audit |

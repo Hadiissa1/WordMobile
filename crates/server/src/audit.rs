@@ -42,6 +42,8 @@ pub enum Action {
     ScreenCapturePushed,
     ScreenCaptureDeleted,
     ScreenVariantDeleted,
+    PhonePreviewOpened,
+    PhonePreviewStopped,
 }
 
 impl Action {
@@ -68,6 +70,8 @@ impl Action {
             Action::ScreenCapturePushed => "screen_capture.pushed",
             Action::ScreenCaptureDeleted => "screen_capture.deleted",
             Action::ScreenVariantDeleted => "screen_variant.deleted",
+            Action::PhonePreviewOpened => "phone_preview.opened",
+            Action::PhonePreviewStopped => "phone_preview.stopped",
         }
     }
 }
