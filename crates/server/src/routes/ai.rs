@@ -91,6 +91,19 @@ fn quota(code: &'static str, message: &str, retry_after: u64) -> ApiError {
     e
 }
 
+/// Une demande est du texte : ni caractère nul, ni séquence de terminal.
+pub(super) fn check_characters(prompt: &str) -> Result<(), ApiError> {
+    if prompt
+        .chars()
+        .any(|c| c.is_control() && c != '\n' && c != '\t')
+    {
+        return Err(ApiError::bad_request(
+            "prompt : caractères de contrôle interdits",
+        ));
+    }
+    Ok(())
+}
+
 /// Vérifie la capture et la réécrit sans ses métadonnées.
 fn check_image(kind: Kind, image: Option<&str>) -> Result<Option<Vec<u8>>, ApiError> {
     let data = match (kind, image) {
@@ -163,14 +176,7 @@ fn check_request(body: CreateJob) -> Result<Checked, ApiError> {
             "prompt : entre 1 et {MAX_PROMPT_CHARS} caractères"
         )));
     }
-    if prompt
-        .chars()
-        .any(|c| c.is_control() && c != '\n' && c != '\t')
-    {
-        return Err(ApiError::bad_request(
-            "prompt : caractères de contrôle interdits",
-        ));
-    }
+    check_characters(&prompt)?;
     let image = check_image(kind, body.image.as_deref())?;
     let imported = check_imported(kind, body.imported.as_deref())?;
     // Un seul écran : ses liens peuvent mener aux autres écrans du design.

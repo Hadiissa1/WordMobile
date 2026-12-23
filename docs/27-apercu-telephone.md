@@ -34,6 +34,7 @@ sequenceDiagram
 | Bouton `⋮` au bord | Écran précédent, choix d'un écran, écran entier réduit, plein écran (si le navigateur le permet) |
 | Changement dans l'éditeur | Visible en une seconde environ ; on reste sur l'écran où l'on est |
 | Autre écran ouvert dans l'éditeur, clair ou sombre | Le téléphone suit |
+| Micro au bord, si l'éditeur l'accepte | Demander un changement à l'IA ([dictée](38-dictee-vocale.md)) |
 
 Il n'y a **rien à enregistrer** : l'aperçu est à part du design du projet et ne
 crée aucune révision. Un design qui a des erreurs n'est pas envoyé ; le
@@ -43,7 +44,7 @@ téléphone garde la dernière version juste.
 
 | Risque | Règle |
 | --- | --- |
-| Le lien circule | Lecture de **cet aperçu** seulement ; 2 heures au plus ; « Arrêter l'aperçu » le coupe tout de suite ; en ouvrir un autre coupe l'ancien |
+| Le lien circule | Lecture de **cet aperçu** seulement, sauf si la personne accepte les [demandes du téléphone](38-dictee-vocale.md) ; 2 heures au plus ; « Arrêter l'aperçu » le coupe tout de suite ; en ouvrir un autre coupe l'ancien |
 | Le secret fuit par une adresse | Il est après `#` : le navigateur ne l'envoie pas à l'hébergeur de la page. Il part au serveur dans `Authorization`. La base ne garde que son empreinte |
 | Qui peut partager | Un éditeur ou un propriétaire. Un rôle retiré, un compte désactivé, un jeton révoqué ou « déconnecter partout » coupent le lien |
 | Les notes de travail | Retirées par le serveur avant d'être rangées |

@@ -158,12 +158,30 @@ export interface PreviewStatus {
   expires_at: string;
   /** Un téléphone regarde en ce moment. */
   watching: boolean;
+  /** Le téléphone peut envoyer des demandes à l'IA (étape 18). */
+  accepts_requests: boolean;
+  /** Demande du téléphone à prendre. */
+  request: PhoneRequest | null;
+}
+/** `undo` : retirer ce que la demande d'avant a changé. */
+export type PhoneRequestKind = "edit" | "generate" | "undo";
+export interface PhoneRequest {
+  id: string;
+  kind: PhoneRequestKind;
+  prompt: string;
+  /** Écran affiché sur le téléphone. */
+  screen_id: string;
 }
 /** Ce que lit le téléphone ; `document` absent : rien de nouveau. */
 export interface PreviewWatched extends Omit<PreviewShown, "document"> {
   revision: number;
   document?: Design;
   expires_at: string;
+  accepts_requests: boolean;
+  /** Dernière demande envoyée par ce lien. */
+  request_id: string | null;
+  request_status: "sent" | "working" | "done" | "failed" | null;
+  request_message: string | null;
 }
 
 export class ApiError extends Error {
@@ -330,6 +348,18 @@ export class ApiClient {
   stopPreview(projectId: string, id: string) {
     return this.request<unknown>("DELETE", `${previewPath(projectId)}/${encodeURIComponent(id)}`).then(() => undefined);
   }
+  /** Le téléphone peut-il envoyer des demandes à l'IA ? */
+  allowPhoneRequests(projectId: string, id: string, allowed: boolean) {
+    return this.request<PreviewStatus>("PUT", `${previewPath(projectId)}/${encodeURIComponent(id)}/requests`, { body: { allowed } }).then((r) => r.data);
+  }
+  /** Prend une demande (`working`), puis dit comment elle a fini. */
+  answerPhoneRequest(projectId: string, id: string, requestId: string, status: "working" | "done" | "failed", message?: string) {
+    return this.request<unknown>("PUT", `${previewPath(projectId)}/${encodeURIComponent(id)}/requests/${encodeURIComponent(requestId)}`, { body: { status, message } }).then(() => undefined);
+  }
+  /** Côté téléphone aussi : dépose une demande pour l'éditeur. */
+  sendPhoneRequest(body: Omit<PhoneRequest, "id">) {
+    return this.request<{ id: string }>("POST", "/v1/phone-preview/requests", { body }).then((r) => r.data);
+  }
   /** Côté téléphone : le jeton de ce client est le secret du QR code. */
   watchPreview(known?: number) {
     return this.request<PreviewWatched>("GET", `/v1/phone-preview${known === undefined ? "" : `?known=${known}`}`).then((r) => r.data);
@@ -401,6 +431,10 @@ export function explain(e: unknown): string {
       return "Le serveur est momentanément indisponible. Réessayez.";
     case "preview_ended":
       return "L'aperçu sur téléphone est terminé.";
+    case "requests_not_allowed":
+      return "L'éditeur n'accepte plus les demandes de ce téléphone.";
+    case "request_pending":
+      return "Une demande est déjà en cours : attendez qu'elle se termine.";
     case "ai_disabled":
       return "L'IA n'est pas activée sur ce serveur.";
     case "ai_busy":

@@ -1,12 +1,14 @@
 /**
  * La page `/telephone` (étape 11), ouverte par le QR code : le design en
  * taille réelle (1 point = 1 pixel CSS), ses liens et ses animations. Elle
- * suit l'éditeur, sans compte. Le secret est après `#` dans l'adresse.
+ * suit l'éditeur, sans compte, et peut lui envoyer des demandes s'il les
+ * accepte (étape 18). Le secret est après `#` dans l'adresse.
  */
 import { useEffect, useMemo, useState } from "react";
 import { ApiClient, ApiError, type PreviewWatched } from "../api/client";
 import { DEVICES, type Design } from "../model/types";
 import { FlowLayers } from "./FlowLayers";
+import { PhoneAsk } from "./PhoneAsk";
 import { useFlow } from "./useFlow";
 
 const POLL_MS = 1000;
@@ -34,6 +36,13 @@ function useWatched(api: ApiClient) {
         if (w.document) {
           known = w.revision;
           setShown(w as Shown);
+        } else {
+          // Même design ; seule la demande en cours a pu avancer.
+          setShown((s) =>
+            s && (s.accepts_requests !== w.accepts_requests || s.request_id !== w.request_id || s.request_status !== w.request_status || s.request_message !== w.request_message)
+              ? { ...s, accepts_requests: w.accepts_requests, request_id: w.request_id, request_status: w.request_status, request_message: w.request_message }
+              : s,
+          );
         }
         setState("ok");
         wait = POLL_MS;
@@ -76,7 +85,7 @@ export function PhonePage({ secret, apiUrl = import.meta.env.VITE_API_URL || "ht
   return (
     <>
       {shown ? (
-        <Stage shown={shown} />
+        <Stage api={api} shown={shown} />
       ) : (
         <main className="phone-message">
           <p>Chargement de l'aperçu…</p>
@@ -101,7 +110,7 @@ function useWindowSize() {
   return size;
 }
 
-function Stage({ shown }: { shown: Shown }) {
+function Stage({ api, shown }: { api: ApiClient; shown: Shown }) {
   const { document: design, screen_id, theme } = shown;
   // L'écran ouvert dans l'éditeur, ou celui choisi ici ; le dernier choix gagne.
   const [start, setStart] = useState({ asked: screen_id, id: screen_id });
@@ -140,6 +149,7 @@ function Stage({ shown }: { shown: Shown }) {
       <button type="button" className="phone-menu-button" aria-label="Menu de l'aperçu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
         ⋮
       </button>
+      <PhoneAsk api={api} watched={shown} screen={flow.current} />
       {menu ? (
         <div className="phone-sheet-backdrop" role="presentation" onClick={() => setMenu(false)}>
           <div className="phone-sheet" role="dialog" aria-modal="true" aria-label="Menu de l'aperçu" onClick={(e) => e.stopPropagation()}>
@@ -154,6 +164,7 @@ function Stage({ shown }: { shown: Shown }) {
                 {document.fullscreenElement ? "Quitter le plein écran" : "Plein écran"}
               </button>
             ) : null}
+            {shown.accepts_requests ? null : <p className="muted small">Pour demander un changement à voix haute, cochez « Accepter les demandes de ce téléphone » à côté du QR code, dans l'éditeur.</p>}
             <h2>Écrans</h2>
             {design.screens.map((s) => (
               <button

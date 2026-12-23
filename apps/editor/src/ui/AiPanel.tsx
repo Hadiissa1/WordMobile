@@ -21,6 +21,7 @@ import { CapturePicker, useCapture } from "./CapturePicker";
 import { captureUrl } from "../model/capture";
 import { MAX_IMPORT, MAX_PROMPT, overflows } from "../model/importedPrompt";
 import { ImportedPrompt } from "./ImportedPrompt";
+import { MicButton, MicNote, useDictation, VoiceLang } from "./Dictation";
 import { StyleMemoryBox, type StyleMemoryState } from "./StyleMemory";
 
 export type AiMode = "generate" | "recreate" | "import" | "screen" | "zone" | "edit" | "insert";
@@ -32,6 +33,19 @@ export interface AiAsk {
   prompt?: string;
   /** Le nouvel écran sera un état d'un autre (étape 14). */
   state?: ScreenState;
+  /** Demande dictée sur le téléphone (étape 18) : appliquée sans relecture, car on la regarde là-bas. `error` : pourquoi elle a échoué. */
+  phone?: (error?: string) => void;
+}
+
+/** Demandes déjà parties : ce panneau peut être refermé puis rouvert avec la même. */
+const handled = new WeakSet<AiAsk>();
+
+/** Comment finit une demande. */
+interface Ending {
+  review: boolean;
+  state?: ScreenState;
+  /** Prévient le téléphone. */
+  phone?: (error?: string) => void;
 }
 
 const PLACEHOLDERS: Record<Mode, string> = {
@@ -162,13 +176,16 @@ export function AiPanel({
 
   const shot = useCapture(active && signedIn && !!link && !waiting, () => setMode("recreate"));
 
+  const voice = useDictation(prompt, MAX_PROMPT, setPrompt);
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
-    if (!ask || waiting) return;
+    if (!ask || handled.has(ask)) return;
+    handled.add(ask);
+    if (waiting) return ask.phone?.("L'IA travaille déjà sur une autre demande. Réessayez ensuite.");
     setMode(ask.mode);
     if (ask.prompt) {
       setPrompt(ask.prompt);
-      void send(ask.mode, ask.prompt);
+      void send(ask.mode, ask.prompt, ask.phone);
     }
     input.current?.focus();
     // Seulement quand une nouvelle demande arrive du canevas.
@@ -181,7 +198,11 @@ export function AiPanel({
     return () => clearInterval(t);
   }, [waiting]);
 
-  const poll = (jobId: string, since: number, m: Mode, review: boolean, state: ScreenState | undefined, delay = 800) => {
+  const poll = (jobId: string, since: number, m: Mode, end: Ending, delay = 800) => {
+    const fail = (text: string, issues?: { path: string; message: string }[]) => {
+      setStatus({ kind: "error", text, issues });
+      end.phone?.(text);
+    };
     setTimeout(async () => {
       if (!alive.current) return;
       let job: AiJob;
@@ -189,25 +210,26 @@ export function AiPanel({
         job = await api.aiJob(jobId);
       } catch (e) {
         // Coupure réseau passagère : on réessaie, plus lentement.
-        if (e instanceof ApiError && (e.code === "network" || e.code === "unavailable" || e.code === "rate_limited")) return poll(jobId, since, m, review, state, Math.min(delay * 2, 8000));
-        return setStatus({ kind: "error", text: explain(e) });
+        if (e instanceof ApiError && (e.code === "network" || e.code === "unavailable" || e.code === "rate_limited")) return poll(jobId, since, m, end, Math.min(delay * 2, 8000));
+        return fail(explain(e));
       }
       if (!alive.current) return;
       if (job.status === "queued" || job.status === "running") {
         setStatus({ kind: "waiting", jobId, since, queued: job.status === "queued" });
-        return poll(jobId, since, m, review, state, Math.min(delay * 1.5, 3000));
+        return poll(jobId, since, m, end, Math.min(delay * 1.5, 3000));
       }
       if (job.status === "failed" || !job.result) {
-        return setStatus({ kind: "error", text: job.error?.message ?? "La demande a échoué.", issues: job.error?.issues });
+        return fail(job.error?.message ?? "La demande a échoué.", job.error?.issues);
       }
-      if (review) {
+      if (end.review) {
         const r = onPropose(job.result);
         if (!r.ok) return setStatus({ kind: "error", text: r.reason });
         if (!r.count) return setStatus({ kind: "error", text: "L'IA n'a rien changé. Précisez votre demande et réessayez." });
         return setStatus({ kind: "review", count: r.count, model: job.usage?.model });
       }
-      const applied = onApply(job.result, state);
-      if (!applied.ok) return setStatus({ kind: "error", text: applied.reason });
+      const applied = onApply(job.result, end.state);
+      if (!applied.ok) return fail(applied.reason);
+      end.phone?.();
       setStatus({ kind: "done", changes: job.result.changes, model: job.usage?.model, mode: m, lost: applied.lost });
     }, delay);
   };
@@ -225,8 +247,10 @@ export function AiPanel({
     if (m === "import") return !!source && source.length <= MAX_IMPORT;
     return !!text.trim();
   };
-  const send = async (mode: Mode, prompt: string) => {
-    if (!link || !screen || !isReady(mode, prompt) || waiting || sending.current || isBlocked(mode)) return;
+  const send = async (mode: Mode, prompt: string, phone?: Ending["phone"]) => {
+    if (isBlocked(mode)) return phone?.("Cet écran a des changements à relire dans l'éditeur : acceptez-les ou refusez-les d'abord.");
+    if (!link || !screen || !isReady(mode, prompt) || waiting || sending.current) return phone?.("L'éditeur n'a pas pu envoyer la demande. Réessayez.");
+    voice.cancel();
     sending.current = true;
     const body = buildRequest(design, screenIndex, KINDS[mode], prompt, mode === "zone" ? zoneId : mode === "edit" ? selected : null, mode === "insert" ? place : null);
     if (mode === "recreate") body.image = shot.capture!.data;
@@ -237,8 +261,9 @@ export function AiPanel({
       const since = Date.now();
       setStatus({ kind: "waiting", jobId: r.id, since, queued: true });
       setUsage((u) => (u ? { ...u, used_today: r.used_today, daily_limit: r.daily_limit } : u));
-      poll(r.id, since, mode, track && REVIEWED.has(mode), stateFor(mode, prompt));
+      poll(r.id, since, mode, { review: !phone && track && REVIEWED.has(mode), state: stateFor(mode, prompt), phone });
     } catch (e) {
+      phone?.(explain(e));
       setStatus({ kind: "error", text: explain(e), issues: e instanceof ApiError ? e.issues : undefined });
     } finally {
       sending.current = false;
@@ -348,10 +373,22 @@ export function AiPanel({
             setMoved(true);
             setMode("import");
           }}
-          onChange={(e) => setPrompt(e.target.value)}
+          onChange={(e) => {
+            voice.cancel();
+            setPrompt(e.target.value);
+          }}
         />
         <span className="field-hint">{HINTS[mode]}</span>
       </label>
+      {voice.supported ? (
+        <div className="voice-row">
+          <MicButton state={voice} disabled={waiting}>
+            Dicter
+          </MicButton>
+          <VoiceLang disabled={waiting || voice.listening} />
+        </div>
+      ) : null}
+      <MicNote state={voice} />
       {REVIEWED.has(mode) ? (
         <label className="checkbox">
           <input

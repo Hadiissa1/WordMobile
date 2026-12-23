@@ -224,3 +224,146 @@ async fn logging_out_everywhere_stops_the_link() {
     assert_ended(&watch(&t, &secret).await, StatusCode::UNAUTHORIZED);
     t.cleanup().await;
 }
+
+/// Étape 18 : le téléphone dépose un texte, l'éditeur le prend et répond.
+#[tokio::test]
+async fn the_phone_sends_requests_only_when_the_editor_allows_them() {
+    let t = TestApp::new().await;
+    let a = t.user("A").await;
+    let p = t.project(&a, "P").await;
+    let (one, secret) = open(&t, &a.token, p).await;
+    let ask = |kind: &str, prompt: &str, screen: &str| json!({ "kind": kind, "prompt": prompt, "screen_id": screen });
+    let send = "/v1/phone-preview/requests";
+    let allow = format!("{one}/requests");
+    let good = ask("edit", "  ajoute un bouton de partage ", "home");
+
+    // Fermé par défaut, et seul l'éditeur ouvre.
+    assert_eq!(watch(&t, &secret).await.json["accepts_requests"], false);
+    let r = t.post(send, &secret, good.clone()).await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN);
+    assert_eq!(r.json["error"]["code"], "requests_not_allowed");
+    let r = put(&t, &secret, &allow, json!({ "allowed": true })).await;
+    assert_eq!(r.status, StatusCode::UNAUTHORIZED);
+    let r = put(&t, &a.token, &allow, json!({ "allowed": true })).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.json);
+    assert_eq!(r.json["accepts_requests"], true);
+
+    for bad in [
+        ask("edit", " ", "home"),
+        ask("edit", &"a".repeat(2001), "home"),
+        ask("edit", "a\u{1b}[31m", "home"),
+        ask("edit", "a", "nope"),
+        ask("edit", "a", "home\0"),
+        ask("undo", "a", "home"),
+        ask("restyle", "a", "home"),
+    ] {
+        let r = t.post(send, &secret, bad).await;
+        assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.json);
+    }
+    assert_ended(
+        &t.post(send, &a.token, good.clone()).await,
+        StatusCode::UNAUTHORIZED,
+    );
+
+    let r = t.post(send, &secret, good.clone()).await;
+    assert_eq!(r.status, StatusCode::CREATED, "{}", r.json);
+    let id = r.json["id"].as_str().unwrap().to_owned();
+    assert_eq!(
+        t.get(&one, &a.token).await.json["request"],
+        json!({ "id": id, "kind": "edit", "prompt": "ajoute un bouton de partage", "screen_id": "home" })
+    );
+    // Une à la fois.
+    let r = t.post(send, &secret, good.clone()).await;
+    assert_eq!(r.json["error"]["code"], "request_pending");
+
+    // Prise une seule fois, puis terminée une seule fois.
+    let answer = |id: &str| format!("{allow}/{id}");
+    let done = json!({ "status": "done" });
+    let working = json!({ "status": "working" });
+    let r = put(&t, &a.token, &answer(&id), done.clone()).await;
+    assert_eq!(r.json["error"]["code"], "request_gone");
+    let r = put(&t, &a.token, &answer(&id), working.clone()).await;
+    assert_eq!(r.status, StatusCode::NO_CONTENT);
+    let r = put(&t, &a.token, &answer(&id), working.clone()).await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
+    assert!(t.get(&one, &a.token).await.json["request"].is_null());
+    assert_eq!(watch(&t, &secret).await.json["request_status"], "working");
+    let failed = json!({ "status": "failed", "message": "Quota du jour atteint." });
+    let r = put(&t, &a.token, &answer(&id), failed).await;
+    assert_eq!(r.status, StatusCode::NO_CONTENT);
+    let r = watch(&t, &secret).await;
+    assert_eq!(r.json["request_id"], id);
+    assert_eq!(r.json["request_message"], "Quota du jour atteint.");
+
+    // Une demande que personne ne prend laisse la place, et l'ancienne ne peut plus être prise.
+    let r = t.post(send, &secret, good.clone()).await;
+    let old = r.json["id"].as_str().unwrap().to_owned();
+    sqlx::query("UPDATE phone_previews SET request_at = now() - interval '20 seconds'")
+        .execute(&t.db)
+        .await
+        .unwrap();
+    let r = t.post(send, &secret, ask("undo", "", "home")).await;
+    assert_eq!(r.status, StatusCode::CREATED, "{}", r.json);
+    let last = r.json["id"].as_str().unwrap().to_owned();
+    let r = put(&t, &a.token, &answer(&old), working.clone()).await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
+
+    // Refermé : la demande en attente n'est plus proposée à l'éditeur.
+    let r = put(&t, &a.token, &allow, json!({ "allowed": false })).await;
+    assert!(r.json["request"].is_null());
+    let r = put(&t, &a.token, &answer(&last), working).await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
+    let r = t.post(send, &secret, good.clone()).await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN);
+
+    // Un nouveau lien repart fermé ; l'ancien ne dépose plus rien.
+    put(&t, &a.token, &allow, json!({ "allowed": true })).await;
+    let (_, next) = open(&t, &a.token, p).await;
+    assert_ended(
+        &t.post(send, &secret, good.clone()).await,
+        StatusCode::UNAUTHORIZED,
+    );
+    let r = watch(&t, &next).await;
+    assert_eq!(r.json["accepts_requests"], false);
+    assert!(r.json["request_id"].is_null());
+    t.cleanup().await;
+}
+
+/// Un collègue éditeur ne touche ni à l'autorisation ni aux demandes d'un autre.
+#[tokio::test]
+async fn requests_belong_to_whoever_opened_the_link() {
+    let t = TestApp::new().await;
+    let a = t.user("A").await;
+    let b = t.user("B").await;
+    t.add_member(a.org, b.id, "editor").await;
+    let p = t.project(&a, "P").await;
+    let (one, secret) = open(&t, &a.token, p).await;
+    let allow = format!("{one}/requests");
+    let r = put(&t, &b.token, &allow, json!({ "allowed": true })).await;
+    assert_ended(&r, StatusCode::NOT_FOUND);
+    put(&t, &a.token, &allow, json!({ "allowed": true })).await;
+    let body = json!({ "kind": "generate", "prompt": "un écran de profil", "screen_id": "home" });
+    let r = t
+        .post("/v1/phone-preview/requests", &secret, body.clone())
+        .await;
+    let id = r.json["id"].as_str().unwrap().to_owned();
+    let r = put(
+        &t,
+        &b.token,
+        &format!("{allow}/{id}"),
+        json!({ "status": "working" }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::CONFLICT, "{}", r.json);
+    // Rôle perdu : le lien ne dépose plus rien.
+    t.add_member(a.org, t.user("C").await.id, "owner").await;
+    sqlx::query("UPDATE memberships SET role = 'viewer' WHERE user_id = $1 AND org_id = $2")
+        .bind(a.id)
+        .bind(a.org)
+        .execute(&t.db)
+        .await
+        .unwrap();
+    let r = t.post("/v1/phone-preview/requests", &secret, body).await;
+    assert_ended(&r, StatusCode::UNAUTHORIZED);
+    t.cleanup().await;
+}

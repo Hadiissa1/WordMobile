@@ -5,7 +5,7 @@ use std::sync::Arc;
 use axum::extract::DefaultBodyLimit;
 use axum::http::{header, HeaderName, HeaderValue, StatusCode};
 use axum::response::Response;
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::{middleware, Router};
 use sqlx::PgPool;
 use tower_http::catch_panic::CatchPanicLayer;
@@ -153,8 +153,21 @@ pub fn router(state: AppState) -> Router {
                 .put(routes::phone_previews::update)
                 .delete(routes::phone_previews::delete),
         )
+        // Étape 18 : demandes dictées sur le téléphone.
+        .route(
+            "/projects/{project_id}/phone-preview/{preview_id}/requests",
+            put(routes::phone_previews::allow_requests),
+        )
+        .route(
+            "/projects/{project_id}/phone-preview/{preview_id}/requests/{request_id}",
+            put(routes::phone_previews::answer_request),
+        )
         // Lu par le téléphone, avec le secret du QR code (`wmp_`).
         .route("/phone-preview", get(routes::phone_previews::watch))
+        .route(
+            "/phone-preview/requests",
+            post(routes::phone_previews::send_request),
+        )
         .route("/validate", post(routes::designs::validate))
         .route(
             "/projects/{project_id}/ai/jobs",

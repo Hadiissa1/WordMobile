@@ -1,12 +1,14 @@
 /** Aperçu sur téléphone (étape 11), côté éditeur : ouvrir le lien et y envoyer chaque changement. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, explain, type ApiClient, type PreviewShown } from "../api/client";
+import { ApiError, explain, type ApiClient, type PhoneRequest, type PreviewShown, type PreviewStatus } from "../api/client";
 import type { Theme } from "../model/tokens";
 import type { Design } from "../model/types";
 
 /** Attente après le dernier changement, pour ne pas envoyer chaque lettre tapée. */
 const QUIET_MS = 400;
 const STATUS_MS = 5000;
+/** Plus souvent quand une demande du téléphone peut arriver (étape 18). */
+const REQUEST_MS = 1500;
 const RETRY_MS = 3000;
 
 export interface LivePreview {
@@ -16,7 +18,13 @@ export interface LivePreview {
   url: string;
   expiresAt: string;
   watching: boolean;
+  /** Le téléphone peut envoyer des demandes à l'IA. */
+  accepts: boolean;
+  /** Demande à prendre ; le même objet tant qu'elle attend. */
+  request: PhoneRequest | null;
 }
+
+const follow = (l: LivePreview, s: PreviewStatus): LivePreview => ({ ...l, watching: s.watching, accepts: s.accepts_requests ?? false, request: s.request?.id === l.request?.id ? l.request : s.request });
 
 export interface PhonePreview {
   live: LivePreview | null;
@@ -24,6 +32,10 @@ export interface PhonePreview {
   error: string | null;
   open: () => Promise<void>;
   stop: () => void;
+  /** Accepte ou non les demandes du téléphone. */
+  allow: (allowed: boolean) => Promise<void>;
+  /** Prend une demande ; faux si elle est déjà partie ailleurs. Rend de quoi la terminer. */
+  take: (request: PhoneRequest) => Promise<((error?: string) => Promise<void>) | null>;
 }
 
 export function usePhonePreview({ api, projectId, design, screenId, theme, valid }: { api: ApiClient; projectId: string | undefined; design: Design; screenId: string; theme: Theme; valid: boolean }): PhonePreview {
@@ -48,7 +60,7 @@ export function usePhonePreview({ api, projectId, design, screenId, theme, valid
       // Un autre projet a été ouvert pendant l'attente : ce lien ne sert plus.
       if (project.current !== projectId) return void api.stopPreview(projectId, preview.id).catch(() => undefined);
       sent.current = shown;
-      setLive({ projectId, id: preview.id, url: `${window.location.origin}/telephone#${secret}`, expiresAt: preview.expires_at, watching: false });
+      setLive({ projectId, id: preview.id, url: `${window.location.origin}/telephone#${secret}`, expiresAt: preview.expires_at, watching: false, accepts: false, request: null });
     } catch (e) {
       setError(explain(e));
     } finally {
@@ -80,6 +92,7 @@ export function usePhonePreview({ api, projectId, design, screenId, theme, valid
 
   const id = live?.id;
   const liveProject = live?.projectId;
+  const accepts = live?.accepts ?? false;
   useEffect(() => {
     if (!id || !liveProject || !valid || sent.current === shown) return;
     let current = true;
@@ -91,7 +104,7 @@ export function usePhonePreview({ api, projectId, design, screenId, theme, valid
           const s = await api.updatePreview(liveProject, id, shown);
           sent.current = shown;
           if (current) setError(null);
-          setLive((l) => (l?.id === id ? { ...l, watching: s.watching } : l));
+          setLive((l) => (l?.id === id ? follow(l, s) : l));
         } catch (e) {
           if (!current) return;
           const temporary = e instanceof ApiError && ["network", "rate_limited", "unavailable"].includes(e.code);
@@ -113,17 +126,57 @@ export function usePhonePreview({ api, projectId, design, screenId, theme, valid
     const timer = setInterval(() => {
       api
         .previewStatus(liveProject, id)
-        .then((s) => current && setLive((l) => (l?.id === id ? { ...l, watching: s.watching } : l)))
+        .then((s) => current && setLive((l) => (l?.id === id ? follow(l, s) : l)))
         .catch((e) => {
           // Une coupure passagère se voit déjà à l'envoi.
           if (current && e instanceof ApiError && e.code !== "network") failed(e, id);
         });
-    }, STATUS_MS);
+    }, accepts ? REQUEST_MS : STATUS_MS);
     return () => {
       current = false;
       clearInterval(timer);
     };
-  }, [api, id, liveProject, failed]);
+  }, [api, id, liveProject, accepts, failed]);
 
-  return { live, opening, error, open, stop };
+  const allow = useCallback(
+    async (allowed: boolean) => {
+      if (!id || !liveProject) return;
+      const show = (accepts: boolean) => setLive((l) => (l?.id === id ? { ...l, accepts } : l));
+      show(allowed);
+      try {
+        const s = await api.allowPhoneRequests(liveProject, id, allowed);
+        setLive((l) => (l?.id === id ? follow(l, s) : l));
+        setError(null);
+      } catch (e) {
+        show(!allowed);
+        failed(e, id);
+      }
+    },
+    [api, id, liveProject, failed],
+  );
+
+  const take = useCallback(
+    async (request: PhoneRequest) => {
+      if (!id || !liveProject) return null;
+      try {
+        await api.answerPhoneRequest(liveProject, id, request.id, "working");
+      } catch {
+        return null;
+      }
+      return async (error?: string) => {
+        // Le téléphone attend cette réponse : une coupure passagère ne la perd pas.
+        for (let left = 3; left > 0; left--) {
+          try {
+            return await api.answerPhoneRequest(liveProject, id, request.id, error ? "failed" : "done", error);
+          } catch (e) {
+            if (!(e instanceof ApiError && ["network", "rate_limited", "unavailable"].includes(e.code))) return;
+            await new Promise((r) => setTimeout(r, RETRY_MS));
+          }
+        }
+      };
+    },
+    [api, id, liveProject],
+  );
+
+  return { live, opening, error, open, stop, allow, take };
 }

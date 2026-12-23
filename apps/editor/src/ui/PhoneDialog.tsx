@@ -53,7 +53,12 @@ export function PhoneDialog({ state, apiUrl, signedIn, link, valid, onOpenCloud,
                 <strong>{live.watching ? "● Téléphone connecté" : "○ En attente du téléphone"}</strong>
               </p>
               <p>{live.watching ? "Vous pouvez fermer cette fenêtre : chaque changement arrive sur le téléphone, sans enregistrer." : "Ouvrez l'appareil photo du téléphone et visez le QR code. Aucun compte ni application n'est nécessaire."}</p>
-              <p className="muted small">Lien valable jusqu'à {new Date(live.expiresAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}. Toute personne qui l'a peut voir ce design, sans les notes, mais pas le modifier.</p>
+              <p className="muted small">Lien valable jusqu'à {new Date(live.expiresAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}. Toute personne qui l'a peut voir ce design, sans les notes{live.accepts ? ", et demander des changements à l'IA" : ", mais pas le modifier"}.</p>
+              <label className="checkbox">
+                <input type="checkbox" checked={live.accepts} onChange={(e) => void state.allow(e.target.checked)} />
+                Accepter les demandes de ce téléphone
+              </label>
+              <p className="field-hint">Un micro apparaît sur le téléphone : dictez un changement ou un nouvel écran. L'IA le fait ici, sur votre quota, et vous pouvez l'annuler. Gardez l'éditeur ouvert.</p>
               <div className="row-fields">
                 <button type="button" onClick={copy}>
                   {copied ? "Lien copié" : "Copier le lien"}

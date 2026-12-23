@@ -132,6 +132,8 @@ Toutes les routes métier sont sous `/v1` et demandent un jeton dans `Authorizat
 | `GET`, `DELETE /v1/me/style`, `PUT`, `DELETE /v1/me/style/decisions/{id}`, `DELETE /v1/me/style/preferences/{famille}/{trait}` | compte | Étape 15 : sa mémoire du style, voir [la mémoire du style](35-memoire-du-style.md#api) |
 | `POST /v1/projects/{id}/phone-preview`, `GET`, `PUT`, `DELETE /v1/projects/{id}/phone-preview/{aperçu}` | éditeur (`DELETE` : lecteur, pour son propre lien) | Étape 11 : aperçu sur téléphone, voir [l'aperçu](27-apercu-telephone.md) |
 | `GET /v1/phone-preview` | lien d'aperçu `wmp_...` | Étape 11 : ce que lit le téléphone |
+| `PUT /v1/projects/{id}/phone-preview/{aperçu}/requests`, `PUT .../requests/{demande}` | éditeur, pour son propre lien | Étape 18 : accepter les demandes du téléphone, en prendre une et dire comment elle a fini, voir [la dictée](38-dictee-vocale.md) |
+| `POST /v1/phone-preview/requests` | lien d'aperçu `wmp_...`, si l'éditeur l'accepte | Étape 18 : déposer une demande |
 | `POST /mcp` | lecteur | Serveur MCP pour Claude Code, lecture seule sauf l'envoi du profil de projet et des captures (étapes 3, 6 et 7, voir [le serveur MCP](18-serveur-mcp.md)) |
 | `GET /.well-known/oauth-protected-resource[/mcp]` | aucun | Où demander un jeton pour le serveur MCP (RFC 9728) ; 404 sans `PUBLIC_URL` |
 | `GET /v1/tokens` | compte | Ses jetons actifs (jamais le jeton entier) |
@@ -489,7 +491,7 @@ La CI (`.github/workflows/ci.yml`, job « Serveur Rust + PostgreSQL + Redis ») 
 | `src/mcp/` | Serveur MCP (étape 3) : transport, outils, brief (voir [le serveur MCP](18-serveur-mcp.md#organisation-du-code)) |
 | `src/ai/`, `src/routes/ai.rs`, `migrations/0005_ai_jobs.sql` | IA (étape 4) : appel à Claude, consignes et vérifications, workers, file `ai_jobs` (voir [l'IA](20-ia.md)) |
 | `src/screen_capture.rs`, `src/png.rs`, `src/routes/captures.rs`, `migrations/0007_screen_captures.sql` | Captures de l'écran réel (étape 7, voir [la comparaison](23-comparer-ecran-reel.md)) |
-| `src/routes/phone_previews.rs`, `migrations/0009_phone_previews.sql` | Aperçu sur téléphone (étape 11, voir [l'aperçu](27-apercu-telephone.md)) |
+| `src/routes/phone_previews.rs`, `migrations/0009_phone_previews.sql`, `migrations/0014_phone_requests.sql` | Aperçu sur téléphone (étape 11, voir [l'aperçu](27-apercu-telephone.md)) et demandes dictées (étape 18, voir [la dictée](38-dictee-vocale.md)) |
 | `src/style_memory.rs`, `src/routes/style_memory.rs`, `migrations/0011_style_memory.sql` | Mémoire du style (étape 15, voir [le document 35](35-memoire-du-style.md)) |
 | `src/routes/variants.rs`, `migrations/0008_history_variants.sql` | Versions nommées et variantes (étape 8, voir [l'historique](24-historique-et-variantes.md)) |
 | `migrations/` | Schéma SQL versionné ; `0002` : comptes, invitations, règles par ligne ; `0003` : journal d'audit |
