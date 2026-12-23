@@ -12,15 +12,25 @@ const GUIDE_CART = "cart";
 
 export const GUIDE_STEPS: { title: string; detail: string }[] = [
   { title: "Choisir le langage", detail: "Une app React Native, en TypeScript." },
-  { title: "Ouvrir le modèle E-commerce", detail: "La fiche produit du sac en toile." },
+  { title: "Ouvrir le modèle E-commerce", detail: "La fiche du Sac Horizon." },
   { title: "Sélectionner le bouton", detail: "Cliquez sur « Ajouter au panier » dans le téléphone." },
   { title: "Appliquer un style", detail: "Changez le fond ou l'arrondi du bouton, onglet Style." },
   { title: "Tester le panier", detail: "Ouvrez l'aperçu, puis touchez « Ajouter au panier »." },
   { title: "Exporter le brief", detail: "Ouvrez Exporter : tout est prêt pour Claude Code." },
 ];
 
+const PRODUCT = {
+  "Sac en toile": "Sac Horizon",
+  "sac en toile": "sac Horizon",
+  "Toile de coton épaisse": "Toile recyclée",
+  "39,90": "89,00",
+  "79,70": "128,80",
+};
+
 export function guideDesign(): Design {
-  return { ...ecommerce.make("iphone-15"), project: "Boutique de Lina", target: "react-native" };
+  // Le produit de la maquette : le sac Horizon à 89 €, et les totaux qui vont avec.
+  const shop = Object.entries(PRODUCT).reduce((text, [from, to]) => text.replaceAll(from, to), JSON.stringify(ecommerce.make("iphone-15")));
+  return { ...(JSON.parse(shop) as Design), project: "Boutique de Lina", target: "react-native" };
 }
 
 const button = (d: Design) => {

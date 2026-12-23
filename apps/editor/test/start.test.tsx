@@ -14,6 +14,26 @@ const saved = () => (JSON.parse(localStorage.getItem(KEY) ?? "null") as { design
 const projectName = () => (screen.getByLabelText("Nom du design") as HTMLInputElement).value;
 
 describe("page de démarrage", () => {
+  it("joue l'exemple de la première visite, sans rien créer", () => {
+    open();
+    const visit = within(screen.getByRole("region", { name: "Première visite ?" }));
+    const press = (name: RegExp) => fireEvent.click(visit.getByRole("button", { name }));
+    press(/^Ouvrir le modèle/);
+    expect(visit.getByText("Sac Horizon")).toBeTruthy();
+    press(/^Sélectionner le bouton →/);
+    press(/^Ajouter au panier/);
+    expect(visit.getByRole("button", { name: "Ajouter au panier" }).className).toContain("styled");
+    press(/^Tester le panier →/);
+    press(/^Valider la commande/);
+    expect(visit.getByText("Commande confirmée")).toBeTruthy();
+    press(/^Voir le brief/);
+    expect(visit.getByText("Sac Horizon → Mon panier → Commande confirmée")).toBeTruthy();
+    press(/^Ouvrir E-commerce/);
+    expect(visit.getByText("Étape 2 sur 6")).toBeTruthy();
+    expect(saved()).toBeUndefined();
+    expect(location.pathname).toBe("/langage");
+  });
+
   it("demande le langage, puis ouvre le modèle choisi, déjà relié", async () => {
     open();
     // Rien d'autre à choisir tant que le langage ne l'est pas.
@@ -46,6 +66,48 @@ describe("page de démarrage", () => {
     await screen.findByText(/Design valide/);
     expect(screen.getByText("Conteneur vide")).toBeTruthy();
     expect((screen.getByLabelText("Appareil") as HTMLSelectElement).value).toBe("pixel-8");
+  });
+
+  it("chaque page a son adresse, et « Précédent » marche", async () => {
+    const at = (path: string) => waitFor(() => expect(window.location.pathname).toBe(path));
+    open();
+    await at("/langage");
+    fireEvent.click(screen.getByRole("button", { name: "Découvrir le scénario" }));
+    await at("/scenario");
+    fireEvent.click(screen.getByRole("button", { name: "Nouveau projet" }));
+    await at("/langage");
+    fireEvent.click(language(/Flutter/));
+    await at("/modeles");
+    act(() => window.history.back());
+    await at("/langage");
+    // Le langage choisi reste encadré.
+    expect(language(/Flutter/).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(language(/Flutter/));
+    fireEvent.click(go());
+    await screen.findByText(/Design valide/);
+    await at("/");
+    // Revenir en arrière garde le design ouvert.
+    act(() => window.history.back());
+    await screen.findByRole("button", { name: /^Revenir à/ });
+    act(() => window.history.forward());
+    await screen.findByText(/Design valide/);
+  });
+
+  it("sans langage choisi, l'adresse des modèles mène au langage et garde la fin de l'adresse", () => {
+    window.history.replaceState(null, "", "/modeles?code=abc");
+    open();
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(window.location.pathname + window.location.search).toBe("/langage?code=abc");
+  });
+
+  it("avec un brouillon, l'adresse du langage ouvre la page, et on peut revenir", async () => {
+    localStorage.setItem(KEY, JSON.stringify({ design: { ...shopyline(), target: "flutter" }, link: null }));
+    window.history.replaceState(null, "", "/langage");
+    open();
+    expect(language(/Flutter/).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: /^Revenir à/ }));
+    await screen.findByText(/Design valide/);
+    expect(window.location.pathname).toBe("/");
   });
 
   it("n'enregistre aucun brouillon tant que rien n'est choisi", async () => {

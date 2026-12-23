@@ -5,6 +5,20 @@ complet ou un exemple blanc.
 
 ![Page de démarrage, deuxième temps : les modèles illustrés, et les écrans du modèle choisi à droite](captures/demarrage.png)
 
+![La page du langage, seule à son adresse, avec l'exemple pour une première visite](captures/langage.png)
+
+## Les adresses
+
+| Adresse | Page |
+| --- | --- |
+| `/langage` | Le choix du langage, et « Première visite ? » : l'exemple du prototype de Hadi (Atelier, Sac Horizon à 89 €), six étapes à jouer sur place (`src/ui/FirstExample.tsx`) |
+| `/modeles` | Les modèles. Sans langage choisi, elle renvoie à `/langage` |
+| `/scenario` | Le [scénario guidé](33-interface-studio.md#le-scénario-guidé), étape par étape |
+| `/` | Le studio ; un nouveau visiteur arrive sur `/langage` |
+
+Le bouton « Précédent » du navigateur marche, et chaque adresse peut s'envoyer.
+Le code est dans `src/ui/usePlace.ts`.
+
 ## Quand la page s'ouvre
 
 | Situation | Ce qui s'ouvre |
@@ -35,10 +49,10 @@ flowchart LR
 
 | Langage | `target` | Guide WordMobile |
 | --- | --- | --- |
-| React Native | `react-native` | ✅ profil de cible |
-| Flutter | `flutter` | ✅ profil de cible |
-| SwiftUI | `swiftui` | 🔜 |
-| Jetpack Compose | `jetpack-compose` | 🔜 |
+| TypeScript, React Native | `react-native` | ✅ profil de cible |
+| Dart, Flutter | `flutter` | ✅ profil de cible |
+| Swift, SwiftUI | `swiftui` | 🔜 |
+| Kotlin, Jetpack Compose | `jetpack-compose` | 🔜 |
 | Kotlin Multiplatform | `kotlin-multiplatform` | 🔜 |
 | .NET MAUI | `dotnet-maui` | 🔜 |
 | Ionic / Capacitor | `ionic` | 🔜 |

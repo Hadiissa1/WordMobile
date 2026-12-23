@@ -43,6 +43,13 @@ describe("scénario guidé", () => {
     expect(guideStep(5, d, { ...facts, design: styled, exporting: true })).toBe(6);
   });
 
+  it("montre le produit de la maquette, avec un total juste", () => {
+    const text = JSON.stringify(guideDesign());
+    expect(text).toContain("Sac Horizon");
+    expect(text).toContain("128,80");
+    expect(text).not.toMatch(/sac en toile|39,90|79,70/i);
+  });
+
   it("ne change que le bouton", () => {
     const [a, b] = [guideDesign(), styleForGuide(guideDesign())];
     const strip = (d: typeof a) => {
