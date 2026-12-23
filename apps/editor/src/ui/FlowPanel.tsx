@@ -3,41 +3,22 @@
  * les liens marchent ; à droite ([`FlowPanel`]) le chemin suivi, les liens de
  * l'écran affiché et ce qui manque au parcours.
  */
-import { flowIssues, screenLinks, TRANSITIONS, type Link, type Step } from "../model/links";
+import { flowIssues, screenLinks, TRANSITIONS, type Link } from "../model/links";
 import type { Theme } from "../model/tokens";
 import { DEVICES, type Design } from "../model/types";
-import { ScreenView } from "../render/Renderer";
+import { FlowLayers } from "./FlowLayers";
 import { typeName } from "./Inspector";
 import type { FlowState } from "./useFlow";
 import { usePhoneScale } from "./usePhoneScale";
 
-/** Écrans gardés montés sous celui affiché : au retour, ils retrouvent leur défilement. */
-const KEPT = 8;
-
 export function FlowView({ state, design, theme }: { state: FlowState; design: Design; theme: Theme }) {
-  const { flow, current } = state;
+  const { current } = state;
   const device = DEVICES[current.device] ?? DEVICES["iphone-15"];
   const { box, scale } = usePhoneScale(device);
-  const top = flow.stack.at(-1)!;
-  const layers: { step: Step; role: string }[] = flow.stack.slice(-KEPT).map((step, i, all) => {
-    const place = all.length - 1 - i;
-    const arriving = flow.arriving === top.key;
-    if (place === 0) return { step, role: arriving ? `top enter-${step.transition}` : "top" };
-    return { step, role: place === 1 && arriving ? `under under-${top.transition}` : "hidden" };
-  });
-  if (flow.leaving) layers.push({ step: flow.leaving, role: `leave leave-${flow.leaving.transition}` });
   return (
     <div className="canvas" ref={box}>
       <div className={`phone flow-phone${state.hint ? " flow-hint" : ""}`} data-theme={theme} style={{ width: device.width, height: device.height, transform: `scale(${scale})` }} onClick={state.miss}>
-        {layers.map(({ step, role }) => {
-          const screen = design.screens.find((s) => s.id === step.screenId)!;
-          const live = role.startsWith("top");
-          return (
-            <div key={step.key} className={`flow-layer ${role.split(" ").map((r) => `flow-${r}`).join(" ")}`} inert={!live} data-flow-screen={live ? screen.id : undefined}>
-              <ScreenView root={screen.root} tokens={design.tokens} theme={screen.theme ?? theme} onLink={state.follow} animate />
-            </div>
-          );
-        })}
+        <FlowLayers state={state} design={design} theme={theme} />
       </div>
       <div className="canvas-caption" role="status">
         {state.message ?? `Parcours : touchez l'écran « ${current.name} »`}

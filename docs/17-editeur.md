@@ -110,7 +110,7 @@ apps/editor/
   index.html               page unique (CSP ajoutée à la construction)
   vite.config.ts           construction, alias du validateur WASM, CSP
   src/
-    main.tsx               point d'entrée (l'éditeur, ou la page /oauth/consent)
+    main.tsx               point d'entrée (l'éditeur, ou les pages /oauth/consent et /telephone)
     model/                 logique pure, sans interface (testée seule)
       types.ts             types du format (repris de packages/schema, types seulement)
       tree.ts              opérations sur l'arbre : ajouter, déplacer, dupliquer, retrouver un chemin d'erreur...
@@ -212,5 +212,5 @@ La CI (job « Éditeur web ») fait tout cela à chaque push et PR, essai de bou
 - ~~Tokens de mouvement et prévisualisation animée~~ ✅ (format 0.2, [document 19](19-animations.md)) ; l'aperçu est en CSS, sans bibliothèque. Encore 🔜 : export DESIGN.md ; catalogue UI/UX Pro Max.
 - **Types d'éléments v0.2** (bottom sheet, toast, chip...) : changement du format, à décider.
 - **App bureau Tauri** : plus tard, avec la même interface (décision : le web d'abord).
-- **Mise en ligne de l'éditeur** : c'est un site statique (`apps/editor/dist`). Le jour venu : l'héberger (par exemple en site statique Render), régler `VITE_API_URL` et les variables Supabase à la construction, servir `index.html` pour `/oauth/consent`, ajouter son adresse dans `CORS_ALLOWED_ORIGINS` du serveur et dans les *Redirect URLs* de Supabase (`https://<éditeur>/**`). Voir la [liste de mise en ligne](16-mise-en-ligne.md).
+- **Mise en ligne de l'éditeur** : c'est un site statique (`apps/editor/dist`). Le jour venu : l'héberger (par exemple en site statique Render), régler `VITE_API_URL` et les variables Supabase à la construction, servir `index.html` pour `/oauth/consent` et `/telephone`, ajouter son adresse dans `CORS_ALLOWED_ORIGINS` du serveur et dans les *Redirect URLs* de Supabase (`https://<éditeur>/**`). Voir la [liste de mise en ligne](16-mise-en-ligne.md).
 - Gestion des équipes dans l'interface (invitations, membres, jetons) : l'API existe déjà (docs/15).
