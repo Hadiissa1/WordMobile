@@ -29,7 +29,7 @@ export interface StyleMemoryState {
   forget: (p?: StylePreference) => void;
 }
 
-export function useStyleMemory(api: ApiClient, account: string | undefined): StyleMemoryState {
+export function useStyleMemory(api: ApiClient, account: string | undefined, active: boolean): StyleMemoryState {
   const [memory, setMemory] = useState<StyleMemory | null>(null);
   const [on, setOnState] = useState(readOn);
   // Un envoi à la fois : annuler ne double jamais la décision qu'il annule.
@@ -50,10 +50,11 @@ export function useStyleMemory(api: ApiClient, account: string | undefined): Sty
     },
     [account],
   );
+  useEffect(() => setMemory(null), [api, account]);
+  // Lue seulement quand un panneau l'affiche.
   useEffect(() => {
-    setMemory(null);
-    run(() => api.styleMemory());
-  }, [api, run]);
+    if (active) run(() => api.styleMemory());
+  }, [api, run, active]);
 
   return useMemo(
     () => ({

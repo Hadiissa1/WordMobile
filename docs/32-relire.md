@@ -80,4 +80,4 @@ changement.
   a fait la demande.
 - **Un élément déplacé** est entouré à sa nouvelle place, pas à l'ancienne
   (l'affichage « Avant » la montre).
-- **Rien n'est retenu** de ce qu'on accepte ou refuse : c'est l'étape 15.
+- Ce qu'on accepte ou refuse nourrit la [mémoire du style](35-memoire-du-style.md) (étape 15).

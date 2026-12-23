@@ -201,7 +201,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const review = useReview(design, reviews, screen?.id);
 
   // Étape 15 : ce que ces choix disent du goût de la personne.
-  const taste = useStyleMemory(api, session ? `${session.kind} ${session.label}` : undefined);
+  const taste = useStyleMemory(api, session ? `${session.kind} ${session.label}` : undefined, rightTab === "ai" || rightTab === "review");
   const undo = () => {
     if (state.decision) taste.unteach(state.decision);
     dispatch({ type: "undo" });
