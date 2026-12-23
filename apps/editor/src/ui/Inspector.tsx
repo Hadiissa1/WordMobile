@@ -4,6 +4,7 @@ import { CONTAINER_TYPES, isContainer, type ContainerType } from "../model/types
 import { colorRefs, fontRefs, resolveColor, sizeRefs, type Theme } from "../model/tokens";
 import { renameElement, updateElement, updateStyle, type Patch } from "../model/tree";
 import { ICON_NAMES } from "../render/icons";
+import { actionOf, hasAction, TRANSITIONS, type Transition } from "../model/links";
 import { ENTER_EFFECTS, MAX_MOTION_MS, MAX_STAGGER_MS, motionFields, motionRefs, type EnterEffect } from "../model/motion";
 import { Checkbox, ColorInput, CommitInput, NumberInput, Select, SizeInput, TextInput } from "./fields";
 
@@ -16,6 +17,13 @@ export interface InspectorProps {
   commit: (root: Element, mergeKey?: string, select?: string) => void;
   /** Ajoute au design les rythmes d'animation par défaut. */
   onAddMotion?: () => void;
+  /** Écrans du design, pour les liens. */
+  screens: LinkTarget[];
+}
+
+export interface LinkTarget {
+  id: string;
+  name: string;
 }
 
 const TYPE_NAMES: Record<Element["type"], string> = {
@@ -36,7 +44,7 @@ export function typeName(t: Element["type"]): string {
   return TYPE_NAMES[t];
 }
 
-export function Inspector({ root, el, tokens, theme, commit, onAddMotion }: InspectorProps) {
+export function Inspector({ root, el, tokens, theme, commit, onAddMotion, screens }: InspectorProps) {
   const set = (patch: Patch, field: string) => commit(updateElement(root, el.id, patch), `${el.id}:${field}`);
   const setStyle = (patch: Patch, field: string) => commit(updateStyle(root, el.id, patch), `${el.id}:style.${field}`);
   const style: Style = el.style ?? {};
@@ -69,6 +77,8 @@ export function Inspector({ root, el, tokens, theme, commit, onAddMotion }: Insp
         <h4>Contenu</h4>
         <Specific el={el} root={root} tokens={tokens} set={set} commit={commit} />
       </section>
+
+      <LinkSection el={el} screens={screens} set={set} />
 
       <MotionSection el={el} tokens={tokens} set={set} onAddMotion={onAddMotion} />
 
@@ -288,7 +298,12 @@ function updateElementType(root: Element, id: string, type: ContainerType): Elem
 /** Comme updateElement, mais autorise le changement de type (conteneurs seulement). */
 function updateElementRaw(root: Element, id: string, patch: { type: ContainerType }): Element {
   const swap = (el: Element): Element => {
-    if (el.id === id && isContainer(el)) return { ...el, type: patch.type };
+    if (el.id === id && isContainer(el)) {
+      const next = { ...el, type: patch.type };
+      // Une colonne ou une liste ne se touche pas : le format y refuse un lien.
+      if (!hasAction(patch.type)) delete next.action;
+      return next;
+    }
     if (isContainer(el)) return { ...el, children: el.children.map(swap) };
     return el;
   };
@@ -343,6 +358,62 @@ function TabsEditor({ el, set }: { el: Extract<Element, { type: "tabbar" }>; set
         onChange={(v) => set({ active: Number(v) }, "active")}
       />
     </div>
+  );
+}
+
+/** Valeur du menu ; ne peut pas être un id d'écran. */
+const BACK = "<back>";
+
+/** Au toucher : ouvrir un écran ou revenir (étape 10). Une barre d'onglets relie chaque onglet. */
+function LinkSection({ el, screens, set }: { el: Element; screens: LinkTarget[]; set: (p: Patch, field: string) => void }) {
+  const targets = screens.map((s) => ({ value: s.id, label: s.name }));
+  if (el.type === "tabbar") {
+    return (
+      <section>
+        <h4>Au toucher</h4>
+        {el.tabs.map((t, i) => (
+          <Select
+            key={i}
+            label={`Onglet « ${t.label} » : ouvrir`}
+            value={t.action?.navigate ?? ""}
+            options={[{ value: "", label: "— (rien)" }, ...targets]}
+            onChange={(v) =>
+              set(
+                {
+                  tabs: el.tabs.map(({ action, ...rest }, j) => {
+                    const next = j === i ? (v ? { navigate: v } : undefined) : action;
+                    return next ? { ...rest, action: next } : rest;
+                  }),
+                },
+                `tabs.${i}.action`,
+              )
+            }
+          />
+        ))}
+      </section>
+    );
+  }
+  if (!hasAction(el.type)) return null;
+  const a = actionOf(el);
+  return (
+    <section>
+      <h4>Au toucher</h4>
+      <Select
+        label="Ouvrir l'écran"
+        value={a?.back ? BACK : (a?.navigate ?? "")}
+        options={[{ value: "", label: "— (rien)" }, { value: BACK, label: "← écran précédent" }, ...targets]}
+        onChange={(v) => set({ action: v === BACK ? { back: true } : v ? { ...(a?.transition ? { transition: a.transition } : {}), navigate: v } : undefined }, "action")}
+      />
+      {a?.navigate ? (
+        <Select<Transition>
+          label="Transition"
+          value={a.transition ?? "push"}
+          options={TRANSITIONS}
+          onChange={(v) => v && set({ action: { navigate: a.navigate, ...(v === "push" ? {} : { transition: v }) } }, "action.transition")}
+        />
+      ) : null}
+      {a ? <p className="muted small">Essayez-le dans l'onglet Parcours.</p> : null}
+    </section>
   );
 }
 

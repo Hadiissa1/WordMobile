@@ -1555,6 +1555,351 @@
      "code": "unknown_field"
     }
    ]
+  },
+  {
+   "name": "lien : un bouton, une carte et une ligne ouvrent un écran, un autre bouton revient",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/2/children/1/action",
+     "value": {
+      "navigate": "login",
+      "transition": "modal"
+     }
+    },
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/4/children/0/action",
+     "value": {
+      "navigate": "login"
+     }
+    },
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/4/action",
+     "value": {
+      "navigate": "home",
+      "transition": "none"
+     }
+    },
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/5/action",
+     "value": {
+      "back": true
+     }
+    },
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/0/action",
+     "value": {
+      "navigate": "home",
+      "transition": "fade"
+     }
+    }
+   ],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "lien : un onglet ouvre un écran",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/2/tabs/0/action",
+     "value": {
+      "navigate": "home"
+     }
+    },
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/2/tabs/3/action",
+     "value": {
+      "navigate": "login"
+     }
+    }
+   ],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "lien : l'écran visé n'existe pas",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/2/children/1/action",
+     "value": {
+      "navigate": "panier"
+     }
+    },
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/2/tabs/2/action",
+     "value": {
+      "navigate": "panier"
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[2].children[1].action.navigate",
+     "code": "unknown_screen"
+    },
+    {
+     "path": "screens[0].root.children[2].tabs[2].action.navigate",
+     "code": "unknown_screen"
+    }
+   ]
+  },
+  {
+   "name": "lien : écran visé mal écrit",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/2/children/1/action",
+     "value": {
+      "navigate": "mon panier"
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[2].children[1].action.navigate",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "lien : vide",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/2/children/1/action",
+     "value": {}
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[2].children[1].action.navigate",
+     "code": "missing_field"
+    }
+   ]
+  },
+  {
+   "name": "lien : ouvrir et revenir à la fois",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/2/children/1/action",
+     "value": {
+      "navigate": "login",
+      "transition": "push",
+      "back": true
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[2].children[1].action.navigate",
+     "code": "invalid_value"
+    },
+    {
+     "path": "screens[0].root.children[1].children[2].children[1].action.transition",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "lien : back faux",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/2/children/1/action",
+     "value": {
+      "back": false
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[2].children[1].action.back",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "lien : transition inconnue",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/2/children/1/action",
+     "value": {
+      "navigate": "login",
+      "transition": "spin"
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[2].children[1].action.transition",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "lien : champ inconnu",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/2/children/1/action",
+     "value": {
+      "navigate": "login",
+      "url": "https://exemple.com"
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[2].children[1].action.url",
+     "code": "unknown_field"
+    }
+   ]
+  },
+  {
+   "name": "lien : refusé sur un texte",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/0/action",
+     "value": {
+      "navigate": "login"
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[0].action",
+     "code": "unknown_field"
+    }
+   ]
+  },
+  {
+   "name": "lien : refusé sur une colonne",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/action",
+     "value": {
+      "navigate": "login"
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].action",
+     "code": "unknown_field"
+    }
+   ]
+  },
+  {
+   "name": "lien : un onglet ne revient pas en arrière et n'a pas de transition",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/2/tabs/1/action",
+     "value": {
+      "navigate": "login",
+      "transition": "fade"
+     }
+    },
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/2/tabs/2/action",
+     "value": {
+      "navigate": "login",
+      "back": true
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[2].tabs[1].action.transition",
+     "code": "unknown_field"
+    },
+    {
+     "path": "screens[0].root.children[2].tabs[2].action.back",
+     "code": "unknown_field"
+    }
+   ]
+  },
+  {
+   "name": "les liens n'existent pas en 0.1",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/version",
+     "value": "0.1"
+    },
+    {
+     "op": "remove",
+     "path": "/tokens/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/2/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/4/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/4/children/0/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/4/children/1/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/1/root/children/4/motion"
+    },
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/2/children/1/action",
+     "value": {
+      "navigate": "login"
+     }
+    },
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/2/tabs/3/action",
+     "value": {
+      "navigate": "login"
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[2].children[1].action",
+     "code": "unknown_field"
+    },
+    {
+     "path": "screens[0].root.children[2].tabs[3].action",
+     "code": "unknown_field"
+    }
+   ]
   }
  ]
 }

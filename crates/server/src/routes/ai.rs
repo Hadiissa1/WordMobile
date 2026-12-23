@@ -81,7 +81,8 @@ fn check_request(body: CreateJob) -> Result<(Kind, Request), ApiError> {
             "prompt : caractères de contrôle interdits",
         ));
     }
-    let report = wordmobile_validator::validate_value(&body.design);
+    // Un seul écran : ses liens peuvent mener aux autres écrans du design.
+    let report = wordmobile_validator::validate_excerpt(&body.design);
     if !report.ok {
         return Err(ApiError::invalid_design(report.issues));
     }

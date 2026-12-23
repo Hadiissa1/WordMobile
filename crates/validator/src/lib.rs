@@ -33,7 +33,7 @@ use serde_json::Value;
 pub const SCHEMA_VERSION: &str = "0.2";
 
 /// Versions lues par ce validateur. Une `0.1` reste valide telle quelle ;
-/// seuls les champs ajoutés en `0.2` (animations, notes) lui sont refusés.
+/// seuls les champs ajoutés en `0.2` (animations, notes, liens) lui sont refusés.
 pub const SUPPORTED_VERSIONS: &[&str] = &["0.1", "0.2"];
 
 /// Effets d'apparition (`motion.enter.effect`).
@@ -66,6 +66,15 @@ pub fn motion_fields(element_type: &str) -> &'static [&'static str] {
         "button" | "image" | "icon" => &["enter", "press"],
         _ => &["enter"],
     }
+}
+
+/// Transitions permises quand un lien ouvre un écran (`action.transition`).
+pub const TRANSITIONS: &[&str] = &["push", "modal", "fade", "none"];
+
+/// Types d'éléments qui peuvent porter `action` (étape 10) : ceux qu'on
+/// touche, comme `motion.press`. Une barre d'onglets relie chaque onglet.
+pub fn has_action(element_type: &str) -> bool {
+    motion_fields(element_type).contains(&"press")
 }
 
 /// Passe un design `0.1` en `0.2` (seul le numéro change : la `0.2` ne fait
@@ -120,6 +129,8 @@ pub enum Code {
     DuplicateId,
     /// Deux écrans ont le même id.
     DuplicateScreenId,
+    /// Lien vers un écran qui n'existe pas dans le design.
+    UnknownScreen,
     /// Onglet actif hors de la liste des onglets.
     TabOutOfRange,
     /// Couleur sombre qui ne surcharge aucune couleur claire.
@@ -192,6 +203,24 @@ pub fn parse_design(input: &str) -> Result<Design, Vec<Issue>> {
 pub fn parse_valid_value_with(input: &str, limits: &Limits) -> Result<Value, Vec<Issue>> {
     let value = parse_value(input, limits).map_err(|i| vec![i])?;
     let issues = rules::check(&value, limits);
+    if issues.is_empty() {
+        Ok(value)
+    } else {
+        Err(issues)
+    }
+}
+
+/// Comme [`validate_value`], pour un écran sorti de son design : voir
+/// [`parse_valid_excerpt_with`].
+pub fn validate_excerpt(value: &Value) -> Report {
+    Report::from_issues(rules::check_excerpt(value, &Limits::default()))
+}
+
+/// Comme [`parse_valid_value_with`], pour un écran sorti de son design (une
+/// variante) : ses liens peuvent mener à des écrans qui ne sont pas là.
+pub fn parse_valid_excerpt_with(input: &str, limits: &Limits) -> Result<Value, Vec<Issue>> {
+    let value = parse_value(input, limits).map_err(|i| vec![i])?;
+    let issues = rules::check_excerpt(&value, limits);
     if issues.is_empty() {
         Ok(value)
     } else {

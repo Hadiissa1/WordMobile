@@ -2,6 +2,7 @@
 import { isContainer, type Element } from "../model/types";
 import { typeName } from "./Inspector";
 import { openNotes } from "../model/notes";
+import { screenLinks } from "../model/links";
 import type { DragHandlers } from "./dnd";
 
 export interface LayerActions {
@@ -55,6 +56,7 @@ function label(el: Element): string {
 function Node({ el, depth, isRoot, selected, flagged, actions, dnd }: { el: Element; depth: number; isRoot?: boolean; selected: string | null; flagged: ReadonlySet<string>; actions: LayerActions; dnd?: DragHandlers }) {
   const sub = label(el);
   const notes = openNotes(el).length;
+  const links = screenLinks(isContainer(el) ? { ...el, children: [] } : el).length;
   const drop = dnd?.indicator?.id === el.id ? ` drop-${dnd.indicator.zone}` : "";
   return (
     <li role="treeitem" aria-selected={selected === el.id} aria-expanded={isContainer(el) ? true : undefined}>
@@ -73,6 +75,7 @@ function Node({ el, depth, isRoot, selected, flagged, actions, dnd }: { el: Elem
         <span className="layer-type">{typeName(el.type)}</span>
         <span className="layer-id">{isRoot ? `${el.id} (racine)` : el.id}</span>
         {sub ? <span className="layer-sub">{sub}</span> : null}
+        {links ? <span className="layer-link" title={`${links} lien${links > 1 ? "s" : ""}`}>↗</span> : null}
         {notes ? <span className="layer-notes" title={`${notes} note${notes > 1 ? "s" : ""} à faire`}>{notes}</span> : null}
       </button>
       {isContainer(el) && el.children.length ? (

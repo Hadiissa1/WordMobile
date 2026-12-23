@@ -31,6 +31,9 @@ import { useComparison } from "./useComparison";
 import { HistoryPanel, HistoryView } from "./HistoryPanel";
 import { useHistory } from "./useHistory";
 import { restoreScreen, variantDocument, type Snapshot } from "../model/history";
+import { FlowPanel, FlowView } from "./FlowPanel";
+import { useFlow } from "./useFlow";
+import { linksTo, pruneLinks, renameTarget } from "../model/links";
 import { NotesPanel } from "./NotesPanel";
 import { countOpen } from "../model/notes";
 import { ProjectPanel } from "./ProjectPanel";
@@ -77,7 +80,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const [serverIssues, setServerIssues] = useState<Issue[] | null>(null);
   const [theme, setTheme] = useState<Theme>(screen?.theme ?? "light");
   const [leftTab, setLeftTab] = useState<"add" | "layers">("add");
-  const [rightTab, setRightTab] = useState<"props" | "tokens" | "notes" | "ai" | "project" | "compare" | "history">("props");
+  const [rightTab, setRightTab] = useState<"props" | "flow" | "tokens" | "notes" | "ai" | "project" | "compare" | "history">("props");
   const [cloudOpen, setCloudOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [toast, setToast] = useState<Toast>(null);
@@ -105,6 +108,9 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   // Étape 8 : anciennes versions et variantes de l'écran ouvert.
   const history = useHistory({ api, active: rightTab === "history", signedIn: !!session, link, design, screen });
   const pickInHistory = useCallback((id: string | null) => dispatch({ type: "select", id }), []);
+
+  // Étape 10 : la navigation simulée, depuis l'écran ouvert.
+  const flow = useFlow(design, screen, rightTab === "flow");
 
   // Le validateur WebAssembly (mêmes règles que le serveur).
   useEffect(() => {
@@ -212,7 +218,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     dispatch({ type: "edit", design: r.design, select: null });
     if (from.screen.theme) setTheme(from.screen.theme);
     const back = r.added.length ? ` Tokens remis dans le design : ${r.added.join(", ")}.` : "";
-    setToast({ kind: "ok", text: `Écran repris : ${label}.${back} Annuler avec Ctrl+Z.` });
+    const cut = r.cut ? ` ${r.cut} lien${r.cut > 1 ? "s retirés" : " retiré"} : l'écran visé n'existe plus.` : "";
+    setToast({ kind: "ok", text: `Écran repris : ${label}.${back}${cut} Annuler avec Ctrl+Z.` });
   };
   const takeDesign = (d: Design, label: string) => {
     setServerIssues(null);
@@ -237,7 +244,9 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
         if (next.theme === undefined) delete next.theme;
         return next;
       });
-      dispatch({ type: "edit", design: { ...design, screens }, mergeKey });
+      const next = { ...design, screens };
+      // Les liens suivent l'écran qui change d'identifiant.
+      dispatch({ type: "edit", design: patch.id === undefined ? next : renameTarget(next, design.screens[screenIndex].id, patch.id), mergeKey });
     },
     [design, screenIndex],
   );
@@ -295,10 +304,12 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
 
   const removeScreen = () => {
     if (design.screens.length <= 1) return;
+    const n = linksTo(design, screen.id);
+    const links = n ? ` ${n} lien${n > 1 ? "s" : ""} vers cet écran ${n > 1 ? "seront retirés" : "sera retiré"}.` : "";
     setConfirm({
-      message: `Supprimer l'écran « ${screen.name} » ? (Annuler avec Ctrl+Z reste possible.)`,
+      message: `Supprimer l'écran « ${screen.name} » ?${links} (Annuler avec Ctrl+Z reste possible.)`,
       confirmLabel: "Supprimer l'écran",
-      run: () => dispatch({ type: "edit", design: { ...design, screens: design.screens.filter((_, i) => i !== screenIndex) }, select: null }),
+      run: () => dispatch({ type: "edit", design: pruneLinks({ ...design, screens: design.screens.filter((_, i) => i !== screenIndex) }).design, select: null }),
     });
   };
 
@@ -426,7 +437,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     } else if (mod && e.key.toLowerCase() === "y") {
       e.preventDefault();
       dispatch({ type: "redo" });
-    } else if (!selected || rightTab === "compare" || rightTab === "history") {
+    } else if (!selected || rightTab === "compare" || rightTab === "history" || rightTab === "flow") {
       return;
     } else if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
@@ -585,6 +596,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           </nav>
           {rightTab === "compare" ? (
             <CompareView state={comparison} screen={screen} tokens={design.tokens} theme={theme} picked={picked} onPick={pick} />
+          ) : rightTab === "flow" ? (
+            <FlowView state={flow} design={design} theme={theme} />
           ) : rightTab === "history" ? (
             <HistoryView state={history} theme={theme} picked={selected} onPick={pickInHistory} />
           ) : (
@@ -605,6 +618,9 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           <div className="tabs" role="tablist">
             <button role="tab" aria-selected={rightTab === "props"} onClick={() => setRightTab("props")}>
               Propriétés
+            </button>
+            <button role="tab" aria-selected={rightTab === "flow"} onClick={() => setRightTab("flow")}>
+              Parcours
             </button>
             <button role="tab" aria-selected={rightTab === "tokens"} onClick={() => setRightTab("tokens")}>
               Tokens
@@ -629,6 +645,20 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           <div hidden={rightTab !== "ai"}>
             <AiPanel api={api} active={rightTab === "ai"} signedIn={!!session} link={link} design={design} screenIndex={screenIndex} selected={selected} onApply={applyAi} onUndo={undoAi} onOpenCloud={() => setCloudOpen(true)} />
           </div>
+          {rightTab === "flow" ? (
+            <FlowPanel
+              state={flow}
+              design={design}
+              onEdit={(screenId, id) => {
+                dispatch({ type: "select", id, screen: design.screens.findIndex((s) => s.id === screenId) });
+                setRightTab("props");
+              }}
+              onScreen={(id) => {
+                dispatch({ type: "screen", index: design.screens.findIndex((s) => s.id === id) });
+                setRightTab("props");
+              }}
+            />
+          ) : null}
           {rightTab === "notes" ? (
             <NotesPanel
               design={design}
@@ -663,12 +693,12 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
               onOpenCloud={() => setCloudOpen(true)}
             />
           ) : null}
-          {rightTab === "notes" || rightTab === "ai" || rightTab === "project" || rightTab === "compare" || rightTab === "history" ? null : rightTab === "tokens" ? (
+          {rightTab === "flow" || rightTab === "notes" || rightTab === "ai" || rightTab === "project" || rightTab === "compare" || rightTab === "history" ? null : rightTab === "tokens" ? (
             <TokensPanel design={design} onChange={setTokens} />
           ) : selectedEl ? (
-            <Inspector key={`${screenIndex}`} root={screen.root} el={selectedEl} tokens={design.tokens} theme={theme} commit={setRoot} onAddMotion={() => setTokens(withDefaultMotion(design.tokens))} />
+            <Inspector key={`${screenIndex}`} screens={design.screens} root={screen.root} el={selectedEl} tokens={design.tokens} theme={theme} commit={setRoot} onAddMotion={() => setTokens(withDefaultMotion(design.tokens))} />
           ) : (
-            <ScreenSettings screen={screen} canRemove={design.screens.length > 1} onChange={setScreen} onRemove={removeScreen} onPreviewTheme={setTheme} />
+            <ScreenSettings screen={screen} taken={design.screens.filter((s) => s !== screen).map((s) => s.id)} canRemove={design.screens.length > 1} onChange={setScreen} onRemove={removeScreen} onPreviewTheme={setTheme} />
           )}
         </aside>
       </main>
@@ -692,7 +722,7 @@ function ValidationBadge({ report, error }: { report: Report | null; error: stri
   );
 }
 
-function ScreenSettings({ screen, canRemove, onChange, onRemove, onPreviewTheme }: { screen: Screen; canRemove: boolean; onChange: (p: Partial<Screen>, mergeKey?: string) => void; onRemove: () => void; onPreviewTheme: (t: Theme) => void }) {
+function ScreenSettings({ screen, taken, canRemove, onChange, onRemove, onPreviewTheme }: { screen: Screen; taken: string[]; canRemove: boolean; onChange: (p: Partial<Screen>, mergeKey?: string) => void; onRemove: () => void; onPreviewTheme: (t: Theme) => void }) {
   return (
     <div className="inspector">
       <header className="inspector-head">
@@ -711,7 +741,9 @@ function ScreenSettings({ screen, canRemove, onChange, onRemove, onPreviewTheme 
             defaultValue={screen.id}
             key={screen.id}
             onBlur={(e) => {
-              if (/^[A-Za-z0-9_-]+$/.test(e.target.value)) onChange({ id: e.target.value });
+              if (e.target.value === screen.id) return;
+              // Un id déjà pris mélangerait les liens des deux écrans.
+              if (/^[A-Za-z0-9_-]+$/.test(e.target.value) && !taken.includes(e.target.value)) onChange({ id: e.target.value });
               else e.target.value = screen.id;
             }}
           />

@@ -7,7 +7,8 @@
 //! - `DELETE` de la même adresse : retirée par un éditeur.
 //!
 //! Le document est un design complet à **un seul écran** : il passe donc par
-//! le même validateur que tout design, et garde les tokens du moment.
+//! le même validateur que tout design, et garde les tokens du moment. Seule
+//! différence : ses liens peuvent mener aux autres écrans du projet.
 
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -110,7 +111,7 @@ pub async fn create(
         ));
     }
     let size = i32::try_from(text.len()).map_err(|_| crate::extract::payload_too_large())?;
-    let document = validation::validate(text)
+    let document = validation::validate_excerpt(text)
         .await?
         .map_err(ApiError::invalid_design)?;
     let screen_id = match document["screens"].as_array().map(Vec::as_slice) {

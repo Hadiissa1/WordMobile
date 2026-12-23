@@ -111,6 +111,34 @@ pub struct Note {
     pub done: Option<bool>,
 }
 
+/// Comment un écran arrive quand un lien l'ouvre.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Transition {
+    /// Glisse depuis la droite (valeur par défaut).
+    #[default]
+    Push,
+    /// Monte depuis le bas.
+    Modal,
+    Fade,
+    None,
+}
+
+/// Ce qui se passe au toucher (étape 10) : `navigate` ou `back`, jamais les
+/// deux ; c'est le validateur qui le garantit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Action {
+    /// Id de l'écran à ouvrir.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub navigate: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transition: Option<Transition>,
+    /// Revenir à l'écran précédent (toujours `true`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub back: Option<bool>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Font {
@@ -299,6 +327,23 @@ impl Element {
         self.notes().iter().filter(|n| n.done != Some(true)).count()
     }
 
+    /// Ids des écrans que l'élément ouvre (un par onglet relié pour une barre
+    /// d'onglets).
+    pub fn targets(&self) -> Vec<&str> {
+        let actions: Vec<&Option<Action>> = match self {
+            Element::Row(c) | Element::Card(c) => vec![&c.action],
+            Element::Button(e) => vec![&e.action],
+            Element::Image(e) => vec![&e.action],
+            Element::Icon(e) => vec![&e.action],
+            Element::TabBar(e) => e.tabs.iter().map(|t| &t.action).collect(),
+            _ => Vec::new(),
+        };
+        actions
+            .into_iter()
+            .filter_map(|a| a.as_ref()?.navigate.as_deref())
+            .collect()
+    }
+
     /// Enfants directs (vide pour une feuille).
     pub fn children(&self) -> &[Element] {
         match self {
@@ -375,6 +420,9 @@ element_struct!(
         justify: Option<Justify>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         scroll: Option<bool>,
+        /// Seulement sur `row` et `card`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        action: Option<Action>,
         children: Vec<Element>,
     }
 );
@@ -400,6 +448,8 @@ element_struct!(Button {
     variant: Option<ButtonVariant>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     icon: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    action: Option<Action>,
 });
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -434,12 +484,16 @@ element_struct!(Image {
     alt: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     fit: Option<Fit>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    action: Option<Action>,
 });
 
 element_struct!(Icon {
     name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     size: Option<Size>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    action: Option<Action>,
 });
 
 element_struct!(Header {
@@ -455,6 +509,9 @@ element_struct!(Header {
 pub struct Tab {
     pub label: String,
     pub icon: String,
+    /// Écran ouvert par l'onglet (`navigate` seulement).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<Action>,
 }
 
 element_struct!(TabBar {

@@ -70,15 +70,40 @@ export const Note = z.strictObject({
 });
 export type Note = z.infer<typeof Note>;
 
+const Id = z.string().min(1).regex(/^[A-Za-z0-9_-]+$/, "id : lettres, chiffres, _ et - uniquement");
+
+export const TRANSITIONS = ["push", "modal", "fade", "none"] as const;
+
+/**
+ * Au toucher (étape 10) : `{ navigate, transition? }` ouvre un écran,
+ * `{ back: true }` revient au précédent. Jamais les deux : vérifié dans
+ * validateDesign, comme l'existence de l'écran visé.
+ */
+export const Action = z.strictObject({
+  /** Id de l'écran à ouvrir. */
+  navigate: Id.optional(),
+  /** Arrivée de l'écran : glisse depuis la droite (`push`, par défaut), monte du bas, fondu, ou rien. */
+  transition: z.enum(TRANSITIONS).optional(),
+  back: z.literal(true).optional(),
+});
+export type Action = z.infer<typeof Action>;
+/** Un onglet ne fait qu'ouvrir un écran. */
+export const TabAction = z.strictObject({ navigate: Id });
+
+/** Mêmes règles que le validateur Rust (`has_action`) : ce qu'on touche. */
+export function hasAction(type: string): boolean {
+  return motionFields(type).includes("press");
+}
+
 const Base = {
-  id: z.string().min(1).regex(/^[A-Za-z0-9_-]+$/, "id : lettres, chiffres, _ et - uniquement"),
+  id: Id,
   /** Intention lisible par Claude Code, ex. "bouton principal", "carte produit". */
   role: z.string().optional(),
   style: Style.optional(),
   motion: MotionEnter.optional(),
   notes: z.array(Note).min(1).max(MAX_NOTES).optional(),
 };
-const Pressable = { ...Base, motion: MotionPress.optional() };
+const Pressable = { ...Base, motion: MotionPress.optional(), action: Action.optional() };
 
 /** Variante de texte : uniquement une référence font.<nom> (docs/07, problème 2). */
 const TextVariant = FontRef;
@@ -92,7 +117,7 @@ export const HeaderEl = z.strictObject({ ...Base, type: z.literal("header"), tit
 export const TabBarEl = z.strictObject({
   ...Base,
   type: z.literal("tabbar"),
-  tabs: z.array(z.strictObject({ label: z.string(), icon: z.string() })).min(2).max(6),
+  tabs: z.array(z.strictObject({ label: z.string(), icon: z.string(), action: TabAction.optional() })).min(2).max(6),
   active: z.number().int().nonnegative().optional(),
 });
 
@@ -112,6 +137,8 @@ export interface Container {
   style?: Style;
   motion?: Motion;
   notes?: Note[];
+  /** Seulement sur `row` et `card`. */
+  action?: Action;
   type: "column" | "row" | "card" | "list";
   gap?: z.infer<typeof SizeValue>;
   align?: "start" | "center" | "end" | "stretch";
@@ -128,6 +155,8 @@ export const ContainerEl = z.strictObject({
   ...Base,
   /** `press` n'est permis que sur `row` et `card` : vérifié dans validateDesign. */
   motion: Motion.optional(),
+  /** Seulement sur `row` et `card` : vérifié dans validateDesign. */
+  action: Action.optional(),
   ...Layout,
   type: z.enum(["column", "row", "card", "list"]),
   children: z.array(Element),

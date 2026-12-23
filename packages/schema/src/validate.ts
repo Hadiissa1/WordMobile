@@ -1,5 +1,5 @@
 import { Design, type Screen } from "./design.js";
-import { type Element, motionFields } from "./elements.js";
+import { type Action, type Element, hasAction, motionFields } from "./elements.js";
 import type { Tokens } from "./tokens.js";
 
 export interface Issue {
@@ -66,7 +66,22 @@ function tokenFields(el: Element, path: string): Array<[string, string]> {
   return out;
 }
 
-function checkScreen(screen: Screen, si: number, tokens: Tokens, v01: boolean, issues: Issue[]): void {
+/** Les liens d'un élément, avec leur chemin (un par onglet relié pour une barre d'onglets). */
+function actionsOf(el: Element, path: string): Array<[string, Action]> {
+  if (el.type === "tabbar") return el.tabs.flatMap((t, i) => (t.action ? [[`${path}.tabs[${i}].action`, t.action] as [string, Action]] : []));
+  return "action" in el && el.action ? [[`${path}.action`, el.action]] : [];
+}
+
+function checkAction(el: Element, path: string, a: Action, screenIds: ReadonlySet<string>, v01: boolean, issues: Issue[]): void {
+  if (v01 || (el.type !== "tabbar" && !hasAction(el.type))) {
+    issues.push({ path, message: `champ inconnu : "action" (${v01 ? "les liens arrivent avec le format 0.2" : "permis sur ce qu'on touche"})` });
+  } else if (a.back) {
+    for (const k of ["navigate", "transition"] as const) if (a[k] !== undefined) issues.push({ path: `${path}.${k}`, message: `« ${k} » ne va pas avec « back »` });
+  } else if (a.navigate === undefined) issues.push({ path: `${path}.navigate`, message: "champ obligatoire manquant : navigate" });
+  else if (!screenIds.has(a.navigate)) issues.push({ path: `${path}.navigate`, message: `écran inconnu : ${a.navigate}` });
+}
+
+function checkScreen(screen: Screen, si: number, tokens: Tokens, allScreens: ReadonlySet<string>, v01: boolean, issues: Issue[]): void {
   const seen = new Set<string>();
   walk(screen.root, (el, p) => {
     const path = `screens[${si}].${p}`;
@@ -76,6 +91,7 @@ function checkScreen(screen: Screen, si: number, tokens: Tokens, v01: boolean, i
     for (const [p2, s] of tokenFields(el, path))
       if (!tokenExists(tokens, s)) issues.push({ path: p2, message: `token inconnu : ${s}` });
 
+    for (const [p2, a] of actionsOf(el, path)) checkAction(el, p2, a, allScreens, v01, issues);
     if (el.notes && v01) issues.push({ path: `${path}.notes`, message: `champ inconnu : "notes" (les notes arrivent avec le format 0.2)` });
     if (el.motion) {
       if (v01) issues.push({ path: `${path}.motion`, message: `champ inconnu : "motion" (les animations arrivent avec le format 0.2)` });
@@ -128,10 +144,12 @@ export function validateDesign(input: unknown): ValidationResult {
     for (const k of Object.keys(design.tokens.dark.color))
       if (!Object.hasOwn(design.tokens.color, k))
         issues.push({ path: `tokens.dark.color.${k}`, message: `couleur sombre sans couleur claire correspondante : ${k}` });
+  // Un lien peut mener à un écran écrit plus loin.
+  const allScreens = new Set(design.screens.map((s) => s.id));
   design.screens.forEach((s, i) => {
     if (screenIds.has(s.id)) issues.push({ path: `screens[${i}].id`, message: `id d'écran en double : ${s.id}` });
     screenIds.add(s.id);
-    checkScreen(s, i, design.tokens, v01, issues);
+    checkScreen(s, i, design.tokens, allScreens, v01, issues);
   });
   return issues.length ? { ok: false, issues } : { ok: true, design, issues: [] };
 }

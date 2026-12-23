@@ -1,8 +1,8 @@
 {
- "format": "wordmobile-target-profile/2",
+ "format": "wordmobile-target-profile/3",
  "id": "flutter",
  "name": "Flutter",
- "version": "1.1.0",
+ "version": "1.2.0",
  "language": "Dart",
  "min_version": "Flutter 3.27 ou plus récent (paramètre spacing de Row et Column). Avant 3.27 : SizedBox entre les enfants.",
  "detect": [
@@ -139,6 +139,17 @@
   },
   "reduce_motion": "Lire MediaQuery.disableAnimationsOf(context) : si true, afficher l'élément directement (duration: Duration.zero) et ne pas faire de pressScale. Les versions récentes de Flutter exposent aussi MediaQueryData.reduceMotion (réglage iOS « Réduire les animations ») : s'il existe dans la version du projet, remplacer un mouvement par un simple fondu."
  },
+ "navigation": {
+  "library": "La navigation que le projet a déjà : go_router, auto_route ou le Navigator du SDK. Ne pas en ajouter une seconde. Sans paquet de navigation, le Navigator du SDK suffit.",
+  "transitions": {
+   "push": "Navigator.push avec MaterialPageRoute (ou CupertinoPageRoute) ; go_router : context.push('/ecran'). La transition est celle de la plateforme.",
+   "modal": "MaterialPageRoute(fullscreenDialog: true) ; go_router : pageBuilder qui renvoie MaterialPage(fullscreenDialog: true).",
+   "fade": "PageRouteBuilder avec un FadeTransition dans transitionsBuilder ; go_router : CustomTransitionPage avec le même transitionsBuilder.",
+   "none": "PageRouteBuilder avec transitionDuration et reverseTransitionDuration à Duration.zero ; go_router : NoTransitionPage."
+  },
+  "back": "Navigator.pop(context) ou context.pop() avec go_router. Garder le geste et le bouton retour du système. Si l'écran peut être ouvert seul (lien profond), tester canPop() et prévoir où aller.",
+  "tabs": "Un onglet change de section, il n'empile pas d'écran : NavigationBar avec un IndexedStack, ou StatefulShellRoute.indexedStack de go_router, un écran du design par onglet relié. active de la barre = l'onglet de cet écran."
+ },
  "screenshot": {
   "tool": "flutter screenshot, ou test golden",
   "how": "Appareil ou émulateur lancé avec flutter run : flutter screenshot -o capture.png. Sans appareil : un test widget avec matchesGoldenFile produit une image de l'écran."
@@ -175,6 +186,7 @@
   "https://docs.flutter.dev/ui/layout",
   "https://docs.flutter.dev/cookbook/design/themes",
   "https://api.flutter.dev/flutter/flutter_test/matchesGoldenFile.html",
-  "https://api.flutter.dev/flutter/widgets/MediaQueryData/disableAnimations.html"
+  "https://api.flutter.dev/flutter/widgets/MediaQueryData/disableAnimations.html",
+  "https://pub.dev/documentation/go_router/latest/topics/Transition%20animations-topic.html"
  ]
 }

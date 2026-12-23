@@ -162,9 +162,34 @@ fn arb_json() -> impl Strategy<Value = Value> {
             prop::collection::vec(inner.clone(), 0..6).prop_map(Value::Array),
             prop::collection::btree_map(
                 prop::sample::select(vec![
-                    "id", "type", "children", "style", "bg", "content", "variant", "tokens",
-                    "screens", "root", "version", "tabs", "active", "x", "zzz", "motion", "enter",
-                    "press", "stagger", "effect", "timing", "notes", "text", "done",
+                    "id",
+                    "type",
+                    "children",
+                    "style",
+                    "bg",
+                    "content",
+                    "variant",
+                    "tokens",
+                    "screens",
+                    "root",
+                    "version",
+                    "tabs",
+                    "active",
+                    "x",
+                    "zzz",
+                    "motion",
+                    "enter",
+                    "press",
+                    "stagger",
+                    "effect",
+                    "timing",
+                    "notes",
+                    "text",
+                    "done",
+                    "action",
+                    "navigate",
+                    "back",
+                    "transition",
                 ])
                 .prop_map(String::from),
                 inner,
@@ -250,7 +275,12 @@ fn build(shape: &Shape, next: &mut u32) -> Value {
         Shape::Text(k) => json!({ "id": id, "type": "text", "content": format!("color.texte {k}"),
             "variant": pick(&["font.title", "font.body", "font.caption"], *k), "style": style(*k) }),
         Shape::Button(k) => json!({ "id": id, "type": "button", "label": "OK",
-            "variant": pick(&["primary", "secondary", "ghost"], *k), "role": "space.999" }),
+            "variant": pick(&["primary", "secondary", "ghost"], *k), "role": "space.999",
+            "action": match k % 3 {
+                0 => json!({ "back": true }),
+                1 => json!({ "navigate": "s0" }),
+                _ => json!({ "navigate": "s0", "transition": pick(&["push", "modal", "fade", "none"], k / 3) }),
+            } }),
         Shape::Input(k) => {
             json!({ "id": id, "type": "input", "kind": pick(&["text", "email", "password", "number", "search"], *k) })
         }
@@ -264,7 +294,7 @@ fn build(shape: &Shape, next: &mut u32) -> Value {
         }
         Shape::TabBar(n, a) => {
             let tabs: Vec<Value> = (0..*n)
-                .map(|i| json!({ "label": format!("T{i}"), "icon": "i" }))
+                .map(|i| json!({ "label": format!("T{i}"), "icon": "i", "action": { "navigate": "s0" } }))
                 .collect();
             json!({ "id": id, "type": "tabbar", "tabs": tabs, "active": a % n })
         }

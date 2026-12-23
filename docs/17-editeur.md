@@ -37,6 +37,7 @@ flowchart LR
 | Comparer à l'écran réel | Onglet **Comparer** : design et capture côte à côte, écarts listés, demande de correction à copier. La capture vient de Claude Code (projet en ligne) ou d'une image de l'ordinateur (sans compte). Détails : [la comparaison](23-comparer-ecran-reel.md) |
 | Voir et reprendre un ancien état | Onglet **Historique** : une révision, une version nommée ou une variante à côté de l'écran en cours, changements listés, reprise annulable. Demande un projet en ligne. Détails : [l'historique](24-historique-et-variantes.md) |
 | Laisser une consigne à Claude Code | Onglet **Notes** : une note sur l'élément sélectionné, ou sur tout l'écran. Pastille sur l'élément, « Réglée » quand c'est fait. Détails : [les notes](25-notes.md) |
+| Relier les écrans et essayer la navigation | Panneau Propriétés, « Au toucher » : ouvrir un écran ou revenir. Onglet **Parcours** : le téléphone où les liens marchent. Détails : [le parcours](26-parcours.md) |
 | Changer le style d'un coup | Onglet « Tokens » → préréglages. Les éléments gardent leurs références (`color.primary`...) : seul le rendu change |
 | Régler les tokens | Couleurs claires et sombres, espacements, rayons, police et variantes de texte, rythmes d'animation (durée, courbe). Ajouter ou retirer un token |
 | Plusieurs écrans | Onglets au-dessus du téléphone ; sans élément sélectionné, le panneau de droite règle l'écran (nom, id, appareil, thème) |

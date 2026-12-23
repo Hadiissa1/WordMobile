@@ -7,12 +7,13 @@
  * Les images ne sont jamais chargées depuis une adresse externe : un design
  * partagé ne peut pas pister la personne qui l'ouvre.
  */
-import type { CSSProperties, DragEvent, MouseEvent, ReactNode } from "react";
+import type { CSSProperties, DragEvent, KeyboardEvent, MouseEvent, ReactNode } from "react";
 import { isContainer, type Element, type Style, type Tokens } from "../model/types";
 import { resolveColor, resolveFont, resolveSize, type Theme } from "../model/tokens";
 import { cssEasing, resolveMotion } from "../model/motion";
 import { openNotes } from "../model/notes";
 import type { ChangeKind } from "../model/history";
+import { actionOf, type Transition } from "../model/links";
 import { Icon } from "./icons";
 import type { DragHandlers } from "../ui/dnd";
 
@@ -32,6 +33,8 @@ export interface RenderOptions {
   rootId?: string;
   /** Glisser-déposer (absent : aperçu seul). */
   dnd?: DragHandlers;
+  /** Parcours : les liens marchent. `to` : id de l'écran à ouvrir, `null` pour revenir. */
+  onLink?: (to: string | null, how: { transition?: Transition; tab?: boolean }) => void;
   /** Jouer les animations du design (sinon l'écran s'affiche directement). */
   animate?: boolean;
 }
@@ -147,6 +150,23 @@ function fontCss(o: RenderOptions, ref: string | undefined, fallback?: string): 
   return { fontSize: f.size, fontWeight: f.weight, lineHeight: f.lineHeight ? `${f.lineHeight}px` : 1.3 };
 }
 
+/** Zone à toucher de l'onglet Parcours, au doigt comme au clavier. */
+function linkProps(run: () => void) {
+  return {
+    role: "link",
+    tabIndex: 0,
+    onClick: (e: MouseEvent) => {
+      e.stopPropagation();
+      run();
+    },
+    onKeyDown: (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.target !== e.currentTarget) return;
+      e.stopPropagation();
+      run();
+    },
+  };
+}
+
 /** Icône d'une barre : repérée à part par la comparaison avec l'écran réel. */
 function part(name: string, icon: ReactNode, key?: number): ReactNode {
   return (
@@ -259,7 +279,15 @@ function content(el: Element, o: RenderOptions, dir: Dir | null): { css: CSSProp
         css: { display: "flex", alignItems: "center", gap: 8, minHeight: 56, padding: "0 12px", background: c(o, "color.surface", "#FFFFFF"), borderBottom: `1px solid ${c(o, "color.border", "#E5E7EB")}` },
         body: (
           <>
-            {el.back ? part("retour", <Icon name="back" />) : null}
+            {el.back ? (
+              o.onLink ? (
+                <span className="wm-link" aria-label="Retour" style={{ display: "inline-flex" }} {...linkProps(() => o.onLink!(null, {}))}>
+                  {part("retour", <Icon name="back" />)}
+                </span>
+              ) : (
+                part("retour", <Icon name="back" />)
+              )
+            ) : null}
             <span style={{ flex: 1, ...fontCss(o, "font.subtitle") }}>
               <span data-wm-part="titre">{el.title}</span>
             </span>
@@ -271,7 +299,7 @@ function content(el: Element, o: RenderOptions, dir: Dir | null): { css: CSSProp
       return {
         css: { display: "flex", minHeight: 64, background: c(o, "color.surface", "#FFFFFF"), borderTop: `1px solid ${c(o, "color.border", "#E5E7EB")}` },
         body: el.tabs.map((tab, i) => (
-          <span key={i} className="wm-tab" data-wm-part={tab.label} style={{ color: i === (el.active ?? 0) ? c(o, "color.primary", "#2563EB") : c(o, "color.muted", "#6B7280"), ...fontCss(o, "font.caption") }}>
+          <span key={i} className={`wm-tab${o.onLink && tab.action ? " wm-link" : ""}`} data-wm-part={tab.label} {...(o.onLink && tab.action ? linkProps(() => o.onLink!(tab.action!.navigate, { tab: true })) : {})} style={{ color: i === (el.active ?? 0) ? c(o, "color.primary", "#2563EB") : c(o, "color.muted", "#6B7280"), ...fontCss(o, "font.caption") }}>
             <Icon name={tab.icon} size={22} />
             <span>{tab.label}</span>
           </span>
@@ -323,9 +351,12 @@ export function renderElement(el: Element, o: RenderOptions, parentDir: Dir | nu
         o.onSelect!(el.id);
       }
     : undefined;
+  const action = o.onLink ? actionOf(el) : undefined;
+  const link = action ? linkProps(() => o.onLink!(action.navigate ?? null, { transition: action.transition })) : {};
+  if (action) classes.push("wm-link");
   const notes = o.onNotes ? openNotes(el) : [];
   return (
-    <div key={el.id} data-wm-id={el.id} data-wm-type={el.type} className={classes.join(" ")} style={style} onClick={onClick} {...dragProps} title={el.role ? `${el.id} · ${el.role}` : el.id}>
+    <div key={el.id} data-wm-id={el.id} data-wm-type={el.type} className={classes.join(" ")} style={style} onClick={onClick} {...dragProps} {...link} title={o.onLink ? undefined : el.role ? `${el.id} · ${el.role}` : el.id}>
       {body}
       {notes.length ? (
         <button

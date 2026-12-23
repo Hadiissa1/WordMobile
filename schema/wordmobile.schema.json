@@ -305,6 +305,9 @@
             "notes": {
               "$ref": "#/$defs/__schema14"
             },
+            "action": {
+              "$ref": "#/$defs/__schema18"
+            },
             "type": {
               "type": "string",
               "const": "button"
@@ -394,6 +397,9 @@
             "notes": {
               "$ref": "#/$defs/__schema14"
             },
+            "action": {
+              "$ref": "#/$defs/__schema18"
+            },
             "type": {
               "type": "string",
               "const": "image"
@@ -436,6 +442,9 @@
             },
             "notes": {
               "$ref": "#/$defs/__schema14"
+            },
+            "action": {
+              "$ref": "#/$defs/__schema18"
             },
             "type": {
               "type": "string",
@@ -525,7 +534,7 @@
               "maxItems": 6,
               "type": "array",
               "items": {
-                "$ref": "#/$defs/__schema18"
+                "$ref": "#/$defs/__schema20"
               }
             },
             "active": {
@@ -572,6 +581,9 @@
             },
             "notes": {
               "$ref": "#/$defs/__schema14"
+            },
+            "action": {
+              "$ref": "#/$defs/__schema19"
             },
             "gap": {
               "$ref": "#/$defs/__schema9"
@@ -860,6 +872,31 @@
       "additionalProperties": false
     },
     "__schema18": {
+      "$ref": "#/$defs/__schema19"
+    },
+    "__schema19": {
+      "type": "object",
+      "properties": {
+        "navigate": {
+          "$ref": "#/$defs/__schema5"
+        },
+        "transition": {
+          "type": "string",
+          "enum": [
+            "push",
+            "modal",
+            "fade",
+            "none"
+          ]
+        },
+        "back": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema20": {
       "type": "object",
       "properties": {
         "label": {
@@ -867,6 +904,18 @@
         },
         "icon": {
           "type": "string"
+        },
+        "action": {
+          "type": "object",
+          "properties": {
+            "navigate": {
+              "$ref": "#/$defs/__schema5"
+            }
+          },
+          "required": [
+            "navigate"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
