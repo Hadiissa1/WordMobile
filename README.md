@@ -23,7 +23,8 @@ Fondations F1 à F5 terminées, **prototype complet (étapes 1 à 5 sur 21)** : 
 | 5 | Démo sur deux technos : l'écran Accueil de ShopyLine en React Native et en Flutter (voir [la démo](docs/21-demo-deux-technos.md)) | ✅ |
 | 6 | Import de n'importe quel projet : Claude Code envoie le thème et les composants du projet, l'éditeur reprend le thème, le brief cite les composants (voir [l'import](docs/22-import-projet.md)) | ✅ première tranche |
 | 7 | Aller-retour avec le code : Claude Code envoie la capture de l'écran réel, l'éditeur la compare au design et liste les écarts (voir [la comparaison](docs/23-comparer-ecran-reel.md)) | ✅ première tranche |
-| 8 à 21 | Variantes, commentaires, parcours, aperçu téléphone, vérifications, mode révisions, IA qui apprend ton style, capture ou prompt importé, dictée, données réelles, contrat de design (voir [feuille de route](docs/09-feuille-de-route.md)) | à venir |
+| 8 | Historique et variantes : comparer une ancienne version ou une variante à l'écran en cours, côte à côte, et la reprendre (voir [l'historique](docs/24-historique-et-variantes.md)) | ✅ |
+| 9 à 21 | Commentaires, parcours, aperçu téléphone, vérifications, mode révisions, IA qui apprend ton style, capture ou prompt importé, dictée, données réelles, contrat de design (voir [feuille de route](docs/09-feuille-de-route.md)) | à venir |
 
 ## Le format
 

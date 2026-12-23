@@ -13,3 +13,4 @@ pub mod orgs;
 pub mod project_profiles;
 pub mod projects;
 pub mod tokens;
+pub mod variants;

@@ -11,6 +11,7 @@ import type { CSSProperties, DragEvent, MouseEvent, ReactNode } from "react";
 import { isContainer, type Element, type Style, type Tokens } from "../model/types";
 import { resolveColor, resolveFont, resolveSize, type Theme } from "../model/tokens";
 import { cssEasing, resolveMotion } from "../model/motion";
+import type { ChangeKind } from "../model/history";
 import { Icon } from "./icons";
 import type { DragHandlers } from "../ui/dnd";
 
@@ -21,6 +22,8 @@ export interface RenderOptions {
   theme: Theme;
   selected?: string | null;
   flagged?: ReadonlySet<string>;
+  /** Éléments à signaler dans l'historique : ajouté, retiré, modifié, déplacé. */
+  marks?: ReadonlyMap<string, ChangeKind>;
   onSelect?: (id: string) => void;
   /** Glisser-déposer (absent : aperçu seul). */
   dnd?: DragHandlers;
@@ -284,6 +287,8 @@ export function renderElement(el: Element, o: RenderOptions, parentDir: Dir | nu
   const classes = ["wm-el"];
   if (o.selected === el.id) classes.push("wm-selected");
   if (o.flagged?.has(el.id)) classes.push("wm-flagged");
+  const mark = o.marks?.get(el.id);
+  if (mark) classes.push(`wm-mark-${mark}`);
   if (isContainer(el)) classes.push("wm-container");
   classes.push(...motion.classes);
   const d = o.dnd;

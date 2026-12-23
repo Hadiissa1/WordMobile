@@ -62,7 +62,7 @@ Le bouton ne dit pas « orange #FF6B00 » : il dit `color.primary`. Claude Code 
 | 5 | Démo sur deux projets de technos différentes | 🔜 Prévu | — |
 | 6 | Import du vrai projet (couleurs, polices, composants) | 🔜 Prévu | — |
 | 7 | Aller-retour avec le code : comparer le design et l'écran réel | ✅ Première tranche | `apps/editor/src/compare`, `crates/server/src/screen_capture.rs` (voir [la comparaison](23-comparer-ecran-reel.md)) |
-| 8 | Historique et variantes d'un écran | 🔜 Prévu | — |
+| 8 | Historique et variantes d'un écran | ✅ Existe | `apps/editor/src/model/history.ts`, `crates/server/src/routes/variants.rs` (voir [l'historique](24-historique-et-variantes.md)) |
 | 9 | Commentaires et notes transmis à Claude Code | 🔜 Prévu | — |
 | 10 | Parcours entre écrans (navigation simulée) | 🔜 Prévu | — |
 | 11 | Aperçu en direct sur téléphone via QR code | 🔜 Prévu | — |

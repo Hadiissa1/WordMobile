@@ -28,6 +28,9 @@ import { Canvas } from "./Canvas";
 import { AiPanel } from "./AiPanel";
 import { ComparePanel, CompareView } from "./ComparePanel";
 import { useComparison } from "./useComparison";
+import { HistoryPanel, HistoryView } from "./HistoryPanel";
+import { useHistory } from "./useHistory";
+import { restoreScreen, variantDocument, type Snapshot } from "../model/history";
 import { ProjectPanel } from "./ProjectPanel";
 import { CloudPanel, type CloudLink } from "./CloudPanel";
 import { Inspector } from "./Inspector";
@@ -72,7 +75,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const [serverIssues, setServerIssues] = useState<Issue[] | null>(null);
   const [theme, setTheme] = useState<Theme>(screen?.theme ?? "light");
   const [leftTab, setLeftTab] = useState<"add" | "layers">("add");
-  const [rightTab, setRightTab] = useState<"props" | "tokens" | "ai" | "project" | "compare">("props");
+  const [rightTab, setRightTab] = useState<"props" | "tokens" | "ai" | "project" | "compare" | "history">("props");
   const [cloudOpen, setCloudOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [toast, setToast] = useState<Toast>(null);
@@ -96,6 +99,10 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     // `top#3` : partie de l'élément `top`.
     dispatch({ type: "select", id: key.split("#")[0] });
   }, []);
+
+  // Étape 8 : anciennes versions et variantes de l'écran ouvert.
+  const history = useHistory({ api, active: rightTab === "history", signedIn: !!session, link, design, screen });
+  const pickInHistory = useCallback((id: string | null) => dispatch({ type: "select", id }), []);
 
   // Le validateur WebAssembly (mêmes règles que le serveur).
   useEffect(() => {
@@ -195,6 +202,21 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     setToast({ kind: "error", text: "Le design a changé depuis la proposition : utilisez Annuler (Ctrl+Z) pour revenir en arrière pas à pas." });
     return false;
   }, []);
+
+  /** Remplace l'écran ouvert par un ancien écran ou une variante ; annulable. */
+  const takeScreen = (from: Snapshot, label: string) => {
+    const r = restoreScreen(design, screenIndex, from);
+    setServerIssues(null);
+    dispatch({ type: "edit", design: r.design, select: null });
+    if (from.screen.theme) setTheme(from.screen.theme);
+    const back = r.added.length ? ` Tokens remis dans le design : ${r.added.join(", ")}.` : "";
+    setToast({ kind: "ok", text: `Écran repris : ${label}.${back} Annuler avec Ctrl+Z.` });
+  };
+  const takeDesign = (d: Design, label: string) => {
+    setServerIssues(null);
+    dispatch({ type: "edit", design: d, select: null });
+    setToast({ kind: "ok", text: `Design entier repris : ${label}. Annuler avec Ctrl+Z.` });
+  };
 
   const setRoot = useCallback(
     (root: Element, mergeKey?: string, select?: string | null) => {
@@ -402,7 +424,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     } else if (mod && e.key.toLowerCase() === "y") {
       e.preventDefault();
       dispatch({ type: "redo" });
-    } else if (!selected || rightTab === "compare") {
+    } else if (!selected || rightTab === "compare" || rightTab === "history") {
       return;
     } else if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
@@ -556,6 +578,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           </nav>
           {rightTab === "compare" ? (
             <CompareView state={comparison} screen={screen} tokens={design.tokens} theme={theme} picked={picked} onPick={pick} />
+          ) : rightTab === "history" ? (
+            <HistoryView state={history} theme={theme} picked={selected} onPick={pickInHistory} />
           ) : (
             <Canvas screen={screen} dnd={dnd} tokens={design.tokens} theme={theme} selected={selected} flagged={flagged} onSelect={(id) => dispatch({ type: "select", id })} />
           )}
@@ -587,6 +611,9 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             <button role="tab" aria-selected={rightTab === "compare"} onClick={() => setRightTab("compare")}>
               Comparer
             </button>
+            <button role="tab" aria-selected={rightTab === "history"} onClick={() => setRightTab("history")}>
+              Historique
+            </button>
           </div>
           {/* Toujours monté (caché sinon) : une demande en cours continue d'être suivie. */}
           <div hidden={rightTab !== "ai"}>
@@ -598,7 +625,22 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           {rightTab === "compare" ? (
             <ComparePanel state={comparison} signedIn={!!session} link={link} screen={screen} tokens={design.tokens} theme={theme} picked={picked} onPick={pick} />
           ) : null}
-          {rightTab === "ai" || rightTab === "project" || rightTab === "compare" ? null : rightTab === "tokens" ? (
+          {rightTab === "history" ? (
+            <HistoryPanel
+              state={history}
+              signedIn={!!session}
+              link={link}
+              screen={screen}
+              picked={selected}
+              onPick={pickInHistory}
+              onKeep={(name) => history.keepVariant(name, variantDocument(design, screenIndex))}
+              onTakeScreen={takeScreen}
+              onTakeDesign={takeDesign}
+              onConfirm={(message, confirmLabel, run) => setConfirm({ message, confirmLabel, run })}
+              onOpenCloud={() => setCloudOpen(true)}
+            />
+          ) : null}
+          {rightTab === "ai" || rightTab === "project" || rightTab === "compare" || rightTab === "history" ? null : rightTab === "tokens" ? (
             <TokensPanel design={design} onChange={setTokens} />
           ) : selectedEl ? (
             <Inspector key={`${screenIndex}`} root={screen.root} el={selectedEl} tokens={design.tokens} theme={theme} commit={setRoot} onAddMotion={() => setTokens(withDefaultMotion(design.tokens))} />

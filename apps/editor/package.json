@@ -11,7 +11,7 @@
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "e2e": "node --test --test-concurrency=1 e2e/editor.e2e.mjs e2e/mcp.e2e.mjs e2e/ai.e2e.mjs e2e/project.e2e.mjs e2e/compare.e2e.mjs",
+    "e2e": "node --test --test-concurrency=1 e2e/editor.e2e.mjs e2e/mcp.e2e.mjs e2e/ai.e2e.mjs e2e/project.e2e.mjs e2e/compare.e2e.mjs e2e/history.e2e.mjs",
     "fake-claude": "node e2e/fake-claude.mjs",
     "e2e:mcp": "node --test e2e/mcp.e2e.mjs"
   },
