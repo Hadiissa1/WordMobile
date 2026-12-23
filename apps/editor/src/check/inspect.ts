@@ -37,24 +37,44 @@ export interface Probe {
 /** Au-delà d'arrondis et d'un interligne serré. */
 const SPILL = 6;
 
+interface Look {
+  color: string;
+  background: string;
+  opacity: number;
+  size: number;
+  weight: number;
+}
+
+/** Styles calculés, lus une seule fois par nœud : les textes d'un écran partagent leurs parents. */
+function styleReader(): (node: HTMLElement) => Look {
+  const known = new Map<HTMLElement, Look>();
+  return (node) => {
+    const old = known.get(node);
+    if (old) return old;
+    const css = getComputedStyle(node);
+    const look = { color: css.color, background: css.backgroundColor, opacity: css.opacity === "" ? 1 : Number(css.opacity), size: parseFloat(css.fontSize) || 16, weight: Number(css.fontWeight) || 400 };
+    known.set(node, look);
+    return look;
+  };
+}
+
 /** Couleurs vraiment affichées à cet endroit, fonds et opacités compris. */
-function colorsAt(node: HTMLElement, screen: HTMLElement): Pick<Ink, "own" | "under" | "fg" | "bg"> | null {
+function colorsAt(node: HTMLElement, screen: HTMLElement, read: (node: HTMLElement) => Look): Pick<Ink, "own" | "under" | "fg" | "bg"> | null {
   const chain: HTMLElement[] = [];
   for (let e: HTMLElement | null = node; e; e = e === screen ? null : e.parentElement) chain.unshift(e);
   let bg: Rgb = [255, 255, 255];
   let plain = true;
   const groups: { behind: Rgb; opacity: number }[] = [];
   for (const e of chain) {
-    const css = getComputedStyle(e);
-    const opacity = css.opacity === "" ? 1 : Number(css.opacity);
+    const { opacity, background } = read(e);
     if (opacity < 1) groups.push({ behind: bg, opacity });
-    const c = parseColor(css.backgroundColor);
+    const c = parseColor(background);
     if (!c || c[3] === 0) continue;
     if (c[3] < 1) plain = false;
     else plain = true;
     bg = mix(bg, c, c[3]);
   }
-  const ink = parseColor(getComputedStyle(node).color);
+  const ink = parseColor(read(node).color);
   if (!ink) return null;
   const hex = (v: readonly number[]) => `rgb(${v.slice(0, 3).map(Math.round).join(", ")})`;
   const own = ink[3] === 1 && !groups.length ? hex(ink) : null;
@@ -74,12 +94,13 @@ function idOf(node: Element): string | null {
 /** Lit un écran affiché à sa taille réelle (l'élément `.wm-screen`). */
 export function inspect(screen: HTMLElement): Probe {
   const inks: Ink[] = [];
+  const read = styleReader();
   const add = (node: HTMLElement, kind: Ink["kind"]) => {
     const id = idOf(node);
-    const colors = id && colorsAt(node, screen);
+    const colors = id && colorsAt(node, screen, read);
     if (!id || !colors) return;
-    const css = getComputedStyle(node);
-    inks.push({ id, kind, size: parseFloat(css.fontSize) || 16, weight: Number(css.fontWeight) || 400, ...colors });
+    const { size, weight } = read(node);
+    inks.push({ id, kind, size, weight, ...colors });
   };
 
   const texts = document.createTreeWalker(screen, NodeFilter.SHOW_TEXT);

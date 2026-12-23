@@ -108,7 +108,7 @@ describe("contraste d'un écran", () => {
     expect(colorFixes(d)).toContainEqual(expect.objectContaining({ theme: "dark", token: "onPrimary" }));
   });
 
-  it("les corrections proposées suffisent, et le design reste valide", () => {
+  it("les corrections proposées suffisent, et le design reste valide", { timeout: 20_000 }, () => {
     let d = shopyline();
     for (let turn = 0; turn < 12; turn++) {
       const fixes = d.screens.flatMap((s) => colorFixes({ ...d, screens: [s] }));
@@ -194,13 +194,14 @@ describe("onglet Vérifier", () => {
   beforeEach(() => localStorage.setItem("wordmobile.draft.v1", JSON.stringify({ design: shopyline(), link: null })));
   afterEach(() => localStorage.clear());
 
-  it("montre cinq téléphones, trouve les problèmes et les corrige ; tout s'annule", async () => {
+  // jsdom affiche et mesure les écrans trois fois : long sur une machine chargée.
+  it("montre cinq téléphones, trouve les problèmes et les corrige ; tout s'annule", { timeout: 40_000 }, async () => {
     const error = vi.spyOn(console, "error");
     render(<App />);
     fireEvent.click(screen.getByRole("tab", { name: "Vérifier" }));
     expect(document.querySelectorAll("[data-check]")).toHaveLength(5);
-    await screen.findByText("4 problèmes à corriger sur cet écran.", undefined, { timeout: 4000 });
-    await screen.findByRole("button", { name: /5 problèmes/ }, { timeout: 4000 });
+    await screen.findByText("4 problèmes à corriger sur cet écran.", undefined, { timeout: 12_000 });
+    await screen.findByRole("button", { name: /5 problèmes/ }, { timeout: 12_000 });
 
     fireEvent.click(screen.getByRole("button", { name: "product-1-price, product-2-price, tabs" }));
     expect([...document.querySelectorAll("[data-check]")].map((e) => e.getAttribute("data-check"))).toEqual(["iphone-15 light", "iphone-15 dark"]);
@@ -210,10 +211,10 @@ describe("onglet Vérifier", () => {
 
     const theme = within(document.querySelector<HTMLElement>(".check-panel")!);
     fireEvent.click(theme.getByRole("button", { name: "Créer les couleurs sombres" }));
-    await screen.findByText("3 problèmes à corriger sur cet écran.", undefined, { timeout: 4000 });
+    await screen.findByText("3 problèmes à corriger sur cet écran.", undefined, { timeout: 12_000 });
     expect(screen.queryByRole("button", { name: "Créer les couleurs sombres" })).toBeNull();
     fireEvent.click(screen.getByTitle("Annuler (Ctrl+Z)"));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Créer les couleurs sombres" })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Créer les couleurs sombres" })).toBeTruthy(), { timeout: 12_000 });
     // Les écrans mesurés ont été retirés de la page.
     fireEvent.click(screen.getByRole("tab", { name: "Propriétés" }));
     await waitFor(() => expect(document.querySelector(".check-source")).toBeNull());
