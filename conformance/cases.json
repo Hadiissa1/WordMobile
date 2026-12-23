@@ -1900,6 +1900,680 @@
      "code": "unknown_field"
     }
    ]
+  },
+  {
+   "name": "visuels : les cinq éléments, complets",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/6",
+     "value": {
+      "id": "v",
+      "type": "drawing",
+      "alt": "Dessin",
+      "view": {
+       "width": 100,
+       "height": 50
+      },
+      "shapes": [
+       {
+        "shape": "rect",
+        "x": -5,
+        "y": 0,
+        "width": 10,
+        "height": 10,
+        "radius": 2,
+        "fill": "color.primary",
+        "opacity": 0.5
+       },
+       {
+        "shape": "ellipse",
+        "cx": 5,
+        "cy": 5,
+        "rx": 2,
+        "ry": 3,
+        "stroke": "#FF0000",
+        "strokeWidth": 2
+       },
+       {
+        "shape": "line",
+        "points": [
+         [
+          0,
+          0
+         ],
+         [
+          10,
+          10
+         ]
+        ]
+       },
+       {
+        "shape": "polygon",
+        "points": [
+         [
+          0,
+          0
+         ],
+         [
+          10,
+          10
+         ],
+         [
+          5,
+          0
+         ]
+        ]
+       },
+       {
+        "shape": "path",
+        "d": "M0 0 C 1.5,2 3 4 5e1 -6 Z"
+       },
+       {
+        "shape": "text",
+        "x": 1,
+        "y": 2,
+        "text": "color.nope",
+        "size": 12,
+        "anchor": "middle"
+       }
+      ]
+     }
+    },
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/7",
+     "value": {
+      "id": "v2",
+      "type": "scene",
+      "alt": "Cube",
+      "objects": [
+       {
+        "shape": "torus",
+        "size": [
+         1,
+         0.2,
+         1
+        ],
+        "position": [
+         0,
+         -1,
+         2.5
+        ],
+        "rotation": [
+         90,
+         0,
+         -45
+        ],
+        "color": "color.primary"
+       }
+      ],
+      "camera": {
+       "yaw": 30,
+       "pitch": -20
+      },
+      "spin": true
+     }
+    },
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/8",
+     "value": {
+      "id": "v3",
+      "type": "chart",
+      "alt": "Ventes",
+      "kind": "donut",
+      "data": [
+       {
+        "label": "A",
+        "value": 0
+       },
+       {
+        "label": "B",
+        "value": 2.5,
+        "color": "#00FF00"
+       }
+      ]
+     }
+    },
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/9",
+     "value": {
+      "id": "v4",
+      "type": "table",
+      "columns": [
+       "A",
+       "B"
+      ],
+      "rows": []
+     }
+    },
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/10",
+     "value": {
+      "id": "v5",
+      "type": "diagram",
+      "alt": "Étapes",
+      "nodes": [
+       {
+        "id": "a",
+        "label": "A",
+        "shape": "pill",
+        "color": "color.primary"
+       }
+      ],
+      "links": [
+       {
+        "from": "a",
+        "to": "a",
+        "label": "encore"
+       }
+      ],
+      "direction": "right"
+     }
+    }
+   ],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "dessin : sans formes",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/6",
+     "value": {
+      "id": "v",
+      "type": "drawing",
+      "alt": "Dessin",
+      "view": {
+       "width": 100,
+       "height": 50
+      },
+      "shapes": []
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[6].shapes",
+     "code": "invalid_length"
+    }
+   ]
+  },
+  {
+   "name": "dessin : description obligatoire",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/6",
+     "value": {
+      "id": "v",
+      "type": "drawing",
+      "view": {
+       "width": 100,
+       "height": 50
+      },
+      "shapes": [
+       {
+        "shape": "rect",
+        "x": 0,
+        "y": 0,
+        "width": 10,
+        "height": 10
+       }
+      ]
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[6].alt",
+     "code": "missing_field"
+    }
+   ]
+  },
+  {
+   "name": "dessin : un tracé n'accepte pas de balise",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/6",
+     "value": {
+      "id": "v",
+      "type": "drawing",
+      "alt": "Dessin",
+      "view": {
+       "width": 100,
+       "height": 50
+      },
+      "shapes": [
+       {
+        "shape": "path",
+        "d": "M0 0\"/><script>"
+       }
+      ]
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[6].shapes[0].d",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "dessin : champ d'une autre forme",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/6",
+     "value": {
+      "id": "v",
+      "type": "drawing",
+      "alt": "Dessin",
+      "view": {
+       "width": 100,
+       "height": 50
+      },
+      "shapes": [
+       {
+        "shape": "ellipse",
+        "cx": 1,
+        "cy": 1,
+        "rx": 1,
+        "ry": 1,
+        "d": "M0 0"
+       }
+      ]
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[6].shapes[0].d",
+     "code": "unknown_field"
+    }
+   ]
+  },
+  {
+   "name": "dessin : forme inconnue",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/6",
+     "value": {
+      "id": "v",
+      "type": "drawing",
+      "alt": "Dessin",
+      "view": {
+       "width": 100,
+       "height": 50
+      },
+      "shapes": [
+       {
+        "shape": "star"
+       }
+      ]
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[6].shapes[0].shape",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "dessin : couleur inconnue",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/6",
+     "value": {
+      "id": "v",
+      "type": "drawing",
+      "alt": "Dessin",
+      "view": {
+       "width": 100,
+       "height": 50
+      },
+      "shapes": [
+       {
+        "shape": "ellipse",
+        "cx": 1,
+        "cy": 1,
+        "rx": 1,
+        "ry": 1,
+        "fill": "color.nope"
+       }
+      ]
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[6].shapes[0].fill",
+     "code": "unknown_token"
+    }
+   ]
+  },
+  {
+   "name": "dessin : largeur nulle et point incomplet",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/6",
+     "value": {
+      "id": "v",
+      "type": "drawing",
+      "alt": "Dessin",
+      "view": {
+       "width": 0,
+       "height": 5
+      },
+      "shapes": [
+       {
+        "shape": "line",
+        "points": [
+         [
+          0,
+          0
+         ],
+         [
+          1
+         ]
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[6].view.width",
+     "code": "invalid_value"
+    },
+    {
+     "path": "screens[1].root.children[6].shapes[0].points[1]",
+     "code": "invalid_length"
+    }
+   ]
+  },
+  {
+   "name": "scène : taille négative et angle hors bornes",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/6",
+     "value": {
+      "id": "v",
+      "type": "scene",
+      "alt": "Cube",
+      "objects": [
+       {
+        "shape": "box",
+        "size": [
+         1,
+         -1,
+         1
+        ],
+        "rotation": [
+         0,
+         400,
+         0
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[6].objects[0].size[1]",
+     "code": "invalid_value"
+    },
+    {
+     "path": "screens[1].root.children[6].objects[0].rotation[1]",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "graphique : valeur négative et sorte inconnue",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/6",
+     "value": {
+      "id": "v",
+      "type": "chart",
+      "alt": "Ventes",
+      "kind": "radar",
+      "data": [
+       {
+        "label": "A",
+        "value": -1
+       }
+      ]
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[6].kind",
+     "code": "invalid_value"
+    },
+    {
+     "path": "screens[1].root.children[6].data[0].value",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "tableau : une cellule manque",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/6",
+     "value": {
+      "id": "v",
+      "type": "table",
+      "columns": [
+       "A",
+       "B"
+      ],
+      "rows": [
+       [
+        "1",
+        "2"
+       ],
+       [
+        "3"
+       ]
+      ]
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[6].rows[1]",
+     "code": "invalid_length"
+    }
+   ]
+  },
+  {
+   "name": "diagramme : lien vers un nœud absent",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/6",
+     "value": {
+      "id": "v",
+      "type": "diagram",
+      "alt": "Étapes",
+      "nodes": [
+       {
+        "id": "a",
+        "label": "A"
+       },
+       {
+        "id": "b",
+        "label": "B"
+       }
+      ],
+      "links": [
+       {
+        "from": "a",
+        "to": "z"
+       }
+      ]
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[6].links[0].to",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "diagramme : id de nœud en double",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/6",
+     "value": {
+      "id": "v",
+      "type": "diagram",
+      "alt": "Étapes",
+      "nodes": [
+       {
+        "id": "a",
+        "label": "A"
+       },
+       {
+        "id": "a",
+        "label": "B"
+       }
+      ],
+      "links": []
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[6].nodes[1].id",
+     "code": "duplicate_id"
+    }
+   ]
+  },
+  {
+   "name": "visuels : ni lien ni effet au toucher",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/6",
+     "value": {
+      "id": "v",
+      "type": "chart",
+      "alt": "Ventes",
+      "kind": "bar",
+      "data": [
+       {
+        "label": "Lun",
+        "value": 3
+       }
+      ],
+      "action": {
+       "navigate": "home"
+      }
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[6].action",
+     "code": "unknown_field"
+    }
+   ]
+  },
+  {
+   "name": "les éléments visuels n'existent pas en 0.1",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/version",
+     "value": "0.1"
+    },
+    {
+     "op": "remove",
+     "path": "/tokens/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/2/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/4/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/4/children/0/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/4/children/1/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/1/root/children/4/motion"
+    },
+    {
+     "op": "add",
+     "path": "/screens/1/root/children/6",
+     "value": {
+      "id": "v",
+      "type": "table",
+      "columns": [
+       "A",
+       "B"
+      ],
+      "rows": [
+       [
+        "1",
+        "2"
+       ]
+      ]
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[1].root.children[6].type",
+     "code": "invalid_value"
+    }
+   ]
   }
  ]
 }

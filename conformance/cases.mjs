@@ -17,7 +17,8 @@ function apply(doc, { op, path, value }) {
     else delete target[last];
   } else if (op === "add" || op === "replace") {
     if (op === "replace" && !(last in target)) throw new Error(`replace sur un champ absent : ${path}`);
-    target[Array.isArray(target) ? Number(last) : last] = structuredClone(value);
+    if (op === "add" && Array.isArray(target)) target.splice(Number(last), 0, structuredClone(value));
+    else target[Array.isArray(target) ? Number(last) : last] = structuredClone(value);
   } else throw new Error(`opération non gérée : ${op}`);
   return doc;
 }

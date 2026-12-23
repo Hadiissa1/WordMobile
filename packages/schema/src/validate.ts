@@ -1,5 +1,5 @@
 import { Design, type Screen } from "./design.js";
-import { type Action, type Element, hasAction, motionFields } from "./elements.js";
+import { type Action, type Element, hasAction, motionFields, VISUAL_TYPES } from "./elements.js";
 import type { Tokens } from "./tokens.js";
 
 export interface Issue {
@@ -61,6 +61,14 @@ function tokenFields(el: Element, path: string): Array<[string, string]> {
   if ("gap" in el) add(`${path}.gap`, el.gap);
   if (el.type === "text") add(`${path}.variant`, el.variant);
   if (el.type === "icon") add(`${path}.size`, el.size);
+  if (el.type === "drawing")
+    el.shapes.forEach((sh, i) => {
+      add(`${path}.shapes[${i}].fill`, sh.fill);
+      add(`${path}.shapes[${i}].stroke`, sh.stroke);
+    });
+  if (el.type === "scene") el.objects.forEach((o, i) => add(`${path}.objects[${i}].color`, o.color));
+  if (el.type === "chart") el.data.forEach((d, i) => add(`${path}.data[${i}].color`, d.color));
+  if (el.type === "diagram") el.nodes.forEach((n, i) => add(`${path}.nodes[${i}].color`, n.color));
   if (el.motion?.enter) add(`${path}.motion.enter.timing`, el.motion.enter.timing);
   if (el.motion && "press" in el.motion && el.motion.press) add(`${path}.motion.press.timing`, el.motion.press.timing);
   return out;
@@ -81,12 +89,37 @@ function checkAction(el: Element, path: string, a: Action, screenIds: ReadonlySe
   else if (!screenIds.has(a.navigate)) issues.push({ path: `${path}.navigate`, message: `écran inconnu : ${a.navigate}` });
 }
 
+/** Cohérence d'un tableau (une cellule par colonne) et d'un diagramme (nœuds uniques, liens connus). */
+function checkVisual(el: Element, path: string, issues: Issue[]): void {
+  if (el.type === "table")
+    el.rows.forEach((r, i) => {
+      if (r.length !== el.columns.length) issues.push({ path: `${path}.rows[${i}]`, message: `${el.columns.length} cellules attendues (une par colonne), reçu : ${r.length}` });
+    });
+  if (el.type !== "diagram") return;
+  const ids = new Set<string>();
+  const before = issues.length;
+  el.nodes.forEach((n, i) => {
+    if (ids.has(n.id)) issues.push({ path: `${path}.nodes[${i}].id`, message: `id de nœud en double : ${n.id}` });
+    ids.add(n.id);
+  });
+  if (issues.length > before) return;
+  el.links.forEach((l, i) => {
+    for (const k of ["from", "to"] as const) if (!ids.has(l[k])) issues.push({ path: `${path}.links[${i}].${k}`, message: `nœud inconnu : ${l[k]} (absent de nodes)` });
+  });
+}
+
 function checkScreen(screen: Screen, si: number, tokens: Tokens, allScreens: ReadonlySet<string>, v01: boolean, issues: Issue[]): void {
   const seen = new Set<string>();
   walk(screen.root, (el, p) => {
     const path = `screens[${si}].${p}`;
     if (seen.has(el.id)) issues.push({ path: `${path}.id`, message: `id en double dans l'écran "${screen.id}" : ${el.id}` });
     seen.add(el.id);
+
+    if (v01 && (VISUAL_TYPES as readonly string[]).includes(el.type)) {
+      issues.push({ path: `${path}.type`, message: `type d'élément inconnu : "${el.type}" (les éléments visuels arrivent avec le format 0.2)` });
+      return;
+    }
+    checkVisual(el, path, issues);
 
     for (const [p2, s] of tokenFields(el, path))
       if (!tokenExists(tokens, s)) issues.push({ path: p2, message: `token inconnu : ${s}` });

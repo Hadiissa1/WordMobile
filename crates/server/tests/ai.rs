@@ -485,3 +485,63 @@ async fn worker_functions_refuse_to_run_for_a_person() {
     drop(tx);
     t.cleanup().await;
 }
+
+/// Étape « zone » : modifier un élément, ajouter à une place choisie.
+#[tokio::test]
+async fn edits_a_zone_then_inserts_at_a_place() {
+    let edit = json!({ "element": { "id": "promo-cta", "type": "button", "label": "J'en profite" },
+        "changes": [{ "id": "promo-cta", "why": "Texte plus direct" }] });
+    let insert = json!({ "element": { "id": "promo-cta", "type": "table", "columns": ["Taille", "Stock"], "rows": [["M", "3"]] } });
+    let (url, claude) = fake_claude(
+        vec![
+            text_reply(&edit.to_string()),
+            text_reply(&insert.to_string()),
+        ],
+        Duration::ZERO,
+    )
+    .await;
+    let t = app_with(&url, |_| {}).await;
+    let u = t.user("hadi").await;
+    let p = t.project(&u, "ShopyLine").await;
+    let root = context()["screens"][0]["root"].clone();
+    let first = root["children"][0]["id"].clone();
+
+    let body = json!({ "kind": "edit", "prompt": "Change le texte", "design": context(), "element_id": "promo-cta" });
+    let r = ask(&t, &u, p, body).await;
+    assert_eq!(r.status, StatusCode::ACCEPTED, "{}", r.json);
+    let done = wait(&t, &u, r.json["id"].as_str().unwrap()).await;
+    assert_eq!(done["result"]["element"]["label"], "J'en profite", "{done}");
+
+    let place = json!({ "parent_id": root["id"], "after_id": first, "width": 300, "height": 120 });
+    let body = json!({ "kind": "insert", "prompt": "Un tableau des stocks", "design": context(), "place": place });
+    let r = ask(&t, &u, p, body).await;
+    assert_eq!(r.status, StatusCode::ACCEPTED, "{}", r.json);
+    let done = wait(&t, &u, r.json["id"].as_str().unwrap()).await;
+    assert_eq!(done["result"]["element"]["id"], "promo-cta-2", "{done}");
+    assert_eq!(done["result"]["place"], place);
+    assert_eq!(claude.requests().len(), 2, "aucune correction demandée");
+
+    // Zone ou place manquante, inconnue, ou de trop : refusées avant la file.
+    for (kind, extra) in [
+        ("edit", json!({})),
+        ("edit", json!({ "element_id": "nope" })),
+        ("insert", json!({})),
+        ("insert", json!({ "place": { "parent_id": "nope" } })),
+        (
+            "insert",
+            json!({ "place": { "parent_id": root["id"], "after_id": "promo-cta" } }),
+        ),
+        (
+            "insert",
+            json!({ "place": { "parent_id": root["id"], "width": 0 } }),
+        ),
+        ("restyle", json!({ "place": { "parent_id": root["id"] } })),
+    ] {
+        let mut body = json!({ "kind": kind, "prompt": "x", "design": context() });
+        body.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        let r = ask(&t, &u, p, body).await;
+        assert_eq!(r.status, StatusCode::BAD_REQUEST, "{kind} {extra}");
+    }
+}

@@ -121,7 +121,100 @@ export const TabBarEl = z.strictObject({
   active: z.number().int().nonnegative().optional(),
 });
 
+/* ---------- Éléments visuels (format 0.2) : mêmes règles que rules/visuals.rs ---------- */
+
+/** Bornes des éléments visuels (mêmes valeurs que le validateur Rust). */
+export const VISUAL_LIMITS = { coord: 10_000, shapes: 200, polyPoints: 200, pathChars: 5_000, objects: 50, points: 50, columns: 8, rows: 100, nodes: 30, links: 60 } as const;
+const L = VISUAL_LIMITS;
+
+const Coord = z.number().min(-L.coord).max(L.coord);
+const Extent = z.number().positive().max(L.coord);
+const Angle = z.number().min(-360).max(360);
+const vec3 = <T extends z.ZodType>(n: T) => z.tuple([n, n, n]);
+
+const Paint = {
+  fill: ColorValue.optional(),
+  stroke: ColorValue.optional(),
+  strokeWidth: z.number().min(0).max(L.coord).optional(),
+  opacity: z.number().min(0).max(1).optional(),
+};
+const Point2 = z.tuple([Coord, Coord]);
+
+/** Une forme d'un dessin 2D, dans le repère `view` (y vers le bas). */
+export const Shape = z.discriminatedUnion("shape", [
+  z.strictObject({ shape: z.literal("rect"), x: Coord, y: Coord, width: Extent, height: Extent, radius: z.number().min(0).max(L.coord).optional(), ...Paint }),
+  z.strictObject({ shape: z.literal("ellipse"), cx: Coord, cy: Coord, rx: Extent, ry: Extent, ...Paint }),
+  z.strictObject({ shape: z.literal("line"), points: z.array(Point2).min(2).max(L.polyPoints), ...Paint }),
+  z.strictObject({ shape: z.literal("polygon"), points: z.array(Point2).min(3).max(L.polyPoints), ...Paint }),
+  z.strictObject({ shape: z.literal("path"), d: z.string().max(L.pathChars).regex(/^[Mm][MmLlHhVvCcSsQqTtAaZz0-9eE+\-., \n]*$/, "tracé SVG attendu"), ...Paint }),
+  /** `y` : ligne de base du texte. */
+  z.strictObject({ shape: z.literal("text"), x: Coord, y: Coord, text: z.string(), size: Extent, anchor: z.enum(["start", "middle", "end"]).optional(), ...Paint }),
+]);
+export type Shape = z.infer<typeof Shape>;
+
+export const DrawingEl = z.strictObject({
+  ...Base,
+  type: z.literal("drawing"),
+  alt: z.string(),
+  view: z.strictObject({ width: Extent, height: Extent }),
+  shapes: z.array(Shape).min(1).max(L.shapes),
+});
+
+/** Un volume d'une scène 3D : y vers le haut, taille et position dans la même unité libre, rotation en degrés. */
+export const SceneObject = z.strictObject({
+  shape: z.enum(["box", "sphere", "cylinder", "cone", "torus"]),
+  size: vec3(Extent),
+  position: vec3(Coord).optional(),
+  rotation: vec3(Angle).optional(),
+  color: ColorValue.optional(),
+});
+export type SceneObject = z.infer<typeof SceneObject>;
+
+export const SceneEl = z.strictObject({
+  ...Base,
+  type: z.literal("scene"),
+  alt: z.string(),
+  objects: z.array(SceneObject).min(1).max(L.objects),
+  /** Angle de vue en degrés ; la distance s'ajuste au contenu. */
+  camera: z.strictObject({ yaw: Angle, pitch: z.number().min(-90).max(90) }).optional(),
+  /** La scène tourne lentement sur elle-même. */
+  spin: z.boolean().optional(),
+});
+
+export const ChartEl = z.strictObject({
+  ...Base,
+  type: z.literal("chart"),
+  alt: z.string(),
+  kind: z.enum(["bar", "line", "area", "donut"]),
+  data: z.array(z.strictObject({ label: z.string(), value: z.number().nonnegative(), color: ColorValue.optional() })).min(1).max(L.points),
+});
+
+export const TableEl = z.strictObject({
+  ...Base,
+  type: z.literal("table"),
+  columns: z.array(z.string()).min(1).max(L.columns),
+  /** Une cellule par colonne : vérifié dans validateDesign. */
+  rows: z.array(z.array(z.string())).max(L.rows),
+});
+
+export const DiagramEl = z.strictObject({
+  ...Base,
+  type: z.literal("diagram"),
+  alt: z.string(),
+  direction: z.enum(["down", "right"]).optional(),
+  nodes: z.array(z.strictObject({ id: Id, label: z.string(), shape: z.enum(["box", "pill", "diamond"]).optional(), color: ColorValue.optional() })).min(1).max(L.nodes),
+  /** Les nœuds cités existent : vérifié dans validateDesign. */
+  links: z.array(z.strictObject({ from: Id, to: Id, label: z.string().optional() })).max(L.links),
+});
+
+export const VISUAL_TYPES = ["drawing", "scene", "chart", "table", "diagram"] as const;
+
 export type Element =
+  | z.infer<typeof DrawingEl>
+  | z.infer<typeof SceneEl>
+  | z.infer<typeof ChartEl>
+  | z.infer<typeof TableEl>
+  | z.infer<typeof DiagramEl>
   | z.infer<typeof TextEl>
   | z.infer<typeof ButtonEl>
   | z.infer<typeof InputEl>
@@ -148,7 +241,7 @@ export interface Container {
 }
 
 export const Element: z.ZodType<Element> = z.lazy(() =>
-  z.discriminatedUnion("type", [TextEl, ButtonEl, InputEl, ImageEl, IconEl, HeaderEl, TabBarEl, ContainerEl]),
+  z.discriminatedUnion("type", [TextEl, ButtonEl, InputEl, ImageEl, IconEl, HeaderEl, TabBarEl, DrawingEl, SceneEl, ChartEl, TableEl, DiagramEl, ContainerEl]),
 );
 
 export const ContainerEl = z.strictObject({
@@ -162,5 +255,5 @@ export const ContainerEl = z.strictObject({
   children: z.array(Element),
 });
 
-export const ELEMENT_TYPES = ["column", "row", "card", "list", "text", "button", "input", "image", "icon", "header", "tabbar"] as const;
+export const ELEMENT_TYPES = ["column", "row", "card", "list", "text", "button", "input", "image", "icon", "header", "tabbar", ...VISUAL_TYPES] as const;
 export type ElementType = (typeof ELEMENT_TYPES)[number];
