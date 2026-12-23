@@ -11,4 +11,5 @@ await loadValidator(wasm);
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  window.history.replaceState(null, "", "/");
 });

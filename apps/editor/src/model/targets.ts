@@ -14,19 +14,21 @@ export interface TargetChoice {
   id: string;
   name: string;
   language: string;
+  /** Téléphones visés. */
+  platforms: string;
   guide: boolean;
   /** Appareil des écrans de départ. */
   device: DeviceId;
 }
 
 export const TARGETS: TargetChoice[] = [
-  { id: "react-native", name: "React Native", language: "TypeScript ou JavaScript", guide: true, device: "iphone-15" },
-  { id: "flutter", name: "Flutter", language: "Dart", guide: true, device: "iphone-15" },
-  { id: "swiftui", name: "SwiftUI (iOS)", language: "Swift", guide: false, device: "iphone-15" },
-  { id: "jetpack-compose", name: "Jetpack Compose (Android)", language: "Kotlin", guide: false, device: "pixel-8" },
-  { id: "kotlin-multiplatform", name: "Kotlin Multiplatform", language: "Kotlin", guide: false, device: "pixel-8" },
-  { id: "dotnet-maui", name: ".NET MAUI", language: "C#", guide: false, device: "iphone-15" },
-  { id: "ionic", name: "Ionic / Capacitor", language: "HTML, CSS et TypeScript", guide: false, device: "iphone-15" },
+  { id: "react-native", name: "React Native", language: "TypeScript", platforms: "Android et iOS", guide: true, device: "iphone-15" },
+  { id: "flutter", name: "Flutter", language: "Dart", platforms: "Android et iOS", guide: true, device: "iphone-15" },
+  { id: "jetpack-compose", name: "Jetpack Compose", language: "Kotlin", platforms: "Android", guide: false, device: "pixel-8" },
+  { id: "swiftui", name: "SwiftUI", language: "Swift", platforms: "iOS", guide: false, device: "iphone-15" },
+  { id: "kotlin-multiplatform", name: "Kotlin Multiplatform", language: "Kotlin", platforms: "Android et iOS", guide: false, device: "pixel-8" },
+  { id: "dotnet-maui", name: ".NET MAUI", language: "C#", platforms: "Android et iOS", guide: false, device: "iphone-15" },
+  { id: "ionic", name: "Ionic / Capacitor", language: "HTML, CSS et TypeScript", platforms: "Android et iOS", guide: false, device: "iphone-15" },
 ];
 
 export function findTarget(id: string | undefined): TargetChoice | undefined {

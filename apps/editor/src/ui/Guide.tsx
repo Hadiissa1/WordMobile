@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { GUIDE_STEPS } from "../model/guide";
 import { Brand } from "./Brand";
 
-export function GuidePage({ warning, onStart, onClose }: { /** Design qui sera remplacé. */ warning?: string; onStart: () => void; onClose: () => void }) {
+export function GuidePage({ warning, onStart, onClose, onNew, onModels }: { /** Design qui sera remplacé. */ warning?: string; onStart: () => void; onClose: () => void; onNew: () => void; onModels: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   return (
@@ -13,6 +13,9 @@ export function GuidePage({ warning, onStart, onClose }: { /** Design qui sera r
         <div className="cloud">
           <button type="button" onClick={onClose}>
             ← Retour
+          </button>
+          <button type="button" className="ink" onClick={onNew}>
+            Nouveau projet
           </button>
         </div>
       </header>
@@ -38,6 +41,9 @@ export function GuidePage({ warning, onStart, onClose }: { /** Design qui sera r
         <div className="row-fields">
           <button type="button" className="primary" onClick={onStart}>
             {warning ? "Remplacer et commencer le scénario" : "Commencer le scénario"} →
+          </button>
+          <button type="button" onClick={onModels}>
+            Explorer les modèles
           </button>
         </div>
       </main>

@@ -1,7 +1,8 @@
 /**
- * Page de démarrage, en deux temps comme la maquette (design/) : le langage
- * du projet, puis un modèle de départ ou un exemple blanc. Elle s'ouvre au
- * premier lancement et avec « Nouveau ».
+ * Le démarrage, en deux pages comme la maquette (design/) : `/langage`, le
+ * langage du projet et l'exemple pour une première visite, puis `/modeles`,
+ * un modèle de départ ou un exemple blanc. Il s'ouvre au premier lancement et
+ * avec « Nouveau ».
  */
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { blankDesign } from "../model/blank";
@@ -10,6 +11,7 @@ import { TEMPLATES } from "../model/templates";
 import { DEVICES, type Design, type DeviceId, type Screen } from "../model/types";
 import { ScreenView } from "../render/Renderer";
 import { Brand } from "./Brand";
+import { FirstExample } from "./FirstExample";
 import { ModelArt } from "./ModelArt";
 
 const BLANK = "blank";
@@ -52,7 +54,12 @@ export const Thumb = memo(function Thumb({ design, screen, width, height }: { de
   );
 });
 
+export type StartStep = "language" | "model";
+
 export function StartPage({
+  step,
+  target,
+  onStep,
   current,
   unsaved,
   into,
@@ -65,6 +72,10 @@ export function StartPage({
   onOpenCloud,
   onGuide,
 }: {
+  step: StartStep;
+  /** `undefined` : pas encore choisi ; `null` : « pas encore décidé ». */
+  target: string | null | undefined;
+  onStep: (step: StartStep, target: string | null | undefined) => void;
   /** Design ouvert, si on vient de « Nouveau » ; absent au premier lancement. */
   current?: Design;
   /** Le design ouvert n'est pas enregistré en ligne : le remplacer le perd. */
@@ -81,9 +92,6 @@ export function StartPage({
   /** Ouvre le scénario guidé. */
   onGuide: () => void;
 }) {
-  // `undefined` : pas encore choisi ; `null` : « pas encore décidé ».
-  const [target, setTarget] = useState<string | null | undefined>(current?.target);
-  const [step, setStep] = useState<"language" | "model">("language");
   const [picked, setPicked] = useState(BLANK);
   const [name, setName] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -103,18 +111,15 @@ export function StartPage({
     onStart({ ...choice.design, project: project.trim(), ...(target ? { target } : {}) });
   };
 
-  const language = (id: string | null, title: string, detail: string, note: string) => {
+  const language = (id: string | null, title: string, detail: string, note: string, small = false) => {
     const tile = TILES[id ?? ""] ?? { short: "?", tone: "gray" };
     return (
       <button
         key={id ?? "none"}
         type="button"
-        className={`start-language${target === id ? " picked" : ""}`}
+        className={`start-language${small ? " small-card" : ""}${target === id ? " picked" : ""}`}
         aria-pressed={target === id}
-        onClick={() => {
-          setTarget(id);
-          setStep("model");
-        }}
+        onClick={() => onStep("model", id)}
       >
         <span className={`start-tile ${tile.tone}`} aria-hidden="true">
           {tile.short}
@@ -137,7 +142,7 @@ export function StartPage({
       <header className="topbar">
         <Brand />
         {step === "model" ? (
-          <button type="button" className="target-chip" onClick={() => setStep("language")} title="Changer de langage">
+          <button type="button" className="target-chip" onClick={() => onStep("language", target)} title="Changer de langage">
             {chosen ?? "Langage pas encore décidé"}
           </button>
         ) : null}
@@ -178,19 +183,14 @@ export function StartPage({
           </h1>
           <p className="start-lead">Claude Code s'en sert pour écrire vos écrans dans la bonne techno. Il se change plus tard, onglet Projet.</p>
           <div className="start-languages">
-            {TARGETS.map((t) => language(t.id, t.name, t.language, t.guide ? "Guide complet pour Claude Code" : "Suit les conventions du projet"))}
-            {other ? language(other, other, "Techno du design ouvert", "Gardée telle quelle") : null}
-            {language(null, "Pas encore décidé", "À choisir plus tard", "Onglet Projet")}
+            {TARGETS.slice(0, MAIN).map((t) => language(t.id, t.language, t.name, t.guide ? `${t.platforms} · Guide complet` : t.platforms))}
           </div>
-          <div className="start-visit">
-            <div>
-              <strong>Première visite ?</strong>
-              <p>Suivez la création d'une boutique, du modèle au panier.</p>
-            </div>
-            <button type="button" className="primary" onClick={onGuide}>
-              Découvrir le scénario
-            </button>
+          <div className="start-languages others">
+            {TARGETS.slice(MAIN).map((t) => language(t.id, t.language, t.name, t.platforms, true))}
+            {other ? language(other, other, "Techno du design ouvert", "Gardée telle quelle", true) : null}
+            {language(null, "Pas encore décidé", "À choisir plus tard", "Onglet Projet", true)}
           </div>
+          <FirstVisit onGuide={onGuide} />
         </main>
       ) : (
       <div className="start-body">
@@ -213,7 +213,7 @@ export function StartPage({
               ))}
             </div>
           </fieldset>
-          <button type="button" onClick={() => setStep("language")}>
+          <button type="button" onClick={() => onStep("language", target)}>
             ← Langage
           </button>
         </main>
@@ -260,6 +260,27 @@ export function StartPage({
       </div>
       )}
     </div>
+  );
+}
+
+/** Les quatre langages de la maquette ; les autres suivent, en plus petit. */
+const MAIN = 4;
+
+/** L'exemple pour qui découvre : le même écran avant, après, puis le message pour Claude Code. */
+function FirstVisit({ onGuide }: { onGuide: () => void }) {
+  return (
+    <section className="start-visit" aria-labelledby="visite">
+      <div className="start-visit-head">
+        <div>
+          <h2 id="visite">Première visite ?</h2>
+          <p>Suivez la création d'une boutique, du modèle au panier.</p>
+        </div>
+        <button type="button" className="primary" onClick={onGuide}>
+          Découvrir le scénario
+        </button>
+      </div>
+      <FirstExample />
+    </section>
   );
 }
 

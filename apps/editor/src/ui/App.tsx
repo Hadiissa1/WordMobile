@@ -68,7 +68,8 @@ import { Coach, GuidePage } from "./Guide";
 import { GUIDE_SCREEN, guideDesign, guideStep, styleForGuide } from "../model/guide";
 import { fileName } from "../model/brief";
 import { findTarget } from "../model/targets";
-import { StartPage } from "./StartPage";
+import { StartPage, type StartStep } from "./StartPage";
+import { placeAt, usePlace, type Place as PagePlace } from "./usePlace";
 import { TargetField } from "./TargetField";
 import { TokensPanel } from "./TokensPanel";
 
@@ -142,7 +143,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const [leftTab, setLeftTab] = useState<"add" | "layers">("add");
   const [rightTab, setRightTab] = useState<RightTab>("props");
   // Pages posées par-dessus le studio, et l'écran que montre l'aperçu.
-  const [page, setPage] = useState<"preview" | "export" | "guide" | null>(null);
+  const [page, setPage] = useState<"preview" | "export" | "guide" | null>(() => (placeAt() === "guide" ? "guide" : null));
   const [previewed, setPreviewed] = useState<string | null>(null);
   const [zoom, setZoom] = useState<number | null>(null);
   const [fit, setFit] = useState(1);
@@ -157,7 +158,12 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const [toast, setToast] = useState<Toast>(null);
   // Page de démarrage : sans brouillon à l'ouverture, ou avec « Nouveau ».
   // `into` : projet en ligne encore vide où ranger le design choisi.
-  const [starting, setStarting] = useState<{ first: boolean; into?: CloudLink } | null>(draft ? null : { first: true });
+  // `target` : `undefined` tant que rien n'est choisi, `null` pour « pas encore décidé ».
+  const [starting, setStarting] = useState<{ first: boolean; step: StartStep; target?: string | null; into?: CloudLink } | null>(() => {
+    if (!draft) return { first: true, step: "language" };
+    const at = placeAt();
+    return at === "language" || at === "model" ? { first: false, step: at, target: draft.design.target } : null;
+  });
   const [conflict, setConflict] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -576,6 +582,15 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     setGuide((g) => (g && g.step !== step ? { ...g, step } : g));
   }, [step]);
 
+  const visit = (to: PagePlace) => {
+    if (to === "guide") return setPage("guide");
+    setPage(null);
+    // Rien n'est encore choisi : il n'y a pas de studio à montrer.
+    if (to === "studio") return setStarting((s) => (s?.first ? { ...s, step: "language" } : null));
+    setStarting((s) => ({ ...(s ?? { first: false, target: design.target }), step: to }));
+  };
+  usePlace(page === "guide" ? "guide" : starting ? starting.step : "studio", visit);
+
   const guarded = (message: string, run: () => void) => {
     if (dirty || review.total > 0 || (!link && state.past.length > 0)) setConfirm({ message, confirmLabel: "Continuer", run });
     else run();
@@ -767,7 +782,11 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   if (page === "guide") {
     return (
       <div className="app">
-        <GuidePage warning={!starting?.first && (!link || dirty) ? design.project : undefined} onStart={startGuide} onClose={() => setPage(null)} />
+        <GuidePage warning={!starting?.first && (!link || dirty) ? design.project : undefined} onStart={startGuide} onClose={() => setPage(null)} onNew={() => visit("language")} onModels={() => {
+          // Le langage se change en haut de la page des modèles.
+          setStarting((s) => ({ ...(s ?? { first: false }), step: "model", target: s?.target ?? design.target ?? null }));
+          setPage(null);
+        }} />
       </div>
     );
   }
@@ -778,6 +797,9 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
         {confirmBanner}
         {toastBox}
         <StartPage
+          step={starting.step}
+          target={starting.target}
+          onStep={(step, target) => setStarting({ ...starting, step, target })}
           current={starting.first ? undefined : design}
           unsaved={!link || dirty}
           into={starting.into?.projectName}
@@ -837,7 +859,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           <button type="button" className="quiet square" onClick={redo} disabled={!state.future.length} aria-label="Rétablir (Ctrl+Maj+Z)" title="Rétablir (Ctrl+Maj+Z)">
             <UiIcon name="redo" />
           </button>
-          <button type="button" onClick={() => setStarting({ first: false })} title="Choisir un langage et un modèle">
+          <button type="button" onClick={() => setStarting({ first: false, step: "language", target: design.target })} title="Choisir un langage et un modèle">
             Nouveau
           </button>
           <button type="button" onClick={() => fileInput.current?.click()} disabled={!validatorReady} title="Ouvrir un fichier .wordmobile.json">
