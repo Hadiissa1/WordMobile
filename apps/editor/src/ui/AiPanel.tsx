@@ -1,6 +1,6 @@
 /**
  * Panneau IA (étape 4) : décrire ce qu'on veut, et l'IA crée un nouvel
- * écran, restyle l'écran entier ou la zone sélectionnée, modifie cette zone
+ * écran, recrée celui d'une capture, restyle l'écran entier ou la zone sélectionnée, modifie cette zone
  * contenu compris, ou ajoute un élément à la place choisie sur le téléphone.
  *
  * La demande part au serveur (la clé de l'API Claude n'est jamais dans le
@@ -17,9 +17,11 @@ import { buildRequest, type Applied } from "../model/ai";
 import type { Design } from "../model/types";
 import type { Place } from "../model/zone";
 import type { CloudLink } from "./CloudPanel";
+import { CapturePicker, useCapture } from "./CapturePicker";
+import { captureUrl } from "../model/capture";
 import { StyleMemoryBox, type StyleMemoryState } from "./StyleMemory";
 
-export type AiMode = "generate" | "screen" | "zone" | "edit" | "insert";
+export type AiMode = "generate" | "recreate" | "screen" | "zone" | "edit" | "insert";
 type Mode = AiMode;
 
 /** Demande venue du canevas. Avec un texte, elle part tout de suite si un projet en ligne est ouvert. */
@@ -32,16 +34,18 @@ export interface AiAsk {
 
 const PLACEHOLDERS: Record<Mode, string> = {
   generate: "Ex. : un écran de paiement avec le récapitulatif du panier, le choix de la carte et un gros bouton Payer.",
+  recreate: "Facultatif. Ex. : garde seulement la liste, et ajoute une barre de recherche en haut.",
   screen: "Ex. : plus moderne et aéré, coins plus ronds, un accent violet.",
   zone: "Ex. : rends cette bannière plus visible, avec une entrée animée.",
   edit: "Ex. : ajoute un sous-titre et remplace l'image par un objet 3D.",
   insert: "Ex. : un diagramme des étapes de livraison, avec les couleurs de l'écran.",
 };
 
-const KINDS: Record<Mode, AiKind> = { generate: "generate", screen: "restyle", zone: "restyle", edit: "edit", insert: "insert" };
+const KINDS: Record<Mode, AiKind> = { generate: "generate", recreate: "recreate", screen: "restyle", zone: "restyle", edit: "edit", insert: "insert" };
 
 const HINTS: Record<Mode, string> = {
   generate: "L'IA reprend les tokens et le style de l'écran ouvert.",
+  recreate: "L'IA reprend la disposition de la capture, avec vos couleurs, votre police et le style de vos composants.",
   screen: "Les textes et les éléments restent les mêmes : seule la présentation change.",
   zone: "Les textes et les éléments restent les mêmes : seule la présentation change.",
   edit: "L'IA peut changer le contenu et la présentation de la sélection. Le reste de l'écran ne bouge pas.",
@@ -147,6 +151,8 @@ export function AiPanel({
     if ((mode === "zone" && !zoneId) || (mode === "edit" && !selected) || (mode === "insert" && !place)) setMode("screen");
   }, [mode, zoneId, selected, place, waiting]);
 
+  const shot = useCapture(active && signedIn && !!link && !waiting, () => setMode("recreate"));
+
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (!ask || waiting) return;
@@ -204,10 +210,12 @@ export function AiPanel({
   const sending = useRef(false);
   // Un état demandé depuis l'outil États le reste si la suite de la phrase est retouchée.
   const stateFor = (mode: Mode, prompt: string) => (mode === "generate" && ask?.state && ask.prompt && prompt.startsWith(ask.prompt.split(" », ")[0]) ? ask.state : undefined);
+  const isReady = (m: Mode, text: string) => (m === "recreate" ? !!shot.capture && !shot.reading : !!text.trim());
   const send = async (mode: Mode, prompt: string) => {
-    if (!link || !screen || !prompt.trim() || waiting || sending.current || isBlocked(mode)) return;
+    if (!link || !screen || !isReady(mode, prompt) || waiting || sending.current || isBlocked(mode)) return;
     sending.current = true;
     const body = buildRequest(design, screenIndex, KINDS[mode], prompt, mode === "zone" ? zoneId : mode === "edit" ? selected : null, mode === "insert" ? place : null);
+    if (mode === "recreate") body.image = shot.capture!.data;
     if (!taste.on) body.style_memory = false;
     try {
       const r = await api.aiCreate(link.projectId, body);
@@ -258,6 +266,9 @@ export function AiPanel({
           <input type="radio" name="ai-mode" checked={mode === "generate"} onChange={() => setMode("generate")} /> Créer un nouvel écran
         </label>
         <label>
+          <input type="radio" name="ai-mode" checked={mode === "recreate"} onChange={() => setMode("recreate")} /> Recréer un écran depuis une capture
+        </label>
+        <label>
           <input type="radio" name="ai-mode" checked={mode === "screen"} onChange={() => setMode("screen")} /> Restyler l'écran « {screen?.name} »
         </label>
         <label className={zoneId ? undefined : "muted"}>
@@ -270,6 +281,7 @@ export function AiPanel({
           <input type="radio" name="ai-mode" checked={mode === "insert"} disabled={!place} onChange={() => setMode("insert")} /> Ajouter à la place choisie{place ? "" : " (cliquez sur une place vide du téléphone)"}
         </label>
       </fieldset>
+      {mode === "recreate" ? <CapturePicker state={shot} disabled={waiting} /> : null}
       {mode === "insert" ? (
         <div className="chips" role="group" aria-label="Quoi ajouter">
           {STARTERS.map((s) => (
@@ -322,7 +334,7 @@ export function AiPanel({
           </button>
         </p>
       ) : null}
-      <button type="button" className="primary" disabled={waiting || blocked || !prompt.trim()} onClick={() => void send(mode, prompt)}>
+      <button type="button" className="primary" disabled={waiting || blocked || !isReady(mode, prompt)} onClick={() => void send(mode, prompt)}>
         {waiting ? "L'IA travaille…" : "Demander à l'IA"}
       </button>
 
@@ -370,8 +382,9 @@ export function AiPanel({
       {status.kind === "done" ? (
         <div className="ai-result" role="status">
           <p>
-            <strong>{status.mode === "generate" ? "Nouvel écran ajouté." : "Proposition appliquée."}</strong> Vérifiez le résultat sur le canevas.
+            <strong>{status.mode === "generate" || status.mode === "recreate" ? "Nouvel écran ajouté." : "Proposition appliquée."}</strong> Vérifiez le résultat sur le canevas.
           </p>
+          {status.mode === "recreate" && shot.capture ? <img className="capture-source" src={captureUrl(shot.capture)} alt="Capture d'origine, pour comparer" /> : null}
           {status.lost ? (
             <p className="notice small">
               {status.lost} note{status.lost > 1 ? "s" : ""} ou lien{status.lost > 1 ? "s sont partis" : " est parti"} avec les éléments que l'IA a retirés.

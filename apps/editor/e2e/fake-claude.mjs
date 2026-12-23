@@ -18,9 +18,70 @@ function find(el, id) {
   return null;
 }
 
-function answer(message) {
+// Étape 16 : l'écran que montre la capture de recreate.e2e.mjs, avec les couleurs du projet.
+function recreated(screen) {
+  const text = (id, content, variant, color) => ({ id, type: "text", content, variant: `font.${variant}`, style: { color: `color.${color}` } });
+  const place = (id, name, where, price) => ({
+    id,
+    type: "card",
+    gap: "space.2",
+    style: { bg: "color.surface", radius: "radius.md", padding: "space.3", shadow: "sm" },
+    children: [
+      { id: `${id}-photo`, type: "image", alt: `Photo : ${name}`, style: { height: 120, width: "fill", radius: "radius.sm" } },
+      {
+        id: `${id}-line`,
+        type: "row",
+        justify: "between",
+        children: [
+          { id: `${id}-texts`, type: "column", gap: "space.1", children: [text(`${id}-name`, name, "subtitle", "text"), text(`${id}-where`, where, "caption", "muted")] },
+          text(`${id}-price`, price, "subtitle", "primary"),
+        ],
+      },
+    ],
+  });
+  return {
+    screen: {
+      id: "stays",
+      name: "Séjours",
+      device: screen.device,
+      root: {
+        id: "page",
+        type: "column",
+        style: { bg: "color.background", height: "fill" },
+        children: [
+          { id: "header", type: "header", title: "Où partez-vous ?", actions: ["bell"] },
+          {
+            id: "content",
+            type: "column",
+            scroll: true,
+            gap: "space.4",
+            style: { padding: "space.4", flex: 1 },
+            children: [
+              { id: "search", type: "input", kind: "search", placeholder: "Ville, région…" },
+              { id: "go", type: "button", label: "Chercher", variant: "primary", icon: "search", style: { radius: "radius.md" } },
+              place("sea", "Maison en bord de mer", "Bretagne", "120 €"),
+              place("cabin", "Cabane en forêt", "Vosges", "85 €"),
+            ],
+          },
+          { id: "tabbar", type: "tabbar", active: 0, tabs: [{ label: "Explorer", icon: "search" }, { label: "Favoris", icon: "heart" }, { label: "Profil", icon: "user" }] },
+        ],
+      },
+    },
+    tokens: {},
+    changes: [
+      { id: "go", why: "Le bleu de la capture devient votre couleur principale" },
+      { id: "header", why: "Le logo et le nom de la marque ne sont pas repris" },
+    ],
+  };
+}
+
+function answer(message, image) {
   const design = JSON.parse(message.match(/<design>\n([\s\S]*?)\n<\/design>/)[1]);
   const screen = design.screens[0];
+  if (message.includes("Recrée-le en un NOUVEL écran")) {
+    if (image?.source.media_type !== "image/png" || !image.source.data.startsWith("iVBOR")) throw new Error("capture absente");
+    return message.includes("Un simple paysage") ? { not_a_screen: true } : recreated(screen);
+  }
   if (message.includes("Crée un NOUVEL écran")) {
     return {
       screen: {
@@ -107,7 +168,9 @@ createServer((req, res) => {
       return res.end(JSON.stringify({ type: "error", error: { type: "authentication_error", message: "clé refusée" } }));
     }
     const request = JSON.parse(body);
-    const text = "```json\n" + JSON.stringify(answer(request.messages[0].content)) + "\n```";
+    const { content } = request.messages[0];
+    const [image, message] = typeof content === "string" ? [undefined, content] : [content[0], content[1].text];
+    const text = "```json\n" + JSON.stringify(answer(message, image)) + "\n```";
     res.writeHead(200, { "content-type": "application/json" });
     res.end(
       JSON.stringify({

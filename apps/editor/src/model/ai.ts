@@ -24,7 +24,7 @@ export function buildRequest(design: Design, screenIndex: number, kind: AiKind, 
     prompt: prompt.trim(),
     design: { ...design, screens: [screen] },
   };
-  if (kind === "generate") req.other_screen_ids = design.screens.filter((_, i) => i !== screenIndex).map((s) => s.id);
+  if (kind === "generate" || kind === "recreate") req.other_screen_ids = design.screens.filter((_, i) => i !== screenIndex).map((s) => s.id);
   else if (kind === "insert") {
     if (place) {
       req.place = { parent_id: place.parentId };

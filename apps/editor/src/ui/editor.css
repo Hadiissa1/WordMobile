@@ -298,6 +298,13 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 .ai-result { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
 .ai-changes { margin: 0; padding-left: 18px; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
 .ai-changes code { font-size: 11px; color: var(--muted); }
+.capture-picker { display: flex; flex-direction: column; gap: 6px; }
+.capture-drop { display: flex; align-items: center; gap: 10px; border: 1.5px dashed var(--line); border-radius: 10px; padding: 10px; }
+.capture-drop.over { border-color: var(--accent); }
+.capture-drop > div { min-width: 0; }
+.capture-drop p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.capture-drop img { max-width: 72px; max-height: 128px; border-radius: 6px; border: 1px solid var(--line); }
+.capture-source { align-self: center; max-width: 100%; max-height: 320px; border-radius: 8px; border: 1px solid var(--line); }
 @keyframes wm-ai-pulse { 50% { opacity: 0.6; } }
 @media (prefers-reduced-motion: reduce) { .ai-wait { animation: none; } }
 

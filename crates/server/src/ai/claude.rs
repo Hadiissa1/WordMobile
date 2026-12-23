@@ -78,15 +78,23 @@ impl Claude {
         Claude { http }
     }
 
-    /// Corps de la requête Messages.
-    pub fn body(cfg: &AiConfig, system: &str, user: &str) -> Value {
+    /// Corps de la requête Messages. `image` : un PNG en base64.
+    pub fn body(cfg: &AiConfig, system: &str, user: &str, image: Option<&str>) -> Value {
+        let content = match image {
+            // L'image avant le texte : l'ordre conseillé par Anthropic.
+            Some(data) => json!([
+                { "type": "image", "source": { "type": "base64", "media_type": "image/png", "data": data } },
+                { "type": "text", "text": user },
+            ]),
+            None => json!(user),
+        };
         let mut body = json!({
             "model": cfg.model,
             "max_tokens": cfg.max_tokens,
             // Consignes stables : mises en cache côté Anthropic (moins cher et
             // plus rapide à partir du deuxième appel).
             "system": [{ "type": "text", "text": system, "cache_control": { "type": "ephemeral" } }],
-            "messages": [{ "role": "user", "content": user }],
+            "messages": [{ "role": "user", "content": content }],
             "output_config": { "effort": cfg.effort },
         });
         if cfg.fallbacks {
@@ -96,8 +104,14 @@ impl Claude {
     }
 
     /// Envoie une demande (un seul tour : consignes + message).
-    pub async fn ask(&self, cfg: &AiConfig, system: &str, user: &str) -> Result<Reply, CallError> {
-        let body = Self::body(cfg, system, user);
+    pub async fn ask(
+        &self,
+        cfg: &AiConfig,
+        system: &str,
+        user: &str,
+        image: Option<&str>,
+    ) -> Result<Reply, CallError> {
+        let body = Self::body(cfg, system, user, image);
         let url = format!("{}/v1/messages", cfg.base_url);
         let mut attempt = 0u32;
         loop {
@@ -261,9 +275,21 @@ mod tests {
     }
 
     #[test]
+    fn an_image_comes_before_the_text() {
+        let cfg = AiConfig::for_tests("http://127.0.0.1:1");
+        let b = Claude::body(&cfg, "c", "d", Some("iVBO"));
+        let content = &b["messages"][0]["content"];
+        assert_eq!(content[0]["type"], "image");
+        assert_eq!(content[0]["source"]["media_type"], "image/png");
+        assert_eq!(content[0]["source"]["data"], "iVBO");
+        assert_eq!(content[1], json!({ "type": "text", "text": "d" }));
+    }
+
+    #[test]
     fn body_uses_effort_cache_and_fallbacks() {
         let mut cfg = AiConfig::for_tests("http://127.0.0.1:1");
-        let b = Claude::body(&cfg, "consignes", "demande");
+        let b = Claude::body(&cfg, "consignes", "demande", None);
+        assert_eq!(b["messages"][0]["content"], "demande");
         assert_eq!(b["model"], "claude-opus-5-5");
         assert_eq!(b["output_config"]["effort"], "medium");
         assert_eq!(b["fallbacks"], "default");
@@ -272,6 +298,8 @@ mod tests {
         assert!(b.get("thinking").is_none());
         assert!(b.get("temperature").is_none());
         cfg.fallbacks = false;
-        assert!(Claude::body(&cfg, "c", "d").get("fallbacks").is_none());
+        assert!(Claude::body(&cfg, "c", "d", None)
+            .get("fallbacks")
+            .is_none());
     }
 }

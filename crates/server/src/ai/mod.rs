@@ -25,6 +25,8 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine;
 use serde_json::{json, Value};
 use sqlx::PgPool;
 use tokio::sync::Notify;
@@ -303,7 +305,7 @@ impl Ai {
             }
             match self.claim(&db).await {
                 Ok(Some(job)) => {
-                    let outcome = self.run(&job).await;
+                    let outcome = self.run(&db, &job).await;
                     self.finish(&db, &job, outcome).await;
                 }
                 Ok(None) => {
@@ -379,9 +381,9 @@ impl Ai {
         }
     }
 
-    async fn run(&self, job: &Claimed) -> Outcome {
+    async fn run(&self, db: &PgPool, job: &Claimed) -> Outcome {
         let budget = self.cfg.lease().saturating_sub(Duration::from_secs(30));
-        match tokio::time::timeout(budget, self.run_inner(job)).await {
+        match tokio::time::timeout(budget, self.run_inner(db, job)).await {
             Ok(o) => o,
             Err(_) => Outcome {
                 error: Some("ai_unavailable"),
@@ -390,7 +392,7 @@ impl Ai {
         }
     }
 
-    async fn run_inner(&self, job: &Claimed) -> Outcome {
+    async fn run_inner(&self, db: &PgPool, job: &Claimed) -> Outcome {
         let mut out = Outcome::default();
         let (Some(kind), Ok(req)) = (
             Kind::parse(&job.kind),
@@ -399,10 +401,34 @@ impl Ai {
             out.error = Some("ai_rejected");
             return out;
         };
+        let image = if kind == Kind::Recreate {
+            let png: sqlx::Result<Option<Vec<u8>>> = sqlx::query_scalar("SELECT wm_ai_image($1)")
+                .bind(job.id)
+                .fetch_one(db)
+                .await;
+            match png {
+                Ok(Some(png)) => Some(BASE64.encode(png)),
+                Ok(None) => {
+                    out.error = Some("ai_rejected");
+                    return out;
+                }
+                Err(e) => {
+                    tracing::warn!(error = %e, job = %job.id, "capture de la demande IA illisible");
+                    out.error = Some("ai_unavailable");
+                    return out;
+                }
+            }
+        } else {
+            None
+        };
         let mut message = task::user_message(kind, &req);
         // Un premier essai, puis une seule correction si la réponse est refusée.
         for round in 0..2 {
-            let reply = match self.claude.ask(&self.cfg, task::SYSTEM, &message).await {
+            let reply = match self
+                .claude
+                .ask(&self.cfg, task::SYSTEM, &message, image.as_deref())
+                .await
+            {
                 Ok(r) => {
                     self.record(true);
                     r
@@ -417,6 +443,10 @@ impl Ai {
             out.input_tokens += reply.input_tokens;
             out.output_tokens += reply.output_tokens;
             let problems = match task::extract_json(&reply.text) {
+                Ok(v) if kind == Kind::Recreate && task::is_not_a_screen(&v) => {
+                    out.error = Some("ai_not_a_screen");
+                    return out;
+                }
                 Ok(v) => match task::check(kind, &req, &v) {
                     Ok(proposal) => {
                         out.result = serde_json::to_value(proposal).ok();
