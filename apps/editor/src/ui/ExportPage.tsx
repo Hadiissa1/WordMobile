@@ -1,0 +1,126 @@
+/** Exporter : le fichier du design, le brief pour Claude Code et l'accès au serveur MCP. */
+import { useEffect, useRef, useState } from "react";
+import { briefText, fileName } from "../model/brief";
+import { findTarget } from "../model/targets";
+import type { Design, Screen } from "../model/types";
+import { Brand } from "./Brand";
+import type { CloudLink } from "./CloudPanel";
+import { Thumb } from "./StartPage";
+
+export function ExportPage({ design, screen, link, dirty, problems, apiUrl, onDownload, onCheck, onOpenCloud, onClose }: {
+  design: Design;
+  screen: Screen;
+  link: CloudLink | null;
+  dirty: boolean;
+  /** Problèmes de format encore ouverts. */
+  problems: number;
+  apiUrl: string;
+  onDownload: () => void;
+  onCheck: () => void;
+  onOpenCloud: () => void;
+  onClose: () => void;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  const [copied, setCopied] = useState<"brief" | "mcp" | "failed" | null>(null);
+  // En ligne et enregistré : Claude Code lit la même version que l'éditeur.
+  const online = link?.revision ? link : null;
+  const brief = briefText(design, online);
+  const command = `claude mcp add --transport http wordmobile ${apiUrl.replace(/\/+$/, "")}/mcp`;
+  const copy = (what: "brief" | "mcp", text: string) =>
+    void (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error("presse-papiers absent"))).then(
+      () => setCopied(what),
+      () => setCopied("failed"),
+    );
+  const target = findTarget(design.target)?.name ?? design.target ?? "techno pas encore choisie";
+
+  return (
+    <div className="page" role="region" aria-label="Exporter le design">
+      <header className="topbar">
+        <Brand />
+        <div className="cloud">
+          <button type="button" onClick={onClose}>
+            ← Retour au studio
+          </button>
+        </div>
+      </header>
+      <main className="page-main">
+        <h1 ref={heading} tabIndex={-1}>
+          Exporter {design.project}
+        </h1>
+        <p className="page-lead">
+          {problems ? `${problems} problème${problems > 1 ? "s" : ""} à corriger` : "Format validé"} · {target} · JSON {design.version} · {design.screens.length} écran{design.screens.length > 1 ? "s" : ""}
+        </p>
+        <div className="page-split">
+          <div className="page-card">
+            <span className={`pill${problems ? " bad" : ""}`}>{problems ? "Attention requise" : "Prêt pour Claude Code"}</span>
+            {problems ? (
+              <p className="notice">
+                Le design a des problèmes de format.{" "}
+                <button type="button" className="link" onClick={onClose}>
+                  Les corriger dans le studio
+                </button>
+              </p>
+            ) : null}
+            {link && dirty ? <p className="notice">Des changements ne sont pas encore enregistrés en ligne : Claude Code lirait la version précédente.</p> : null}
+
+            <section className="page-row">
+              <div>
+                <h2>1. Le brief</h2>
+                <p>{online ? `Dit à Claude Code de lire « ${online.projectName} » en ligne et comment l'appliquer.` : "À donner à Claude Code avec le fichier du design."}</p>
+              </div>
+              <button type="button" className="primary" onClick={() => copy("brief", brief)}>
+                {copied === "brief" ? "Brief copié ✓" : "Copier le brief"}
+              </button>
+            </section>
+            <details>
+              <summary>Lire le brief</summary>
+              <pre>{brief}</pre>
+            </details>
+
+            <section className="page-row">
+              <div>
+                <h2>2. L'accès de Claude Code</h2>
+                <p>{online ? "À lancer une fois dans votre terminal, puis /mcp dans Claude Code pour vous connecter." : "Demande un projet en ligne : Claude Code lit alors les écrans sans fichier."}</p>
+                {online ? <code>{command}</code> : null}
+              </div>
+              {online ? (
+                <button type="button" onClick={() => copy("mcp", command)}>
+                  {copied === "mcp" ? "Commande copiée ✓" : "Copier la commande"}
+                </button>
+              ) : (
+                <button type="button" onClick={onOpenCloud}>
+                  Mettre en ligne
+                </button>
+              )}
+            </section>
+
+            <section className="page-row">
+              <div>
+                <h2>3. Le fichier</h2>
+                <p>
+                  {fileName(design)} : écrans, thème, liens et notes. Il se rouvre dans WordMobile.
+                </p>
+              </div>
+              <button type="button" onClick={onDownload}>
+                Télécharger le fichier
+              </button>
+            </section>
+            {copied === "failed" ? (
+              <p className="error" role="alert">
+                Votre navigateur refuse la copie : ouvrez « Lire le brief » et copiez le texte.
+              </p>
+            ) : null}
+            <button type="button" className="quiet" onClick={onCheck}>
+              Vérifier l'écran avant l'export
+            </button>
+          </div>
+          <div className="page-side">
+            <Thumb design={design} screen={screen} width={270} />
+            <span>{screen.name}</span>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}

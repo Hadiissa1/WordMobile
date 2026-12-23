@@ -43,6 +43,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 30 | [Démarrer un projet](30-demarrer-un-projet.md) | Page de démarrage : langage du projet (champ `target`, transmis par `get_screen`), 14 modèles déjà reliés, exemple blanc, ajouter un modèle (✅) |
 | 31 | [Vérifier : sombre, tailles, accessibilité](31-verifier.md) | Étape 12 : contrastes, création des couleurs sombres, cinq tailles de téléphone, texte agrandi, zones à toucher, corrections en un clic (✅) |
 | 32 | [Relire les changements de l'IA](32-relire.md) | Étape 13 : ajouts surlignés, retraits barrés, accepter ou refuser un par un, retouches à la main gardées (✅) |
+| 33 | [L'interface du studio](33-interface-studio.md) | L'habillage repris de la maquette de Hadi (`design/`) : couleurs, colonnes, aperçu plein écran, export, scénario guidé (✅) |
 
 ## En une phrase
 

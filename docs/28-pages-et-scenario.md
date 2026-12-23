@@ -11,7 +11,7 @@ utilisée du début à la fin.
 | Où | Effet |
 | --- | --- |
 | Onglet **Parcours**, « Créer les pages et les relier » | Tout ce qui se touche sans lien reçoit une page |
-| **Propriétés** d'un élément, « Créer sa page » | Cet élément seulement, et les pages que la sienne ouvre |
+| **Style** d'un élément, « Créer sa page » | Cet élément seulement, et les pages que la sienne ouvre |
 
 Sans IA, donc gratuit et immédiat (`apps/editor/src/model/pages.ts`). Tout
 s'annule avec un seul Ctrl+Z.

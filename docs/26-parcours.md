@@ -14,7 +14,7 @@ sequenceDiagram
     participant E as Éditeur
     participant S as Serveur
     participant CC as Claude Code
-    P->>E: Propriétés, « Au toucher » : ouvrir Connexion
+    P->>E: Style, « Au toucher » : ouvrir Connexion
     P->>E: onglet Parcours, toucher le bouton
     E-->>P: Connexion arrive, retour possible
     P->>E: Enregistrer

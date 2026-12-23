@@ -16,7 +16,7 @@ export interface InspectorProps {
   theme: Theme;
   /** Applique un nouvel arbre. `mergeKey` regroupe les frappes en une seule étape d'annulation. */
   commit: (root: Element, mergeKey?: string, select?: string) => void;
-  /** Ajoute au design les rythmes d'animation par défaut. */
+  /** Ajoute au design les rythmes d'animation par défaut (onglet Animation). */
   onAddMotion?: () => void;
   /** Écrans du design, pour les liens. */
   screens: LinkTarget[];
@@ -52,7 +52,20 @@ export function typeName(t: Element["type"]): string {
   return TYPE_NAMES[t];
 }
 
-export function Inspector({ root, el, tokens, theme, commit, onAddMotion, screens, onCreatePage }: InspectorProps) {
+/** Onglet Animation : les mouvements de l'élément sélectionné. */
+export function MotionPanel({ root, el, tokens, commit, onAddMotion }: Pick<InspectorProps, "root" | "el" | "tokens" | "commit" | "onAddMotion">) {
+  return (
+    <div className="inspector">
+      <header className="inspector-head">
+        <strong>{TYPE_NAMES[el.type]}</strong>
+        <span className="term">{el.id}</span>
+      </header>
+      <MotionSection el={el} tokens={tokens} set={(patch, field) => commit(updateElement(root, el.id, patch), `${el.id}:${field}`)} onAddMotion={onAddMotion} />
+    </div>
+  );
+}
+
+export function Inspector({ root, el, tokens, theme, commit, screens, onCreatePage }: InspectorProps) {
   const set = (patch: Patch, field: string) => commit(updateElement(root, el.id, patch), `${el.id}:${field}`);
   const setStyle = (patch: Patch, field: string) => commit(updateStyle(root, el.id, patch), `${el.id}:style.${field}`);
   const style: Style = el.style ?? {};
@@ -95,8 +108,6 @@ export function Inspector({ root, el, tokens, theme, commit, onAddMotion, screen
           </button>
         </section>
       ) : null}
-
-      <MotionSection el={el} tokens={tokens} set={set} onAddMotion={onAddMotion} />
 
       <section>
         <h4>Style</h4>

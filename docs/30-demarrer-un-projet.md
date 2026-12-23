@@ -1,16 +1,16 @@
 # 30. Démarrer un projet : langage et modèle
 
-Un projet commence par deux choix : le **langage** du projet, puis un **modèle**
+Un projet commence par deux pages : le **langage** du projet, puis un **modèle**
 complet ou un exemple blanc.
 
-![Page de démarrage : les langages, les modèles en aperçu, et les écrans du modèle choisi à droite](captures/demarrage.png)
+![Page de démarrage, deuxième temps : les modèles illustrés, et les écrans du modèle choisi à droite](captures/demarrage.png)
 
 ## Quand la page s'ouvre
 
 | Situation | Ce qui s'ouvre |
 | --- | --- |
 | Premier lancement (aucun brouillon dans le navigateur) | La page de démarrage |
-| Bouton « Nouveau » | La page, avec le langage du design ouvert déjà choisi. « Revenir à… » ne change rien |
+| Bouton « Nouveau » | La page, avec le langage du design ouvert encadré. « Revenir à… » ne change rien |
 | Brouillon gardé | L'éditeur, directement |
 | Projet en ligne encore vide, ouvert depuis cette page | La page reste ouverte ; le modèle choisi sera rangé dans ce projet |
 

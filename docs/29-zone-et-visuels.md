@@ -20,7 +20,7 @@ La barre sous le téléphone propose alors :
 | Choix | À la main | Avec l'IA |
 | --- | --- | --- |
 | Une place vide | Dessin 2D, Objet 3D, Diagramme, Graphique, Tableau, Image, Texte, Bouton, ou **Autre…** (toute la palette) | **✦ Avec l'IA** : décrire ce qu'on veut à cet endroit |
-| Un élément | **Modifier à la main** (onglet Propriétés), **+ Ajouter après** ou **dedans** | **✦ Modifier avec l'IA**, contenu compris |
+| Un élément | **Modifier à la main** (onglet Style), **+ Ajouter après** ou **dedans** | **✦ Modifier avec l'IA**, contenu compris |
 
 Une place est désignée par son conteneur et **l'élément qui la précède**, pas
 par un numéro : elle reste juste si le design bouge pendant que l'IA travaille.

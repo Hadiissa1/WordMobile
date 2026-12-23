@@ -73,6 +73,7 @@ test("concevoir un écran, l'enregistrer en ligne, gérer un conflit", { timeout
 
     // Animer la bannière : apparition « grandit », puis rejouer dans le vrai navigateur.
     await p.locator('.phone [data-wm-id="banner"]').click({ position: { x: 4, y: 4 } });
+    await p.getByRole("tab", { name: "Animation" }).click();
     await p.getByLabel("Apparition").selectOption("scaleIn");
     await p.getByLabel("Rétrécit un peu au toucher").check();
     await p.locator(".badge.ok").waitFor();
@@ -80,7 +81,7 @@ test("concevoir un écran, l'enregistrer en ligne, gérer un conflit", { timeout
     const running = await p.locator('.phone [data-wm-id="banner"]').evaluate((el) => el.getAnimations().map((x) => x.animationName));
     assert.deepEqual(running, ["wm-scale-in"]);
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/animation.png` });
-    await p.getByRole("tab", { name: "Tokens" }).click();
+    await p.getByRole("tab", { name: "Thème" }).click();
     await p.locator('[data-preset="dark-premium"]').click();
     await p.locator(".badge.ok").waitFor();
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/editeur.png` });
@@ -99,13 +100,13 @@ test("concevoir un écran, l'enregistrer en ligne, gérer un conflit", { timeout
     await b.page.locator(".toast", { hasText: "révision 1" }).waitFor();
     assert.equal(await b.page.locator('.phone [data-wm-id="title"]').textContent(), "Bonjour Hadi");
     await b.page.locator('.phone [data-wm-id="title"]').click();
-    await b.page.getByRole("tab", { name: "Propriétés" }).click();
+    await b.page.getByRole("tab", { name: "Style" }).click();
     await b.page.locator(".inspector textarea").fill("Version de B");
     await b.page.getByRole("button", { name: "Enregistrer", exact: true }).click();
     await b.page.locator(".toast", { hasText: "révision 2" }).waitFor();
 
     // La première enregistre à son tour : conflit, rien n'est écrasé.
-    await p.getByRole("tab", { name: "Propriétés" }).click();
+    await p.getByRole("tab", { name: "Style" }).click();
     await p.locator('.phone [data-wm-id="title"]').click();
     await p.locator(".inspector textarea").fill("Version de A");
     await p.getByRole("button", { name: "Enregistrer", exact: true }).click();

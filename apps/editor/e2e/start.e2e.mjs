@@ -20,13 +20,14 @@ test("choisir Flutter et le modèle e-commerce, le parcourir, l'enregistrer", { 
 
     await p.goto(EDITOR);
     const go = p.getByRole("button", { name: "Commencer", exact: true });
-    assert.equal(await go.isDisabled(), true);
-    // Au clavier : les cartes sont de vrais boutons radio.
-    await p.getByRole("radio", { name: /^React Native/ }).focus();
-    await p.keyboard.press("Space");
+    assert.equal(await go.count(), 0);
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/langage.png` });
+    // Au clavier : les langages sont des boutons, les modèles de vrais boutons radio.
+    await p.getByRole("button", { name: /Flutter/ }).focus();
+    await p.keyboard.press("Enter");
+    await p.getByRole("radio", { name: /^Exemple blanc/ }).focus();
     await p.keyboard.press("ArrowDown");
-    assert.equal(await p.getByRole("radio", { name: /^Flutter/ }).isChecked(), true);
-    await p.locator('[data-template="ecommerce"]').click();
+    assert.equal(await p.getByRole("radio", { name: /^E-commerce/ }).isChecked(), true);
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/demarrage.png` });
     const name = `Boutique ${Date.now()}`;
     await p.getByLabel("Nom du projet").fill(name);

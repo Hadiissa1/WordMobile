@@ -85,6 +85,7 @@ describe("animations : éditeur", () => {
     startBlank();
     await screen.findByText(/Design valide/);
     fireEvent.click(screen.getByRole("button", { name: /^Bouton principal/ }));
+    fireEvent.click(screen.getByRole("tab", { name: "Animation" }));
     const button = () => document.querySelector<HTMLElement>('.phone [data-wm-id="button"]')!;
 
     fireEvent.change(screen.getByLabelText("Apparition"), { target: { value: "fadeUp" } });
@@ -109,13 +110,14 @@ describe("animations : éditeur", () => {
     expect(button()).not.toBeNull();
   });
 
-  it("modifie un rythme dans l'onglet Tokens et refuse de retirer un rythme utilisé", async () => {
+  it("modifie un rythme dans l'onglet Thème et refuse de retirer un rythme utilisé", async () => {
     render(<App apiUrl="http://api.test" auth={new Auth(readAuthConfig({}))} />);
     startBlank();
     await screen.findByText(/Design valide/);
     fireEvent.click(screen.getByRole("button", { name: /^Bouton principal/ }));
+    fireEvent.click(screen.getByRole("tab", { name: "Animation" }));
     fireEvent.change(screen.getByLabelText("Apparition"), { target: { value: "fade" } });
-    fireEvent.click(screen.getByRole("tab", { name: "Tokens" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Thème" }));
     fireEvent.change(screen.getByLabelText("motion.normal : durée"), { target: { value: "300" } });
     fireEvent.change(screen.getByLabelText("motion.normal : courbe"), { target: { value: "spring" } });
     const row = screen.getByText("motion.normal").closest("tr")!;

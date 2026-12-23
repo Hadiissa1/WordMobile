@@ -62,7 +62,7 @@ test("relire une proposition de l'IA, changement par changement", { skip: proces
     }
 
     // Le reste de l'éditeur montre toujours le design, sans la proposition.
-    await p.getByRole("tab", { name: "Propriétés" }).click();
+    await p.getByRole("tab", { name: "Style" }).click();
     assert.equal(await el(title).textContent(), old);
     assert.equal(await el("ai-image").count(), 0);
 

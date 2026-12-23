@@ -123,7 +123,7 @@ Sources : [animations d'entrée de Reanimated](https://docs.swmansion.com/react-
 
 ## Dans l'éditeur
 
-- **Panneau Animation** (onglet Propriétés) : apparition (aucune, fondu, fondu en montant, arrive du bas, grandit), rythme, délai ; « Rétrécit un peu au toucher » sur ce qu'on touche ; « Enfants en cascade » sur les conteneurs. Un design sans rythme propose « Ajouter les rythmes par défaut ».
+- **Panneau Animation** (onglet Animation, élément sélectionné) : apparition (aucune, fondu, fondu en montant, arrive du bas, grandit), rythme, délai ; « Rétrécit un peu au toucher » sur ce qu'on touche ; « Enfants en cascade » sur les conteneurs. Un design sans rythme propose « Ajouter les rythmes par défaut ».
 - **Onglet Tokens** : section « Rythmes d'animation » (durée, courbe, ajouter, retirer). Un rythme utilisé ne peut pas être retiré.
 - **Aperçu animé** en CSS dans le téléphone, et bouton **« Rejouer les animations »**. Si l'ordinateur demande de réduire les animations, l'aperçu ne bouge pas, comme l'app réelle.
 - Les préréglages de style ne touchent pas aux rythmes.
@@ -136,7 +136,7 @@ Sources : [animations d'entrée de Reanimated](https://docs.swmansion.com/react-
 | `crates/validator/tests/robustness.rs` | `upgrade()`, lecture des animations en types Rust, tests aléatoires avec les nouveaux champs |
 | `crates/profiles` | Section `motion` complète : effet ou courbe manquant ou en trop refusé |
 | `crates/server` (brief, `tests/api.rs`) | Section Animations et départs en cascade ; une `0.1` est acceptée et gardée en `0.1` ; une `0.1` avec animations est refusée |
-| `apps/editor/test/motion.test.tsx` (8 tests) | Design neuf en 0.2, ouverture d'une 0.1, préréglages, aperçu (classes, délais, cascade, ressort), panneau Animation, annuler, onglet Tokens |
+| `apps/editor/test/motion.test.tsx` (8 tests) | Design neuf en 0.2, ouverture d'une 0.1, préréglages, aperçu (classes, délais, cascade, ressort), panneau Animation, annuler, onglet Thème |
 | `apps/editor/e2e` | Dans Chromium : animer une bannière, la rejouer, vérifier l'animation CSS ; par MCP : rythme, brief et profil React Native |
 
 ## Ce qui n'est pas encore fait

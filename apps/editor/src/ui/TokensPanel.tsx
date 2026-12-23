@@ -169,7 +169,7 @@ function ColorTable({ colors, dark, used, onSet, onRemove, onAdd }: { colors: Re
   const valid = NAME.test(name) && !Object.hasOwn(colors, name);
   return (
     <>
-      <table className="token-table">
+      <table className="token-table color-table">
         <thead>
           <tr>
             <th>Nom</th>

@@ -150,6 +150,29 @@ describe("page du téléphone", () => {
     expect(seen.at(-1)).toMatch(/known=\d/);
   }, 10_000);
 
+  it("garde un toucher fait dès que l'écran apparaît", async () => {
+    // Le design arrive par le réseau, hors de `act` : comme dans un navigateur, l'écran existe avant que ses effets différés soient passés.
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const before = env.IS_REACT_ACT_ENVIRONMENT;
+    env.IS_REACT_ACT_ENVIRONMENT = false;
+    let touched = false;
+    const watch = new MutationObserver(() => {
+      if (touched || !shown()) return;
+      touched = true;
+      (el("promo-cta") as HTMLElement).click();
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    try {
+      open();
+      await vi.waitFor(() => expect(touched).toBe(true));
+      await new Promise((r) => setTimeout(r, 100));
+      expect(shown().dataset.flowScreen).toBe("login");
+    } finally {
+      watch.disconnect();
+      env.IS_REACT_ACT_ENVIRONMENT = before;
+    }
+  });
+
   it("choisit un écran dans le menu, signale une coupure, et dit quand c'est fini", async () => {
     const { server } = open();
     await waitFor(() => expect(shown()).toBeTruthy());
