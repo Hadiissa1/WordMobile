@@ -164,7 +164,7 @@ fn arb_json() -> impl Strategy<Value = Value> {
                 prop::sample::select(vec![
                     "id", "type", "children", "style", "bg", "content", "variant", "tokens",
                     "screens", "root", "version", "tabs", "active", "x", "zzz", "motion", "enter",
-                    "press", "stagger", "effect", "timing",
+                    "press", "stagger", "effect", "timing", "notes", "text", "done",
                 ])
                 .prop_map(String::from),
                 inner,
@@ -254,7 +254,8 @@ fn build(shape: &Shape, next: &mut u32) -> Value {
         Shape::Input(k) => {
             json!({ "id": id, "type": "input", "kind": pick(&["text", "email", "password", "number", "search"], *k) })
         }
-        Shape::Image => json!({ "id": id, "type": "image", "alt": "photo", "fit": "cover" }),
+        Shape::Image => json!({ "id": id, "type": "image", "alt": "photo", "fit": "cover",
+            "notes": [{ "text": "color.nope" }, { "text": "Fait", "done": true }] }),
         Shape::Icon(k) => {
             json!({ "id": id, "type": "icon", "name": "star", "size": f64::from(*k) })
         }

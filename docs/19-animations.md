@@ -144,4 +144,4 @@ Sources : [animations d'entrée de Reanimated](https://docs.swmansion.com/react-
 - **Animations de sortie** et **transitions entre écrans** : avec les parcours (étape 10).
 - **`countUp`** (nombre qui défile) et **`skeleton`** (chargement) de la recherche : à ajouter quand les états de chargement arriveront (étape 14).
 - **Réglage « réduire les animations » simulé** dans l'éditeur (aujourd'hui, l'aperçu suit le réglage de l'ordinateur).
-- **Types d'éléments plus précis** (bottom sheet, toast, chip) et les autres ajouts de la `0.2` prévus par le [document 10](10-architecture-cible.md#évolution-du-format-v01--v02) (`notes`, `action`, `bind`, `source`) : chacun avec son étape.
+- **Types d'éléments plus précis** (bottom sheet, toast, chip) et les autres ajouts de la `0.2` prévus par le [document 10](10-architecture-cible.md#évolution-du-format-v01--v02) (`action`, `bind`, `source`) : chacun avec son étape. `notes` est arrivé avec l'[étape 9](25-notes.md).

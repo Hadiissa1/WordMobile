@@ -592,3 +592,43 @@ async fn oauth_app_tokens_only_open_the_mcp_server() {
     assert_eq!(r.status, StatusCode::UNAUTHORIZED);
     t.cleanup().await;
 }
+
+/// Étape 9 : les notes à faire arrivent dans le brief, pas les réglées.
+#[tokio::test]
+async fn open_notes_reach_claude_code_and_settled_ones_do_not() {
+    let t = TestApp::new().await;
+    let a = t.user("Hadi").await;
+    let p = t.project(&a, "ShopyLine").await;
+    let mut d: Value = serde_json::from_str(&common::example()).unwrap();
+    d["screens"][0]["root"]["children"][0]["notes"] = json!([
+        { "text": "Logo plus grand" },
+        { "text": "Ombre retirée", "done": true }
+    ]);
+    let r = t.put_design(p, &a.token, &d.to_string(), None).await;
+    assert_eq!(r.status, StatusCode::CREATED, "{}", r.json);
+
+    let r = call_tool(&t, &a.token, "list_screens", json!({ "project_id": p })).await;
+    let screens = &r["structuredContent"]["screens"];
+    assert_eq!(screens[0]["open_notes"], 1);
+    assert_eq!(screens[1]["open_notes"], 0);
+
+    let r = call_tool(
+        &t,
+        &a.token,
+        "get_screen",
+        json!({ "project_id": p, "screen_id": "home" }),
+    )
+    .await;
+    let s = &r["structuredContent"];
+    assert_eq!(s["open_notes"], 1);
+    assert_eq!(
+        s["screen"]["root"]["children"][0]["notes"],
+        json!([{ "text": "Logo plus grand" }])
+    );
+    assert!(s["brief"].as_str().unwrap().contains("> Logo plus grand"));
+    assert!(!s.to_string().contains("Ombre retirée"));
+
+    // Le design enregistré garde les deux.
+    let r = t.get(&format!("/v1/projects/{p}/design"), &a.token).await;
+    assert_eq!(r.json["document"], d);
+}

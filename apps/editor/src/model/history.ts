@@ -5,6 +5,7 @@
  * Tout est pur (ni DOM ni réseau). La comparaison suit les **ids** : un
  * élément qui garde son id est le même élément, même déplacé ou retouché.
  */
+import type { Note } from "./notes";
 import { resolveColor } from "./tokens";
 import { countElements, walk } from "./tree";
 import { isContainer, type Design, type Element, type Screen, type Tokens } from "./types";
@@ -64,6 +65,7 @@ const FIELDS: Record<string, string> = {
   justify: "répartition",
   scroll: "défilement",
   motion: "animation",
+  notes: "notes",
   "style.bg": "fond",
   "style.color": "couleur",
   "style.radius": "arrondi",
@@ -94,7 +96,13 @@ function short(s: string): string {
   return line.length > 60 ? `${line.slice(0, 59)}…` : line;
 }
 
+function notesSummary(notes: Note[] = []): string {
+  const done = notes.filter((n) => n.done).length;
+  return [notes.length > done ? `${notes.length - done} à faire` : "", done ? `${done} réglée${done > 1 ? "s" : ""}` : ""].filter(Boolean).join(", ") || "aucune";
+}
+
 function show(field: string, v: unknown): string {
+  if (field === "notes") return notesSummary(v as Note[] | undefined);
   if (v === undefined) return "aucun";
   if (typeof v === "boolean") return v ? "oui" : "non";
   if (typeof v === "string") return TEXTS.has(field) ? `«\u00a0${short(v)}\u00a0»` : short(v);

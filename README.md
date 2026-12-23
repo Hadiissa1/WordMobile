@@ -24,7 +24,8 @@ Fondations F1 à F5 terminées, **prototype complet (étapes 1 à 5 sur 21)** : 
 | 6 | Import de n'importe quel projet : Claude Code envoie le thème et les composants du projet, l'éditeur reprend le thème, le brief cite les composants (voir [l'import](docs/22-import-projet.md)) | ✅ première tranche |
 | 7 | Aller-retour avec le code : Claude Code envoie la capture de l'écran réel, l'éditeur la compare au design et liste les écarts (voir [la comparaison](docs/23-comparer-ecran-reel.md)) | ✅ première tranche |
 | 8 | Historique et variantes : comparer une ancienne version ou une variante à l'écran en cours, côte à côte, et la reprendre (voir [l'historique](docs/24-historique-et-variantes.md)) | ✅ |
-| 9 à 21 | Commentaires, parcours, aperçu téléphone, vérifications, mode révisions, IA qui apprend ton style, capture ou prompt importé, dictée, données réelles, contrat de design (voir [feuille de route](docs/09-feuille-de-route.md)) | à venir |
+| 9 | Notes : une consigne posée sur un élément ou sur tout l'écran, transmise à Claude Code jusqu'à ce qu'elle soit réglée (voir [les notes](docs/25-notes.md)) | ✅ |
+| 10 à 21 | Parcours, aperçu téléphone, vérifications, mode révisions, IA qui apprend ton style, capture ou prompt importé, dictée, données réelles, contrat de design (voir [feuille de route](docs/09-feuille-de-route.md)) | à venir |
 
 ## Le format
 

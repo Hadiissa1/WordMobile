@@ -11,6 +11,7 @@ import type { CSSProperties, DragEvent, MouseEvent, ReactNode } from "react";
 import { isContainer, type Element, type Style, type Tokens } from "../model/types";
 import { resolveColor, resolveFont, resolveSize, type Theme } from "../model/tokens";
 import { cssEasing, resolveMotion } from "../model/motion";
+import { openNotes } from "../model/notes";
 import type { ChangeKind } from "../model/history";
 import { Icon } from "./icons";
 import type { DragHandlers } from "../ui/dnd";
@@ -25,6 +26,10 @@ export interface RenderOptions {
   /** Éléments à signaler dans l'historique : ajouté, retiré, modifié, déplacé. */
   marks?: ReadonlyMap<string, ChangeKind>;
   onSelect?: (id: string) => void;
+  /** Pastille sur les éléments qui ont des notes à faire (éditeur seulement) ; clic : les lire. */
+  onNotes?: (id: string) => void;
+  /** Racine de l'écran : sa pastille va au milieu, loin des coins arrondis et de celle du premier élément. */
+  rootId?: string;
   /** Glisser-déposer (absent : aperçu seul). */
   dnd?: DragHandlers;
   /** Jouer les animations du design (sinon l'écran s'affiche directement). */
@@ -318,9 +323,24 @@ export function renderElement(el: Element, o: RenderOptions, parentDir: Dir | nu
         o.onSelect!(el.id);
       }
     : undefined;
+  const notes = o.onNotes ? openNotes(el) : [];
   return (
     <div key={el.id} data-wm-id={el.id} data-wm-type={el.type} className={classes.join(" ")} style={style} onClick={onClick} {...dragProps} title={el.role ? `${el.id} · ${el.role}` : el.id}>
       {body}
+      {notes.length ? (
+        <button
+          type="button"
+          className={`wm-notes${o.rootId === el.id ? " wm-notes-root" : ""}`}
+          title={notes.map((n) => n.text).join("\n")}
+          aria-label={`${notes.length} note${notes.length > 1 ? "s" : ""} à faire`}
+          onClick={(e) => {
+            e.stopPropagation();
+            o.onNotes!(el.id);
+          }}
+        >
+          {notes.length}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -336,5 +356,5 @@ export function ScreenView({ root, ...o }: RenderOptions & { root: Element }) {
     background: c(o, "color.background", "#FFFFFF"),
     overflow: "hidden",
   };
-  return <div className="wm-screen" style={css}>{renderElement(root, o, "column")}</div>;
+  return <div className="wm-screen" style={css}>{renderElement(root, { ...o, rootId: root.id }, "column")}</div>;
 }

@@ -45,6 +45,7 @@ classDiagram
         id: string
         role?: string
         style?: Style
+        notes?: Note[], 1 à 20 (0.2)
     }
     class Container {
         type: column | row | card | list
@@ -139,6 +140,10 @@ Le schéma impose aussi, depuis F1 :
 
 ✅ Depuis le 13 décembre 2026, un élément peut porter un champ `motion` (apparition `enter`, toucher `press`, cascade `stagger`) et les tokens un groupe `motion` (durée et courbe). Tout est décrit dans [les animations](19-animations.md).
 
+## Notes (format 0.2)
+
+✅ Depuis l'étape 9, tout élément peut porter `notes` : 1 à 20 notes `{ "text": "...", "done"?: true }`, de 1 000 caractères au plus. Voir [les notes](25-notes.md).
+
 ## Versionnement du format
 
-`version` vaut `"0.2"` (`SCHEMA_VERSION`, version actuelle) ou `"0.1"` (`SUPPORTED_VERSIONS`). Une `0.1` reste valide, mais sans les champs d'animation. Passer de `0.1` à `0.2` ne change que le numéro (`upgrade()` en Rust, `upgradeDesign()` en TypeScript) ; l'éditeur le fait à l'ouverture. Toute autre version est refusée. Voir [les animations](19-animations.md#versions-01-et-02).
+`version` vaut `"0.2"` (`SCHEMA_VERSION`, version actuelle) ou `"0.1"` (`SUPPORTED_VERSIONS`). Une `0.1` reste valide, mais sans les animations ni les notes. Passer de `0.1` à `0.2` ne change que le numéro (`upgrade()` en Rust, `upgradeDesign()` en TypeScript) ; l'éditeur le fait à l'ouverture. Toute autre version est refusée. Voir [les animations](19-animations.md#versions-01-et-02).

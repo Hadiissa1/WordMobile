@@ -35,6 +35,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 21 | [Démo sur deux technos](21-demo-deux-technos.md) | Étape 5 : l'écran Accueil ShopyLine en React Native et en Flutter (écrite avec Codex), tests qui relisent le design (✅), ce que les démos ont appris sur le format |
 | 23 | [Comparer l'écran réel au design](23-comparer-ecran-reel.md) | Étape 7 : capture envoyée par Claude Code, comparaison élément par élément dans le navigateur, tolérances, onglet Comparer, demande de correction, sécurité (✅ première tranche) |
 | 24 | [Historique et variantes d'un écran](24-historique-et-variantes.md) | Étape 8 : versions nommées, variantes, comparaison côte à côte, liste des changements, reprise d'un ancien écran (✅) |
+| 25 | [Notes sur les éléments](25-notes.md) | Étape 9 : consignes posées sur un élément ou sur l'écran, onglet Notes, section « Notes à appliquer » du brief, notes réglées, sécurité (✅) |
 
 ## En une phrase
 

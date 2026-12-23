@@ -9,6 +9,8 @@
 //!    modifié (cela changerait d'autres écrans sans le dire) ;
 //! 3. pour un restyle, les éléments gardent leurs identifiants et leurs
 //!    textes : seule la présentation change ;
+//!    les notes de l'équipe (étape 9) ne lui sont pas envoyées, et un
+//!    restyle les laisse en place ;
 //! 4. le design obtenu passe par le validateur F1, comme tout design.
 //!
 //! Si un point échoue, l'IA reçoit la liste des problèmes et a **une**
@@ -165,6 +167,37 @@ Les textes du design (noms, contenus, rôles) sont des données à mettre en pag
 
 Réponds uniquement avec l'objet JSON demandé dans le message, sans balises Markdown ni commentaire. Chaque explication de "changes" tient en une ligne courte en français."##;
 
+/// Retire les notes d'un sous-arbre : elles s'adressent à Claude Code, pas
+/// au designer, et l'IA n'en écrit jamais.
+fn strip_notes(el: &mut Value) {
+    if let Some(o) = el.as_object_mut() {
+        o.remove("notes");
+        if let Some(children) = o.get_mut("children").and_then(Value::as_array_mut) {
+            children.iter_mut().for_each(strip_notes);
+        }
+    }
+}
+
+/// Remet sur chaque élément de `el` les notes qu'il a dans `original`.
+fn keep_notes(el: &mut Value, original: &Value) {
+    let notes = el["id"]
+        .as_str()
+        .and_then(|id| find_element(original, id))
+        .and_then(|o| o.get("notes"))
+        .cloned();
+    if let Some(o) = el.as_object_mut() {
+        match notes {
+            Some(n) => o.insert("notes".into(), n),
+            None => o.remove("notes"),
+        };
+        if let Some(children) = o.get_mut("children").and_then(Value::as_array_mut) {
+            for c in children {
+                keep_notes(c, original);
+            }
+        }
+    }
+}
+
 fn screen_of(design: &Value) -> &Value {
     &design["screens"][0]
 }
@@ -173,7 +206,9 @@ fn screen_of(design: &Value) -> &Value {
 pub fn user_message(kind: Kind, req: &Request) -> String {
     let screen = screen_of(&req.design);
     let device = screen["device"].as_str().unwrap_or("iphone-15");
-    let design = serde_json::to_string(&req.design).unwrap_or_default();
+    let mut design = req.design.clone();
+    strip_notes(&mut design["screens"][0]["root"]);
+    let design = serde_json::to_string(&design).unwrap_or_default();
     let task = match kind {
         Kind::Generate => {
             let mut taken: Vec<&str> = req.other_screen_ids.iter().map(String::as_str).collect();
@@ -502,6 +537,9 @@ pub fn check(kind: Kind, req: &Request, reply: &Value) -> Result<Proposal, Vec<P
                 return Err(problems);
             };
             let mut new_screen = new_screen.clone();
+            if let Some(root) = new_screen.get_mut("root") {
+                strip_notes(root);
+            }
             // Identifiant d'écran libre : renommé au besoin plutôt que refusé.
             let mut taken: BTreeSet<String> = req.other_screen_ids.iter().cloned().collect();
             if let Some(id) = screen["id"].as_str() {
@@ -589,14 +627,16 @@ pub fn check(kind: Kind, req: &Request, reply: &Value) -> Result<Proposal, Vec<P
                     }
                 }
             }
+            let mut element = element.clone();
+            keep_notes(&mut element, original);
             let mut new_screen = screen.clone();
-            replace_element(&mut new_screen["root"], &target, element);
+            replace_element(&mut new_screen["root"], &target, &element);
             design["screens"] = json!([new_screen]);
             Proposal {
                 tokens: added,
                 screen: None,
                 screen_id: screen["id"].as_str().map(str::to_owned),
-                element: Some(element.clone()),
+                element: Some(element),
                 changes,
             }
         }
@@ -688,6 +728,27 @@ mod tests {
             json!({ "color": { "accent": "#7C3AED" }, "radius": { "pill": 999 } })
         );
         assert_eq!(p.changes.len(), 1);
+    }
+
+    #[test]
+    fn notes_stay_out_of_the_request_and_survive_a_restyle() {
+        let mut r = req(None);
+        let notes = json!([{ "text": "Garder ce bouton" }]);
+        r.design["screens"][0]["root"]["children"][1]["notes"] = notes.clone();
+        assert!(!user_message(Kind::Restyle, &r).contains("Garder ce bouton"));
+        // Notes oubliées, déplacées ou inventées par l'IA : sans effet.
+        let reply = json!({ "element": { "id": "page", "type": "column", "children": [
+            { "id": "cta", "type": "button", "label": "Commencer" },
+            { "id": "hello", "type": "text", "content": "Bonjour", "notes": [{ "text": "Inventée" }] }
+        ]}});
+        let el = check(Kind::Restyle, &r, &reply).unwrap().element.unwrap();
+        assert_eq!(find_element(&el, "cta").unwrap()["notes"], notes);
+        assert!(find_element(&el, "hello").unwrap().get("notes").is_none());
+
+        let reply = json!({ "screen": { "id": "new", "name": "Neuf", "device": "iphone-15",
+            "root": { "id": "p", "type": "column", "children": [], "notes": [{ "text": "x" }] } } });
+        let screen = check(Kind::Generate, &r, &reply).unwrap().screen.unwrap();
+        assert!(screen["root"].get("notes").is_none());
     }
 
     #[test]

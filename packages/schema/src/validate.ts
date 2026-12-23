@@ -76,6 +76,7 @@ function checkScreen(screen: Screen, si: number, tokens: Tokens, v01: boolean, i
     for (const [p2, s] of tokenFields(el, path))
       if (!tokenExists(tokens, s)) issues.push({ path: p2, message: `token inconnu : ${s}` });
 
+    if (el.notes && v01) issues.push({ path: `${path}.notes`, message: `champ inconnu : "notes" (les notes arrivent avec le format 0.2)` });
     if (el.motion) {
       if (v01) issues.push({ path: `${path}.motion`, message: `champ inconnu : "motion" (les animations arrivent avec le format 0.2)` });
       else

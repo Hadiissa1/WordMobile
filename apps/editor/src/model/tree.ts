@@ -172,7 +172,7 @@ export function indentElement(root: Element, id: string): Element {
   return insertElement(removeElement(root, id), prev.id, el);
 }
 
-/** Copie profonde avec de nouveaux ids, placée juste après l'original. */
+/** Copie profonde avec de nouveaux ids, placée juste après l'original. Les notes restent sur l'original. */
 export function duplicateElement(root: Element, id: string): { root: Element; newId: string } | null {
   const loc = findParent(root, id);
   const el = findById(root, id);
@@ -190,6 +190,7 @@ export function duplicateElement(root: Element, id: string): { root: Element; ne
   };
   const clone = (e: Element): Element => {
     const copy = { ...e, id: fresh(e.id) } as Element;
+    delete copy.notes;
     if (isContainer(copy)) copy.children = copy.children.map(clone);
     return copy;
   };

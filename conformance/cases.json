@@ -1247,6 +1247,314 @@
      "code": "wrong_token_group"
     }
    ]
+  },
+  {
+   "name": "notes : à faire et réglée",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/0/notes",
+     "value": [
+      {
+       "text": "Plus grand, et centré."
+      },
+      {
+       "text": "color.nope",
+       "done": true
+      }
+     ]
+    }
+   ],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "notes : 1000 caractères, emojis compris",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/0/notes",
+     "value": [
+      {
+       "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      }
+     ]
+    }
+   ],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "notes : texte trop long",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/0/notes",
+     "value": [
+      {
+       "text": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+      }
+     ]
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[0].notes[0].text",
+     "code": "string_too_long"
+    }
+   ]
+  },
+  {
+   "name": "notes : texte vide",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/0/notes",
+     "value": [
+      {
+       "text": ""
+      }
+     ]
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[0].notes[0].text",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "notes : texte manquant",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/0/notes",
+     "value": [
+      {
+       "done": false
+      }
+     ]
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[0].notes[0].text",
+     "code": "missing_field"
+    }
+   ]
+  },
+  {
+   "name": "notes : champ inconnu",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/0/notes",
+     "value": [
+      {
+       "text": "ok",
+       "author": "Hadi"
+      }
+     ]
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[0].notes[0].author",
+     "code": "unknown_field"
+    }
+   ]
+  },
+  {
+   "name": "notes : done n'est pas un booléen",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/0/notes",
+     "value": [
+      {
+       "text": "ok",
+       "done": "oui"
+      }
+     ]
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[0].notes[0].done",
+     "code": "wrong_type"
+    }
+   ]
+  },
+  {
+   "name": "notes : texte seul au lieu d'une liste",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/0/notes",
+     "value": "Plus grand"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[0].notes",
+     "code": "wrong_type"
+    }
+   ]
+  },
+  {
+   "name": "notes : liste vide",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/0/notes",
+     "value": []
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[0].notes",
+     "code": "invalid_length"
+    }
+   ]
+  },
+  {
+   "name": "notes : trop de notes",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/0/notes",
+     "value": [
+      {
+       "text": "0"
+      },
+      {
+       "text": "1"
+      },
+      {
+       "text": "2"
+      },
+      {
+       "text": "3"
+      },
+      {
+       "text": "4"
+      },
+      {
+       "text": "5"
+      },
+      {
+       "text": "6"
+      },
+      {
+       "text": "7"
+      },
+      {
+       "text": "8"
+      },
+      {
+       "text": "9"
+      },
+      {
+       "text": "10"
+      },
+      {
+       "text": "11"
+      },
+      {
+       "text": "12"
+      },
+      {
+       "text": "13"
+      },
+      {
+       "text": "14"
+      },
+      {
+       "text": "15"
+      },
+      {
+       "text": "16"
+      },
+      {
+       "text": "17"
+      },
+      {
+       "text": "18"
+      },
+      {
+       "text": "19"
+      },
+      {
+       "text": "20"
+      }
+     ]
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[0].notes",
+     "code": "invalid_length"
+    }
+   ]
+  },
+  {
+   "name": "les notes n'existent pas en 0.1",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/version",
+     "value": "0.1"
+    },
+    {
+     "op": "remove",
+     "path": "/tokens/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/2/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/4/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/4/children/0/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/4/children/1/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/1/root/children/4/motion"
+    },
+    {
+     "op": "add",
+     "path": "/screens/0/root/notes",
+     "value": [
+      {
+       "text": "Plus clair"
+      }
+     ]
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.notes",
+     "code": "unknown_field"
+    }
+   ]
   }
  ]
 }

@@ -101,6 +101,16 @@ pub struct Motion {
     pub stagger: Option<f64>,
 }
 
+/// Une note posée sur un élément : ce que la personne veut voir changer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Note {
+    pub text: String,
+    /// La note est réglée : elle n'est plus transmise à Claude Code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub done: Option<bool>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Font {
@@ -269,6 +279,26 @@ impl Element {
         }
     }
 
+    /// Notes posées sur l'élément.
+    pub fn notes(&self) -> &[Note] {
+        let notes = match self {
+            Element::Column(c) | Element::Row(c) | Element::Card(c) | Element::List(c) => &c.notes,
+            Element::Text(e) => &e.notes,
+            Element::Button(e) => &e.notes,
+            Element::Input(e) => &e.notes,
+            Element::Image(e) => &e.notes,
+            Element::Icon(e) => &e.notes,
+            Element::Header(e) => &e.notes,
+            Element::TabBar(e) => &e.notes,
+        };
+        notes.as_deref().unwrap_or_default()
+    }
+
+    /// Nombre de notes encore à faire sur l'élément.
+    pub fn open_notes(&self) -> usize {
+        self.notes().iter().filter(|n| n.done != Some(true)).count()
+    }
+
     /// Enfants directs (vide pour une feuille).
     pub fn children(&self) -> &[Element] {
         match self {
@@ -307,6 +337,9 @@ macro_rules! element_struct {
             /// Animations (format 0.2).
             #[serde(default, skip_serializing_if = "Option::is_none")]
             pub motion: Option<Motion>,
+            /// Notes de l'équipe (étape 9, format 0.2).
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            pub notes: Option<Vec<Note>>,
             $($(#[$fm])* pub $field: $ty,)*
         }
     };

@@ -264,6 +264,9 @@
             "motion": {
               "$ref": "#/$defs/__schema11"
             },
+            "notes": {
+              "$ref": "#/$defs/__schema14"
+            },
             "type": {
               "type": "string",
               "const": "text"
@@ -297,6 +300,9 @@
               "$ref": "#/$defs/__schema7"
             },
             "motion": {
+              "$ref": "#/$defs/__schema16"
+            },
+            "notes": {
               "$ref": "#/$defs/__schema14"
             },
             "type": {
@@ -340,6 +346,9 @@
             "motion": {
               "$ref": "#/$defs/__schema11"
             },
+            "notes": {
+              "$ref": "#/$defs/__schema14"
+            },
             "type": {
               "type": "string",
               "const": "input"
@@ -380,6 +389,9 @@
               "$ref": "#/$defs/__schema7"
             },
             "motion": {
+              "$ref": "#/$defs/__schema16"
+            },
+            "notes": {
               "$ref": "#/$defs/__schema14"
             },
             "type": {
@@ -420,6 +432,9 @@
               "$ref": "#/$defs/__schema7"
             },
             "motion": {
+              "$ref": "#/$defs/__schema16"
+            },
+            "notes": {
               "$ref": "#/$defs/__schema14"
             },
             "type": {
@@ -455,6 +470,9 @@
             },
             "motion": {
               "$ref": "#/$defs/__schema11"
+            },
+            "notes": {
+              "$ref": "#/$defs/__schema14"
             },
             "type": {
               "type": "string",
@@ -495,6 +513,9 @@
             "motion": {
               "$ref": "#/$defs/__schema11"
             },
+            "notes": {
+              "$ref": "#/$defs/__schema14"
+            },
             "type": {
               "type": "string",
               "const": "tabbar"
@@ -504,7 +525,7 @@
               "maxItems": 6,
               "type": "array",
               "items": {
-                "$ref": "#/$defs/__schema16"
+                "$ref": "#/$defs/__schema18"
               }
             },
             "active": {
@@ -539,7 +560,7 @@
                   "$ref": "#/$defs/__schema12"
                 },
                 "press": {
-                  "$ref": "#/$defs/__schema15"
+                  "$ref": "#/$defs/__schema17"
                 },
                 "stagger": {
                   "type": "integer",
@@ -548,6 +569,9 @@
                 }
               },
               "additionalProperties": false
+            },
+            "notes": {
+              "$ref": "#/$defs/__schema14"
             },
             "gap": {
               "$ref": "#/$defs/__schema9"
@@ -781,18 +805,42 @@
       "description": "Référence vers un token de mouvement"
     },
     "__schema14": {
+      "minItems": 1,
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema15"
+      }
+    },
+    "__schema15": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "done": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "__schema16": {
       "type": "object",
       "properties": {
         "enter": {
           "$ref": "#/$defs/__schema12"
         },
         "press": {
-          "$ref": "#/$defs/__schema15"
+          "$ref": "#/$defs/__schema17"
         }
       },
       "additionalProperties": false
     },
-    "__schema15": {
+    "__schema17": {
       "type": "object",
       "properties": {
         "effect": {
@@ -811,7 +859,7 @@
       ],
       "additionalProperties": false
     },
-    "__schema16": {
+    "__schema18": {
       "type": "object",
       "properties": {
         "label": {

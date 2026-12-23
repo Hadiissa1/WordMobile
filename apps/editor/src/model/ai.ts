@@ -8,6 +8,7 @@
  * ailleurs sont gardés.
  */
 import type { AiJobRequest, AiKind, AiProposal } from "../api/client";
+import { keepNotes } from "./notes";
 import { findById, mapById } from "./tree";
 import type { Design, Element, Screen, Tokens } from "./types";
 
@@ -60,8 +61,10 @@ export function applyProposal(design: Design, p: AiProposal): Applied {
     const index = design.screens.findIndex((s) => s.id === p.screen_id);
     if (index < 0) return { ok: false, reason: `L'écran « ${p.screen_id} » n'existe plus : la proposition ne peut pas être appliquée.` };
     const screen = design.screens[index];
-    const el = p.element as Element;
-    if (!findById(screen.root, el.id)) return { ok: false, reason: `L'élément « ${el.id} » a été supprimé entre-temps : la proposition ne peut pas être appliquée.` };
+    const proposed = p.element as Element;
+    if (!findById(screen.root, proposed.id)) return { ok: false, reason: `L'élément « ${proposed.id} » a été supprimé entre-temps : la proposition ne peut pas être appliquée.` };
+    // Une note écrite ou réglée pendant que l'IA réfléchissait est gardée.
+    const el = keepNotes(proposed, screen.root);
     const root = screen.root.id === el.id ? el : mapById(screen.root, el.id, () => el);
     const screens = design.screens.map((s, i) => (i === index ? { ...s, root } : s));
     return { ok: true, design: { ...design, tokens, screens }, screen: index, select: el.id };

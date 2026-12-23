@@ -115,7 +115,6 @@ erDiagram
     PROJECT ||--|| DESIGN : "design courant"
     DESIGN ||--o{ DESIGN_VERSION : "historique (8)"
     PROJECT ||--o{ SCREEN_VARIANT : "variantes d'écran (8)"
-    DESIGN ||--o{ COMMENT : "notes (9)"
     DESIGN ||--o{ PROPOSAL : "révisions IA (13)"
     PROJECT ||--o{ ASSET : "captures, images"
     PROJECT ||--o{ MCP_GRANT : "accès Claude Code"
@@ -130,7 +129,6 @@ erDiagram
     PROJECT { uuid id uuid org_id string name }
     DESIGN { uuid id uuid project_id jsonb document int schema_version }
     DESIGN_VERSION { uuid id uuid design_id jsonb document timestamp created_at }
-    COMMENT { uuid id uuid design_id string element_id string body }
     PROPOSAL { uuid id uuid design_id jsonb changes string status }
     ASSET { uuid id uuid project_id string object_key string kind }
     MCP_GRANT { uuid id uuid project_id uuid user_id string scopes timestamp expires_at }

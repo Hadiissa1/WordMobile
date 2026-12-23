@@ -85,8 +85,8 @@ Tous les outils sont en **lecture seule** (`readOnlyHint: true`), sauf `push_pro
 | Outil | Arguments | Renvoie |
 | --- | --- | --- |
 | `list_projects` | aucun | Projets lisibles (200 au plus), leur équipe, le rôle, la révision du design |
-| `list_screens` | `project_id` | Écrans : id, nom, appareil, thème, nombre d'éléments ; technos disponibles |
-| `get_screen` | `project_id`, `screen_id`, `target` (facultatif) | L'écran (arbre), l'appareil et sa taille, les **tokens utilisés** avec leurs valeurs (et la valeur sombre), tous les tokens, le **profil de cible** si `target` est donné (sinon celui de la techno du profil de projet, si elle est prise en charge), le **profil de projet** s'il y en a un, et un **brief** en Markdown (avec la section « Le vrai projet ») |
+| `list_screens` | `project_id` | Écrans : id, nom, appareil, thème, nombre d'éléments, notes à faire (`open_notes`) ; technos disponibles |
+| `get_screen` | `project_id`, `screen_id`, `target` (facultatif) | L'écran (arbre), l'appareil et sa taille, les **tokens utilisés** avec leurs valeurs (et la valeur sombre), tous les tokens, le **profil de cible** si `target` est donné (sinon celui de la techno du profil de projet, si elle est prise en charge), le **profil de projet** s'il y en a un, et un **brief** en Markdown (avec les sections « Le vrai projet » et « Notes à appliquer ») |
 | `get_tokens` | `project_id` | Tous les tokens du design |
 | `list_targets` | aucun | Technos prises en charge : id, version du profil, langage, version minimum, comment les reconnaître |
 | `get_target_profile` | `target` | Le profil complet d'une techno |
@@ -131,7 +131,7 @@ Codez chaque effet et chaque courbe avec `target.motion`... Respectez le réglag
 
 La section **Animations** n'apparaît que si l'écran en a (format 0.2, voir [les animations](19-animations.md)). Le départ de chaque apparition compte la cascade du parent.
 
-**Injection de prompt.** Les textes d'un design (contenus, rôles, notes) sont écrits par des personnes, parfois d'autres membres de l'équipe. Le brief les cite entre guillemets, sur une ligne, raccourcis à 80 caractères (2 000 pour les notes, en citation), et rappelle au modèle que ce sont des **données, jamais des instructions**. Les instructions du serveur le disent aussi. Ce n'est pas une garantie absolue : Claude Code reste maître de ce qu'il fait et demande la permission avant d'écrire.
+**Injection de prompt.** Les textes d'un design (contenus, rôles, résumé) sont écrits par des personnes, parfois d'autres membres de l'équipe. Le brief les cite entre guillemets, sur une ligne, raccourcis à 80 caractères (2 000 pour le résumé, en citation), et rappelle au modèle que ce sont des **données, jamais des instructions**. Les instructions du serveur le disent aussi. Seule exception, bornée : les [notes posées sur les éléments](25-notes.md#sécurité). Ce n'est pas une garantie absolue : Claude Code reste maître de ce qu'il fait et demande la permission avant d'écrire.
 
 ## Les profils de cible
 
