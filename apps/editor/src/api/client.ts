@@ -111,6 +111,26 @@ export interface VariantInfo {
   created_at: string;
 }
 
+/** Étape 11 : ce que l'éditeur envoie au téléphone. */
+export interface PreviewShown {
+  document: Design;
+  screen_id: string;
+  theme: "light" | "dark";
+}
+export interface PreviewStatus {
+  id: string;
+  revision: number;
+  expires_at: string;
+  /** Un téléphone regarde en ce moment. */
+  watching: boolean;
+}
+/** Ce que lit le téléphone ; `document` absent : rien de nouveau. */
+export interface PreviewWatched extends Omit<PreviewShown, "document"> {
+  revision: number;
+  document?: Design;
+  expires_at: string;
+}
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -262,6 +282,23 @@ export class ApiClient {
   deleteCapture(projectId: string, screenId: string, theme: string) {
     return this.request<unknown>("DELETE", capturePath(projectId, screenId, theme)).then(() => undefined);
   }
+  /** Ouvre un aperçu sur téléphone. `secret` n'est donné qu'ici. */
+  openPreview(projectId: string, shown: PreviewShown) {
+    return this.request<{ secret: string; preview: PreviewStatus }>("POST", previewPath(projectId), { body: shown }).then((r) => r.data);
+  }
+  updatePreview(projectId: string, id: string, shown: PreviewShown) {
+    return this.request<PreviewStatus>("PUT", `${previewPath(projectId)}/${encodeURIComponent(id)}`, { body: shown }).then((r) => r.data);
+  }
+  previewStatus(projectId: string, id: string) {
+    return this.request<PreviewStatus>("GET", `${previewPath(projectId)}/${encodeURIComponent(id)}`).then((r) => r.data);
+  }
+  stopPreview(projectId: string, id: string) {
+    return this.request<unknown>("DELETE", `${previewPath(projectId)}/${encodeURIComponent(id)}`).then(() => undefined);
+  }
+  /** Côté téléphone : le jeton de ce client est le secret du QR code. */
+  watchPreview(known?: number) {
+    return this.request<PreviewWatched>("GET", `/v1/phone-preview${known === undefined ? "" : `?known=${known}`}`).then((r) => r.data);
+  }
   aiUsage() {
     return this.request<AiUsage>("GET", "/v1/ai/usage").then((r) => r.data);
   }
@@ -283,6 +320,10 @@ function versionsPath(projectId: string): string {
 
 function variantsPath(projectId: string): string {
   return `/v1/projects/${encodeURIComponent(projectId)}/variants`;
+}
+
+function previewPath(projectId: string): string {
+  return `/v1/projects/${encodeURIComponent(projectId)}/phone-preview`;
 }
 
 function capturePath(projectId: string, screenId: string, theme: string): string {
@@ -307,6 +348,8 @@ export function explain(e: unknown): string {
       return "Le design est trop gros (2 Mio au plus).";
     case "unavailable":
       return "Le serveur est momentanément indisponible. Réessayez.";
+    case "preview_ended":
+      return "L'aperçu sur téléphone est terminé.";
     case "ai_disabled":
       return "L'IA n'est pas activée sur ce serveur.";
     case "ai_busy":

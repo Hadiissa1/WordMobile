@@ -352,3 +352,26 @@ h4 { margin: 14px 0 6px; font-size: 11px; text-transform: uppercase; letter-spac
 .flow-links li { display: flex; justify-content: space-between; gap: 8px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
 .flow-links span { overflow-wrap: anywhere; }
 .flow-links button { flex-shrink: 0; }
+
+/* Aperçu sur téléphone (étape 11) : la fenêtre de l'éditeur */
+.screens .on-phone { margin-left: auto; position: sticky; right: 0; flex-shrink: 0; }
+.phone-share { display: flex; gap: 20px; align-items: flex-start; margin-top: 12px; flex-wrap: wrap; }
+.phone-share > div { flex: 1 1 200px; }
+.phone-share p { margin: 0 0 10px; }
+.qr { width: 220px; height: 220px; border: 1px solid var(--line); border-radius: 8px; flex-shrink: 0; }
+
+/* La page du téléphone */
+.phone-page { position: fixed; inset: 0 0 auto; height: 100vh; height: 100dvh; overflow: hidden; background: #111; overscroll-behavior: none; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+.phone-stage { position: absolute; overflow: hidden; background: #fff; }
+.phone-page .wm-empty-container { display: none; }
+.phone-menu-button { position: absolute; right: 0; top: 50%; width: 32px; height: 48px; margin-top: -24px; padding: 0; border: none; border-radius: 10px 0 0 10px; background: rgba(17, 17, 17, 0.55); color: #fff; font-size: 20px; }
+.phone-menu-button:hover:not(:disabled) { background: rgba(17, 17, 17, 0.7); }
+.phone-sheet-backdrop { position: absolute; inset: 0; background: rgba(15, 17, 22, 0.4); display: flex; align-items: flex-end; }
+.phone-sheet { width: 100%; max-height: 80%; overflow-y: auto; background: #fff; border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
+.phone-sheet button { min-height: 44px; font-size: 16px; text-align: left; flex-shrink: 0; }
+.phone-sheet button[aria-current] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.phone-sheet h2 { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.phone-sheet .phone-sheet-close { text-align: center; border: none; color: var(--accent); }
+.phone-message { height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 24px; text-align: center; font-size: 16px; line-height: 1.5; }
+.phone-message h1 { font-size: 22px; margin: 0; }
+.phone-lost { position: fixed; left: 16px; right: 16px; top: 12px; margin: 0; padding: 10px; border-radius: 10px; background: rgba(17, 17, 17, 0.85); color: #fff; text-align: center; font-size: 14px; }

@@ -219,7 +219,8 @@ impl Config {
 ///
 /// Chaque origine doit être exacte : `https://hôte` ou `https://hôte:port`,
 /// sans chemin ni barre finale. `http://` n'est accepté que pour
-/// `localhost` et `127.0.0.1` (développement). `*` est refusé : l'éditeur
+/// `localhost`, `127.0.0.1` (développement) et une adresse IP de réseau privé
+/// (essayer l'aperçu sur son téléphone, en Wi-Fi). `*` est refusé : l'éditeur
 /// envoie un jeton, l'API ne doit répondre qu'aux sites connus.
 pub fn parse_origins(list: &str) -> Result<Vec<String>, ConfigError> {
     let mut out = Vec::new();
@@ -228,9 +229,9 @@ pub fn parse_origins(list: &str) -> Result<Vec<String>, ConfigError> {
         if o.is_empty() {
             continue;
         }
-        if !is_origin(o) {
+        if !is_origin(o) && !is_private_origin(o) {
             return Err(ConfigError::Invalid(
-                "CORS_ALLOWED_ORIGINS (https://hôte[:port], séparées par des virgules ; http:// seulement pour localhost)",
+                "CORS_ALLOWED_ORIGINS (https://hôte[:port], séparées par des virgules ; http:// seulement pour localhost ou une adresse IP privée)",
             ));
         }
         if !out.iter().any(|x: &String| x == o) {
@@ -271,6 +272,20 @@ fn is_origin(o: &str) -> bool {
         && !host.starts_with(['.', '-'])
         && !host.ends_with(['.', '-']);
     host_ok && (!local_only || host == "localhost" || host == "127.0.0.1")
+}
+
+/// `http://` suivi d'une adresse IPv4 privée (10.x, 172.16 à 31.x, 192.168.x)
+/// et d'un port facultatif. Un nom d'hôte est refusé : lui peut mener ailleurs.
+fn is_private_origin(o: &str) -> bool {
+    let Some(rest) = o.strip_prefix("http://") else {
+        return false;
+    };
+    let ip = match rest.parse::<std::net::SocketAddrV4>() {
+        Ok(a) if a.port() != 0 => Some(*a.ip()),
+        Ok(_) => None,
+        Err(_) => rest.parse().ok(),
+    };
+    ip.is_some_and(|ip: std::net::Ipv4Addr| ip.is_private())
 }
 
 /// Nom de rôle PostgreSQL sûr : il est écrit dans `SET ROLE`, qui
@@ -392,11 +407,18 @@ mod tests {
             ]
         );
         assert!(parse_origins("").unwrap().is_empty());
+        for lan in ["http://192.168.1.20:4173", "http://10.0.0.5"] {
+            assert_eq!(parse_origins(lan).unwrap(), [lan]);
+        }
         for bad in [
             "*",
             "null",
             "app.wordmobile.dev",
             "http://app.wordmobile.dev",
+            "http://8.8.8.8:4173",
+            "http://192.168.1.20.exemple.app",
+            "http://192.168.1.20:0",
+            "http://192.168.1.20:4173/",
             "https://app.wordmobile.dev/",
             "https://app.wordmobile.dev/editeur",
             "https://APP.wordmobile.dev",

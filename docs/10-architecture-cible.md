@@ -96,7 +96,7 @@ Les deux lisent et écrivent les mêmes fichiers. L'éditeur surveille le dossie
 | 8 | ✅ Historique et variantes ([document 24](24-historique-et-variantes.md)) | editor (onglet Historique, diff dans le navigateur) | server (`design_versions`, table `screen_variants`) | versions, variantes |
 | 9 | ✅ Commentaires et notes ([document 25](25-notes.md)) | editor (onglet Notes) | validator et schema (champ `notes`), server (brief MCP) | design |
 | 10 | ✅ Parcours entre écrans ([document 26](26-parcours.md)) | editor (onglet Parcours) | validator et schema (champ `action`), profiles (`navigation`), server (brief MCP) | design |
-| 11 | Aperçu sur téléphone | preview | server (HTTP local, QR) | — |
+| 11 | ✅ Aperçu sur téléphone ([document 27](27-apercu-telephone.md)) | editor (fenêtre QR, page `/telephone`) | server (table `phone_previews`) | aperçu temporaire |
 | 12 | Sombre, tailles, accessibilité | editor (panneau) | core (vérifications) | — |
 | 13 | Mode révisions | editor | core (diff), ai | propositions |
 | 14 | États oubliés | editor | ai | design |
@@ -239,6 +239,8 @@ sequenceDiagram
 Le mode révisions réutilisera le diff d'arbres de l'historique (8), écrit en TypeScript dans l'éditeur (`apps/editor/src/model/history.ts`). L'aller-retour (7), lui, compare des images.
 
 ### Aperçu et dictée sur téléphone (étapes 11 et 18)
+
+L'aperçu existe ✅, avec un lien par le serveur au lieu du réseau local et une lecture chaque seconde au lieu d'un WebSocket : voir [le document 27](27-apercu-telephone.md). Le schéma ci-dessous est le plan d'origine ; la dictée reste 🔜.
 
 ```mermaid
 sequenceDiagram

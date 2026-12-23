@@ -129,6 +129,19 @@ pub fn router(state: AppState) -> Router {
         )
         // Étape 7 : envoi d'une capture avec un billet à usage unique (`wmu_`).
         .route("/captures", post(routes::captures::upload))
+        // Étape 11 : aperçu sur un vrai téléphone.
+        .route(
+            "/projects/{project_id}/phone-preview",
+            post(routes::phone_previews::create),
+        )
+        .route(
+            "/projects/{project_id}/phone-preview/{preview_id}",
+            get(routes::phone_previews::status)
+                .put(routes::phone_previews::update)
+                .delete(routes::phone_previews::delete),
+        )
+        // Lu par le téléphone, avec le secret du QR code (`wmp_`).
+        .route("/phone-preview", get(routes::phone_previews::watch))
         .route("/validate", post(routes::designs::validate))
         .route("/projects/{project_id}/ai/jobs", post(routes::ai::create))
         .route("/ai/jobs/{job_id}", get(routes::ai::get))
