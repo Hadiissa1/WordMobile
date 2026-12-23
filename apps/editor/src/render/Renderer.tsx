@@ -203,7 +203,9 @@ function content(el: Element, o: RenderOptions, dir: Dir | null): { css: CSSProp
       if (el.type === "card" && !el.style?.bg) css.background = c(o, "color.surface", "#FFFFFF");
       const sep: CSSProperties = { borderTop: `1px solid ${c(o, "color.border", "#E5E7EB")}`, paddingTop: gap ?? 8 };
       const stagger = el.motion && "stagger" in el.motion ? (el.motion.stagger ?? 0) : 0;
-      const kids = el.children.map((child, i) => renderElement(child, o, d, el.type === "list" && i > 0 ? sep : undefined, stagger * i));
+      // Dans une zone qui défile, un enfant garde sa taille au lieu de s'écraser (comme dans une ScrollView).
+      const keep = (child: Element): CSSProperties => (el.scroll && child.style?.flex === undefined ? { flexShrink: 0 } : {});
+      const kids = el.children.map((child, i) => renderElement(child, o, d, { ...(el.type === "list" && i > 0 ? sep : {}), ...keep(child) }, stagger * i));
       return { css, body: el.children.length ? kids : <span className="wm-empty-container">Conteneur vide</span> };
     }
     case "text":

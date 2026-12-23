@@ -48,6 +48,8 @@ import { Inspector } from "./Inspector";
 import { IssuesPanel } from "./IssuesPanel";
 import { Layers } from "./Layers";
 import { Palette } from "./Palette";
+import { StartPage } from "./StartPage";
+import { TargetField } from "./TargetField";
 import { TokensPanel } from "./TokensPanel";
 
 const DRAFT_KEY = "wordmobile.draft.v1";
@@ -91,6 +93,9 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [toast, setToast] = useState<Toast>(null);
+  // Page de démarrage : sans brouillon à l'ouverture, ou avec « Nouveau ».
+  // `into` : projet en ligne encore vide où ranger le design choisi.
+  const [starting, setStarting] = useState<{ first: boolean; into?: CloudLink } | null>(draft ? null : { first: true });
   const [conflict, setConflict] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -143,8 +148,10 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     }
   }, [validatorReady, draftChecked, draft]);
 
-  // Sauvegarde locale automatique (dans ce navigateur).
+  // Sauvegarde locale automatique (dans ce navigateur), dès qu'un design est choisi.
+  const nothingYet = starting?.first ?? false;
   useEffect(() => {
+    if (nothingYet) return;
     const t = setTimeout(() => {
       try {
         localStorage.setItem(DRAFT_KEY, JSON.stringify({ design, link } satisfies Draft));
@@ -153,7 +160,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
       }
     }, 300);
     return () => clearTimeout(t);
-  }, [design, link]);
+  }, [design, link, nothingYet]);
 
   useEffect(() => {
     if (!toast) return;
@@ -261,6 +268,12 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     },
     [design, screenIndex],
   );
+
+  const setTarget = (target: string | undefined) => {
+    const { target: _, ...rest } = design;
+    setServerIssues(null);
+    dispatch({ type: "edit", design: target ? { ...rest, target } : rest });
+  };
 
   const setTokens = useCallback((tokens: Tokens, mergeKey?: string) => dispatch({ type: "edit", design: { ...design, tokens }, mergeKey }), [design]);
 
@@ -372,6 +385,15 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     setServerIssues(null);
     setConflict(null);
     setTheme(d.screens[0]?.theme ?? "light");
+    setStarting(null);
+  };
+
+  /** Démarre avec le modèle choisi, rangé dans le projet en ligne vide s'il y en a un. */
+  const startWith = (d: Design) => {
+    replaceDesign(d, starting?.into ?? null);
+    savedDesign.current = null;
+    setRightTab("props");
+    setLeftTab("add");
   };
 
   const guarded = (message: string, run: () => void) => {
@@ -409,13 +431,15 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           const r = validateDesign(stored.document);
           if (!canOpen(r)) return setToast({ kind: "error", text: "Le design en ligne est illisible par cet éditeur." });
           replaceDesign(stored.document, { orgId: p.org_id, projectId: p.id, projectName: p.name, revision: stored.revision });
+        } else if (starting) {
+          setStarting({ ...starting, into: { orgId: p.org_id, projectId: p.id, projectName: p.name, revision: null } });
         } else {
           // Projet sans design : on y attache le design en cours.
           setLink({ orgId: p.org_id, projectId: p.id, projectName: p.name, revision: null });
           savedDesign.current = null;
         }
         setCloudOpen(false);
-        setToast({ kind: "ok", text: stored ? `« ${p.name} » ouvert (révision ${stored.revision}).` : `« ${p.name} » n'a pas encore de design : le design en cours y sera enregistré.` });
+        setToast({ kind: "ok", text: stored ? `« ${p.name} » ouvert (révision ${stored.revision}).` : `« ${p.name} » n'a pas encore de design : ${starting ? "le modèle choisi" : "le design en cours"} y sera enregistré.` });
       };
       if (stored) guarded("Ouvrir ce projet remplace le design en cours. Continuer ?", run);
       else run();
@@ -472,6 +496,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
 
   const keyHandler = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keyHandler.current = (e: KeyboardEvent) => {
+    if (starting) return;
     const target = e.target as HTMLElement | null;
     const typing = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable);
     const mod = e.ctrlKey || e.metaKey;
@@ -528,6 +553,53 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   };
   const selectedEl = selected ? findById(screen.root, selected) : null;
 
+  const confirmBanner = confirm ? (
+        <div className="banner" role="alertdialog" aria-label="Confirmation">
+          <span>{confirm.message}</span>
+          <button
+            type="button"
+            className="danger"
+            onClick={() => {
+              confirm.run();
+              setConfirm(null);
+            }}
+          >
+            {confirm.confirmLabel}
+          </button>
+          <button type="button" onClick={() => setConfirm(null)}>
+            Annuler
+          </button>
+        </div>
+      ) : null;
+  const toastBox = toast ? (
+        <div className={`toast ${toast.kind}`} role="status">
+          {toast.text}
+        </div>
+      ) : null;
+  const cloudPanel = cloudOpen ? <CloudPanel auth={auth} api={api} session={session} link={link} onOpen={(p) => void openProject(p)} onCreate={starting ? undefined : createProject} onClose={() => setCloudOpen(false)} /> : null;
+
+  if (starting) {
+    return (
+      <div className="app">
+        {confirmBanner}
+        {toastBox}
+        <StartPage
+          current={starting.first ? undefined : design}
+          unsaved={!link || dirty}
+          into={starting.into?.projectName}
+          signedIn={!!session}
+          canOpenFile={validatorReady}
+          onStart={startWith}
+          onBack={() => setStarting(null)}
+          onFile={(f) => guarded("Ouvrir ce fichier remplace le design en cours. Continuer ?", () => void importFile(f))}
+          onExport={exportFile}
+          onOpenCloud={() => setCloudOpen(true)}
+        />
+        {cloudPanel}
+      </div>
+    );
+  }
+
   return (
     <div className="app">
       <header className="topbar">
@@ -541,7 +613,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             ↷ Rétablir
           </button>
           <span className="sep" />
-          <button type="button" onClick={() => guarded("Créer un design vierge remplace le design en cours. Continuer ?", () => replaceDesign(blankDesign(), null))}>
+          <button type="button" onClick={() => setStarting({ first: false })} title="Choisir un langage et un modèle">
             Nouveau
           </button>
           <button type="button" onClick={() => fileInput.current?.click()} disabled={!validatorReady} title="Ouvrir un fichier .wordmobile.json">
@@ -586,24 +658,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
         </div>
       </header>
 
-      {confirm ? (
-        <div className="banner" role="alertdialog" aria-label="Confirmation">
-          <span>{confirm.message}</span>
-          <button
-            type="button"
-            className="danger"
-            onClick={() => {
-              confirm.run();
-              setConfirm(null);
-            }}
-          >
-            {confirm.confirmLabel}
-          </button>
-          <button type="button" onClick={() => setConfirm(null)}>
-            Annuler
-          </button>
-        </div>
-      ) : null}
+      {confirmBanner}
       {conflict !== null ? (
         <div className="banner" role="alert">
           <span>Quelqu'un a enregistré ce design pendant que vous le modifiiez{conflict ? ` (révision ${conflict})` : ""}. Rien n'a été écrasé.</span>
@@ -615,11 +670,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           </button>
         </div>
       ) : null}
-      {toast ? (
-        <div className={`toast ${toast.kind}`} role="status">
-          {toast.text}
-        </div>
-      ) : null}
+      {toastBox}
 
       <main className="workspace">
         <aside className="left">
@@ -755,7 +806,10 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             />
           ) : null}
           {rightTab === "project" ? (
-            <ProjectPanel api={api} active signedIn={!!session} link={link} design={design} onAdopt={adoptProject} onUndo={undoAdopt} onOpenCloud={() => setCloudOpen(true)} />
+            <>
+              <TargetField target={design.target} onChange={setTarget} />
+              <ProjectPanel api={api} active signedIn={!!session} link={link} design={design} onAdopt={adoptProject} onUndo={undoAdopt} onOpenCloud={() => setCloudOpen(true)} />
+            </>
           ) : null}
           {rightTab === "compare" ? (
             <ComparePanel state={comparison} signedIn={!!session} link={link} screen={screen} tokens={design.tokens} theme={theme} picked={picked} onPick={pick} />
@@ -799,7 +853,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           onClose={() => setPhoneOpen(false)}
         />
       ) : null}
-      {cloudOpen ? <CloudPanel auth={auth} api={api} session={session} link={link} onOpen={(p) => void openProject(p)} onCreate={createProject} onClose={() => setCloudOpen(false)} /> : null}
+      {cloudPanel}
     </div>
   );
 }

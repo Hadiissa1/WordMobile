@@ -9,6 +9,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import jsQR from "jsqr";
 import { chromium, devices } from "playwright";
+import { openBlank } from "./open.mjs";
 
 const EDITOR = process.env.WM_EDITOR_URL ?? "http://localhost:4173";
 const API = process.env.WM_API_URL ?? "http://127.0.0.1:8080";
@@ -55,8 +56,7 @@ test("le téléphone ouvre le QR code et suit l'éditeur", { timeout: 90_000 }, 
     const p = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
     watch(p);
     p.setDefaultTimeout(10_000);
-    await p.goto(EDITOR);
-    await p.waitForSelector(".badge.ok");
+    await openBlank(p, EDITOR);
     await p.getByRole("button", { name: "Se connecter" }).click();
     await p.getByLabel("Jeton wm_…").fill(TOKEN);
     await p.getByRole("button", { name: "Utiliser ce jeton" }).click();

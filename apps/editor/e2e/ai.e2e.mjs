@@ -7,6 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { openBlank } from "./open.mjs";
 
 const EDITOR = process.env.WM_EDITOR_URL ?? "http://localhost:4173";
 const TOKEN = process.env.WM_TOKEN;
@@ -20,8 +21,7 @@ test("demander à l'IA de restyler une zone, puis de créer un écran", { skip: 
     const problems = [];
     p.on("pageerror", (e) => problems.push(e.message));
     p.on("console", (m) => m.type() === "error" && problems.push(m.text()));
-    await p.goto(EDITOR);
-    await p.waitForSelector(".badge.ok");
+    await openBlank(p, EDITOR);
 
     // Un écran avec une bannière, enregistré dans un nouveau projet.
     await p.locator('[data-palette="banner"]').click();

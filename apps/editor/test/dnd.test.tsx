@@ -4,6 +4,7 @@ import { Auth, readAuthConfig } from "../src/auth/session";
 import { dropPlacement, findById, isInside, moveElementTo, zoneAt } from "../src/model/tree";
 import type { Element } from "../src/model/types";
 import { App } from "../src/ui/App";
+import { startBlank } from "./helpers";
 
 const tree = (): Element => ({
   id: "page",
@@ -78,6 +79,7 @@ const phone = () => document.querySelector(".phone") as HTMLElement;
 describe("glisser-déposer dans l'éditeur", () => {
   function setup() {
     render(<App apiUrl="http://api.test" auth={new Auth(readAuthConfig({}))} />);
+    startBlank();
   }
 
   it("glisse un élément de la palette dans le téléphone", async () => {

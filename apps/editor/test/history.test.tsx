@@ -6,7 +6,7 @@ import { insertElement, moveElement, moveElementTo, removeElement, updateElement
 import type { Design, Element } from "../src/model/types";
 import { App } from "../src/ui/App";
 import { validateDesign } from "../src/validator";
-import { shopyline } from "./helpers";
+import { shopyline, startBlank } from "./helpers";
 
 const snap = (d: Design, i = 0): Snapshot => ({ screen: d.screens[i], tokens: d.tokens });
 function withRoot(d: Design, f: (root: Element) => Element): Design {
@@ -217,6 +217,7 @@ describe("onglet Historique", () => {
 
   it("sans projet en ligne, explique quoi faire", async () => {
     render(<App apiUrl="http://api.test" auth={new Auth(readAuthConfig({}))} />);
+    startBlank();
     await screen.findByText(/Design valide/);
     fireEvent.click(screen.getByRole("tab", { name: "Historique" }));
     expect(screen.getByText(/gardés avec un projet en ligne/)).toBeTruthy();

@@ -16,6 +16,10 @@ pub struct Design {
     pub screens: Vec<Screen>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brief: Option<String>,
+    /// Techno du projet, choisie au démarrage (format 0.2) : même forme que
+    /// l'id d'un profil de cible (`react-native`, `flutter`, `swiftui`...).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

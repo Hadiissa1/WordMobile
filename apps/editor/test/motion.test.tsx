@@ -9,7 +9,7 @@ import { ScreenView } from "../src/render/Renderer";
 import { Auth, readAuthConfig } from "../src/auth/session";
 import { App } from "../src/ui/App";
 import { loadValidator, validateDesign } from "../src/validator";
-import { shopyline } from "./helpers";
+import { shopyline, startBlank } from "./helpers";
 
 beforeAll(async () => {
   await loadValidator();
@@ -82,6 +82,7 @@ describe("animations : aperçu", () => {
 describe("animations : éditeur", () => {
   it("anime un bouton depuis le panneau, reste valide, et s'annule", async () => {
     render(<App apiUrl="http://api.test" auth={new Auth(readAuthConfig({}))} />);
+    startBlank();
     await screen.findByText(/Design valide/);
     fireEvent.click(screen.getByRole("button", { name: /^Bouton principal/ }));
     const button = () => document.querySelector<HTMLElement>('.phone [data-wm-id="button"]')!;
@@ -110,6 +111,7 @@ describe("animations : éditeur", () => {
 
   it("modifie un rythme dans l'onglet Tokens et refuse de retirer un rythme utilisé", async () => {
     render(<App apiUrl="http://api.test" auth={new Auth(readAuthConfig({}))} />);
+    startBlank();
     await screen.findByText(/Design valide/);
     fireEvent.click(screen.getByRole("button", { name: /^Bouton principal/ }));
     fireEvent.change(screen.getByLabelText("Apparition"), { target: { value: "fade" } });

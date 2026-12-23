@@ -501,11 +501,14 @@ fn get_screen<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -> B
         let mut profile = target(args, false)?;
         let p = load(state, user, project).await?;
         let project_profile = read_profile(state, user, project).await?;
-        // Sans cible demandée, celle déclarée par le projet (si WordMobile la connaît).
+        // Sans cible demandée : celle du vrai projet, sinon la techno choisie au
+        // démarrage du design. WordMobile n'a pas toujours un profil pour elle.
+        let declared = project_profile
+            .as_ref()
+            .map(|s| s.target.as_str())
+            .or(p.design.target.as_deref());
         if profile.is_none() {
-            profile = project_profile
-                .as_ref()
-                .and_then(|s| wordmobile_profiles::find(&s.target));
+            profile = declared.and_then(wordmobile_profiles::find);
         }
         let screen = p.screen(screen_id)?;
         let mut screen_value =
@@ -520,6 +523,7 @@ fn get_screen<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -> B
             screen_value: &screen_value,
             tokens_used: &used,
             profile,
+            declared,
             design_notes: p.design.brief.as_deref(),
             project: project_profile.as_ref().map(|s| &s.profile),
         });

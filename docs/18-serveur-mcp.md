@@ -86,7 +86,7 @@ Tous les outils sont en **lecture seule** (`readOnlyHint: true`), sauf `push_pro
 | --- | --- | --- |
 | `list_projects` | aucun | Projets lisibles (200 au plus), leur équipe, le rôle, la révision du design |
 | `list_screens` | `project_id` | Écrans : id, nom, appareil, thème, nombre d'éléments, notes à faire (`open_notes`), écrans qu'il ouvre (`opens`) ; technos disponibles |
-| `get_screen` | `project_id`, `screen_id`, `target` (facultatif) | L'écran (arbre), l'appareil et sa taille, les **tokens utilisés** avec leurs valeurs (et la valeur sombre), tous les tokens, le **profil de cible** si `target` est donné (sinon celui de la techno du profil de projet, si elle est prise en charge), le **profil de projet** s'il y en a un, et un **brief** en Markdown (avec les sections « Le vrai projet » et « Notes à appliquer ») |
+| `get_screen` | `project_id`, `screen_id`, `target` (facultatif) | L'écran (arbre), l'appareil et sa taille, les **tokens utilisés** avec leurs valeurs (et la valeur sombre), tous les tokens, le **profil de cible** si `target` est donné (sinon celui de la techno du profil de projet, ou du [langage choisi au démarrage](30-demarrer-un-projet.md), si elle est prise en charge), le **profil de projet** s'il y en a un, et un **brief** en Markdown (avec les sections « Le vrai projet » et « Notes à appliquer ») |
 | `get_tokens` | `project_id` | Tous les tokens du design |
 | `list_targets` | aucun | Technos prises en charge : id, version du profil, langage, version minimum, comment les reconnaître |
 | `get_target_profile` | `target` | Le profil complet d'une techno |

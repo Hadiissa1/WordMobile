@@ -8,6 +8,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { openBlank } from "./open.mjs";
 
 const EDITOR = process.env.WM_EDITOR_URL ?? "http://localhost:4173";
 const API = process.env.WM_API_URL ?? "http://127.0.0.1:8080";
@@ -22,8 +23,7 @@ async function openEditor(browser) {
   // navigateur comme « Failed to load resource » : seules les autres comptent.
   page.on("console", (m) => m.type() === "error" && !m.text().startsWith("Failed to load resource") && problems.push(m.text()));
   page.on("response", (r) => r.status() === 404 && problems.push(`404 : ${r.url()}`));
-  await page.goto(EDITOR);
-  await page.waitForSelector(".badge.ok");
+  await openBlank(page, EDITOR);
   return { page, problems };
 }
 

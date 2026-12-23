@@ -1,0 +1,141 @@
+/** Modèles : réseau social, messagerie, musique. */
+import { template, type Kit } from "./kit";
+
+export const social = template({
+  id: "social",
+  name: "Réseau social",
+  description: "Fil, publication, commentaires, notifications et profil.",
+  project: "Cercle",
+  theme: { primary: "#B3256E", onPrimary: "#FFFFFF", tint: "#FCE6F0", background: "#FBF7F9", font: "Nunito", radius: 18, dark: { primary: "#FF9CCB", onPrimary: "#3D0823", tint: "#3A1B2B" } },
+  tabs: [["Fil", "home", "home"], ["Publier", "plus", "new"], ["Alertes", "bell", "alerts"], ["Profil", "user", "profile"]],
+  screens: [
+    ["home", "Fil", (k) => {
+      const post = (initials: string, name: string, when: string, photo: string, words: string, likes: string, comments: string) =>
+        k.card("publication", [
+          k.item(name, when, { initials }),
+          k.image(photo, 200, { to: "post" }),
+          k.body(words),
+          k.row([k.icon("heart"), k.cap(likes), k.icon("chat", { to: "post" }), k.cap(comments), k.icon("share")], { role: "réactions", gap: 3 }),
+        ], { style: { padding: "space.3" } });
+      return { header: { title: "Cercle", actions: ["search"] }, tab: 0, body: [post("LB", "Lina Benali", "Il y a 12 min", "Photo d'un lac au lever du soleil", "Premier matin au lac. Aucun bruit.", "128", "14"), post("NR", "Noah Rossi", "Il y a 1 h", "Photo d'un pain maison", "Troisième essai, enfin réussi.", "46", "9")] };
+    }],
+    ["post", "Publication", (k) => ({
+      header: { title: "Publication", back: true, actions: ["share"] },
+      body: [
+        k.item("Lina Benali", "Il y a 12 min", { initials: "LB", to: "profile" }),
+        k.image("Photo d'un lac au lever du soleil", 260),
+        k.body("Premier matin au lac. Aucun bruit."),
+        k.sub("Commentaires"),
+        k.list("commentaires", [k.item("Noah Rossi", "Quelle lumière !", { initials: "NR" }), k.item("Zoé Lambert", "C'est où exactement ?", { initials: "ZL" })]),
+      ],
+      footer: [k.row([{ id: k.id("champ-commentaire"), type: "input", kind: "text", placeholder: "Ajouter un commentaire", style: { flex: 1, bg: "color.background", radius: "radius.full" } }, k.icon("send", { color: "primary" })], { role: "saisie du commentaire" })],
+    })],
+    ["new", "Publier", (k) => ({
+      header: { title: "Nouvelle publication" },
+      tab: 1,
+      body: [k.image("Choisir une photo", 240), k.field("Légende", "Racontez ce moment"), k.sub("Qui peut voir ?"), k.chips("Amis", "Public", "Moi")],
+      footer: [k.button("Publier", { to: "home" })],
+    })],
+    ["alerts", "Notifications", (k) => ({
+      header: { title: "Notifications" },
+      tab: 2,
+      body: [k.sub("Aujourd'hui"), k.list("notifications du jour", [k.item("Noah aime votre photo", "Il y a 5 min", { icon: "heart", to: "post" }), k.item("Zoé vous suit", "Il y a 40 min", { icon: "user", to: "profile" })]), k.sub("Cette semaine"), k.list("notifications de la semaine", [k.item("14 nouveaux commentaires", "Sur « Premier matin au lac »", { icon: "chat", to: "post" })])],
+    })],
+    ["profile", "Profil", (k) => {
+      const photos = (a: string, b: string, c: string) => k.split([k.image(a, 110, { to: "post" }), k.image(b, 110, { to: "post" }), k.image(c, 110, { to: "post" })], "photos");
+      return {
+        header: { title: "Lina Benali", actions: ["settings"] },
+        tab: 3,
+        body: [
+          k.col([k.badge("LB", { initials: true, size: 80 }), k.sub("Lina Benali"), k.body("Photographe le week-end", "muted")], { role: "identité", gap: 2, align: "center" }),
+          k.split([k.stat("Photos", "86"), k.stat("Abonnés", "1 204"), k.stat("Suivis", "312")], "chiffres du profil"),
+          k.button("Modifier le profil", { kind: "secondary" }),
+          photos("Lac", "Forêt", "Marché"),
+          photos("Phare", "Chat", "Vélo"),
+        ],
+      };
+    }],
+  ],
+});
+
+export const messaging = template({
+  id: "messaging",
+  name: "Messagerie",
+  description: "Conversations, discussion, appels et contacts.",
+  project: "Allô",
+  theme: { primary: "#1F6F43", onPrimary: "#FFFFFF", tint: "#DFF3E6", background: "#F6F8F5", font: "Inter", radius: 16, dark: { primary: "#86DBA8", onPrimary: "#062A16", tint: "#193224" } },
+  tabs: [["Messages", "chat", "home"], ["Appels", "phone", "calls"], ["Contacts", "users", "contacts"]],
+  screens: [
+    ["home", "Messages", (k) => ({
+      header: { title: "Messages", actions: ["plus"] },
+      tab: 0,
+      body: [k.search("Chercher une conversation"), k.list("conversations", [k.item("Zoé Lambert", "On se retrouve à 18 h ?", { initials: "ZL", to: "chat" }), k.item("Famille", "Papa : photo", { icon: "users", to: "chat" }), k.item("Paul Girard", "Merci, bien reçu", { initials: "PG", to: "chat" }), k.item("Club de course", "Départ dimanche à 9 h", { icon: "users", to: "chat" })])],
+    })],
+    ["chat", "Discussion", (k) => ({
+      header: { title: "Zoé Lambert", back: true, actions: ["phone"] },
+      body: [k.row([k.cap("Aujourd'hui")], { role: "date", justify: "center" }), k.bubble("Tu viens au concert ce soir ?"), k.bubble("Oui ! J'ai deux places.", true), k.bubble("Parfait. On se retrouve à 18 h devant l'entrée ?"), k.bubble("Ça marche, à tout à l'heure.", true)],
+      footer: [k.row([k.icon("image", { color: "muted" }), { id: k.id("champ-message"), type: "input", kind: "text", placeholder: "Message", style: { flex: 1, bg: "color.background", radius: "radius.full" } }, k.icon("send", { color: "primary" })], { role: "saisie du message" })],
+    })],
+    ["calls", "Appels", (k) => ({
+      header: { title: "Appels" },
+      tab: 1,
+      body: [k.chips("Tous", "Manqués"), k.list("appels", [k.item("Zoé Lambert", "Hier, 12 min", { initials: "ZL", to: "contact" }), k.item("Paul Girard", "Lundi, manqué", { initials: "PG", to: "contact" })])],
+    })],
+    ["contacts", "Contacts", (k) => ({
+      header: { title: "Contacts", actions: ["plus"] },
+      tab: 2,
+      body: [k.search("Chercher un contact"), k.list("contacts", [k.item("Inès Moreau", "En ligne", { initials: "IM", to: "contact" }), k.item("Paul Girard", "Vu à 10 h 30", { initials: "PG", to: "contact" }), k.item("Zoé Lambert", "En ligne", { initials: "ZL", to: "contact" })])],
+    })],
+    ["contact", "Fiche contact", (k) => ({
+      header: { title: "Contact", back: true },
+      body: [k.col([k.badge("ZL", { initials: true, size: 96 }), k.title("Zoé Lambert"), k.cap("En ligne", "success")], { role: "identité", gap: 2, align: "center" }), k.split([k.button("Écrire", { icon: "chat", to: "chat" }), k.button("Appeler", { kind: "secondary", icon: "phone" })], "actions"), k.list("options du contact", [k.item("Médias partagés", "24 photos", { icon: "image" }), k.item("Couper les alertes", "Jamais", { icon: "bell" })])],
+    })],
+  ],
+});
+
+const cover = (k: Kit, title: string, by: string) => k.card("pochette", [k.image(`Pochette : ${title}`, 120, { width: 120 }), k.body(title), k.cap(by)], { to: "player", gap: 1, style: { width: 146, padding: "space.3" } });
+
+export const music = template({
+  id: "music",
+  name: "Musique et audio",
+  description: "Découverte, lecteur, recherche et bibliothèque.",
+  project: "Refrain",
+  theme: { primary: "#8A3B12", onPrimary: "#FFFFFF", tint: "#F9E9DC", background: "#FAF6F1", font: "Space Grotesk", radius: 8, dark: { primary: "#F6B27F", onPrimary: "#331303", tint: "#38261A" } },
+  tabs: [["Écouter", "home", "home"], ["Chercher", "search", "search"], ["À moi", "book", "library"]],
+  screens: [
+    ["home", "Écouter", (k) => ({
+      header: { title: "Bonsoir", actions: ["settings"] },
+      tab: 0,
+      body: [
+        k.hero("à la une", [k.cap("Sélection du jour", "onPrimary"), k.title("Soirée calme", "onPrimary"), k.button("Écouter", { kind: "secondary", icon: "play", to: "player", modal: true })]),
+        k.sub("Repris récemment"),
+        k.carousel("écoutes récentes", [cover(k, "Marée basse", "Les Rivages"), cover(k, "Minuit dix", "Ana Sol"), cover(k, "Plein été", "Trio Verne")]),
+        k.sub("Pour vous"),
+        k.list("listes conseillées", [k.item("Concentration", "42 titres", { icon: "music", to: "playlist" }), k.item("Course à pied", "30 titres", { icon: "music", to: "playlist" })]),
+      ],
+    })],
+    ["player", "Lecteur", (k) => ({
+      header: { title: "Lecture en cours", back: true, actions: ["more"] },
+      body: [
+        k.image("Pochette : Marée basse", 330),
+        k.row([k.col([k.title("Marée basse"), k.body("Les Rivages", "muted")]), k.icon("heart", { color: "primary" })], { role: "titre et favori", justify: "between" }),
+        k.progress("lecture du titre", 40),
+        k.row([k.cap("1:24"), k.cap("3:31")], { role: "temps", justify: "between" }),
+        k.row([k.icon("skip-back", { size: 36 }), k.icon("pause", { size: 56, color: "primary" }), k.icon("skip-forward", { size: 36 })], { role: "commandes de lecture", justify: "center", gap: 6 }),
+      ],
+    })],
+    ["playlist", "Liste", (k) => ({
+      header: { title: "Concentration", back: true, actions: ["share"] },
+      body: [k.image("Pochette de la liste", 180), k.title("Concentration"), k.cap("42 titres, 2 h 35"), k.button("Tout écouter", { icon: "play", to: "player", modal: true }), k.list("titres", [k.item("Marée basse", "Les Rivages", { icon: "music", to: "player" }), k.item("Lignes claires", "Ana Sol", { icon: "music", to: "player" }), k.item("Bruit blanc", "Trio Verne", { icon: "music", to: "player" })])],
+    })],
+    ["search", "Chercher", (k) => {
+      const genre = (name: string) => k.card("genre", [k.icon("music", { color: "primary" }), k.sub(name)], { to: "playlist", style: { bg: "color.tint" } });
+      return { header: { title: "Chercher" }, tab: 1, body: [k.search("Titre, artiste, émission"), k.sub("Genres"), k.split([genre("Jazz"), genre("Pop")], "genres"), k.split([genre("Classique"), genre("Rap")], "genres"), k.split([genre("Podcasts"), genre("Rock")], "genres")] };
+    }],
+    ["library", "Bibliothèque", (k) => ({
+      header: { title: "Ma bibliothèque", actions: ["plus"] },
+      tab: 2,
+      body: [k.chips("Listes", "Albums", "Artistes"), k.list("mes listes", [k.item("Titres aimés", "128 titres", { icon: "heart", to: "playlist" }), k.item("Concentration", "42 titres", { icon: "music", to: "playlist" }), k.item("Voyage", "57 titres", { icon: "music", to: "playlist" })])],
+    })],
+  ],
+});

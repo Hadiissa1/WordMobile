@@ -40,6 +40,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 27 | [Aperçu sur téléphone](27-apercu-telephone.md) | Étape 11 : QR code, page `/telephone` en taille réelle, suivi en direct, lien secret à durée courte, essai en Wi-Fi (✅) |
 | 28 | [Une page derrière chaque bouton, et le scénario](28-pages-et-scenario.md) | Créer et relier les pages manquantes sans IA, scénario d'utilisation joué dans l'onglet Parcours (✅) |
 | 29 | [Choisir une zone, visuels 2D et 3D](29-zone-et-visuels.md) | Désigner un élément ou une place vide, y ajouter dessin 2D, scène 3D, graphique, tableau ou diagramme, à la main ou avec l'IA (✅) |
+| 30 | [Démarrer un projet](30-demarrer-un-projet.md) | Page de démarrage : langage du projet (champ `target`, transmis par `get_screen`), 14 modèles déjà reliés, exemple blanc, ajouter un modèle (✅) |
 
 ## En une phrase
 

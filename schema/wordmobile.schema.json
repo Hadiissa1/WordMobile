@@ -187,6 +187,10 @@
     },
     "brief": {
       "type": "string"
+    },
+    "target": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,39}$"
     }
   },
   "required": [

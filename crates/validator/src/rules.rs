@@ -60,6 +60,14 @@ pub(crate) fn is_name(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
+/// Même forme que l'id d'un profil de cible (`react-native`, `flutter`...).
+fn is_target(s: &str) -> bool {
+    (2..=40).contains(&s.len())
+        && s.starts_with(|c: char| c.is_ascii_lowercase())
+        && s.bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
 /// `color.primary` → `Some(("color", "primary"))`. Ne reconnaît que la forme
 /// exacte `groupe.nom` avec un groupe connu.
 pub(crate) fn parse_token_ref(s: &str) -> Option<(&str, &str)> {
@@ -1132,11 +1140,31 @@ impl Checker<'_> {
         }
     }
 
+    /// Techno du projet : la forme d'un id de profil de cible. Une techno sans
+    /// profil dans WordMobile est permise.
+    fn target(&mut self, v: &Value) {
+        if !self.v2 {
+            self.push(
+                "target",
+                Code::UnknownField,
+                "champ inconnu : \"target\" (la techno arrive avec le format 0.2)",
+            );
+        } else if let Some(s) = self.string(v, "target", false) {
+            if !is_target(s) {
+                self.push(
+                    "target",
+                    Code::InvalidValue,
+                    "techno : minuscules, chiffres et tirets (2 à 40), commence par une lettre",
+                );
+            }
+        }
+    }
+
     fn design(&mut self, v: &Value, resolve_links: bool) {
         let Some(map) = self.object(
             v,
             ROOT,
-            &["version", "project", "tokens", "screens", "brief"],
+            &["version", "project", "tokens", "screens", "brief", "target"],
         ) else {
             return;
         };
@@ -1198,6 +1226,9 @@ impl Checker<'_> {
         }
         if let Some(brief) = map.get("brief") {
             self.string(brief, "brief", false);
+        }
+        if let Some(target) = map.get("target") {
+            self.target(target);
         }
     }
 }

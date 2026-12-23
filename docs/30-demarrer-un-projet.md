@@ -1,0 +1,86 @@
+# 30. Démarrer un projet : langage et modèle
+
+Un projet commence par deux choix : le **langage** du projet, puis un **modèle**
+complet ou un exemple blanc.
+
+![Page de démarrage : les langages, les modèles en aperçu, et les écrans du modèle choisi à droite](captures/demarrage.png)
+
+## Quand la page s'ouvre
+
+| Situation | Ce qui s'ouvre |
+| --- | --- |
+| Premier lancement (aucun brouillon dans le navigateur) | La page de démarrage |
+| Bouton « Nouveau » | La page, avec le langage du design ouvert déjà choisi. « Revenir à… » ne change rien |
+| Brouillon gardé | L'éditeur, directement |
+| Projet en ligne encore vide, ouvert depuis cette page | La page reste ouverte ; le modèle choisi sera rangé dans ce projet |
+
+Si le design ouvert n'est pas enregistré en ligne, la page le dit, propose de
+l'exporter, et le bouton devient « Remplacer et commencer ».
+
+## Le langage
+
+Il est gardé dans le design, puis transmis à Claude Code :
+
+```mermaid
+flowchart LR
+    P["Page de démarrage"] -->|"target: flutter"| D["Design (0.2)"]
+    O["Onglet Projet"] -->|"changer"| D
+    D --> S["get_screen"]
+    V["Profil du vrai projet<br/>(étape 6)"] -->|"passe avant le design"| S
+    S -->|"profil de cible + brief"| CC["Claude Code"]
+```
+
+`get_screen` prend la première techno connue, dans cet ordre : l'argument
+`target`, le [profil du vrai projet](22-import-projet.md), le choix fait ici.
+
+| Langage | `target` | Guide WordMobile |
+| --- | --- | --- |
+| React Native | `react-native` | ✅ profil de cible |
+| Flutter | `flutter` | ✅ profil de cible |
+| SwiftUI | `swiftui` | 🔜 |
+| Jetpack Compose | `jetpack-compose` | 🔜 |
+| Kotlin Multiplatform | `kotlin-multiplatform` | 🔜 |
+| .NET MAUI | `dotnet-maui` | 🔜 |
+| Ionic / Capacitor | `ionic` | 🔜 |
+| Pas encore décidé | absent | Claude Code reconnaît la techno lui-même |
+
+Sans guide, le brief nomme la techno et demande de suivre les conventions du
+projet. Le validateur accepte toute techno de la bonne forme (`^[a-z][a-z0-9-]{1,39}$`),
+et refuse `target` dans une `0.1`.
+
+## Les modèles
+
+E-commerce, agent IA, SaaS, réseau social, messagerie, livraison de repas,
+banque, tâches, sport, voyage, éducation, santé, musique, immobilier. Et
+l'exemple blanc.
+
+Chaque modèle est un design ordinaire : 4 à 7 écrans déjà
+[reliés](26-parcours.md), un thème clair et sombre, des textes d'exemple. Tout
+se modifie. Les photos sont des emplacements, avec leur description.
+
+### Ajouter un modèle
+
+1. L'écrire avec `template({ … })` dans `apps/editor/src/model/templates/`. Le
+   `Kit` fournit cartes, listes, champs, barres de graphique et bulles, avec
+   des ids lisibles et uniques.
+2. L'ajouter à `TEMPLATES` dans `index.ts`.
+3. Lancer `pnpm --filter @wordmobile/editor test`.
+
+## Tests
+
+| Tests | Ce qui est vérifié |
+| --- | --- |
+| `test/templates.test.ts` | Pour chaque modèle : accepté par le validateur Rust, tous les écrans atteints et sans impasse, icônes dessinées, contraste d'au moins 4,5 en clair et en sombre |
+| `test/start.test.tsx` | Langage obligatoire, modèle, exemple blanc, « Nouveau » puis retour, projet en ligne vide |
+| Conformance (6 cas) | `target` permis et refusé, en Rust, WebAssembly et Zod |
+| `crates/server/tests/mcp.rs` | `get_screen` suit le langage choisi ; l'argument `target` passe avant |
+| `e2e/start.e2e.mjs` | Choix au clavier, modèle parcouru, enregistré, langage relu sur le serveur |
+
+Dans les autres tests, `startBlank()` (`test/helpers.ts`) et `openBlank()`
+(`e2e/open.mjs`) passent la page avec l'exemple blanc.
+
+## Limites connues
+
+- Les graphiques des modèles sont des barres faites de textes vides colorés,
+  avec leurs valeurs dans le `role`.
+- Les textes des modèles sont en français seulement.

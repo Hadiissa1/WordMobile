@@ -2715,6 +2715,129 @@
      "code": "invalid_value"
     }
    ]
+  },
+  {
+   "name": "techno : un profil fourni avec WordMobile",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/target",
+     "value": "react-native"
+    }
+   ],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "techno : une techno sans profil est permise",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/target",
+     "value": "swiftui"
+    }
+   ],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "techno : majuscules et espaces refusés",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/target",
+     "value": "React Native"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "target",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "techno : trop courte",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/target",
+     "value": "c"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "target",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "techno : texte attendu",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/target",
+     "value": [
+      "flutter"
+     ]
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "target",
+     "code": "wrong_type"
+    }
+   ]
+  },
+  {
+   "name": "la techno n'existe pas en 0.1",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/version",
+     "value": "0.1"
+    },
+    {
+     "op": "remove",
+     "path": "/tokens/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/2/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/4/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/4/children/0/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/4/children/1/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/1/root/children/4/motion"
+    },
+    {
+     "op": "add",
+     "path": "/target",
+     "value": "flutter"
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "target",
+     "code": "unknown_field"
+    }
+   ]
   }
  ]
 }

@@ -6,7 +6,7 @@ import { addTokens, applyProposal, buildRequest } from "../src/model/ai";
 import { findById } from "../src/model/tree";
 import type { Element } from "../src/model/types";
 import { App } from "../src/ui/App";
-import { shopyline } from "./helpers";
+import { shopyline, startBlank } from "./helpers";
 
 const cta = (): Element => ({ id: "promo-cta", type: "button", label: "Voir les offres", variant: "primary", style: { radius: "radius.pill" } }) as Element;
 
@@ -124,6 +124,7 @@ describe("panneau IA", () => {
 
   it("sans projet en ligne, invite à se connecter", async () => {
     render(<App apiUrl="http://api.test" auth={new Auth(readAuthConfig({}))} />);
+    startBlank();
     await screen.findByText(/Design valide/);
     fireEvent.click(screen.getByRole("tab", { name: /IA/ }));
     expect(screen.getByText(/L'IA travaille sur un projet en ligne/)).toBeTruthy();
