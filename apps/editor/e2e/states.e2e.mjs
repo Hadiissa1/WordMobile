@@ -53,7 +53,8 @@ test("les états oubliés sont repérés, dessinés, et Claude Code ne les prend
     // Un état demandé à l'IA est rangé au même endroit.
     if (process.env.WM_AI === "1") {
       await p.getByRole("button", { name: "Dessiner l'état erreur avec l'IA" }).click();
-      assert.match(await p.getByLabel(/Votre demande/).inputValue(), /L'état « erreur » de l'écran « Panier »/);
+      // Le texte arrive juste après l'ouverture du panneau.
+      await p.waitForFunction(() => [...document.querySelectorAll(".ai-panel textarea")].some((t) => t.value.startsWith("L'état « erreur » de l'écran « Panier »")));
       await p.locator('.phone [data-wm-id="ai-title"]').waitFor({ timeout: 30_000 });
       assert.equal(await tab("Panier · erreur").getAttribute("aria-current"), "true");
       await p.getByRole("tab", { name: "États" }).click();
