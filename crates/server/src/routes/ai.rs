@@ -15,7 +15,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use crate::ai::task::{find_element, Kind, Request, MAX_CONTEXT_BYTES, MAX_PROMPT_CHARS};
+use crate::ai::task::{find_element, Kind, Place, Request, MAX_CONTEXT_BYTES, MAX_PROMPT_CHARS};
 use crate::audit::{self, Action, Entry};
 use crate::auth::AuthUser;
 use crate::db::begin_as;
@@ -32,6 +32,9 @@ pub struct CreateJob {
     pub design: Value,
     #[serde(default)]
     pub element_id: Option<String>,
+    /// Où ajouter (`insert` seulement).
+    #[serde(default)]
+    pub place: Option<Place>,
     #[serde(default)]
     pub other_screen_ids: Vec<String>,
 }
@@ -64,8 +67,9 @@ fn quota(code: &'static str, message: &str, retry_after: u64) -> ApiError {
 
 /// Vérifie la demande et renvoie ce qui sera enregistré dans la tâche.
 fn check_request(body: CreateJob) -> Result<(Kind, Request), ApiError> {
-    let kind = Kind::parse(&body.kind)
-        .ok_or_else(|| ApiError::bad_request("kind : « generate » ou « restyle »"))?;
+    let kind = Kind::parse(&body.kind).ok_or_else(|| {
+        ApiError::bad_request("kind : « generate », « restyle », « edit » ou « insert »")
+    })?;
     let prompt = body.prompt.trim().to_owned();
     let n = prompt.chars().count();
     if n == 0 || n > MAX_PROMPT_CHARS {
@@ -114,19 +118,29 @@ fn check_request(body: CreateJob) -> Result<(Kind, Request), ApiError> {
             "other_screen_ids : 500 identifiants courts au plus",
         ));
     }
+    let root = &body.design["screens"][0]["root"];
     match (kind, &body.element_id) {
-        (Kind::Generate, Some(_)) => {
+        (Kind::Generate | Kind::Insert, Some(_)) => {
             return Err(ApiError::bad_request(
-                "element_id : seulement pour un restyle",
+                "element_id : seulement pour un restyle ou une modification",
             ))
         }
-        (Kind::Restyle, Some(id))
-            if find_element(&body.design["screens"][0]["root"], id).is_none() =>
-        {
+        (Kind::Edit, None) => return Err(ApiError::bad_request("element_id : la zone à modifier")),
+        (_, Some(id)) if find_element(root, id).is_none() => {
             return Err(ApiError::bad_request(
                 "element_id : cet élément n'est pas dans l'écran envoyé",
             ));
         }
+        _ => {}
+    }
+    match (kind, &body.place) {
+        (Kind::Insert, Some(p)) if p.index_in(root).is_some() => {}
+        (Kind::Insert, _) => {
+            return Err(ApiError::bad_request(
+                "place : un conteneur de l'écran envoyé (parent_id), et un de ses enfants (after_id) ou rien pour ajouter en premier",
+            ))
+        }
+        (_, Some(_)) => return Err(ApiError::bad_request("place : seulement pour un ajout")),
         _ => {}
     }
     Ok((
@@ -135,6 +149,7 @@ fn check_request(body: CreateJob) -> Result<(Kind, Request), ApiError> {
             prompt,
             design: body.design,
             element_id: body.element_id,
+            place: body.place,
             other_screen_ids: body.other_screen_ids,
         },
     ))
@@ -209,7 +224,7 @@ pub async fn create(
         Entry::new(Action::AiRequested)
             .org(org)
             .target("project", project_id)
-            .details(json!({ "kind": kind.as_str(), "job": job_id, "zone": request.element_id.is_some() })),
+            .details(json!({ "kind": kind.as_str(), "job": job_id, "zone": request.element_id.is_some() || request.place.is_some() })),
     )
     .await?;
     tx.commit().await?;

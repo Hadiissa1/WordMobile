@@ -15,6 +15,7 @@ import { openNotes } from "../model/notes";
 import type { ChangeKind } from "../model/history";
 import { actionOf, iconOf, type Transition } from "../model/links";
 import { Icon } from "./icons";
+import { Chart, Diagram, Drawing, Scene, Table, type Paint } from "./visuals";
 import type { DragHandlers } from "../ui/dnd";
 
 type Dir = "column" | "row";
@@ -151,6 +152,13 @@ function fontCss(o: RenderOptions, ref: string | undefined, fallback?: string): 
   if (!f) return {};
   return { fontSize: f.size, fontWeight: f.weight, lineHeight: f.lineHeight ? `${f.lineHeight}px` : 1.3 };
 }
+
+const VISUAL: CSSProperties = { display: "flex", flexDirection: "column", minWidth: 0 };
+
+const painter =
+  (o: RenderOptions): Paint =>
+  (ref, fallback) =>
+    resolveColor(o.tokens, ref, o.theme) ?? fallback;
 
 /** Zone à toucher de l'onglet Parcours, au doigt comme au clavier. */
 function linkProps(run: () => void) {
@@ -319,6 +327,17 @@ function content(el: Element, o: RenderOptions, dir: Dir | null): { css: CSSProp
           </span>
         )),
       };
+    // Éléments visuels : une hauteur par défaut, remplacée par celle du style.
+    case "drawing":
+      return { css: VISUAL, body: <Drawing el={el} paint={painter(o)} /> };
+    case "scene":
+      return { css: { ...VISUAL, ...(el.style?.height === undefined ? { height: 220 } : {}) }, body: <Scene el={el} paint={painter(o)} theme={o.theme} animate={!!o.animate} /> };
+    case "chart":
+      return { css: { ...VISUAL, ...(el.style?.height === undefined ? { height: 190 } : {}) }, body: <Chart el={el} paint={painter(o)} theme={o.theme} small={fontCss(o, "font.caption")} /> };
+    case "table":
+      return { css: { ...VISUAL, ...fontCss(o, "font.body"), color: c(o, "color.text", "#111827") }, body: <Table el={el} paint={painter(o)} small={fontCss(o, "font.caption")} /> };
+    case "diagram":
+      return { css: VISUAL, body: <Diagram el={el} paint={painter(o)} /> };
     default:
       // Type inconnu (fichier invalide) : on l'affiche sans planter.
       return { css: { padding: 8, border: "1px dashed #DC2626", color: "#DC2626" }, body: `type inconnu : ${String((el as { type?: unknown }).type)}` };

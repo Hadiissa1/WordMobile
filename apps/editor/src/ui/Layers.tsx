@@ -45,9 +45,15 @@ function label(el: Element): string {
     case "input":
       return el.label ?? el.placeholder ?? "";
     case "image":
+    case "drawing":
+    case "scene":
+    case "chart":
+    case "diagram":
       return el.alt;
     case "icon":
       return el.name;
+    case "table":
+      return el.columns.join(" · ");
     default:
       return el.role ?? "";
   }

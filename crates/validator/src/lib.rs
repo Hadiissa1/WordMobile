@@ -33,7 +33,8 @@ use serde_json::Value;
 pub const SCHEMA_VERSION: &str = "0.2";
 
 /// Versions lues par ce validateur. Une `0.1` reste valide telle quelle ;
-/// seuls les champs ajoutés en `0.2` (animations, notes, liens) lui sont refusés.
+/// seuls les ajouts de la `0.2` (animations, notes, liens, éléments visuels) lui
+/// sont refusés.
 pub const SUPPORTED_VERSIONS: &[&str] = &["0.1", "0.2"];
 
 /// Effets d'apparition (`motion.enter.effect`).
@@ -94,8 +95,34 @@ pub const DEVICES: &[(&str, u32, u32)] = &[("iphone-15", 393, 852), ("pixel-8", 
 
 /// Types d'éléments connus.
 pub const ELEMENT_TYPES: &[&str] = &[
-    "column", "row", "card", "list", "text", "button", "input", "image", "icon", "header", "tabbar",
+    "column", "row", "card", "list", "text", "button", "input", "image", "icon", "header",
+    "tabbar", "drawing", "scene", "chart", "table", "diagram",
 ];
+
+/// Éléments visuels, ajoutés à la `0.2` : dessin 2D, scène 3D, graphique,
+/// tableau et diagramme.
+pub const VISUAL_TYPES: &[&str] = &["drawing", "scene", "chart", "table", "diagram"];
+
+/// Formes d'un dessin 2D (`drawing.shapes[].shape`).
+pub const SHAPES: &[&str] = &["rect", "ellipse", "line", "polygon", "path", "text"];
+pub const TEXT_ANCHORS: &[&str] = &["start", "middle", "end"];
+/// Volumes d'une scène 3D (`scene.objects[].shape`).
+pub const SCENE_SHAPES: &[&str] = &["box", "sphere", "cylinder", "cone", "torus"];
+pub const CHART_KINDS: &[&str] = &["bar", "line", "area", "donut"];
+pub const DIAGRAM_DIRECTIONS: &[&str] = &["down", "right"];
+pub const NODE_SHAPES: &[&str] = &["box", "pill", "diamond"];
+
+/// Bornes des éléments visuels : l'aperçu les dessine à chaque frappe.
+pub const MAX_COORD: f64 = 10_000.0;
+pub const MAX_SHAPES: usize = 200;
+pub const MAX_POLY_POINTS: usize = 200;
+pub const MAX_PATH_CHARS: usize = 5_000;
+pub const MAX_SCENE_OBJECTS: usize = 50;
+pub const MAX_CHART_POINTS: usize = 50;
+pub const MAX_TABLE_COLUMNS: usize = 8;
+pub const MAX_TABLE_ROWS: usize = 100;
+pub const MAX_DIAGRAM_NODES: usize = 30;
+pub const MAX_DIAGRAM_LINKS: usize = 60;
 
 /// Code stable d'un problème, pour les machines (l'éditeur, l'IA, l'API).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]

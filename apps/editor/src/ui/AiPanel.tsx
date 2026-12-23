@@ -1,6 +1,7 @@
 /**
  * Panneau IA (étape 4) : décrire ce qu'on veut, et l'IA crée un nouvel
- * écran, restyle l'écran entier ou seulement la zone sélectionnée.
+ * écran, restyle l'écran entier ou la zone sélectionnée, modifie cette zone
+ * contenu compris, ou ajoute un élément à la place choisie sur le téléphone.
  *
  * La demande part au serveur (la clé de l'API Claude n'est jamais dans le
  * navigateur), attend son tour dans la file, puis revient vérifiée par le
@@ -11,20 +12,37 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, explain, type AiChange, type AiJob, type AiKind, type AiProposal, type AiUsage, type ApiClient } from "../api/client";
 import { buildRequest, type Applied } from "../model/ai";
 import type { Design } from "../model/types";
+import type { Place } from "../model/zone";
 import type { CloudLink } from "./CloudPanel";
 
-type Mode = "generate" | "screen" | "zone";
+export type AiMode = "generate" | "screen" | "zone" | "edit" | "insert";
+type Mode = AiMode;
 
 const PLACEHOLDERS: Record<Mode, string> = {
   generate: "Ex. : un écran de paiement avec le récapitulatif du panier, le choix de la carte et un gros bouton Payer.",
   screen: "Ex. : plus moderne et aéré, coins plus ronds, un accent violet.",
   zone: "Ex. : rends cette bannière plus visible, avec une entrée animée.",
+  edit: "Ex. : ajoute un sous-titre et remplace l'image par un objet 3D.",
+  insert: "Ex. : un diagramme des étapes de livraison, avec les couleurs de l'écran.",
 };
+
+const KINDS: Record<Mode, AiKind> = { generate: "generate", screen: "restyle", zone: "restyle", edit: "edit", insert: "insert" };
+
+const HINTS: Record<Mode, string> = {
+  generate: "L'IA reprend les tokens et le style de l'écran ouvert.",
+  screen: "Les textes et les éléments restent les mêmes : seule la présentation change.",
+  zone: "Les textes et les éléments restent les mêmes : seule la présentation change.",
+  edit: "L'IA peut changer le contenu et la présentation de la sélection. Le reste de l'écran ne bouge pas.",
+  insert: "L'IA crée un élément à la place choisie. Le reste de l'écran ne bouge pas.",
+};
+
+/** Débuts de phrase pour un ajout. */
+const STARTERS = ["Un dessin 2D", "Un objet 3D", "Un diagramme", "Un graphique", "Un tableau"];
 
 type Status =
   | { kind: "idle" }
   | { kind: "waiting"; jobId: string; since: number; queued: boolean }
-  | { kind: "done"; changes: AiChange[]; model?: string; mode: Mode }
+  | { kind: "done"; changes: AiChange[]; model?: string; mode: Mode; lost?: number }
   | { kind: "error"; text: string; issues?: { path: string; message: string }[] };
 
 export function AiPanel({
@@ -35,6 +53,8 @@ export function AiPanel({
   design,
   screenIndex,
   selected,
+  place,
+  ask,
   onApply,
   onUndo,
   onOpenCloud,
@@ -47,6 +67,10 @@ export function AiPanel({
   design: Design;
   screenIndex: number;
   selected: string | null;
+  /** Place vide choisie sur le téléphone. */
+  place: Place | null;
+  /** Demande venue du canevas : passer dans ce mode (un nouvel objet à chaque clic). */
+  ask: { mode: AiMode } | null;
   onApply: (p: AiProposal) => Applied;
   onUndo: () => boolean;
   onOpenCloud: () => void;
@@ -75,11 +99,20 @@ export function AiPanel({
   // Sans sélection (ou si c'est la racine), « la zone » revient à l'écran.
   const screen = design.screens[screenIndex];
   const zoneId = selected && selected !== screen?.root.id ? selected : null;
-  useEffect(() => {
-    if (mode === "zone" && !zoneId) setMode("screen");
-  }, [mode, zoneId]);
-
+  // Pendant l'attente, la demande est déjà partie : rien à changer.
   const waiting = status.kind === "waiting";
+  useEffect(() => {
+    if (waiting) return;
+    if ((mode === "zone" && !zoneId) || (mode === "edit" && !selected) || (mode === "insert" && !place)) setMode("screen");
+  }, [mode, zoneId, selected, place, waiting]);
+
+  const input = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!ask) return;
+    setMode(ask.mode);
+    input.current?.focus();
+  }, [ask]);
+
   useEffect(() => {
     if (!waiting) return;
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -107,14 +140,13 @@ export function AiPanel({
       }
       const applied = onApply(job.result);
       if (!applied.ok) return setStatus({ kind: "error", text: applied.reason });
-      setStatus({ kind: "done", changes: job.result.changes, model: job.usage?.model, mode: m });
+      setStatus({ kind: "done", changes: job.result.changes, model: job.usage?.model, mode: m, lost: applied.lost });
     }, delay);
   };
 
   const send = async () => {
     if (!link || !screen || !prompt.trim() || waiting) return;
-    const kind: AiKind = mode === "generate" ? "generate" : "restyle";
-    const body = buildRequest(design, screenIndex, kind, prompt, mode === "zone" ? zoneId : null);
+    const body = buildRequest(design, screenIndex, KINDS[mode], prompt, mode === "zone" ? zoneId : mode === "edit" ? selected : null, mode === "insert" ? place : null);
     try {
       const r = await api.aiCreate(link.projectId, body);
       const since = Date.now();
@@ -167,11 +199,37 @@ export function AiPanel({
         <label className={zoneId ? undefined : "muted"}>
           <input type="radio" name="ai-mode" checked={mode === "zone"} disabled={!zoneId} onChange={() => setMode("zone")} /> Restyler la sélection{zoneId ? ` « ${zoneId} »` : " (choisissez un élément)"}
         </label>
+        <label className={selected ? undefined : "muted"}>
+          <input type="radio" name="ai-mode" checked={mode === "edit"} disabled={!selected} onChange={() => setMode("edit")} /> Modifier la sélection, contenu compris{selected ? ` « ${selected} »` : ""}
+        </label>
+        <label className={place ? undefined : "muted"}>
+          <input type="radio" name="ai-mode" checked={mode === "insert"} disabled={!place} onChange={() => setMode("insert")} /> Ajouter à la place choisie{place ? "" : " (cliquez sur une place vide du téléphone)"}
+        </label>
       </fieldset>
+      {mode === "insert" ? (
+        <div className="chips" role="group" aria-label="Quoi ajouter">
+          {STARTERS.map((s) => (
+            <button
+              key={s}
+              type="button"
+              disabled={waiting}
+              onClick={() => {
+                // Remplace le début choisi avant, garde ce qui a été écrit.
+                const old = STARTERS.find((x) => prompt.startsWith(x));
+                const rest = (old ? prompt.slice(old.length) : prompt).replace(/^\s*:\s*/, "");
+                setPrompt(`${s} : ${rest}`);
+                input.current?.focus();
+              }}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <label className="field">
         <span className="field-label">Votre demande</span>
-        <textarea rows={5} maxLength={2000} value={prompt} placeholder={PLACEHOLDERS[mode]} disabled={waiting} onChange={(e) => setPrompt(e.target.value)} />
-        <span className="field-hint">{mode === "generate" ? "L'IA reprend les tokens et le style de l'écran ouvert." : "Les textes et les éléments restent les mêmes : seule la présentation change."}</span>
+        <textarea ref={input} rows={5} maxLength={2000} value={prompt} placeholder={PLACEHOLDERS[mode]} disabled={waiting} onChange={(e) => setPrompt(e.target.value)} />
+        <span className="field-hint">{HINTS[mode]}</span>
       </label>
       <button type="button" className="primary" disabled={waiting || !prompt.trim()} onClick={() => void send()}>
         {waiting ? "L'IA travaille…" : "Demander à l'IA"}
@@ -201,6 +259,11 @@ export function AiPanel({
           <p>
             <strong>{status.mode === "generate" ? "Nouvel écran ajouté." : "Proposition appliquée."}</strong> Vérifiez le résultat sur le canevas.
           </p>
+          {status.lost ? (
+            <p className="notice small">
+              {status.lost} note{status.lost > 1 ? "s" : ""} ou lien{status.lost > 1 ? "s sont partis" : " est parti"} avec les éléments que l'IA a retirés.
+            </p>
+          ) : null}
           {status.changes.length ? (
             <ul className="ai-changes">
               {status.changes.map((c, n) => (

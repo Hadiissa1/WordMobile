@@ -212,6 +212,7 @@ enum Shape {
     Icon(u8),
     Header(bool),
     TabBar(u8, u8),
+    Visual(u8),
     Container(u8, Vec<Shape>),
 }
 
@@ -224,6 +225,7 @@ fn arb_shape() -> impl Strategy<Value = Shape> {
         any::<u8>().prop_map(Shape::Icon),
         any::<bool>().prop_map(Shape::Header),
         (2u8..=6, any::<u8>()).prop_map(|(n, a)| Shape::TabBar(n, a)),
+        any::<u8>().prop_map(Shape::Visual),
     ];
     leaf.prop_recursive(8, 120, 6, |inner| {
         (any::<u8>(), prop::collection::vec(inner, 0..6)).prop_map(|(k, c)| Shape::Container(k, c))
@@ -301,6 +303,33 @@ fn build(shape: &Shape, next: &mut u32) -> Value {
                 .collect();
             json!({ "id": id, "type": "tabbar", "tabs": tabs, "active": a % n })
         }
+        Shape::Visual(k) => match k % 5 {
+            0 => {
+                json!({ "id": id, "type": "drawing", "alt": "dessin", "view": { "width": 100, "height": 50.5 }, "shapes": [
+                { "shape": "rect", "x": -1, "y": 0, "width": 10, "height": 5, "radius": 2, "strokeWidth": 1.5 },
+                { "shape": "ellipse", "cx": 1, "cy": 2, "rx": 3, "ry": 4, "fill": "color.primary" },
+                { "shape": "line", "points": [[0, 0], [f64::from(*k), 1.5]], "stroke": "#abc" },
+                { "shape": "polygon", "points": [[0, 0], [1, 1], [2, 0]], "opacity": 0.5 },
+                { "shape": "path", "d": "M0 0L1 1Z" },
+                { "shape": "text", "x": 0, "y": 0, "text": "color.nope", "size": 12, "anchor": pick(&["start", "middle", "end"], *k) }
+            ] })
+            }
+            1 => {
+                json!({ "id": id, "type": "scene", "alt": "scène", "spin": k & 1 == 0, "camera": { "yaw": 30, "pitch": 20 }, "objects": [
+                { "shape": pick(&["box", "sphere", "cylinder", "cone", "torus"], k / 5), "size": [1, 2, 0.5], "position": [0, -1, 2], "rotation": [90, 0, 0], "color": "color.primary" }
+            ] })
+            }
+            2 => {
+                json!({ "id": id, "type": "chart", "alt": "courbe", "kind": pick(&["bar", "line", "area", "donut"], k / 5),
+                "data": [{ "label": "A", "value": k }, { "label": "B", "value": 0, "color": "#FF0000" }] })
+            }
+            3 => json!({ "id": id, "type": "table", "columns": ["A", "B"], "rows": [["1", ""]] }),
+            _ => {
+                json!({ "id": id, "type": "diagram", "alt": "étapes", "direction": pick(&["down", "right"], k / 5),
+                "nodes": [{ "id": "a", "label": "A", "shape": pick(&["box", "pill", "diamond"], k / 5) }, { "id": "b", "label": "B" }],
+                "links": [{ "from": "a", "to": "b", "label": "oui" }, { "from": "b", "to": "a" }] })
+            }
+        },
         Shape::Container(k, children) => {
             let children: Vec<Value> = children.iter().map(|c| build(c, next)).collect();
             json!({ "id": id, "type": pick(&["column", "row", "card", "list"], *k), "gap": "space.1",

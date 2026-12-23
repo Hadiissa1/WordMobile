@@ -189,6 +189,20 @@ fn collect_tokens(el: &Value, out: &mut Vec<String>) {
             push(v);
         }
     }
+    // Éléments visuels : seulement leurs couleurs, jamais leurs textes.
+    for (list, colors) in [
+        ("shapes", &["fill", "stroke"][..]),
+        ("objects", &["color"]),
+        ("data", &["color"]),
+        ("nodes", &["color"]),
+    ] {
+        for item in el[list].as_array().into_iter().flatten() {
+            colors
+                .iter()
+                .filter_map(|c| item.get(c))
+                .for_each(&mut push);
+        }
+    }
     if let Some(children) = el.get("children").and_then(Value::as_array) {
         for c in children {
             collect_tokens(c, out);
@@ -296,6 +310,22 @@ fn element_line(el: &Value, depth: usize) -> String {
         if let Some(active) = el.get("active") {
             details.push(format!("actif {active}"));
         }
+    }
+    for (key, what) in [
+        ("shapes", "formes"),
+        ("objects", "volumes"),
+        ("data", "valeurs"),
+        ("columns", "colonnes"),
+        ("rows", "lignes"),
+        ("nodes", "nœuds"),
+        ("links", "liens"),
+    ] {
+        if let Some(items) = el.get(key).and_then(Value::as_array) {
+            details.push(format!("{what} : {}", items.len()));
+        }
+    }
+    if el.get("spin").and_then(Value::as_bool) == Some(true) {
+        details.push("tourne".into());
     }
     if let Some(Value::Object(style)) = el.get("style") {
         for (k, v) in style {
@@ -975,6 +1005,21 @@ mod tests {
         assert!(!q.contains('\n'));
         assert!(q.chars().count() < 90);
         assert!(q.ends_with("… »"));
+    }
+
+    #[test]
+    fn visuals_are_summed_up_and_their_colors_collected() {
+        let el = json!({ "id": "v", "type": "drawing", "alt": "Logo", "shapes": [
+            { "shape": "rect", "fill": "color.primary", "stroke": "color.text" },
+            { "shape": "text", "text": "color.nope" }
+        ] });
+        assert_eq!(
+            element_line(&el, 0),
+            "- drawing `v` (alt « Logo », formes : 2)"
+        );
+        let mut names = Vec::new();
+        collect_tokens(&el, &mut names);
+        assert_eq!(names, ["color.primary", "color.text"]);
     }
 
     #[test]

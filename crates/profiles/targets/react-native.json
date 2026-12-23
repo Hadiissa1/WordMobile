@@ -2,7 +2,7 @@
  "format": "wordmobile-target-profile/3",
  "id": "react-native",
  "name": "React Native",
- "version": "1.2.0",
+ "version": "1.3.0",
  "language": "TypeScript (ou JavaScript si le projet n'utilise pas TypeScript)",
  "min_version": "React Native 0.71 ou plus récent (gap, rowGap, columnGap). boxShadow demande 0.76+ avec la nouvelle architecture.",
  "detect": [
@@ -87,6 +87,26 @@
   "tabbar": {
    "use": "Navigateur à onglets du projet",
    "notes": "@react-navigation/bottom-tabs, ou Tabs d'expo-router, si le projet les utilise. Sinon : View en ligne de Pressable. active = l'onglet sélectionné."
+  },
+  "drawing": {
+   "use": "Svg de react-native-svg",
+   "notes": "viewBox = 0 0 view.width view.height. rect → Rect (radius → rx), ellipse → Ellipse, line → Polyline (fill=\"none\"), polygon → Polygon, path → Path, text → Text de react-native-svg (y = ligne de base, anchor → textAnchor). Garder l'ordre des formes. accessibilityLabel = alt. Sans react-native-svg dans le projet, le proposer à la personne avant de l'installer."
+  },
+  "scene": {
+   "use": "Canvas de @react-three/fiber/native (avec expo-gl)",
+   "notes": "box → boxGeometry, sphere → sphereGeometry mise à l'échelle, cylinder, cone, torus (couché : axe vertical) ; size = largeur, hauteur, profondeur ; rotation en degrés (x, puis y, puis z) à convertir en radians ; y vers le haut. camera : yaw et pitch en degrés autour du centre, distance ajustée au contenu. spin → rotation lente dans useFrame, coupée si « réduire les animations » est actif. Si le projet n'a pas de 3D, demander avant d'ajouter ces bibliothèques ; une image du rendu suffit souvent. accessibilityLabel = alt."
+  },
+  "chart": {
+   "use": "La bibliothèque de graphiques du projet, sinon react-native-svg",
+   "notes": "bar, line, area, donut selon kind. Échelle qui part de zéro. Couleur : style.color, ou color de chaque valeur. La donnée du design est un exemple : prendre les vraies valeurs du projet si elles existent. accessibilityLabel = alt."
+  },
+  "table": {
+   "use": "View en lignes, une View par cellule",
+   "notes": "Première ligne = columns, en gras. Colonnes de même largeur : flex: 1 par cellule. Beaucoup de lignes : FlatList avec l'en-tête en ListHeaderComponent. La donnée du design est un exemple : prendre les vraies valeurs du projet si elles existent."
+  },
+  "diagram": {
+   "use": "Svg de react-native-svg",
+   "notes": "nodes placés par niveaux en suivant links, de haut en bas (down) ou de gauche à droite (right). box = rectangle arrondi, pill = pilule, diamond = losange (une décision). Une flèche par lien, son label au milieu. accessibilityLabel = alt."
   }
  },
  "layout": {

@@ -44,13 +44,23 @@ export interface Saved {
 }
 
 /** Étape 4 : demandes à l'IA. */
-export type AiKind = "generate" | "restyle";
+export type AiKind = "generate" | "restyle" | "edit" | "insert";
+/** Où ajouter : dans un conteneur, après un de ses enfants (en premier si absent). */
+export interface AiPlace {
+  parent_id: string;
+  after_id?: string;
+  /** Taille de la zone entourée, en points. */
+  width?: number;
+  height?: number;
+}
 export interface AiJobRequest {
   kind: AiKind;
   prompt: string;
   /** Tokens + l'écran ouvert (un seul écran). */
   design: Design;
   element_id?: string;
+  /** Seulement pour un ajout. */
+  place?: AiPlace;
   other_screen_ids?: string[];
 }
 export interface AiChange {
@@ -63,6 +73,8 @@ export interface AiProposal {
   screen?: Design["screens"][number];
   screen_id?: string;
   element?: Design["screens"][number]["root"];
+  /** Présent : `element` est nouveau et va à cette place. */
+  place?: AiPlace;
   changes: AiChange[];
 }
 export interface AiJob {

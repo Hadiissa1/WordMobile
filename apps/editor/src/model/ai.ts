@@ -9,11 +9,13 @@
  */
 import type { AiJobRequest, AiKind, AiProposal } from "../api/client";
 import { keepTeamFields } from "./notes";
-import { findById, mapById } from "./tree";
-import type { Design, Element, Screen, Tokens } from "./types";
+import { actionOf } from "./links";
+import { allIds, findById, insertElement, mapById, walk } from "./tree";
+import { fitTo, placeIndex, type Place } from "./zone";
+import { isContainer, type Design, type Element, type Screen, type Tokens } from "./types";
 
 /** Demande prête à envoyer au serveur. */
-export function buildRequest(design: Design, screenIndex: number, kind: AiKind, prompt: string, elementId: string | null): AiJobRequest {
+export function buildRequest(design: Design, screenIndex: number, kind: AiKind, prompt: string, elementId: string | null, place: Place | null = null): AiJobRequest {
   const screen = design.screens[screenIndex];
   const req: AiJobRequest = {
     kind,
@@ -21,7 +23,15 @@ export function buildRequest(design: Design, screenIndex: number, kind: AiKind, 
     design: { ...design, screens: [screen] },
   };
   if (kind === "generate") req.other_screen_ids = design.screens.filter((_, i) => i !== screenIndex).map((s) => s.id);
-  else if (elementId && elementId !== screen.root.id) req.element_id = elementId;
+  else if (kind === "insert") {
+    if (place) {
+      req.place = { parent_id: place.parentId };
+      if (place.afterId !== null) req.place.after_id = place.afterId;
+      // Le serveur borne la taille d'une zone.
+      if (place.width !== undefined) req.place.width = Math.min(2000, Math.max(1, Math.round(place.width)));
+      if (place.height !== undefined) req.place.height = Math.min(2000, Math.max(1, Math.round(place.height)));
+    }
+  } else if (elementId && (kind === "edit" || elementId !== screen.root.id)) req.element_id = elementId;
   return req;
 }
 
@@ -45,7 +55,24 @@ export function addTokens(tokens: Tokens, added: AiProposal["tokens"]): Tokens {
   return next;
 }
 
-export type Applied = { ok: true; design: Design; screen: number; select: string | null } | { ok: false; reason: string };
+/** `lost` : notes et liens partis avec les éléments que l'IA a retirés. */
+export type Applied = { ok: true; design: Design; screen: number; select: string | null; lost?: number } | { ok: false; reason: string };
+
+/** Renomme les ids pris entre-temps par d'autres éléments. */
+function freeIds(el: Element, taken: Set<string>): Element {
+  let id = el.id;
+  for (let n = 2; taken.has(id); n++) id = `${el.id}-${n}`;
+  taken.add(id);
+  const next = id === el.id ? el : ({ ...el, id } as Element);
+  return isContainer(next) ? { ...next, children: next.children.map((c) => freeIds(c, taken)) } : next;
+}
+
+/** Nombre de notes et de liens portés par un élément et ses enfants. */
+function teamFields(el: Element): number {
+  let n = 0;
+  walk(el, (e) => (n += (e.notes?.length ?? 0) + (actionOf(e) ? 1 : 0) + (e.type === "tabbar" ? e.tabs.filter((t) => t.action).length : 0) + (e.type === "header" ? (e.actions ?? []).filter((x) => typeof x !== "string").length : 0)));
+  return n;
+}
 
 /** Applique une proposition de l'IA au design actuel. */
 export function applyProposal(design: Design, p: AiProposal): Applied {
@@ -62,12 +89,26 @@ export function applyProposal(design: Design, p: AiProposal): Applied {
     if (index < 0) return { ok: false, reason: `L'écran « ${p.screen_id} » n'existe plus : la proposition ne peut pas être appliquée.` };
     const screen = design.screens[index];
     const proposed = p.element as Element;
-    if (!findById(screen.root, proposed.id)) return { ok: false, reason: `L'élément « ${proposed.id} » a été supprimé entre-temps : la proposition ne peut pas être appliquée.` };
+    if (p.place) {
+      const place: Place = { parentId: p.place.parent_id, afterId: p.place.after_id ?? null, width: p.place.width, height: p.place.height };
+      const at = placeIndex(screen.root, place);
+      if (at === null) return { ok: false, reason: `Le conteneur « ${place.parentId} » a été supprimé entre-temps : l'ajout ne peut pas être placé.` };
+      // L'IA a pu choisir la taille ; sinon, celle de la zone entourée.
+      const sized = proposed.style?.height === undefined && proposed.style?.width === undefined ? fitTo(proposed, place) : proposed;
+      const el = freeIds(sized, allIds(screen.root));
+      const root = insertElement(screen.root, place.parentId, el, at);
+      return { ok: true, design: { ...design, tokens, screens: design.screens.map((s, i) => (i === index ? { ...s, root } : s)) }, screen: index, select: el.id };
+    }
+    const current = findById(screen.root, proposed.id);
+    if (!current) return { ok: false, reason: `L'élément « ${proposed.id} » a été supprimé entre-temps : la proposition ne peut pas être appliquée.` };
     // Une note ou un lien changé pendant que l'IA réfléchissait est gardé.
-    const el = keepTeamFields(proposed, screen.root);
+    const taken = allIds(screen.root);
+    for (const id of allIds(current)) taken.delete(id);
+    const el = keepTeamFields(freeIds(proposed, taken), current);
+    const lost = teamFields(current) - teamFields(el);
     const root = screen.root.id === el.id ? el : mapById(screen.root, el.id, () => el);
     const screens = design.screens.map((s, i) => (i === index ? { ...s, root } : s));
-    return { ok: true, design: { ...design, tokens, screens }, screen: index, select: el.id };
+    return { ok: true, design: { ...design, tokens, screens }, screen: index, select: el.id, ...(lost > 0 ? { lost } : {}) };
   }
   return { ok: false, reason: "La proposition de l'IA est vide." };
 }

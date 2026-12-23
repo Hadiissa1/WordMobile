@@ -8,9 +8,11 @@
 //! 2. les tokens sont **ajoutés seulement** : un token existant n'est jamais
 //!    modifié (cela changerait d'autres écrans sans le dire) ;
 //! 3. pour un restyle, les éléments gardent leurs identifiants et leurs
-//!    textes : seule la présentation change ;
+//!    textes : seule la présentation change ; une modification (`edit`) peut
+//!    changer le contenu de la zone, et rien d'autre ; un ajout (`insert`)
+//!    ne crée qu'un élément, à la place choisie ;
 //!    les notes de l'équipe (étape 9) et les liens entre écrans (étape 10)
-//!    ne lui sont pas envoyés, et un restyle les laisse en place ;
+//!    ne lui sont pas envoyés, et restent sur les éléments gardés ;
 //! 4. le design obtenu passe par le validateur F1, comme tout design.
 //!
 //! Si un point échoue, l'IA reçoit la liste des problèmes et a **une**
@@ -37,6 +39,10 @@ pub enum Kind {
     Generate,
     /// Restyler un écran entier ou une zone (IA ciblée).
     Restyle,
+    /// Modifier une zone, contenu compris.
+    Edit,
+    /// Ajouter un élément à une place choisie.
+    Insert,
 }
 
 impl Kind {
@@ -44,13 +50,58 @@ impl Kind {
         match self {
             Kind::Generate => "generate",
             Kind::Restyle => "restyle",
+            Kind::Edit => "edit",
+            Kind::Insert => "insert",
         }
     }
     pub fn parse(s: &str) -> Option<Kind> {
         match s {
             "generate" => Some(Kind::Generate),
             "restyle" => Some(Kind::Restyle),
+            "edit" => Some(Kind::Edit),
+            "insert" => Some(Kind::Insert),
             _ => None,
+        }
+    }
+}
+
+/// Place d'un ajout : dans un conteneur, après un de ses enfants. Un voisin
+/// reste juste même si le design bouge pendant que l'IA travaille ; un numéro
+/// de position, non.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Place {
+    pub parent_id: String,
+    /// Absent : en premier.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after_id: Option<String>,
+    /// Taille de la zone entourée, en points.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height: Option<u32>,
+}
+
+/// Taille maximum d'une zone entourée, en points.
+const MAX_PLACE_SIZE: u32 = 2_000;
+
+impl Place {
+    /// Position dans le conteneur, si la place existe dans l'écran.
+    pub fn index_in(&self, root: &Value) -> Option<usize> {
+        if [self.width, self.height]
+            .iter()
+            .flatten()
+            .any(|n| !(1..=MAX_PLACE_SIZE).contains(n))
+        {
+            return None;
+        }
+        let children = find_element(root, &self.parent_id)?["children"].as_array()?;
+        match &self.after_id {
+            None => Some(0),
+            Some(id) => children
+                .iter()
+                .position(|c| c["id"].as_str() == Some(id))
+                .map(|i| i + 1),
         }
     }
 }
@@ -61,9 +112,12 @@ pub struct Request {
     pub prompt: String,
     /// Design de contexte : tokens + **un** écran (celui ouvert dans l'éditeur).
     pub design: Value,
-    /// Zone à restyler (absente : tout l'écran).
+    /// Zone à restyler (absente : tout l'écran) ou à modifier.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub element_id: Option<String>,
+    /// Où ajouter (seulement pour un ajout).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<Place>,
     /// Identifiants des autres écrans du design (pour ne pas les réutiliser).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub other_screen_ids: Vec<String>,
@@ -104,11 +158,14 @@ pub struct Proposal {
     /// Nouvel écran (génération).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub screen: Option<Value>,
-    /// Écran concerné et élément restylé (restyle).
+    /// Écran concerné et élément restylé, modifié ou ajouté.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub screen_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub element: Option<Value>,
+    /// Où poser l'élément ajouté.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<Place>,
     pub changes: Vec<Change>,
 }
 
@@ -143,7 +200,13 @@ Types d'éléments :
 - "image" : "alt" (obligatoire), "src"?, "fit"? ("cover" | "contain").
 - "icon" : "name" (obligatoire), "size"? (taille).
 - "header" : "title" (obligatoire), "back"? (booléen), "actions"? (noms d'icônes).
-- "tabbar" : "tabs": [{ "label", "icon" }] (au moins un), "active"? (index entier).
+- "tabbar" : "tabs": [{ "label", "icon" }] (2 à 6), "active"? (index entier).
+- "drawing" (dessin 2D, illustration, logo) : "alt" (obligatoire), "view": { "width", "height" } (repère du dessin, y vers le bas), "shapes": [1 à 200 formes, la dernière est devant]. Chaque forme : { "shape", "fill"?, "stroke"?, "strokeWidth"?, "opacity"?, ...champs de la forme }. "rect" : "x", "y", "width", "height", "radius"?. "ellipse" : "cx", "cy", "rx", "ry". "line" (ligne brisée) et "polygon" (fermé) : "points": [[x, y]...]. "path" : "d" (tracé SVG : lettres de commande et nombres). "text" : "x", "y" (ligne de base), "text", "size", "anchor"? ("start" | "middle" | "end").
+- "scene" (objet ou décor 3D) : "alt" (obligatoire), "objects": [1 à 50 volumes], "camera"? { "yaw": degrés, "pitch": -90 à 90 }, "spin"? (booléen : tourne lentement). Volume : { "shape": "box" | "sphere" | "cylinder" | "cone" | "torus", "size": [largeur, hauteur, profondeur], "position"?: [x, y, z] du centre (y vers le haut), "rotation"?: [x, y, z] en degrés, "color"? }. Le tore est couché, comme un anneau posé à plat.
+- "chart" (graphique) : "alt" (obligatoire), "kind": "bar" | "line" | "area" | "donut", "data": [1 à 50 { "label" court, "value": nombre positif ou nul, "color"? }].
+- "table" (tableau de données) : "columns": [1 à 8 titres], "rows": [[une cellule de texte par colonne]...] (100 lignes au plus).
+- "diagram" (étapes, organigramme, architecture) : "alt" (obligatoire), "direction"? ("down" | "right"), "nodes": [1 à 30 { "id", "label", "shape"? ("box" | "pill" | "diamond" pour une décision), "color"? }], "links": [{ "from": id de nœud, "to": id de nœud, "label"? }]. Les nœuds se placent tout seuls.
+Les cinq derniers ne contiennent pas d'enfants et n'acceptent que "enter" dans "motion". Leurs couleurs ("fill", "stroke", "color") citent des tokens "color.nom". Sur un téléphone, un tableau tient en 2 à 4 colonnes et un diagramme en "right" en 3 nœuds de large.
 
 "style" : "bg", "color", "borderColor" (couleur : "color.nom") ; "radius" (taille : "radius.nom" ou nombre) ; "padding", "margin" (taille "space.n" ou nombre, ou { "x", "y", "top", "right", "bottom", "left" }) ; "width", "height" (taille, "fill" ou "hug") ; "flex", "opacity" (0 à 1), "borderWidth" (nombres) ; "shadow" ("none" | "sm" | "md" | "lg"). Aucun autre champ n'est permis.
 
@@ -244,10 +307,18 @@ fn keep_team_fields(el: &mut Value, original: &Value) {
                 None => o.remove(*f),
             };
         }
+        // Le type a pu changer (`edit`) : tous n'acceptent pas de lien.
+        if !wordmobile_validator::has_action(o["type"].as_str().unwrap_or_default()) {
+            o.remove("action");
+        }
         relink_icons(o, &from);
-        // Un restyle garde les onglets dans l'ordre (textes vérifiés).
+        // Un restyle garde les onglets dans l'ordre ; une modification peut
+        // en ajouter ou en retirer : on suit alors le libellé.
+        let old = from["tabs"].as_array().cloned().unwrap_or_default();
         for (i, tab) in tabs_mut(o).enumerate() {
-            match from["tabs"][i].get("action") {
+            let same = |t: &&Value| Some(&t["label"]) == tab.get("label");
+            let was = old.get(i).filter(same).or_else(|| old.iter().find(same));
+            match was.and_then(|t| t.get("action")) {
                 Some(v) => tab.insert("action".into(), v.clone()),
                 None => tab.remove("action"),
             };
@@ -299,6 +370,33 @@ pub fn user_message(kind: Kind, req: &Request) -> String {
                 "Restyle {scope} selon la demande.\n\
                  Garde exactement les mêmes éléments : mêmes identifiants, mêmes types, mêmes textes (content, label, title, placeholder, alt, onglets). Tu peux changer la présentation : style, variant, gap, align, justify, scroll, role, motion, et l'ordre des enfants d'un conteneur.\n\
                  Réponds avec : {{ \"element\": l'élément \"{target}\" complet après changement, \"tokens\": {{ seulement les nouveaux tokens, ou {{}} }}, \"changes\": [{{ \"id\": id de l'élément modifié, \"why\": ce qui change et pourquoi, en une ligne }}] }}."
+            )
+        }
+        Kind::Edit => {
+            let target = req.element_id.as_deref().unwrap_or_default();
+            format!(
+                "Modifie SEULEMENT l'élément \"{target}\" et ses enfants selon la demande (le reste de l'écran est là pour le contexte).\n\
+                 Tu peux changer sa présentation et son contenu : textes, enfants ajoutés, retirés ou remplacés, type. L'élément renvoyé garde l'identifiant \"{target}\" ; ce que la demande ne touche pas reste identique, avec les mêmes identifiants. Un nouvel élément reçoit un identifiant libre dans l'écran.\n\
+                 Réponds avec : {{ \"element\": l'élément \"{target}\" complet après changement, \"tokens\": {{ seulement les nouveaux tokens, ou {{}} }}, \"changes\": [{{ \"id\": id de l'élément concerné, \"why\": ce qui change et pourquoi, en une ligne }}] }}."
+            )
+        }
+        Kind::Insert => {
+            let place = req.place.as_ref();
+            let parent = place.map_or("", |p| p.parent_id.as_str());
+            let position = match place.and_then(|p| p.after_id.as_deref()) {
+                Some(id) => format!("juste après l'élément \"{id}\""),
+                None => "en premier".to_owned(),
+            };
+            let size = match place.map(|p| (p.width, p.height)) {
+                Some((Some(w), Some(h))) => format!(
+                    " La zone choisie fait environ {w} × {h} points : remplis-la sans la dépasser."
+                ),
+                _ => String::new(),
+            };
+            format!(
+                "Ajoute UN élément dans le conteneur \"{parent}\", {position}, selon la demande.{size}\n\
+                 Le reste de l'écran est là pour le contexte et ne change pas : l'ajout reprend son style. S'il faut plusieurs éléments, range-les dans un seul conteneur. Choisis le type le plus juste : \"scene\" pour de la 3D, \"drawing\" pour un dessin 2D, \"diagram\", \"chart\", \"table\", ou les éléments d'interface. Identifiants nouveaux, libres dans l'écran.\n\
+                 Réponds avec : {{ \"element\": le nouvel élément complet, \"tokens\": {{ seulement les nouveaux tokens, ou {{}} }}, \"changes\": [{{ \"id\": id d'élément, \"why\": choix de design en une ligne }}] (1 à 4 lignes) }}."
             )
         }
     };
@@ -540,6 +638,79 @@ fn replace_element(el: &mut Value, id: &str, new: &Value) -> bool {
     false
 }
 
+/// Ids d'un sous-arbre, sauf ce qui est sous `skip`.
+fn collect_ids(el: &Value, skip: Option<&str>, out: &mut BTreeSet<String>) {
+    let id = el["id"].as_str();
+    if id.is_some() && id == skip {
+        return;
+    }
+    out.extend(id.map(str::to_owned));
+    for c in el["children"].as_array().into_iter().flatten() {
+        collect_ids(c, skip, out);
+    }
+}
+
+/// Renomme les éléments de `el` dont l'id est déjà pris ailleurs dans
+/// l'écran, plutôt que de refuser la réponse. Les explications suivent.
+fn free_ids(el: &mut Value, taken: &BTreeSet<String>, changes: &mut [Change]) {
+    let mut used = taken.clone();
+    collect_ids(el, None, &mut used);
+    rename_taken(el, taken, &mut used, changes);
+}
+
+fn rename_taken(
+    el: &mut Value,
+    taken: &BTreeSet<String>,
+    used: &mut BTreeSet<String>,
+    changes: &mut [Change],
+) {
+    if let Some(id) = el["id"].as_str().filter(|id| taken.contains(*id)) {
+        let id = id.to_owned();
+        let free = (2..)
+            .map(|n| format!("{id}-{n}"))
+            .find(|c| !used.contains(c))
+            .unwrap_or_default();
+        used.insert(free.clone());
+        for c in changes.iter_mut().filter(|c| c.id.as_ref() == Some(&id)) {
+            c.id = Some(free.clone());
+        }
+        el["id"] = json!(free);
+    }
+    if let Some(children) = el.get_mut("children").and_then(Value::as_array_mut) {
+        for c in children {
+            rename_taken(c, taken, used, changes);
+        }
+    }
+}
+
+/// « element » de la réponse, ou le problème s'il manque.
+fn reply_element(obj: &Map<String, Value>, problems: &mut Vec<Problem>) -> Option<Value> {
+    let element = obj.get("element").filter(|e| e.is_object()).cloned();
+    if element.is_none() {
+        problems.push(Problem::new(
+            "element",
+            "missing_field",
+            "« element » (objet élément) manquant",
+        ));
+    }
+    element
+}
+
+fn wrong_target(target: &str) -> Problem {
+    Problem::new(
+        "element.id",
+        "wrong_target",
+        format!("l'élément renvoyé doit être « {target} »"),
+    )
+}
+
+fn is_container(el: &Value) -> bool {
+    matches!(
+        el["type"].as_str(),
+        Some("column" | "row" | "card" | "list")
+    )
+}
+
 fn validator_problems(design: &Value) -> Vec<Problem> {
     // Un seul écran est envoyé : ses liens mènent aux autres.
     let report = wordmobile_validator::validate_excerpt(design);
@@ -570,7 +741,7 @@ pub fn check(kind: Kind, req: &Request, reply: &Value) -> Result<Proposal, Vec<P
     };
     let allowed: &[&str] = match kind {
         Kind::Generate => &["screen", "tokens", "changes"],
-        Kind::Restyle => &["element", "tokens", "changes"],
+        Kind::Restyle | Kind::Edit | Kind::Insert => &["element", "tokens", "changes"],
     };
     for k in obj.keys() {
         if !allowed.contains(&k.as_str()) {
@@ -586,7 +757,7 @@ pub fn check(kind: Kind, req: &Request, reply: &Value) -> Result<Proposal, Vec<P
     }
     let mut design = req.design.clone();
     let added = add_tokens(&mut design["tokens"], obj.get("tokens"), &mut problems);
-    let changes = read_changes(obj.get("changes"));
+    let mut changes = read_changes(obj.get("changes"));
     let screen = screen_of(&req.design).clone();
 
     let proposal = match kind {
@@ -623,6 +794,7 @@ pub fn check(kind: Kind, req: &Request, reply: &Value) -> Result<Proposal, Vec<P
                 screen: Some(new_screen),
                 screen_id: None,
                 element: None,
+                place: None,
                 changes,
             }
         }
@@ -632,20 +804,11 @@ pub fn check(kind: Kind, req: &Request, reply: &Value) -> Result<Proposal, Vec<P
                 .clone()
                 .or_else(|| screen["root"]["id"].as_str().map(str::to_owned))
                 .unwrap_or_default();
-            let Some(element) = obj.get("element").filter(|e| e.is_object()) else {
-                problems.push(Problem::new(
-                    "element",
-                    "missing_field",
-                    "« element » (objet élément) manquant",
-                ));
+            let Some(mut element) = reply_element(obj, &mut problems) else {
                 return Err(problems);
             };
             if element["id"].as_str() != Some(target.as_str()) {
-                problems.push(Problem::new(
-                    "element.id",
-                    "wrong_target",
-                    format!("l'élément renvoyé doit être « {target} »"),
-                ));
+                problems.push(wrong_target(&target));
                 return Err(problems);
             }
             let Some(original) = find_element(&screen["root"], &target) else {
@@ -658,7 +821,7 @@ pub fn check(kind: Kind, req: &Request, reply: &Value) -> Result<Proposal, Vec<P
             };
             let (mut before, mut after) = (BTreeMap::new(), BTreeMap::new());
             fingerprint(original, &mut before);
-            fingerprint(element, &mut after);
+            fingerprint(&element, &mut after);
             for id in before.keys().filter(|id| !after.contains_key(*id)) {
                 problems.push(Problem::new(
                     format!("element:{id}"),
@@ -690,7 +853,6 @@ pub fn check(kind: Kind, req: &Request, reply: &Value) -> Result<Proposal, Vec<P
                     }
                 }
             }
-            let mut element = element.clone();
             keep_team_fields(&mut element, original);
             let mut new_screen = screen.clone();
             replace_element(&mut new_screen["root"], &target, &element);
@@ -700,6 +862,86 @@ pub fn check(kind: Kind, req: &Request, reply: &Value) -> Result<Proposal, Vec<P
                 screen: None,
                 screen_id: screen["id"].as_str().map(str::to_owned),
                 element: Some(element),
+                place: None,
+                changes,
+            }
+        }
+        Kind::Edit => {
+            let target = req.element_id.clone().unwrap_or_default();
+            let Some(mut element) = reply_element(obj, &mut problems) else {
+                return Err(problems);
+            };
+            if element["id"].as_str() != Some(target.as_str()) {
+                problems.push(wrong_target(&target));
+                return Err(problems);
+            }
+            let root = &screen["root"];
+            let Some(original) = find_element(root, &target) else {
+                problems.push(Problem::new(
+                    "element",
+                    "not_found",
+                    "élément introuvable dans l'écran",
+                ));
+                return Err(problems);
+            };
+            if root["id"].as_str() == Some(target.as_str()) && !is_container(&element) {
+                problems.push(Problem::new(
+                    "element.type",
+                    "type_changed",
+                    "la racine de l'écran reste un conteneur (column, row, card ou list)",
+                ));
+            }
+            let mut outside = BTreeSet::new();
+            collect_ids(root, Some(&target), &mut outside);
+            free_ids(&mut element, &outside, &mut changes);
+            keep_team_fields(&mut element, original);
+            let mut new_screen = screen.clone();
+            replace_element(&mut new_screen["root"], &target, &element);
+            design["screens"] = json!([new_screen]);
+            Proposal {
+                tokens: added,
+                screen: None,
+                screen_id: screen["id"].as_str().map(str::to_owned),
+                element: Some(element),
+                place: None,
+                changes,
+            }
+        }
+        Kind::Insert => {
+            let Some(mut element) = reply_element(obj, &mut problems) else {
+                return Err(problems);
+            };
+            let at = req
+                .place
+                .as_ref()
+                .and_then(|p| Some((p, p.index_in(&screen["root"])?)));
+            let Some((place, index)) = at else {
+                problems.push(Problem::new(
+                    "element",
+                    "not_found",
+                    "la place choisie est introuvable dans l'écran",
+                ));
+                return Err(problems);
+            };
+            strip_team_fields(&mut element);
+            let mut taken = BTreeSet::new();
+            collect_ids(&screen["root"], None, &mut taken);
+            free_ids(&mut element, &taken, &mut changes);
+            let mut parent = find_element(&screen["root"], &place.parent_id)
+                .cloned()
+                .unwrap_or_default();
+            if let Some(children) = parent["children"].as_array_mut() {
+                children.insert(index, element.clone());
+            }
+            let mut new_screen = screen.clone();
+            replace_element(&mut new_screen["root"], &place.parent_id, &parent);
+            design["screens"] = json!([new_screen]);
+            Proposal {
+                tokens: added,
+                screen: None,
+                screen_id: screen["id"].as_str().map(str::to_owned),
+                element: Some(element),
+                place: Some(place.clone()),
                 changes,
             }
         }
@@ -743,6 +985,7 @@ mod tests {
             prompt: "Plus moderne".into(),
             design: context(),
             element_id: element.map(str::to_owned),
+            place: None,
             other_screen_ids: vec!["profile".into()],
         }
     }
@@ -932,5 +1175,95 @@ mod tests {
             &[Problem::new("screen", "missing_field", "manquant")],
         );
         assert!(fix.contains("- screen : manquant (missing_field)"));
+    }
+
+    fn place(parent: &str, after: Option<&str>) -> Request {
+        Request {
+            place: Some(Place {
+                parent_id: parent.into(),
+                after_id: after.map(str::to_owned),
+                width: Some(300),
+                height: Some(180),
+            }),
+            ..req(None)
+        }
+    }
+
+    #[test]
+    fn an_edit_changes_the_content_of_the_zone_only() {
+        let mut r = req(Some("hello"));
+        r.design["screens"][0]["root"]["children"][0]["notes"] = json!([{ "text": "À garder" }]);
+        // Le texte devient une carte ; « cta » existe déjà ailleurs dans l'écran.
+        let reply = json!({
+            "element": { "id": "hello", "type": "card", "children": [
+                { "id": "cta", "type": "button", "label": "Autre" },
+                { "id": "sales", "type": "chart", "alt": "Ventes", "kind": "bar", "data": [{ "label": "Lun", "value": 3 }] }
+            ] },
+            "changes": [{ "id": "cta", "why": "Un bouton" }]
+        });
+        let p = check(Kind::Edit, &r, &reply).unwrap();
+        let el = p.element.unwrap();
+        assert_eq!(el["notes"][0]["text"], "À garder");
+        assert_eq!(el["children"][0]["id"], "cta-2");
+        assert_eq!(p.changes[0].id.as_deref(), Some("cta-2"));
+        let msg = user_message(Kind::Edit, &r);
+        assert!(msg.contains("SEULEMENT l'élément \"hello\"") && !msg.contains("À garder"));
+        // Un autre élément, ou une racine sans enfants : refusés.
+        let other = json!({ "element": { "id": "cta", "type": "button", "label": "X" } });
+        assert_eq!(
+            check(Kind::Edit, &r, &other).unwrap_err()[0].code,
+            "wrong_target"
+        );
+        let leaf = json!({ "element": { "id": "page", "type": "text", "content": "X" } });
+        assert_eq!(
+            check(Kind::Edit, &req(Some("page")), &leaf).unwrap_err()[0].code,
+            "type_changed"
+        );
+    }
+
+    #[test]
+    fn an_edit_drops_a_link_the_new_type_cannot_carry() {
+        let mut r = req(Some("cta"));
+        r.design["screens"][0]["root"]["children"][1]["action"] = json!({ "navigate": "profile" });
+        let as_text = json!({ "element": { "id": "cta", "type": "text", "content": "Fini" } });
+        let el = check(Kind::Edit, &r, &as_text).unwrap().element.unwrap();
+        assert!(el.get("action").is_none());
+        let still = json!({ "element": { "id": "cta", "type": "button", "label": "Allons-y" } });
+        let el = check(Kind::Edit, &r, &still).unwrap().element.unwrap();
+        assert_eq!(el["action"]["navigate"], "profile");
+    }
+
+    #[test]
+    fn an_insert_lands_at_the_chosen_place() {
+        let r = place("page", Some("hello"));
+        let reply = json!({ "element": { "id": "hello", "type": "diagram", "alt": "Étapes",
+            "nodes": [{ "id": "a", "label": "A" }], "links": [] } });
+        let p = check(Kind::Insert, &r, &reply).unwrap();
+        assert_eq!(p.element.unwrap()["id"], "hello-2");
+        assert_eq!(p.place, r.place);
+        let msg = user_message(Kind::Insert, &r);
+        assert!(msg.contains("juste après l'élément \"hello\"") && msg.contains("300 × 180"));
+        // Le validateur a le dernier mot.
+        let bad = json!({ "element": { "id": "d", "type": "diagram", "alt": "", "nodes": [], "links": [] } });
+        assert!(check(Kind::Insert, &r, &bad).is_err());
+        // Une place qui n'existe pas.
+        let ok = json!({ "element": { "id": "t", "type": "text", "content": "X" } });
+        for wrong in [
+            place("hello", None),
+            place("page", Some("nope")),
+            place("nope", None),
+        ] {
+            assert_eq!(
+                check(Kind::Insert, &wrong, &ok).unwrap_err()[0].code,
+                "not_found"
+            );
+        }
+        let children = |after| {
+            place("page", after)
+                .place
+                .unwrap()
+                .index_in(&r.design["screens"][0]["root"])
+        };
+        assert_eq!((children(None), children(Some("cta"))), (Some(0), Some(2)));
     }
 }

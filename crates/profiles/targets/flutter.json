@@ -2,7 +2,7 @@
  "format": "wordmobile-target-profile/3",
  "id": "flutter",
  "name": "Flutter",
- "version": "1.2.0",
+ "version": "1.3.0",
  "language": "Dart",
  "min_version": "Flutter 3.27 ou plus récent (paramètre spacing de Row et Column). Avant 3.27 : SizedBox entre les enfants.",
  "detect": [
@@ -87,6 +87,26 @@
   "tabbar": {
    "use": "NavigationBar",
    "notes": "Material 3 : NavigationBar avec NavigationDestination(icon, label). active = selectedIndex. Si le projet utilise go_router, brancher avec StatefulShellRoute."
+  },
+  "drawing": {
+   "use": "CustomPaint, ou SvgPicture.string si le projet a flutter_svg",
+   "notes": "Repère : view.width sur view.height, mis à l'échelle du widget. rect → drawRRect, ellipse → drawOval, line et polygon → Path, path → tracé SVG (parseSvgPathData de path_drawing, ou flutter_svg), text → TextPainter (y = ligne de base). Garder l'ordre des formes. Semantics(label: alt)."
+  },
+  "scene": {
+   "use": "Image du rendu, ou un moteur 3D si le projet en a un",
+   "notes": "Flutter n'a pas de widget 3D stable : flutter_scene est encore expérimental. Demander à la personne avant d'en ajouter un ; sinon, exporter une image de la scène (Image.asset). size = largeur, hauteur, profondeur ; rotation en degrés (x, puis y, puis z) ; y vers le haut ; camera : yaw et pitch en degrés autour du centre ; tore couché (axe vertical). spin → rotation lente, coupée par MediaQuery.disableAnimations. Semantics(label: alt)."
+  },
+  "chart": {
+   "use": "La bibliothèque de graphiques du projet (fl_chart par exemple), sinon CustomPaint",
+   "notes": "bar, line, area, donut selon kind. Échelle qui part de zéro. Couleur : style.color, ou color de chaque valeur. La donnée du design est un exemple : prendre les vraies valeurs du projet si elles existent. Semantics(label: alt)."
+  },
+  "table": {
+   "use": "Table",
+   "notes": "Première TableRow = columns, en gras. Colonnes de même largeur : FlexColumnWidth. DataTable seulement s'il faut trier ou sélectionner. La donnée du design est un exemple : prendre les vraies valeurs du projet si elles existent."
+  },
+  "diagram": {
+   "use": "CustomPaint",
+   "notes": "nodes placés par niveaux en suivant links, de haut en bas (down) ou de gauche à droite (right). box = rectangle arrondi, pill = pilule, diamond = losange (une décision). Une flèche par lien, son label au milieu. Semantics(label: alt)."
   }
  },
  "layout": {

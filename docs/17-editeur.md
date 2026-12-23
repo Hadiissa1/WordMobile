@@ -26,7 +26,7 @@ flowchart LR
 
 | Fonction | Comment |
 | --- | --- |
-| Démarrer un projet | Au premier lancement et avec « Nouveau » : choisir le langage du projet, puis un modèle complet ou un exemple blanc. Détails : [démarrer un projet](29-demarrer-un-projet.md) |
+| Démarrer un projet | Au premier lancement et avec « Nouveau » : choisir le langage du projet, puis un modèle complet ou un exemple blanc. Détails : [démarrer un projet](30-demarrer-un-projet.md) |
 | Partir d'un téléphone vierge | « Exemple blanc » : un écran à la taille d'un appareil de la techno avec une zone de contenu défilante, les tokens du préréglage « Minimal clair » et les rythmes d'animation par défaut (format 0.2) |
 | Ajouter des éléments | Palette à gauche, rangée par catégories (mise en page, texte, actions, saisie, images, navigation, modèles). **Glisser** un élément sur le téléphone ou dans les calques le pose à l'endroit voulu. Un clic ajoute l'élément dans le conteneur sélectionné, ou juste après l'élément sélectionné. Sans sélection : la barre de titre va en haut, la barre d'onglets en bas, le reste dans la zone de contenu |
 | Chercher un élément par sa description | « le menu du bas avec les icônes » → Barre d'onglets ; « photo de profil ronde » → Avatar. Les accents et majuscules ne comptent pas |
@@ -145,7 +145,7 @@ Toutes les opérations du modèle sont **pures** : elles renvoient un nouvel arb
 
 ## La palette d'éléments
 
-Le format v0.1 a 11 types d'éléments. La palette en propose 26 : les types de base, et des **assemblages** plus précis construits avec eux. Chaque entrée porte :
+Le format a 16 types d'éléments. La palette propose plus d'entrées que cela : les types de base, et des **assemblages** plus précis construits avec eux. Chaque entrée porte :
 
 - un nom français (« Barre d'onglets ») ;
 - le **nom anglais courant** de l'élément, tiré du vocabulaire de NameThatUI ([docs 13](https://github.com/Hadiissa1/WordMobile/blob/claude/project-thread-lu04ro/docs/13-recherche-design-et-prompts.md), « Bottom navigation »), que l'IA et Claude Code comprennent sans ambiguïté ;

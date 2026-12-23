@@ -32,7 +32,7 @@ export function Palette({ onAdd, dnd }: { onAdd: (entry: CatalogEntry) => void; 
           </div>
         ))
       )}
-      <p className="palette-tip">Glissez un élément sur le téléphone ou dans les calques. Un simple clic l'ajoute dans le conteneur sélectionné, ou juste après l'élément sélectionné.</p>
+      <p className="palette-tip">Glissez un élément sur le téléphone ou dans les calques. Un simple clic l'ajoute à la place « + ici » choisie sur le téléphone, sinon dans le conteneur sélectionné ou juste après l'élément sélectionné.</p>
     </div>
   );
 }
