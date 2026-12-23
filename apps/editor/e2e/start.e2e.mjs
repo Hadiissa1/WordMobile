@@ -22,9 +22,19 @@ test("choisir Flutter et le modèle e-commerce, le parcourir, l'enregistrer", { 
     const go = p.getByRole("button", { name: "Commencer", exact: true });
     assert.equal(await go.count(), 0);
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/langage.png` });
+    // Une page à elle seule, avec l'exemple ; l'adresse des modèles s'ouvre après.
+    assert.equal(new URL(p.url()).pathname, "/langage");
+    const visit = p.getByRole("region", { name: "Première visite ?" });
+    await visit.getByRole("button", { name: "Appliquer le style", exact: true }).click();
+    await visit.getByRole("button", { name: "Ajouter au panier" }).scrollIntoViewIfNeeded();
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/langage-exemple.png`, fullPage: true });
     // Au clavier : les langages sont des boutons, les modèles de vrais boutons radio.
     await p.getByRole("button", { name: /Flutter/ }).focus();
     await p.keyboard.press("Enter");
+    await p.waitForURL("**/modeles");
+    await p.goBack();
+    await p.waitForURL("**/langage");
+    await p.goForward();
     await p.getByRole("radio", { name: /^Exemple blanc/ }).focus();
     await p.keyboard.press("ArrowDown");
     assert.equal(await p.getByRole("radio", { name: /^E-commerce/ }).isChecked(), true);
