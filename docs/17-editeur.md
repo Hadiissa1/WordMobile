@@ -26,7 +26,7 @@ flowchart LR
 
 | Fonction | Comment |
 | --- | --- |
-| Démarrer un projet | Au premier lancement et avec « Nouveau » : choisir le langage du projet, puis un modèle complet ou un exemple blanc. Détails : [démarrer un projet](28-demarrer-un-projet.md) |
+| Démarrer un projet | Au premier lancement et avec « Nouveau » : choisir le langage du projet, puis un modèle complet ou un exemple blanc. Détails : [démarrer un projet](29-demarrer-un-projet.md) |
 | Partir d'un téléphone vierge | « Exemple blanc » : un écran à la taille d'un appareil de la techno avec une zone de contenu défilante, les tokens du préréglage « Minimal clair » et les rythmes d'animation par défaut (format 0.2) |
 | Ajouter des éléments | Palette à gauche, rangée par catégories (mise en page, texte, actions, saisie, images, navigation, modèles). **Glisser** un élément sur le téléphone ou dans les calques le pose à l'endroit voulu. Un clic ajoute l'élément dans le conteneur sélectionné, ou juste après l'élément sélectionné. Sans sélection : la barre de titre va en haut, la barre d'onglets en bas, le reste dans la zone de contenu |
 | Chercher un élément par sa description | « le menu du bas avec les icônes » → Barre d'onglets ; « photo de profil ronde » → Avatar. Les accents et majuscules ne comptent pas |

@@ -5,7 +5,7 @@
  * Tout est pur (ni DOM ni réseau). La comparaison suit les **ids** : un
  * élément qui garde son id est le même élément, même déplacé ou retouché.
  */
-import { pruneLinks, TRANSITIONS, type Action } from "./links";
+import { pruneLinks, TRANSITIONS, type Action, type HeaderAction } from "./links";
 import type { Note } from "./notes";
 import { resolveColor } from "./tokens";
 import { countElements, walk } from "./tree";
@@ -113,7 +113,7 @@ function show(field: string, v: unknown): string {
     const a = v as Action;
     return a.navigate ? `ouvre ${a.navigate} (${TRANSITIONS.find((t) => t.value === (a.transition ?? "push"))?.label})` : "écran précédent";
   }
-  if (field === "actions") return (v as string[]).join(", ") || "aucune";
+  if (field === "actions") return (v as HeaderAction[]).map((a) => (typeof a === "string" ? a : `${a.icon} (${a.action.navigate ? `ouvre ${a.action.navigate}` : "écran précédent"})`)).join(", ") || "aucune";
   if (field === "tabs") return (v as { label: string }[]).map((t) => t.label).join(", ");
   if (field === "style.padding" || field === "style.margin") {
     return Object.entries(v as Record<string, unknown>)

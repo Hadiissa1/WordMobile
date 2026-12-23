@@ -27,7 +27,7 @@ Fondations F1 à F5 terminées, **prototype complet (étapes 1 à 5 sur 21)** : 
 | 9 | Notes : une consigne posée sur un élément ou sur tout l'écran, transmise à Claude Code jusqu'à ce qu'elle soit réglée (voir [les notes](docs/25-notes.md)) | ✅ |
 | 10 | Parcours : relier les écrans entre eux et essayer la navigation dans l'éditeur ; Claude Code reçoit les liens (voir [le parcours](docs/26-parcours.md)) | ✅ |
 | 11 | Aperçu sur téléphone : un QR code ouvre le design en taille réelle, qui suit l'éditeur en direct (voir [l'aperçu](docs/27-apercu-telephone.md)) | ✅ |
-| + | Démarrage : choisir le langage du projet, puis un modèle (e-commerce, agent IA, SaaS...) ou un exemple blanc (voir [démarrer un projet](docs/28-demarrer-un-projet.md)) | ✅ |
+| + | Démarrage : choisir le langage du projet, puis un modèle (e-commerce, agent IA, SaaS...) ou un exemple blanc (voir [démarrer un projet](docs/29-demarrer-un-projet.md)) | ✅ |
 | 12 à 21 | Vérifications, mode révisions, IA qui apprend ton style, capture ou prompt importé, dictée, données réelles, contrat de design (voir [feuille de route](docs/09-feuille-de-route.md)) | à venir |
 
 ## Le format

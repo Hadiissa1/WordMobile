@@ -6,7 +6,7 @@
  * reçoit les notes à faire ; une note réglée (`done`) reste ici.
  */
 import type { Note } from "@wordmobile/schema";
-import { actionOf, type Action } from "./links";
+import { actionOf, iconOf, type Action } from "./links";
 import { findById, updateElement, walk } from "./tree";
 import { isContainer, type Element } from "./types";
 
@@ -74,6 +74,13 @@ export function keepTeamFields(el: Element, current: Element): Element {
     next.tabs = next.tabs.map(({ action: _, ...t }, i) => {
       const same = tabs[i]?.label === t.label ? tabs[i] : tabs.find((x) => x.label === t.label);
       return same?.action ? { ...t, action: same.action } : t;
+    });
+  }
+  if (next.type === "header" && next.actions) {
+    const icons = now?.type === "header" ? (now.actions ?? []) : [];
+    next.actions = next.actions.map((a, i) => {
+      const name = iconOf(a);
+      return (icons[i] !== undefined && iconOf(icons[i]) === name ? icons[i] : icons.find((x) => iconOf(x) === name)) ?? name;
     });
   }
   if (isContainer(next)) next.children = next.children.map((c) => keepTeamFields(c, current));

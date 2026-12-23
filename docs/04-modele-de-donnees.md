@@ -150,7 +150,7 @@ Le schéma impose aussi, depuis F1 :
 
 ✅ Depuis l'étape 10, ce qu'on touche (`button`, `image`, `icon`, `card`, `row`) et chaque onglet d'une barre peuvent porter `action` : `{ "navigate": "<id d'écran>", "transition"?: ... }` ou `{ "back": true }`. L'écran visé doit exister. Voir [le parcours](26-parcours.md).
 
-✅ À la racine, `target` garde la techno du projet choisie au démarrage (`react-native`, `flutter`, `swiftui`...). Voir [démarrer un projet](28-demarrer-un-projet.md).
+✅ À la racine, `target` garde la techno du projet choisie au démarrage (`react-native`, `flutter`, `swiftui`...). Voir [démarrer un projet](29-demarrer-un-projet.md).
 
 ## Versionnement du format
 

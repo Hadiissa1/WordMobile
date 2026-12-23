@@ -1,4 +1,4 @@
-# 28. Démarrer un projet : langage et modèle
+# 29. Démarrer un projet : langage et modèle
 
 Un projet commence par deux choix : le **langage** du projet, puis un **modèle**
 complet ou un exemple blanc.

@@ -4,7 +4,7 @@ import { CONTAINER_TYPES, isContainer, type ContainerType } from "../model/types
 import { colorRefs, fontRefs, resolveColor, sizeRefs, type Theme } from "../model/tokens";
 import { renameElement, updateElement, updateStyle, type Patch } from "../model/tree";
 import { ICON_NAMES } from "../render/icons";
-import { actionOf, hasAction, TRANSITIONS, type Transition } from "../model/links";
+import { actionOf, hasAction, iconOf, TRANSITIONS, type HeaderAction, type Transition } from "../model/links";
 import { ENTER_EFFECTS, MAX_MOTION_MS, MAX_STAGGER_MS, motionFields, motionRefs, type EnterEffect } from "../model/motion";
 import { Checkbox, ColorInput, CommitInput, NumberInput, Select, SizeInput, TextInput } from "./fields";
 
@@ -19,6 +19,8 @@ export interface InspectorProps {
   onAddMotion?: () => void;
   /** Écrans du design, pour les liens. */
   screens: LinkTarget[];
+  /** Crée la page que l'élément n'a pas encore. Absent : tout y mène déjà quelque part. */
+  onCreatePage?: () => void;
 }
 
 export interface LinkTarget {
@@ -44,7 +46,7 @@ export function typeName(t: Element["type"]): string {
   return TYPE_NAMES[t];
 }
 
-export function Inspector({ root, el, tokens, theme, commit, onAddMotion, screens }: InspectorProps) {
+export function Inspector({ root, el, tokens, theme, commit, onAddMotion, screens, onCreatePage }: InspectorProps) {
   const set = (patch: Patch, field: string) => commit(updateElement(root, el.id, patch), `${el.id}:${field}`);
   const setStyle = (patch: Patch, field: string) => commit(updateStyle(root, el.id, patch), `${el.id}:style.${field}`);
   const style: Style = el.style ?? {};
@@ -79,6 +81,14 @@ export function Inspector({ root, el, tokens, theme, commit, onAddMotion, screen
       </section>
 
       <LinkSection el={el} screens={screens} set={set} />
+      {onCreatePage ? (
+        <section>
+          <p className="muted small">{el.type === "tabbar" || el.type === "header" ? "Une partie ne mène encore nulle part." : "Ne mène encore nulle part."}</p>
+          <button type="button" onClick={onCreatePage}>
+            {el.type === "tabbar" || el.type === "header" ? "＋ Créer les pages manquantes" : "＋ Créer sa page"}
+          </button>
+        </section>
+      ) : null}
 
       <MotionSection el={el} tokens={tokens} set={set} onAddMotion={onAddMotion} />
 
@@ -278,10 +288,12 @@ function Specific({ el, root, tokens, set, commit }: { el: Element; root: Elemen
           <Checkbox label="Bouton retour" checked={el.back ?? false} onChange={(v) => set({ back: v || undefined }, "back")} />
           <TextInput
             label="Actions (noms d'icônes, séparés par des virgules)"
-            value={(el.actions ?? []).join(", ")}
+            value={(el.actions ?? []).map(iconOf).join(", ")}
             onChange={(v) => {
               const list = v.split(",").map((s) => s.trim()).filter(Boolean);
-              set({ actions: list.length ? list : undefined }, "actions");
+              // Une icône gardée garde son lien.
+              const next = list.map((n) => (el.actions ?? []).find((a) => iconOf(a) === n) ?? n);
+              set({ actions: next.length ? next : undefined }, "actions");
             }}
           />
         </>
@@ -390,6 +402,31 @@ function LinkSection({ el, screens, set }: { el: Element; screens: LinkTarget[];
             }
           />
         ))}
+      </section>
+    );
+  }
+  if (el.type === "header") {
+    if (!el.actions?.length) return null;
+    const actions = el.actions;
+    return (
+      <section>
+        <h4>Au toucher</h4>
+        {actions.map((a, i) => {
+          const action = typeof a === "string" ? undefined : a.action;
+          return (
+            <Select
+              key={i}
+              label={`Icône « ${iconOf(a)} » : ouvrir`}
+              value={action?.back ? BACK : (action?.navigate ?? "")}
+              options={[{ value: "", label: "— (rien)" }, { value: BACK, label: "← écran précédent" }, ...targets]}
+              onChange={(v) => {
+                const icon = iconOf(a);
+                const next: HeaderAction = v === BACK ? { icon, action: { back: true } } : v ? { icon, action: { ...(action?.transition ? { transition: action.transition } : {}), navigate: v } } : icon;
+                set({ actions: actions.map((x, j) => (j === i ? next : x)) }, `actions.${i}.action`);
+              }}
+            />
+          );
+        })}
       </section>
     );
   }
