@@ -5,8 +5,10 @@
  *
  * La demande part au serveur (la clé de l'API Claude n'est jamais dans le
  * navigateur), attend son tour dans la file, puis revient vérifiée par le
- * validateur. La proposition s'applique comme un changement ordinaire :
- * « Annuler la proposition » (ou Ctrl+Z) revient en arrière.
+ * validateur. Un restyle ou une modification attend d'être relu dans l'onglet
+ * « Relire » (étape 13), sauf si la personne préfère l'appliquer d'un coup.
+ * Le reste s'applique comme un changement ordinaire : « Annuler la
+ * proposition » (ou Ctrl+Z) revient en arrière.
  */
 import { useEffect, useRef, useState } from "react";
 import { ApiError, explain, type AiChange, type AiJob, type AiKind, type AiProposal, type AiUsage, type ApiClient } from "../api/client";
@@ -36,6 +38,19 @@ const HINTS: Record<Mode, string> = {
   insert: "L'IA crée un élément à la place choisie. Le reste de l'écran ne bouge pas.",
 };
 
+/** Demandes qui changent l'existant : leurs changements se relisent un par un. */
+const REVIEWED = new Set<Mode>(["screen", "zone", "edit"]);
+const TRACK_KEY = "wordmobile.ai.track";
+
+/** Relire par défaut ; le choix contraire est gardé dans ce navigateur. */
+function readTrack(): boolean {
+  try {
+    return localStorage.getItem(TRACK_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
 /** Débuts de phrase pour un ajout. */
 const STARTERS = ["Un dessin 2D", "Un objet 3D", "Un diagramme", "Un graphique", "Un tableau"];
 
@@ -43,6 +58,7 @@ type Status =
   | { kind: "idle" }
   | { kind: "waiting"; jobId: string; since: number; queued: boolean }
   | { kind: "done"; changes: AiChange[]; model?: string; mode: Mode; lost?: number }
+  | { kind: "review"; count: number; model?: string }
   | { kind: "error"; text: string; issues?: { path: string; message: string }[] };
 
 export function AiPanel({
@@ -55,7 +71,10 @@ export function AiPanel({
   selected,
   place,
   ask,
+  pending,
   onApply,
+  onPropose,
+  onReview,
   onUndo,
   onOpenCloud,
 }: {
@@ -71,12 +90,18 @@ export function AiPanel({
   place: Place | null;
   /** Demande venue du canevas : passer dans ce mode (un nouvel objet à chaque clic). */
   ask: { mode: AiMode } | null;
+  /** Changements déjà en attente sur l'écran ouvert. */
+  pending: number;
   onApply: (p: AiProposal) => Applied;
+  /** Met les changements à relire de côté ; renvoie leur nombre (0 : rien ne change). */
+  onPropose: (p: AiProposal) => { ok: true; count: number } | { ok: false; reason: string };
+  onReview: () => void;
   onUndo: () => boolean;
   onOpenCloud: () => void;
 }) {
   const [usage, setUsage] = useState<AiUsage | null>(null);
   const [mode, setMode] = useState<Mode>("screen");
+  const [track, setTrack] = useState(readTrack);
   const [prompt, setPrompt] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [now, setNow] = useState(Date.now());
@@ -119,7 +144,7 @@ export function AiPanel({
     return () => clearInterval(t);
   }, [waiting]);
 
-  const poll = (jobId: string, since: number, m: Mode, delay = 800) => {
+  const poll = (jobId: string, since: number, m: Mode, review: boolean, delay = 800) => {
     setTimeout(async () => {
       if (!alive.current) return;
       let job: AiJob;
@@ -127,16 +152,22 @@ export function AiPanel({
         job = await api.aiJob(jobId);
       } catch (e) {
         // Coupure réseau passagère : on réessaie, plus lentement.
-        if (e instanceof ApiError && (e.code === "network" || e.code === "unavailable" || e.code === "rate_limited")) return poll(jobId, since, m, Math.min(delay * 2, 8000));
+        if (e instanceof ApiError && (e.code === "network" || e.code === "unavailable" || e.code === "rate_limited")) return poll(jobId, since, m, review, Math.min(delay * 2, 8000));
         return setStatus({ kind: "error", text: explain(e) });
       }
       if (!alive.current) return;
       if (job.status === "queued" || job.status === "running") {
         setStatus({ kind: "waiting", jobId, since, queued: job.status === "queued" });
-        return poll(jobId, since, m, Math.min(delay * 1.5, 3000));
+        return poll(jobId, since, m, review, Math.min(delay * 1.5, 3000));
       }
       if (job.status === "failed" || !job.result) {
         return setStatus({ kind: "error", text: job.error?.message ?? "La demande a échoué.", issues: job.error?.issues });
+      }
+      if (review) {
+        const r = onPropose(job.result);
+        if (!r.ok) return setStatus({ kind: "error", text: r.reason });
+        if (!r.count) return setStatus({ kind: "error", text: "L'IA n'a rien changé. Précisez votre demande et réessayez." });
+        return setStatus({ kind: "review", count: r.count, model: job.usage?.model });
       }
       const applied = onApply(job.result);
       if (!applied.ok) return setStatus({ kind: "error", text: applied.reason });
@@ -144,15 +175,17 @@ export function AiPanel({
     }, delay);
   };
 
+  // Une nouvelle proposition partirait de l'écran sans les changements en attente.
+  const blocked = pending > 0 && REVIEWED.has(mode);
   const send = async () => {
-    if (!link || !screen || !prompt.trim() || waiting) return;
+    if (!link || !screen || !prompt.trim() || waiting || blocked) return;
     const body = buildRequest(design, screenIndex, KINDS[mode], prompt, mode === "zone" ? zoneId : mode === "edit" ? selected : null, mode === "insert" ? place : null);
     try {
       const r = await api.aiCreate(link.projectId, body);
       const since = Date.now();
       setStatus({ kind: "waiting", jobId: r.id, since, queued: true });
       setUsage((u) => (u ? { ...u, used_today: r.used_today, daily_limit: r.daily_limit } : u));
-      poll(r.id, since, mode);
+      poll(r.id, since, mode, track && REVIEWED.has(mode));
     } catch (e) {
       setStatus({ kind: "error", text: explain(e), issues: e instanceof ApiError ? e.issues : undefined });
     }
@@ -231,7 +264,33 @@ export function AiPanel({
         <textarea ref={input} rows={5} maxLength={2000} value={prompt} placeholder={PLACEHOLDERS[mode]} disabled={waiting} onChange={(e) => setPrompt(e.target.value)} />
         <span className="field-hint">{HINTS[mode]}</span>
       </label>
-      <button type="button" className="primary" disabled={waiting || !prompt.trim()} onClick={() => void send()}>
+      {REVIEWED.has(mode) ? (
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={track}
+            disabled={waiting}
+            onChange={(e) => {
+              setTrack(e.target.checked);
+              try {
+                localStorage.setItem(TRACK_KEY, e.target.checked ? "1" : "0");
+              } catch {
+                /* le choix vaut alors pour cette visite */
+              }
+            }}
+          />
+          Relire les changements un par un
+        </label>
+      ) : null}
+      {blocked && !waiting && status.kind !== "review" ? (
+        <p className="notice small">
+          Cet écran a déjà {pending} changement{pending > 1 ? "s" : ""} à relire : acceptez-les ou refusez-les d'abord.{" "}
+          <button type="button" className="link" onClick={onReview}>
+            Relire
+          </button>
+        </p>
+      ) : null}
+      <button type="button" className="primary" disabled={waiting || blocked || !prompt.trim()} onClick={() => void send()}>
         {waiting ? "L'IA travaille…" : "Demander à l'IA"}
       </button>
 
@@ -252,6 +311,28 @@ export function AiPanel({
               ))}
             </ul>
           ) : null}
+        </div>
+      ) : null}
+      {status.kind === "review" ? (
+        <div className="ai-result" role="status">
+          <p>
+            <strong>
+              {status.count} changement{status.count > 1 ? "s proposés" : " proposé"}.
+            </strong>{" "}
+            {pending ? "Le design ne change que si vous acceptez." : "Relecture terminée."}
+          </p>
+          <div className="row-fields">
+            {pending ? (
+              <button type="button" className="primary" onClick={onReview}>
+                Relire les changements
+              </button>
+            ) : (
+              <button type="button" onClick={() => setStatus({ kind: "idle" })}>
+                Fermer
+              </button>
+            )}
+          </div>
+          {status.model ? <p className="muted small">Modèle : {status.model}</p> : null}
         </div>
       ) : null}
       {status.kind === "done" ? (

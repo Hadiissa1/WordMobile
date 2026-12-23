@@ -100,7 +100,7 @@ Validées le 11 décembre 2026. Comme le reste de ce document, rien n'est encore
 
 | Étape | Fonction | Ce qu'elle apporte | Dépend de | Effet sur le format (`packages/schema`) |
 | --- | --- | --- | --- | --- |
-| 13 | Mode révisions (comme Word) | Chaque changement proposé par l'IA s'affiche barré ou surligné ; on accepte ou refuse un par un | 4, 8 | Changements « proposés » en attente, forme à décider |
+| 13 ✅ ([document 32](32-relire.md)) | Mode révisions (comme Word) | Chaque changement proposé par l'IA s'affiche barré ou surligné ; on accepte ou refuse un par un | 4, 8 | Aucun : les changements attendent hors du design |
 | 14 | États oubliés | L'IA repère qu'il manque l'écran de chargement, d'erreur ou de panier vide, et le propose | 4, 10 | Aucun : produit des écrans normaux |
 | 15 | Mémoire de ton style | L'IA apprend ce que tu acceptes et refuses, et propose de plus en plus dans ton goût | 4, 13 | Préférences stockées à part du design, emplacement à décider |
 | 16 | Capture → écran | Photo d'une app qui te plaît, recréée par l'IA avec tes couleurs et composants | 4, 6 | Aucun |
@@ -140,6 +140,7 @@ Ces questions n'ont pas encore de réponse. Elles seront décidées au début de
 - **Étape 8** ✅ : ni l'un ni l'autre. Les versions et les variantes sont dans la base du serveur, à côté du design ([document 24](24-historique-et-variantes.md)).
 - **Étape 11** ✅ : ni réseau local ni app compagnon. Une page web, lue par le serveur avec un lien secret de deux heures ([document 27](27-apercu-telephone.md)).
 - **Après l'étape 11** ✅, demandé par Hadi : une page derrière chaque bouton et un scénario d'utilisation ([document 28](28-pages-et-scenario.md)).
-- **Étapes 13 et 15** : où ranger les changements proposés et les préférences apprises ?
+- **Étape 13** ✅ : les changements proposés sont hors du design, dans le brouillon du navigateur ([document 32](32-relire.md)).
+- **Étape 15** : où ranger les préférences apprises ?
 - **Étape 19** : d'où viennent les données réelles (export du projet, API) ?
-- **Format** ✅ : `SCHEMA_VERSION` est passé à `0.2` avec les animations (13 décembre 2026, voir [les animations](19-animations.md)) ; une `0.1` reste lisible et `upgrade()` la passe en `0.2`. L'étape 9 y a ajouté `notes` ✅ et l'étape 10 `action` ✅. Les étapes 13, 19 et 20 ajouteront leurs champs de la même façon (champs facultatifs, nouvelle version si besoin).
+- **Format** ✅ : `SCHEMA_VERSION` est passé à `0.2` avec les animations (13 décembre 2026, voir [les animations](19-animations.md)) ; une `0.1` reste lisible et `upgrade()` la passe en `0.2`. L'étape 9 y a ajouté `notes` ✅ et l'étape 10 `action` ✅. L'étape 13 n'a rien ajouté. Les étapes 19 et 20 ajouteront leurs champs de la même façon (champs facultatifs, nouvelle version si besoin).

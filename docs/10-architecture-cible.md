@@ -98,7 +98,7 @@ Les deux lisent et écrivent les mêmes fichiers. L'éditeur surveille le dossie
 | 10 | ✅ Parcours entre écrans ([document 26](26-parcours.md)) | editor (onglet Parcours) | validator et schema (champ `action`), profiles (`navigation`), server (brief MCP) | design |
 | 11 | ✅ Aperçu sur téléphone ([document 27](27-apercu-telephone.md)) | editor (fenêtre QR, page `/telephone`) | server (table `phone_previews`) | aperçu temporaire |
 | 12 | Sombre, tailles, accessibilité | editor (panneau) | core (vérifications) | — |
-| 13 | Mode révisions | editor | core (diff), ai | propositions |
+| 13 | Mode révisions | editor | core (diff), ai | propositions (✅ dans le brouillon de l'éditeur, [document 32](32-relire.md)) |
 | 14 | États oubliés | editor | ai | design |
 | 15 | Mémoire du style | — | ai | préférences |
 | 16 | Capture → écran | editor | ai (image), server | design |
@@ -212,6 +212,8 @@ Comparer deux captures est le point le plus incertain de l'architecture : les po
 
 ### Mode révisions (étape 13)
 
+Il existe ✅, entièrement dans l'éditeur : voir [le document 32](32-relire.md). Le schéma ci-dessous est le plan d'origine.
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -236,7 +238,7 @@ sequenceDiagram
     S->>A: mémoriser acceptés / refusés (étape 15)
 ```
 
-Le mode révisions réutilisera le diff d'arbres de l'historique (8), écrit en TypeScript dans l'éditeur (`apps/editor/src/model/history.ts`). L'aller-retour (7), lui, compare des images.
+Le mode révisions réutilise le diff d'arbres de l'historique (8), écrit en TypeScript dans l'éditeur (`apps/editor/src/model/history.ts`). L'aller-retour (7), lui, compare des images.
 
 ### Aperçu et dictée sur téléphone (étapes 11 et 18)
 
@@ -306,4 +308,4 @@ flowchart LR
 | App web locale ou app bureau (Tauri) | 2 |
 | ~~Méthode de comparaison de captures et tolérance~~ : ✅ élément par élément, dans le navigateur ([document 23](23-comparer-ecran-reel.md)) | 7 |
 | Méthode de transcription de la voix | 18 |
-| Forme exacte des changements « proposés » | 13 |
+| ~~Forme exacte des changements « proposés »~~ : ✅ deux arbres, avant et proposé, hors du design ([document 32](32-relire.md)) | 13 |
