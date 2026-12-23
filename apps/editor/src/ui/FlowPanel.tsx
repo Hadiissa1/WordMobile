@@ -99,7 +99,7 @@ export function FlowPanel({ state, scenario, design, onCreatePages, onEdit, onSc
           ))}
         </ul>
       ) : (
-        <p className="notice small">Aucun lien sur cet écran. Dans l'onglet Propriétés, choisissez un bouton, une carte, une ligne, une image, une icône, une barre de titre ou une barre d'onglets, puis « Au toucher ».</p>
+        <p className="notice small">Aucun lien sur cet écran. Dans l'onglet Style, choisissez un bouton, une carte, une ligne, une image, une icône, une barre de titre ou une barre d'onglets, puis « Au toucher ».</p>
       )}
       {issues.length ? (
         <>

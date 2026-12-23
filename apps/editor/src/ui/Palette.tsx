@@ -9,7 +9,8 @@ export function Palette({ onAdd, dnd }: { onAdd: (entry: CatalogEntry) => void; 
   const searching = q.trim().length >= 2;
   return (
     <div className="palette">
-      <input type="search" className="palette-search" placeholder="Décrire l'élément : « le menu du bas »…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher un élément" />
+      <input type="search" className="palette-search" placeholder="Rechercher : « le menu du bas »…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher un élément" />
+      {searching ? null : <h3 className="palette-count">{CATALOG.length} composants</h3>}
       {searching ? (
         results.length ? (
           <ul className="palette-list">

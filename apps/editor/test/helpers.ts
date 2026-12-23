@@ -9,6 +9,6 @@ export function shopyline(): Design {
 
 /** Passe la page de démarrage : exemple blanc, langage pas encore décidé. */
 export function startBlank(): void {
-  fireEvent.click(screen.getByRole("radio", { name: /Pas encore décidé/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Pas encore décidé/ }));
   fireEvent.click(screen.getByRole("button", { name: "Commencer" }));
 }

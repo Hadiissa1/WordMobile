@@ -70,7 +70,7 @@ test("chaque bouton reçoit sa page, le scénario se joue et Claude Code reçoit
     // Aucune page ne déborde du téléphone en largeur.
     const names = await p.getByLabel("Écrans").getByRole("button").allTextContents();
     assert.ok(names.length > 30, names.join(", "));
-    await p.getByRole("tab", { name: "Propriétés" }).click();
+    await p.getByRole("tab", { name: "Style" }).click();
     for (const n of names.slice(0, -2)) {
       await p.getByLabel("Écrans").getByRole("button", { name: n, exact: true }).click();
       const wide = await p.locator('.phone [data-wm-id="content"], .phone [data-wm-id="page"]').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.dataset.wmId));

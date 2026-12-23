@@ -216,7 +216,7 @@ describe("onglet Vérifier", () => {
     fireEvent.click(screen.getByTitle("Annuler (Ctrl+Z)"));
     await waitFor(() => expect(screen.getByRole("button", { name: "Créer les couleurs sombres" })).toBeTruthy(), { timeout: 12_000 });
     // Les écrans mesurés ont été retirés de la page.
-    fireEvent.click(screen.getByRole("tab", { name: "Propriétés" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Style" }));
     await waitFor(() => expect(document.querySelector(".check-source")).toBeNull());
     expect(error).not.toHaveBeenCalled();
   });

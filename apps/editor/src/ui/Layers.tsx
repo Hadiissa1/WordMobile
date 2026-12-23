@@ -1,5 +1,6 @@
 /** Arbre des calques de l'écran : sélection et réorganisation. */
 import { isContainer, type Element } from "../model/types";
+import { UiIcon } from "./Brand";
 import { typeName } from "./Inspector";
 import { openNotes } from "../model/notes";
 import { screenLinks } from "../model/links";
@@ -78,7 +79,9 @@ function Node({ el, depth, isRoot, selected, flagged, actions, dnd }: { el: Elem
         onClick={() => actions.select(el.id)}
         data-layer={el.id}
       >
-        <span className="layer-type">{typeName(el.type)}</span>
+        <span className="layer-type" title={typeName(el.type)}>
+          <UiIcon name={el.type} size={16} />
+        </span>
         <span className="layer-id">{isRoot ? `${el.id} (racine)` : el.id}</span>
         {sub ? <span className="layer-sub">{sub}</span> : null}
         {links ? <span className="layer-link" title={`${links} lien${links > 1 ? "s" : ""}`}>↗</span> : null}

@@ -42,6 +42,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 29 | [Choisir une zone, visuels 2D et 3D](29-zone-et-visuels.md) | Désigner un élément ou une place vide, y ajouter dessin 2D, scène 3D, graphique, tableau ou diagramme, à la main ou avec l'IA (✅) |
 | 30 | [Démarrer un projet](30-demarrer-un-projet.md) | Page de démarrage : langage du projet (champ `target`, transmis par `get_screen`), 14 modèles déjà reliés, exemple blanc, ajouter un modèle (✅) |
 | 31 | [Vérifier : sombre, tailles, accessibilité](31-verifier.md) | Étape 12 : contrastes, création des couleurs sombres, cinq tailles de téléphone, texte agrandi, zones à toucher, corrections en un clic (✅) |
+| 32 | [L'interface du studio](33-interface-studio.md) | L'habillage repris de la maquette de Hadi (`design/`) : couleurs, colonnes, aperçu plein écran, export, scénario guidé (✅) |
 
 ## En une phrase
 

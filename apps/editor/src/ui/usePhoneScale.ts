@@ -1,5 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
+/** Cadre du téléphone : deux bords de 10 points (voir `.phone` dans editor.css). */
+export const FRAME = 20;
+
 /** Échelle qui fait tenir le téléphone, cadre compris, dans la zone centrale. */
 export function usePhoneScale(device: { width: number; height: number }) {
   const box = useRef<HTMLDivElement>(null);

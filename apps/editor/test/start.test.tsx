@@ -8,6 +8,7 @@ import { shopyline } from "./helpers";
 const KEY = "wordmobile.draft.v1";
 const open = (fetchImpl?: typeof fetch) => render(<App apiUrl="http://api.test" auth={new Auth(readAuthConfig({}))} fetchImpl={fetchImpl} />);
 const radio = (name: RegExp) => screen.getByRole("radio", { name }) as HTMLInputElement;
+const language = (name: RegExp) => screen.getByRole("button", { name });
 const go = () => screen.getByRole("button", { name: /ommencer$/ }) as HTMLButtonElement;
 const saved = () => (JSON.parse(localStorage.getItem(KEY) ?? "null") as { design: Design } | null)?.design;
 const projectName = () => (screen.getByLabelText("Nom du design") as HTMLInputElement).value;
@@ -15,10 +16,10 @@ const projectName = () => (screen.getByLabelText("Nom du design") as HTMLInputEl
 describe("page de démarrage", () => {
   it("demande le langage, puis ouvre le modèle choisi, déjà relié", async () => {
     open();
-    expect(go().disabled).toBe(true);
+    // Rien d'autre à choisir tant que le langage ne l'est pas.
+    expect(screen.queryByRole("radio")).toBeNull();
+    fireEvent.click(language(/React Native/));
     fireEvent.click(radio(/^E-commerce/));
-    expect(go().disabled).toBe(true);
-    fireEvent.click(radio(/^React Native/));
     expect((screen.getByLabelText("Nom du projet") as HTMLInputElement).value).toBe("Ma boutique");
     fireEvent.change(screen.getByLabelText("Nom du projet"), { target: { value: "Chez Hadi" } });
     fireEvent.click(go());
@@ -40,7 +41,7 @@ describe("page de démarrage", () => {
 
   it("commence avec un exemple blanc, à la taille d'un appareil de la techno", async () => {
     open();
-    fireEvent.click(radio(/^Jetpack Compose/));
+    fireEvent.click(language(/Jetpack Compose/));
     fireEvent.click(go());
     await screen.findByText(/Design valide/);
     expect(screen.getByText("Conteneur vide")).toBeTruthy();
@@ -59,7 +60,8 @@ describe("page de démarrage", () => {
     await screen.findByText(/Design valide/);
     const before = projectName();
     fireEvent.click(screen.getByRole("button", { name: "Nouveau" }));
-    expect(radio(/^Flutter/).checked).toBe(true);
+    expect(language(/Flutter/).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(language(/Flutter/));
     expect(screen.getByText(/n'est pas enregistré en ligne et sera remplacé/)).toBeTruthy();
     // Les raccourcis ne touchent pas au design caché derrière.
     fireEvent.keyDown(window, { key: "Delete" });
@@ -67,6 +69,7 @@ describe("page de démarrage", () => {
     expect(projectName()).toBe(before);
 
     fireEvent.click(screen.getByRole("button", { name: "Nouveau" }));
+    fireEvent.click(language(/Flutter/));
     fireEvent.click(radio(/^SaaS/));
     fireEvent.click(screen.getByRole("button", { name: "Remplacer et commencer" }));
     await screen.findByText(/Design valide/);
@@ -94,8 +97,8 @@ describe("page de démarrage", () => {
     expect(screen.queryByLabelText("Nom du nouveau projet")).toBeNull();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Ouvrir" })));
     await screen.findByText(/le modèle choisi y sera enregistré/);
+    fireEvent.click(language(/Flutter/));
     expect((screen.getByLabelText("Nom du projet") as HTMLInputElement).value).toBe("Boutique");
-    fireEvent.click(radio(/^Flutter/));
     fireEvent.click(radio(/^Agent IA/));
     fireEvent.click(go());
     await screen.findByText(/Design valide/);

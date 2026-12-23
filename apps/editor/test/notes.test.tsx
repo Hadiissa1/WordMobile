@@ -111,7 +111,7 @@ describe("onglet Notes", () => {
     await open();
     fireEvent.click(document.querySelector('.phone [data-wm-id="promo"]')!);
     write(/Note sur : Carte promo/, "Plus visible");
-    fireEvent.click(screen.getByRole("tab", { name: "Propriétés" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Style" }));
     fireEvent.click(screen.getByRole("button", { name: "1 note à faire" }));
     expect(screen.getByRole("tab", { name: "Notes (1)" }).getAttribute("aria-selected")).toBe("true");
     const [home, login] = shopyline().screens;

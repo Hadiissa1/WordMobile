@@ -18,6 +18,12 @@ import type { CloudLink } from "./CloudPanel";
 export type AiMode = "generate" | "screen" | "zone" | "edit" | "insert";
 type Mode = AiMode;
 
+/** Demande venue du canevas. Avec un texte, elle part tout de suite si un projet en ligne est ouvert. */
+export interface AiAsk {
+  mode: AiMode;
+  prompt?: string;
+}
+
 const PLACEHOLDERS: Record<Mode, string> = {
   generate: "Ex. : un écran de paiement avec le récapitulatif du panier, le choix de la carte et un gros bouton Payer.",
   screen: "Ex. : plus moderne et aéré, coins plus ronds, un accent violet.",
@@ -55,6 +61,7 @@ export function AiPanel({
   selected,
   place,
   ask,
+  onBusy,
   onApply,
   onUndo,
   onOpenCloud,
@@ -70,7 +77,9 @@ export function AiPanel({
   /** Place vide choisie sur le téléphone. */
   place: Place | null;
   /** Demande venue du canevas : passer dans ce mode (un nouvel objet à chaque clic). */
-  ask: { mode: AiMode } | null;
+  ask: AiAsk | null;
+  /** Dit si une demande est en cours. */
+  onBusy?: (busy: boolean) => void;
   onApply: (p: AiProposal) => Applied;
   onUndo: () => boolean;
   onOpenCloud: () => void;
@@ -108,10 +117,16 @@ export function AiPanel({
 
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
-    if (!ask) return;
+    if (!ask || waiting) return;
     setMode(ask.mode);
+    if (ask.prompt) {
+      setPrompt(ask.prompt);
+      void send(ask.mode, ask.prompt);
+    }
     input.current?.focus();
+    // Seulement quand une nouvelle demande arrive du canevas.
   }, [ask]);
+  useEffect(() => onBusy?.(waiting), [waiting, onBusy]);
 
   useEffect(() => {
     if (!waiting) return;
@@ -144,7 +159,7 @@ export function AiPanel({
     }, delay);
   };
 
-  const send = async () => {
+  const send = async (mode: Mode, prompt: string) => {
     if (!link || !screen || !prompt.trim() || waiting) return;
     const body = buildRequest(design, screenIndex, KINDS[mode], prompt, mode === "zone" ? zoneId : mode === "edit" ? selected : null, mode === "insert" ? place : null);
     try {
@@ -231,7 +246,7 @@ export function AiPanel({
         <textarea ref={input} rows={5} maxLength={2000} value={prompt} placeholder={PLACEHOLDERS[mode]} disabled={waiting} onChange={(e) => setPrompt(e.target.value)} />
         <span className="field-hint">{HINTS[mode]}</span>
       </label>
-      <button type="button" className="primary" disabled={waiting || !prompt.trim()} onClick={() => void send()}>
+      <button type="button" className="primary" disabled={waiting || !prompt.trim()} onClick={() => void send(mode, prompt)}>
         {waiting ? "L'IA travaille…" : "Demander à l'IA"}
       </button>
 

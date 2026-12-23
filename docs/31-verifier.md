@@ -48,7 +48,7 @@ change le moins. Corriger le clair ne change pas le sombre.
 **Créer les couleurs sombres** ne touche jamais une valeur sombre déjà choisie.
 Fonds et textes échangent leur luminosité, les couleurs vives restent, puis
 les textes sont ajustés jusqu'à 4,5. C'est un point de départ à régler dans
-l'onglet Tokens.
+l'onglet Thème.
 
 ## Choix
 

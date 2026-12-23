@@ -27,7 +27,7 @@ import { canOpen, loadValidator, validateDesign, validateText, type Issue, type 
 import { Canvas } from "./Canvas";
 import { ZoneBar } from "./zone";
 import { fitTo, placeIndex, placeNear, type Place, type Zone } from "../model/zone";
-import { AiPanel, type AiMode } from "./AiPanel";
+import { AiPanel, type AiAsk, type AiMode } from "./AiPanel";
 import { ComparePanel, CompareView } from "./ComparePanel";
 import { useComparison } from "./useComparison";
 import { HistoryPanel, HistoryView } from "./HistoryPanel";
@@ -48,10 +48,18 @@ import { NotesPanel } from "./NotesPanel";
 import { countOpen } from "../model/notes";
 import { ProjectPanel } from "./ProjectPanel";
 import { CloudPanel, type CloudLink } from "./CloudPanel";
-import { Inspector } from "./Inspector";
+import { Inspector, MotionPanel } from "./Inspector";
 import { IssuesPanel } from "./IssuesPanel";
 import { Layers } from "./Layers";
 import { Palette } from "./Palette";
+import { Brand, UiIcon, type UiIconName } from "./Brand";
+import { PromptBar } from "./PromptBar";
+import { PreviewPage } from "./PreviewPage";
+import { ExportPage } from "./ExportPage";
+import { Coach, GuidePage } from "./Guide";
+import { GUIDE_SCREEN, guideDesign, guideStep, styleForGuide } from "../model/guide";
+import { fileName } from "../model/brief";
+import { findTarget } from "../model/targets";
 import { StartPage } from "./StartPage";
 import { TargetField } from "./TargetField";
 import { TokensPanel } from "./TokensPanel";
@@ -74,6 +82,19 @@ function loadDraft(): Draft | null {
   }
 }
 
+type RightTab = "props" | "tokens" | "motion" | "ai" | "flow" | "notes" | "check" | "project" | "compare" | "history";
+
+/** Les outils, dans la barre d'icônes de droite. Style, Thème et Animation sont au-dessus du panneau. */
+const TOOLS: { id: RightTab; label: string; icon: UiIconName }[] = [
+  { id: "ai", label: "IA", icon: "spark" },
+  { id: "flow", label: "Parcours", icon: "flow" },
+  { id: "notes", label: "Notes", icon: "note" },
+  { id: "check", label: "Vérifier", icon: "check" },
+  { id: "project", label: "Projet", icon: "project" },
+  { id: "compare", label: "Comparer", icon: "compare" },
+  { id: "history", label: "Historique", icon: "history" },
+];
+
 type Confirm = { message: string; confirmLabel: string; run: () => void } | null;
 type Toast = { kind: "ok" | "error"; text: string } | null;
 
@@ -92,7 +113,15 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const [serverIssues, setServerIssues] = useState<Issue[] | null>(null);
   const [theme, setTheme] = useState<Theme>(screen?.theme ?? "light");
   const [leftTab, setLeftTab] = useState<"add" | "layers">("add");
-  const [rightTab, setRightTab] = useState<"props" | "flow" | "tokens" | "notes" | "ai" | "project" | "check" | "compare" | "history">("props");
+  const [rightTab, setRightTab] = useState<RightTab>("props");
+  // Pages posées par-dessus le studio, et l'écran que montre l'aperçu.
+  const [page, setPage] = useState<"preview" | "export" | "guide" | null>(null);
+  const [previewed, setPreviewed] = useState<string | null>(null);
+  const [zoom, setZoom] = useState<number | null>(null);
+  const [fit, setFit] = useState(1);
+  const [run, setRun] = useState(0);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [guide, setGuide] = useState<{ step: number; start: Design } | null>(null);
   const [cloudOpen, setCloudOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
@@ -289,7 +318,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   // sélection du moment : tout changement l'oublie.
   const [chosen, setChosen] = useState<{ place: Place; root: Element; selected: string | null } | null>(null);
   const [circling, setCircling] = useState(false);
-  const [ask, setAsk] = useState<{ mode: AiMode } | null>(null);
+  const [ask, setAsk] = useState<AiAsk | null>(null);
   const place = chosen && screen && chosen.root === screen.root && chosen.selected === selected ? chosen.place : null;
 
   const choose = useCallback(
@@ -304,9 +333,14 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     if (zone?.kind === "element") choose(zone.id);
     else if (zone) choose(zone.place.parentId, zone.place);
   };
-  const askAi = (mode: AiMode) => {
+  const askAi = (mode: AiMode, prompt?: string) => {
     setRightTab("ai");
-    setAsk({ mode });
+    setAsk({ mode, prompt });
+  };
+  /** Demande écrite sous le téléphone : la place choisie, sinon la sélection, sinon tout l'écran. */
+  const promptAi = (prompt: string) => {
+    if (!place && !selected) dispatch({ type: "select", id: screen.root.id });
+    askAi(place ? "insert" : "edit", prompt);
   };
 
   const add = useCallback(
@@ -405,6 +439,9 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     setConflict(null);
     setTheme(d.screens[0]?.theme ?? "light");
     setStarting(null);
+    setPage(null);
+    setGuide(null);
+    setZoom(null);
   };
 
   /** Démarre avec le modèle choisi, rangé dans le projet en ligne vide s'il y en a un. */
@@ -412,8 +449,24 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     replaceDesign(d, starting?.into ?? null);
     savedDesign.current = null;
     setRightTab("props");
-    setLeftTab("add");
+    // Un écran vide se remplit ; un modèle se découvre par ses calques.
+    setLeftTab(d.screens.length > 1 ? "layers" : "add");
   };
+
+  /** Scénario guidé : la boutique d'exemple, ouverte sur la fiche produit. */
+  const startGuide = () => {
+    const d = guideDesign();
+    replaceDesign(d, null);
+    dispatch({ type: "screen", index: d.screens.findIndex((s) => s.id === GUIDE_SCREEN) });
+    setRightTab("props");
+    setLeftTab("layers");
+    setGuide({ step: 0, start: d });
+  };
+
+  const step = guide ? guideStep(guide.step, guide.start, { design, selected, previewed: page === "preview" ? previewed : null, exporting: page === "export" }) : 0;
+  useEffect(() => {
+    setGuide((g) => (g && g.step !== step ? { ...g, step } : g));
+  }, [step]);
 
   const guarded = (message: string, run: () => void) => {
     if (dirty || (!link && state.past.length > 0)) setConfirm({ message, confirmLabel: "Continuer", run });
@@ -435,7 +488,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${design.project.replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "") || "design"}.wordmobile.json`;
+    a.download = fileName(design);
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -516,6 +569,10 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const keyHandler = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keyHandler.current = (e: KeyboardEvent) => {
     if (starting) return;
+    if (page) {
+      if (e.key === "Escape" && !phoneOpen && !cloudOpen) setPage(null);
+      return;
+    }
     const target = e.target as HTMLElement | null;
     const typing = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable);
     const mod = e.ctrlKey || e.metaKey;
@@ -597,6 +654,14 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
       ) : null;
   const cloudPanel = cloudOpen ? <CloudPanel auth={auth} api={api} session={session} link={link} onOpen={(p) => void openProject(p)} onCreate={starting ? undefined : createProject} onClose={() => setCloudOpen(false)} /> : null;
 
+  if (page === "guide") {
+    return (
+      <div className="app">
+        <GuidePage warning={!starting?.first && (!link || dirty) ? design.project : undefined} onStart={startGuide} onClose={() => setPage(null)} />
+      </div>
+    );
+  }
+
   if (starting) {
     return (
       <div className="app">
@@ -613,29 +678,59 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           onFile={(f) => guarded("Ouvrir ce fichier remplace le design en cours. Continuer ?", () => void importFile(f))}
           onExport={exportFile}
           onOpenCloud={() => setCloudOpen(true)}
+          onGuide={() => setPage("guide")}
         />
         {cloudPanel}
       </div>
     );
   }
 
+  const phoneDialog = phoneOpen ? (
+    <PhoneDialog
+      state={phone}
+      apiUrl={apiUrl}
+      signedIn={!!session}
+      link={link}
+      valid={!!report?.ok}
+      onOpenCloud={() => {
+        setPhoneOpen(false);
+        setCloudOpen(true);
+      }}
+      onClose={() => setPhoneOpen(false)}
+    />
+  ) : null;
+  const target = findTarget(design.target);
+  const size = DEVICES[screen.device] ?? DEVICES["iphone-15"];
+  const onCanvas = rightTab !== "compare" && rightTab !== "flow" && rightTab !== "check" && rightTab !== "history";
+  const openPalette = () => {
+    setLeftTab("add");
+    // La recherche décrit ce qu'on veut avec ses mots.
+    setTimeout(() => document.querySelector<HTMLInputElement>(".palette-search")?.focus());
+  };
+  const zoomBy = (d: number) => setZoom((z) => Math.min(2, Math.max(0.3, Math.round(((z ?? fit) + d) * 10) / 10)));
+
   return (
     <div className="app">
       <header className="topbar">
-        <span className="brand">WordMobile</span>
+        <Brand />
+        <span className="crumb" aria-hidden="true">
+          /
+        </span>
         <input className="project-name" aria-label="Nom du design" value={design.project} onChange={(e) => e.target.value.trim() && dispatch({ type: "edit", design: { ...design, project: e.target.value }, mergeKey: "project" })} />
+        <button type="button" className="target-chip" onClick={() => setRightTab("project")} title="Le langage du projet : il se change dans l'onglet Projet">
+          {target?.name ?? design.target ?? "Choisir le langage"}
+        </button>
         <div className="toolbar" role="toolbar" aria-label="Actions">
-          <button type="button" onClick={() => dispatch({ type: "undo" })} disabled={!state.past.length} title="Annuler (Ctrl+Z)">
-            ↶ Annuler
+          <button type="button" className="quiet square" onClick={() => dispatch({ type: "undo" })} disabled={!state.past.length} aria-label="Annuler (Ctrl+Z)" title="Annuler (Ctrl+Z)">
+            <UiIcon name="undo" />
           </button>
-          <button type="button" onClick={() => dispatch({ type: "redo" })} disabled={!state.future.length} title="Rétablir (Ctrl+Maj+Z)">
-            ↷ Rétablir
+          <button type="button" className="quiet square" onClick={() => dispatch({ type: "redo" })} disabled={!state.future.length} aria-label="Rétablir (Ctrl+Maj+Z)" title="Rétablir (Ctrl+Maj+Z)">
+            <UiIcon name="redo" />
           </button>
-          <span className="sep" />
-          <button type="button" onClick={() => setStarting({ first: false })} title="Choisir un langage et un modèle">
+          <button type="button" className="quiet" onClick={() => setStarting({ first: false })} title="Choisir un langage et un modèle">
             Nouveau
           </button>
-          <button type="button" onClick={() => fileInput.current?.click()} disabled={!validatorReady} title="Ouvrir un fichier .wordmobile.json">
+          <button type="button" className="quiet" onClick={() => fileInput.current?.click()} disabled={!validatorReady} title="Ouvrir un fichier .wordmobile.json">
             Ouvrir…
           </button>
           <input
@@ -649,13 +744,6 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
               if (f) guarded("Ouvrir ce fichier remplace le design en cours. Continuer ?", () => void importFile(f));
             }}
           />
-          <button type="button" onClick={exportFile} title="Télécharger le design (.wordmobile.json)">
-            Exporter
-          </button>
-          <span className="sep" />
-          <button type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} title="Aperçu clair ou sombre">
-            {theme === "dark" ? "☾ Sombre" : "☀ Clair"}
-          </button>
         </div>
         <div className="cloud">
           <ValidationBadge report={report} error={validatorError} />
@@ -666,11 +754,17 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
                 {link.revision ? ` · r${link.revision}` : ""}
                 {dirty ? " · modifié" : ""}
               </span>
-              <button type="button" className="primary" onClick={() => void save()} disabled={saving || !session} title={session ? "Enregistrer en ligne (Ctrl+S)" : "Connectez-vous pour enregistrer"}>
+              <button type="button" onClick={() => void save()} disabled={saving || !session} title={session ? "Enregistrer en ligne (Ctrl+S)" : "Connectez-vous pour enregistrer"}>
                 {saving ? "Enregistrement…" : "Enregistrer"}
               </button>
             </>
           ) : null}
+          <button type="button" onClick={() => setPage("preview")} title="Tester l'application en plein écran">
+            <UiIcon name="play" size={16} /> Aperçu
+          </button>
+          <button type="button" className="primary" onClick={() => setPage("export")} title="Le brief pour Claude Code et le fichier du design">
+            Exporter
+          </button>
           <button type="button" onClick={() => setCloudOpen(true)}>
             {session ? "Projets en ligne" : "Se connecter"}
           </button>
@@ -694,30 +788,73 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
       <main className="workspace">
         <aside className="left">
           <div className="tabs" role="tablist">
-            <button role="tab" aria-selected={leftTab === "add"} onClick={() => setLeftTab("add")}>
-              Ajouter
-            </button>
             <button role="tab" aria-selected={leftTab === "layers"} onClick={() => setLeftTab("layers")}>
               Calques
             </button>
+            <button role="tab" aria-selected={leftTab === "add"} onClick={() => setLeftTab("add")}>
+              Composants
+            </button>
           </div>
-          {leftTab === "add" ? <Palette onAdd={add} dnd={dnd} /> : <Layers root={screen.root} selected={selected} flagged={flagged} actions={layerActions} dnd={dnd} />}
-        </aside>
-
-        <section className="center">
+          <div className="screens-head">
+            <h3>Écrans</h3>
+            <button type="button" className="quiet square" onClick={addScreen} aria-label="Ajouter un écran" title="Ajouter un écran">
+              +
+            </button>
+          </div>
           <nav className="screens" aria-label="Écrans">
             {design.screens.map((s, i) => (
-              <button key={`${s.id}-${i}`} type="button" className={i === screenIndex ? "active" : undefined} onClick={() => dispatch({ type: "screen", index: i })}>
+              <button key={`${s.id}-${i}`} type="button" className={i === screenIndex ? "active" : undefined} aria-current={i === screenIndex ? "true" : undefined} onClick={() => dispatch({ type: "screen", index: i })}>
+                <UiIcon name="phone" size={16} />
                 {s.name}
               </button>
             ))}
-            <button type="button" onClick={addScreen} title="Ajouter un écran">
-              + Écran
+          </nav>
+          {leftTab === "add" ? (
+            <Palette onAdd={add} dnd={dnd} />
+          ) : (
+            <>
+              <h3 className="layers-title">Arborescence</h3>
+              <Layers root={screen.root} selected={selected} flagged={flagged} actions={layerActions} dnd={dnd} />
+              <button type="button" className="add-element" onClick={openPalette}>
+                + Ajouter un élément
+              </button>
+            </>
+          )}
+          <button type="button" className="link guide-link" onClick={() => setPage("guide")}>
+            Guide du studio
+          </button>
+        </aside>
+
+        <section className="center">
+          <div className="stage-bar" role="toolbar" aria-label="Affichage">
+            <span className="stage-device" title={`${size.width} × ${size.height} points`}>
+              <UiIcon name="phone" size={16} /> {size.label}
+            </span>
+            {onCanvas ? (
+              <span className="stage-zoom">
+                <button type="button" className="quiet square" aria-label="Réduire" title="Réduire" onClick={() => zoomBy(-0.1)}>
+                  −
+                </button>
+                <button type="button" className="quiet" onClick={() => setZoom(null)} title="Remplir la place">
+                  {Math.round((zoom ?? fit) * 100)} %
+                </button>
+                <button type="button" className="quiet square" aria-label="Agrandir" title="Agrandir" onClick={() => zoomBy(0.1)}>
+                  +
+                </button>
+              </span>
+            ) : null}
+            <button type="button" className="quiet" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} title="Aperçu clair ou sombre">
+              {theme === "dark" ? "☾ Sombre" : "☀ Clair"}
             </button>
-            <button type="button" className="on-phone" onClick={() => setPhoneOpen(true)} title="Voir le design en direct sur un vrai téléphone">
+            {onCanvas ? (
+              <button type="button" className="quiet square" aria-label="Rejouer les animations" title="Rejouer les animations d'apparition de l'écran (coupées si votre système demande de réduire les animations)" onClick={() => setRun((n) => n + 1)}>
+                <UiIcon name="play" size={16} />
+              </button>
+            ) : null}
+            <button type="button" className="quiet" onClick={() => setPhoneOpen(true)} title="Voir le design en direct sur un vrai téléphone">
               {phone.live ? (phone.live.watching ? "● Téléphone connecté" : "○ Téléphone attendu") : "Sur téléphone"}
             </button>
-          </nav>
+          </div>
           {rightTab === "compare" ? (
             <CompareView state={comparison} screen={screen} tokens={design.tokens} theme={theme} picked={picked} onPick={pick} />
           ) : rightTab === "flow" ? (
@@ -728,7 +865,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             <HistoryView state={history} theme={theme} picked={selected} onPick={pickInHistory} />
           ) : (
             <>
-              <Canvas screen={screen} dnd={dnd} tokens={design.tokens} theme={theme} selected={selected} flagged={flagged} onSelect={choose} onNotes={showNotes} place={place} circling={circling} onZone={chooseZone} />
+              <Canvas screen={screen} dnd={dnd} tokens={design.tokens} theme={theme} selected={selected} flagged={flagged} onSelect={choose} onNotes={showNotes} place={place} circling={circling} onZone={chooseZone} zoom={zoom} onFit={setFit} run={run} />
+              <div className="dock">
               <ZoneBar
                 root={screen.root}
                 selected={selectedEl}
@@ -739,11 +877,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
                   add(CATALOG.find((e) => e.key === key)!);
                   setRightTab("props");
                 }}
-                onMore={() => {
-                  setLeftTab("add");
-                  // La recherche décrit ce qu'on veut avec ses mots.
-                  setTimeout(() => document.querySelector<HTMLInputElement>(".palette-search")?.focus());
-                }}
+                onMore={openPalette}
                 onAskInsert={() => askAi("insert")}
                 onAskEdit={() => askAi("edit")}
                 onProps={() => setRightTab("props")}
@@ -753,6 +887,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
                 }}
                 onClear={() => choose(null)}
               />
+              <PromptBar target={place ? "un ajout à la place choisie" : selectedEl && selectedEl.id !== screen.root.id ? `« ${selectedEl.id} »` : `l'écran « ${screen.name} »`} busy={aiBusy} onAsk={promptAi} />
+              </div>
             </>
           )}
           <IssuesPanel
@@ -769,36 +905,18 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
         <aside className="right">
           <div className="tabs" role="tablist">
             <button role="tab" aria-selected={rightTab === "props"} onClick={() => setRightTab("props")}>
-              Propriétés
-            </button>
-            <button role="tab" aria-selected={rightTab === "flow"} onClick={() => setRightTab("flow")}>
-              Parcours
+              Style
             </button>
             <button role="tab" aria-selected={rightTab === "tokens"} onClick={() => setRightTab("tokens")}>
-              Tokens
+              Thème
             </button>
-            <button role="tab" aria-selected={rightTab === "notes"} onClick={() => setRightTab("notes")}>
-              Notes{openCount ? ` (${openCount})` : ""}
-            </button>
-            <button role="tab" aria-selected={rightTab === "ai"} onClick={() => setRightTab("ai")}>
-              ✦ IA
-            </button>
-            <button role="tab" aria-selected={rightTab === "project"} onClick={() => setRightTab("project")}>
-              Projet
-            </button>
-            <button role="tab" aria-selected={rightTab === "check"} onClick={() => setRightTab("check")}>
-              Vérifier
-            </button>
-            <button role="tab" aria-selected={rightTab === "compare"} onClick={() => setRightTab("compare")}>
-              Comparer
-            </button>
-            <button role="tab" aria-selected={rightTab === "history"} onClick={() => setRightTab("history")}>
-              Historique
+            <button role="tab" aria-selected={rightTab === "motion"} onClick={() => setRightTab("motion")}>
+              Animation
             </button>
           </div>
           {/* Toujours monté (caché sinon) : une demande en cours continue d'être suivie. */}
           <div hidden={rightTab !== "ai"}>
-            <AiPanel api={api} active={rightTab === "ai"} signedIn={!!session} link={link} design={design} screenIndex={screenIndex} selected={selected} place={place} ask={ask} onApply={applyAi} onUndo={undoAi} onOpenCloud={() => setCloudOpen(true)} />
+            <AiPanel api={api} active={rightTab === "ai"} signedIn={!!session} link={link} design={design} screenIndex={screenIndex} selected={selected} place={place} ask={ask} onBusy={setAiBusy} onApply={applyAi} onUndo={undoAi} onOpenCloud={() => setCloudOpen(true)} />
           </div>
           {rightTab === "flow" ? (
             <FlowPanel
@@ -868,30 +986,58 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
               onOpenCloud={() => setCloudOpen(true)}
             />
           ) : null}
-          {rightTab === "flow" || rightTab === "notes" || rightTab === "ai" || rightTab === "project" || rightTab === "check" || rightTab === "compare" || rightTab === "history" ? null : rightTab === "tokens" ? (
-            <TokensPanel design={design} onChange={setTokens} />
-          ) : selectedEl ? (
-            <Inspector key={`${screenIndex}`} screens={design.screens} root={screen.root} el={selectedEl} tokens={design.tokens} theme={theme} commit={setRoot} onCreatePage={needsPage(screen, selectedEl.id) ? () => addPages({ screenId: screen.id, elementId: selectedEl.id }) : undefined} onAddMotion={() => setTokens(withDefaultMotion(design.tokens))} />
-          ) : (
-            <ScreenSettings screen={screen} taken={design.screens.filter((s) => s !== screen).map((s) => s.id)} canRemove={design.screens.length > 1} onChange={setScreen} onRemove={removeScreen} onPreviewTheme={setTheme} />
-          )}
+          {rightTab === "tokens" ? <TokensPanel design={design} onChange={setTokens} /> : null}
+          {rightTab === "motion" ? (
+            selectedEl ? (
+              <MotionPanel root={screen.root} el={selectedEl} tokens={design.tokens} commit={setRoot} onAddMotion={() => setTokens(withDefaultMotion(design.tokens))} />
+            ) : (
+              <p className="notice">Choisissez un élément sur le téléphone ou dans les calques pour l'animer. Les rythmes se règlent dans l'onglet Thème.</p>
+            )
+          ) : null}
+          {rightTab === "props" ? (
+            selectedEl ? (
+              <Inspector key={`${screenIndex}`} screens={design.screens} root={screen.root} el={selectedEl} tokens={design.tokens} theme={theme} commit={setRoot} onCreatePage={needsPage(screen, selectedEl.id) ? () => addPages({ screenId: screen.id, elementId: selectedEl.id }) : undefined} />
+            ) : (
+              <ScreenSettings screen={screen} taken={design.screens.filter((s) => s !== screen).map((s) => s.id)} canRemove={design.screens.length > 1} onChange={setScreen} onRemove={removeScreen} onPreviewTheme={setTheme} />
+            )
+          ) : null}
         </aside>
+
+        <div className="rail" role="tablist" aria-label="Outils" aria-orientation="vertical">
+          {TOOLS.map((t) => (
+            <button key={t.id} role="tab" aria-selected={rightTab === t.id} onClick={() => setRightTab(t.id)}>
+              <UiIcon name={t.icon} />
+              <span>
+                {t.label}
+                {t.id === "notes" && openCount ? ` (${openCount})` : ""}
+              </span>
+            </button>
+          ))}
+        </div>
       </main>
 
-      {phoneOpen ? (
-        <PhoneDialog
-          state={phone}
-          apiUrl={apiUrl}
-          signedIn={!!session}
+      {page === "preview" ? (
+        <PreviewPage design={design} screen={screen} theme={theme} onTheme={setTheme} onVisit={setPreviewed} onPhone={() => setPhoneOpen(true)} onExport={() => setPage("export")} onClose={() => setPage(null)} />
+      ) : null}
+      {page === "export" ? (
+        <ExportPage
+          design={design}
+          screen={screen}
           link={link}
-          valid={!!report?.ok}
-          onOpenCloud={() => {
-            setPhoneOpen(false);
-            setCloudOpen(true);
+          dirty={dirty}
+          problems={issues.length}
+          apiUrl={apiUrl}
+          onDownload={exportFile}
+          onCheck={() => {
+            setPage(null);
+            setRightTab("check");
           }}
-          onClose={() => setPhoneOpen(false)}
+          onOpenCloud={() => setCloudOpen(true)}
+          onClose={() => setPage(null)}
         />
       ) : null}
+      {guide ? <Coach step={step} low={page !== null} onStyle={() => dispatch({ type: "edit", design: styleForGuide(design) })} onClose={() => setGuide(null)} /> : null}
+      {phoneDialog}
       {cloudPanel}
     </div>
   );

@@ -47,17 +47,17 @@ describe("éditeur", () => {
     setup();
     await screen.findByText(/Design valide/);
     fireEvent.click(screen.getByRole("button", { name: /^Bouton principal/ }));
-    fireEvent.click(screen.getByRole("tab", { name: "Tokens" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Thème" }));
     const primaryRow = screen.getByText("color.primary").closest("tr")!;
     fireEvent.click(within(primaryRow).getByRole("button", { name: "Retirer color.primary" }));
     // Le bouton principal ne référence pas color.primary directement : le design reste valide.
     expect(await screen.findByText(/Design valide/)).toBeTruthy();
     // Une référence directe vers un token retiré est signalée.
-    fireEvent.click(screen.getByRole("tab", { name: "Propriétés" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Style" }));
     fireEvent.click(canvas().querySelector('[data-wm-id="button"]')!);
     const bg = screen.getAllByRole("combobox").find((s) => s.closest(".field")?.textContent?.startsWith("Fond"))!;
     fireEvent.change(bg, { target: { value: "color.surface" } });
-    fireEvent.click(screen.getByRole("tab", { name: "Tokens" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Thème" }));
     fireEvent.click(screen.getByRole("button", { name: "Retirer color.surface" }));
     expect(await screen.findByText("1 problème")).toBeTruthy();
     expect(screen.getByText(/token inconnu : color.surface/)).toBeTruthy();
@@ -80,7 +80,7 @@ describe("éditeur", () => {
     setup();
     await screen.findByText(/Design valide/);
     fireEvent.click(screen.getByRole("button", { name: /^Carte produit/ }));
-    fireEvent.click(screen.getByRole("tab", { name: "Tokens" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Thème" }));
     fireEvent.click(screen.getByRole("button", { name: /Néo-brutal/ }));
     expect(await screen.findByText(/Design valide/)).toBeTruthy();
     const price = canvas().querySelector<HTMLElement>('[data-wm-id="product-price"]')!;

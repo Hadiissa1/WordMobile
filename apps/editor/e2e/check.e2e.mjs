@@ -98,6 +98,7 @@ test("les modèles de départ n'ont rien à corriger", { timeout: 120_000 }, asy
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   try {
     const { p: list } = await openCheck(browser);
+    await list.getByText("Pas encore décidé").click();
     await list.locator("[data-template]").first().waitFor();
     const ids = await list.locator("[data-template]").evaluateAll((els) => els.map((e) => e.dataset.template));
     assert.ok(ids.length >= 14, ids.join(", "));

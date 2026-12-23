@@ -118,7 +118,7 @@ describe("panneau IA", () => {
     // Annuler la proposition revient au design d'avant.
     fireEvent.click(screen.getByRole("button", { name: "Annuler la proposition" }));
     await waitFor(() => expect(screen.queryByText("Proposition appliquée.")).toBeNull());
-    fireEvent.click(screen.getByRole("tab", { name: "Tokens" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Thème" }));
     expect(screen.queryByText("radius.pill")).toBeNull();
   });
 
