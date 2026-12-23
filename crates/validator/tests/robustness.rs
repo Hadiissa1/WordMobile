@@ -154,6 +154,9 @@ fn arb_json() -> impl Strategy<Value = Value> {
             "0.2",
             "motion.fast",
             "fadeUp",
+            "countUp",
+            "pulse",
+            "empty",
         ])
         .prop_map(Value::from),
     ];
@@ -181,6 +184,10 @@ fn arb_json() -> impl Strategy<Value = Value> {
                     "enter",
                     "press",
                     "stagger",
+                    "loop",
+                    "state",
+                    "of",
+                    "kind",
                     "effect",
                     "timing",
                     "notes",

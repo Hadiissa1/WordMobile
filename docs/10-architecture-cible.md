@@ -99,7 +99,7 @@ Les deux lisent et écrivent les mêmes fichiers. L'éditeur surveille le dossie
 | 11 | ✅ Aperçu sur téléphone ([document 27](27-apercu-telephone.md)) | editor (fenêtre QR, page `/telephone`) | server (table `phone_previews`) | aperçu temporaire |
 | 12 | Sombre, tailles, accessibilité | editor (panneau) | core (vérifications) | — |
 | 13 | Mode révisions | editor | core (diff), ai | propositions (✅ dans le brouillon de l'éditeur, [document 32](32-relire.md)) |
-| 14 | États oubliés | editor | ai | design |
+| 14 ✅ | États oubliés ([document 34](34-etats.md)) | editor (règles) | ai (au choix) | design |
 | 15 | Mémoire du style | — | ai | préférences |
 | 16 | Capture → écran | editor | ai (image), server | design |
 | 17 | Prompt importé | editor | ai, server | design (+ prompt d'origine) |
@@ -152,9 +152,10 @@ Garder les versions, propositions et données **dans des fichiers séparés** é
 | ✅ `notes` : liste de consignes `{ text, done? }` sur un élément ([document 25](25-notes.md)) | `Base` (tous les éléments) | 9 |
 | ✅ `action: { navigate: "<id d'écran>", transition? }` ou `{ back: true }` ([document 26](26-parcours.md)) | `button`, `image`, `icon`, `card`, `row` et onglets de `tabbar` | 10 |
 | ✅ Règle : l'écran cible d'une action existe (`unknown_screen`) | `crates/validator`, `validateDesign` | 10 |
+| ✅ `state: { of, kind }` : état de chargement, vide ou erreur d'un autre écran ([document 34](34-etats.md)) | `Screen` | 14 |
 | `bind` : champ de données lié à un texte ou une image | `TextEl`, `ImageEl` | 19 |
 | `source` : prompt ou capture d'origine | `Screen` | 16, 17 |
-| ✅ `motion` : animations (apparition, toucher, cascade) et tokens `motion` ([document 19](19-animations.md)) | `Base`, `Tokens` | après 3 |
+| ✅ `motion` : animations (apparition, toucher, cascade, pulsation depuis l'étape 14) et tokens `motion` ([document 19](19-animations.md)) | `Base`, `Tokens` | après 3 |
 | ✅ `SCHEMA_VERSION = "0.2"` + `upgrade()` / `upgradeDesign()` (une `0.1` reste lisible) | `crates/validator`, `design.ts` | après 3 |
 
 Les versions (8), propositions (13) et contrats (20) restent **hors du format de design** (pour l'étape 8 ✅ : dans la base du serveur), pour que Claude Code lise toujours un fichier simple.

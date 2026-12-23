@@ -210,7 +210,7 @@ Les cinq derniers ne contiennent pas d'enfants et n'acceptent que "enter" dans "
 
 "style" : "bg", "color", "borderColor" (couleur : "color.nom") ; "radius" (taille : "radius.nom" ou nombre) ; "padding", "margin" (taille "space.n" ou nombre, ou { "x", "y", "top", "right", "bottom", "left" }) ; "width", "height" (taille, "fill" ou "hug") ; "flex", "opacity" (0 à 1), "borderWidth" (nombres) ; "shadow" ("none" | "sm" | "md" | "lg"). Aucun autre champ n'est permis.
 
-"motion" (facultatif) : "enter": { "effect": "fade" | "fadeUp" | "slideUp" | "scaleIn", "timing": "motion.nom", "delay"? (ms) } ; "press": { "effect": "pressScale", "timing": "motion.nom" } seulement sur button, image, icon, card, row ; "stagger" (ms, 0 à 500) seulement sur column, row, card, list. Utilise les animations avec mesure.
+"motion" (facultatif) : "enter": { "effect": "fade" | "fadeUp" | "slideUp" | "scaleIn" | "countUp" (seulement sur text : son nombre défile depuis 0), "timing": "motion.nom", "delay"? (ms) } ; "press": { "effect": "pressScale", "timing": "motion.nom" } seulement sur button, image, icon, card, row ; "stagger" (ms, 0 à 500) seulement sur column, row, card, list ; "loop": { "effect": "pulse", "timing": "motion.nom" } seulement sur column, row, card, list, pour un contenu en cours de chargement. Un bloc gris de chargement est un "row" sans enfants, avec "height", "bg" et "radius". Utilise les animations avec mesure.
 
 Tout champ inconnu est refusé. N'invente aucun type ni champ.
 
@@ -341,6 +341,10 @@ pub fn user_message(kind: Kind, req: &Request) -> String {
     let device = screen["device"].as_str().unwrap_or("iphone-15");
     let mut design = req.design.clone();
     strip_team_fields(&mut design["screens"][0]["root"]);
+    // Le format décrit à l'IA ne parle pas des états : c'est l'éditeur qui les range.
+    if let Some(screen) = design["screens"][0].as_object_mut() {
+        screen.remove("state");
+    }
     let design = serde_json::to_string(&design).unwrap_or_default();
     let task = match kind {
         Kind::Generate => {
@@ -1000,6 +1004,7 @@ mod tests {
         }
         for e in wordmobile_validator::ENTER_EFFECTS
             .iter()
+            .chain(wordmobile_validator::LOOP_EFFECTS)
             .chain(wordmobile_validator::EASINGS)
         {
             assert!(
@@ -1055,6 +1060,19 @@ mod tests {
             "root": { "id": "p", "type": "column", "children": [], "notes": [{ "text": "x" }] } } });
         let screen = check(Kind::Generate, &r, &reply).unwrap().screen.unwrap();
         assert!(screen["root"].get("notes").is_none());
+    }
+
+    /// L'écran arrive seul : celui dont il est l'état n'est pas dans la demande.
+    #[test]
+    fn a_state_can_be_restyled_without_telling_the_ai() {
+        let mut r = req(None);
+        r.design["screens"][0]["state"] = json!({ "of": "ailleurs", "kind": "loading" });
+        assert!(!user_message(Kind::Restyle, &r).contains("ailleurs"));
+        let reply = json!({ "element": { "id": "page", "type": "column", "children": [
+            { "id": "hello", "type": "text", "content": "Bonjour" },
+            { "id": "cta", "type": "button", "label": "Commencer" }
+        ]}});
+        check(Kind::Restyle, &r, &reply).unwrap();
     }
 
     #[test]

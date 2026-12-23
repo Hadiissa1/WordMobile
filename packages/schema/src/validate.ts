@@ -71,6 +71,7 @@ function tokenFields(el: Element, path: string): Array<[string, string]> {
   if (el.type === "diagram") el.nodes.forEach((n, i) => add(`${path}.nodes[${i}].color`, n.color));
   if (el.motion?.enter) add(`${path}.motion.enter.timing`, el.motion.enter.timing);
   if (el.motion && "press" in el.motion && el.motion.press) add(`${path}.motion.press.timing`, el.motion.press.timing);
+  if (el.motion && "loop" in el.motion && el.motion.loop) add(`${path}.motion.loop.timing`, el.motion.loop.timing);
   return out;
 }
 
@@ -137,8 +138,26 @@ function checkScreen(screen: Screen, si: number, tokens: Tokens, allScreens: Rea
             issues.push({ path: `${path}.motion.${k}`, message: `champ inconnu : "${k}" (permis pour ${el.type} : ${motionFields(el.type).join(", ")})` });
     }
 
+    if (el.motion?.enter?.effect === "countUp" && el.type !== "text") issues.push({ path: `${path}.motion.enter.effect`, message: `« countUp » fait défiler un nombre : seulement sur un texte` });
+
     if (el.type === "tabbar" && el.active !== undefined && el.active >= el.tabs.length)
       issues.push({ path: `${path}.active`, message: `onglet actif ${el.active} hors limites (${el.tabs.length} onglets)` });
+  });
+}
+
+/** Un état appartient à un écran normal, qui n'en a qu'un de chaque sorte. */
+function checkStates(screens: Screen[], allScreens: ReadonlySet<string>, v01: boolean, issues: Issue[]): void {
+  const states = new Set(screens.flatMap((s) => (s.state ? [s.id] : [])));
+  const seen = new Set<string>();
+  screens.forEach(({ state }, i) => {
+    if (!state) return;
+    const path = `screens[${i}].state`;
+    if (v01) return void issues.push({ path, message: `champ inconnu : "state" (les états arrivent avec le format 0.2)` });
+    if (!allScreens.has(state.of)) issues.push({ path: `${path}.of`, message: `écran inconnu : ${state.of}` });
+    if (states.has(state.of)) issues.push({ path: `${path}.of`, message: `« ${state.of} » est lui-même un état : viser l'écran normal` });
+    const key = `${state.of} ${state.kind}`;
+    if (seen.has(key)) issues.push({ path: `${path}.kind`, message: `l'écran « ${state.of} » a déjà un état « ${state.kind} »` });
+    seen.add(key);
   });
 }
 
@@ -188,5 +207,6 @@ export function validateDesign(input: unknown): ValidationResult {
     screenIds.add(s.id);
     checkScreen(s, i, design.tokens, allScreens, v01, issues);
   });
+  checkStates(design.screens, allScreens, v01, issues);
   return issues.length ? { ok: false, issues } : { ok: true, design, issues: [] };
 }

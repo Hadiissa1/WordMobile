@@ -141,7 +141,7 @@ Le schéma impose aussi, depuis F1 :
 
 ## Animations (format 0.2)
 
-✅ Depuis le 13 décembre 2026, un élément peut porter un champ `motion` (apparition `enter`, toucher `press`, cascade `stagger`) et les tokens un groupe `motion` (durée et courbe). Tout est décrit dans [les animations](19-animations.md).
+✅ Depuis le 13 décembre 2026, un élément peut porter un champ `motion` (apparition `enter`, toucher `press`, cascade `stagger`) et les tokens un groupe `motion` (durée et courbe). Tout est décrit dans [les animations](19-animations.md). Un écran peut porter un champ `state` : il est alors le chargement, le vide ou l'erreur d'un autre écran ([document 34](34-etats.md)).
 
 ## Notes (format 0.2)
 

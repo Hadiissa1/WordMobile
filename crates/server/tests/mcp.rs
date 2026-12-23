@@ -710,3 +710,45 @@ async fn links_between_screens_reach_claude_code() {
     assert_eq!(r.status, StatusCode::CREATED, "{}", r.json);
     t.cleanup().await;
 }
+
+/// Étape 14 : un état arrive à Claude Code relié à son écran, et un état d'un
+/// écran absent est refusé à l'enregistrement.
+#[tokio::test]
+async fn states_reach_claude_code_with_their_screen() {
+    let t = TestApp::new().await;
+    let a = t.user("Hadi").await;
+    let p = t.project(&a, "ShopyLine").await;
+    let mut d: Value = serde_json::from_str(&common::example()).unwrap();
+    let mut state = d["screens"][0].clone();
+    state["id"] = json!("home-loading");
+    state["state"] = json!({ "of": "absent", "kind": "loading" });
+    d["screens"].as_array_mut().unwrap().push(state);
+    let last = d["screens"].as_array().unwrap().len() - 1;
+    let r = t.put_design(p, &a.token, &d.to_string(), None).await;
+    assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", r.json);
+    assert!(r.json.to_string().contains("unknown_screen"));
+
+    d["screens"][last]["state"]["of"] = json!("home");
+    let r = t.put_design(p, &a.token, &d.to_string(), None).await;
+    assert_eq!(r.status, StatusCode::CREATED, "{}", r.json);
+    let r = call_tool(&t, &a.token, "list_screens", json!({ "project_id": p })).await;
+    let screens = &r["structuredContent"]["screens"];
+    assert_eq!(
+        screens[last]["state"],
+        json!({ "of": "home", "kind": "loading" })
+    );
+    assert!(screens[0].get("state").is_none());
+    let r = call_tool(
+        &t,
+        &a.token,
+        "get_screen",
+        json!({ "project_id": p, "screen_id": "home" }),
+    )
+    .await;
+    let brief = r["structuredContent"]["brief"].as_str().unwrap().to_owned();
+    assert!(
+        brief.contains("- **chargement** : `home-loading`"),
+        "{brief}"
+    );
+    t.cleanup().await;
+}

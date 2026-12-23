@@ -107,17 +107,27 @@ function mapScreens(design: Design, f: (id: string) => string | undefined): Desi
   return changed ? { ...design, screens } : design;
 }
 
-/** Retire les liens vers des écrans qui ne sont plus dans le design ; `cut` les compte. */
+/** Retire les liens vers des écrans qui ne sont plus dans le design ; `cut` les compte. L'état d'un écran disparu devient un écran ordinaire. */
 export function pruneLinks(design: Design): { design: Design; cut: number } {
   const ids = new Set(design.screens.map((s) => s.id));
   const count = (d: Design) => d.screens.reduce((n, s) => n + screenLinks(s.root).length, 0);
   const next = mapScreens(design, (id) => (ids.has(id) ? id : undefined));
-  return { design: next, cut: next === design ? 0 : count(design) - count(next) };
+  const cut = next === design ? 0 : count(design) - count(next);
+  if (!next.screens.some((s) => s.state && !ids.has(s.state.of))) return { design: next, cut };
+  const screens = next.screens.map((s) => {
+    if (!s.state || ids.has(s.state.of)) return s;
+    const { state: _, ...rest } = s;
+    return rest;
+  });
+  return { design: { ...next, screens }, cut };
 }
 
-/** Un écran change d'id : ses liens le suivent. */
+/** Un écran change d'id : ses liens et ses états le suivent. */
 export function renameTarget(design: Design, from: string, to: string): Design {
-  return from === to ? design : mapScreens(design, (id) => (id === from ? to : id));
+  if (from === to) return design;
+  const next = mapScreens(design, (id) => (id === from ? to : id));
+  if (!next.screens.some((s) => s.state?.of === from)) return next;
+  return { ...next, screens: next.screens.map((s) => (s.state?.of === from ? { ...s, state: { ...s.state, of: to } } : s)) };
 }
 
 /** Nombre de liens qui mènent à un écran, depuis les autres. */
@@ -145,6 +155,8 @@ export function flowIssues(design: Design): FlowIssue[] {
     for (const l of links.get(id) ?? []) if (l.to !== null) todo.push(l.to);
   }
   return design.screens.flatMap((screen): FlowIssue[] => {
+    // Un état s'affiche à la place de son écran : aucun lien n'y mène.
+    if (screen.state) return [];
     if (!seen.has(screen.id)) return [{ screen, kind: "unreachable" }];
     return links.get(screen.id)!.some((l) => l.to !== screen.id) ? [] : [{ screen, kind: "stuck" }];
   });

@@ -12,6 +12,8 @@ import { keepTeamFields } from "./notes";
 import { actionOf } from "./links";
 import { allIds, findById, insertElement, mapById, walk } from "./tree";
 import { fitTo, placeIndex, type Place } from "./zone";
+import { placeState } from "./states";
+import type { ScreenState } from "@wordmobile/schema";
 import { isContainer, type Design, type Element, type Screen, type Tokens } from "./types";
 
 /** Demande prête à envoyer au serveur. */
@@ -74,14 +76,17 @@ export function teamFields(el: Element): number {
   return n;
 }
 
-/** Applique une proposition de l'IA au design actuel. */
-export function applyProposal(design: Design, p: AiProposal): Applied {
+/** Applique une proposition de l'IA au design actuel. `state` : le nouvel écran a été demandé comme état d'un autre. */
+export function applyProposal(design: Design, p: AiProposal, state?: ScreenState): Applied {
   const tokens = addTokens(design.tokens, p.tokens ?? {});
   if (p.screen) {
+    const placed = state && placeState({ ...design, tokens }, p.screen, state);
+    if (placed) return { ok: true, design: placed.design, screen: placed.index, select: null };
     const ids = new Set(design.screens.map((s) => s.id));
     let id = p.screen.id;
     for (let n = 2; ids.has(id); n++) id = `${p.screen.id}-${n}`;
-    const screen: Screen = { ...p.screen, id };
+    const { state: _, ...own } = p.screen;
+    const screen: Screen = { ...own, id };
     return { ok: true, design: { ...design, tokens, screens: [...design.screens, screen] }, screen: design.screens.length, select: null };
   }
   if (p.element && p.screen_id) {

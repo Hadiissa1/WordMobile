@@ -145,7 +145,7 @@ export function buildScenario(design: Design, kind: ScenarioKind): ScenarioStep[
     while (walkTo((id) => !visited.has(id)));
     return steps;
   }
-  const kinds = new Map(design.screens.map((s) => [s.id, screenKind(s)]));
+  const kinds = new Map(design.screens.map((s) => [s.id, s.state ? undefined : screenKind(s)]));
   const start = kinds.get(design.screens[0].id);
   const shop = [...kinds.values()].includes("cart");
   for (const k of HIGHLIGHTS) {

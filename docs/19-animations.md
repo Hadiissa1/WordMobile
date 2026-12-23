@@ -139,9 +139,10 @@ Sources : [animations d'entrée de Reanimated](https://docs.swmansion.com/react-
 | `apps/editor/test/motion.test.tsx` (8 tests) | Design neuf en 0.2, ouverture d'une 0.1, préréglages, aperçu (classes, délais, cascade, ressort), panneau Animation, annuler, onglet Thème |
 | `apps/editor/e2e` | Dans Chromium : animer une bannière, la rejouer, vérifier l'animation CSS ; par MCP : rythme, brief et profil React Native |
 
+Depuis l'étape 14 : **`countUp`** (nombre qui défile, `enter` d'un texte) et **`loop`** (pulsation d'un conteneur, pour le chargement). Voir [les états d'un écran](34-etats.md#les-animations-de-chargement).
+
 ## Ce qui n'est pas encore fait
 
 - **Animations de sortie** d'un élément. Les transitions entre écrans sont arrivées avec les [parcours](26-parcours.md) (étape 10).
-- **`countUp`** (nombre qui défile) et **`skeleton`** (chargement) de la recherche : à ajouter quand les états de chargement arriveront (étape 14).
 - **Réglage « réduire les animations » simulé** dans l'éditeur (aujourd'hui, l'aperçu suit le réglage de l'ordinateur).
 - **Types d'éléments plus précis** (bottom sheet, toast, chip) et les autres ajouts de la `0.2` prévus par le [document 10](10-architecture-cible.md#évolution-du-format-v01--v02) (`bind`, `source`) : chacun avec son étape. `notes` est arrivé avec l'[étape 9](25-notes.md), `action` avec l'[étape 10](26-parcours.md).

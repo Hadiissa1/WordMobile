@@ -68,7 +68,7 @@ Le bouton ne dit pas « orange #FF6B00 » : il dit `color.primary`. Claude Code 
 | 11 | Aperçu en direct sur téléphone via QR code | ✅ Existe | `apps/editor/src/ui/PhonePage.tsx`, `crates/server/src/routes/phone_previews.rs` (voir [l'aperçu](27-apercu-telephone.md)) |
 | 12 | Vérification du mode sombre, des tailles d'écran et de l'accessibilité | ✅ Existe | `apps/editor/src/check`, `apps/editor/src/ui/CheckPanel.tsx` (voir [vérifier](31-verifier.md)) |
 | 13 | Mode révisions : accepter ou refuser un par un les changements de l'IA | ✅ Existe | `apps/editor/src/model/review.ts`, `apps/editor/src/ui/ReviewPanel.tsx` (voir [relire](32-relire.md)) |
-| 14 | États oubliés : l'IA propose les écrans de chargement, d'erreur, de panier vide | 🔜 Prévu | — |
+| 14 | États oubliés : l'IA propose les écrans de chargement, d'erreur, de panier vide | ✅ Existe | `apps/editor/src/model/states.ts`, `apps/editor/src/ui/StatesPanel.tsx` (voir [les états](34-etats.md)) |
 | 15 | Mémoire du style : l'IA apprend tes choix | 🔜 Prévu | — |
 | 16 | Capture → écran : recréer une app photographiée avec ton thème | 🔜 Prévu | — |
 | 17 | Prompt importé d'une autre plateforme, généré avec ton thème | 🔜 Prévu | — |

@@ -101,7 +101,7 @@ Validées le 11 décembre 2026. Comme le reste de ce document, rien n'est encore
 | Étape | Fonction | Ce qu'elle apporte | Dépend de | Effet sur le format (`packages/schema`) |
 | --- | --- | --- | --- | --- |
 | 13 ✅ ([document 32](32-relire.md)) | Mode révisions (comme Word) | Chaque changement proposé par l'IA s'affiche barré ou surligné ; on accepte ou refuse un par un | 4, 8 | Aucun : les changements attendent hors du design |
-| 14 | États oubliés | L'IA repère qu'il manque l'écran de chargement, d'erreur ou de panier vide, et le propose | 4, 10 | Aucun : produit des écrans normaux |
+| 14 | États oubliés | L'IA repère qu'il manque l'écran de chargement, d'erreur ou de panier vide, et le propose | 4, 10 | ✅ `state` sur un écran, animations `loop` et `countUp` ([document 34](34-etats.md)) |
 | 15 | Mémoire de ton style | L'IA apprend ce que tu acceptes et refuses, et propose de plus en plus dans ton goût | 4, 13 | Préférences stockées à part du design, emplacement à décider |
 | 16 | Capture → écran | Photo d'une app qui te plaît, recréée par l'IA avec tes couleurs et composants | 4, 6 | Aucun |
 | 17 | Prompt importé d'une autre plateforme | Coller un prompt de design trouvé ailleurs ; WordMobile le génère avec les tokens et composants du projet | 4, 6 | Aucun ; le prompt d'origine peut être gardé avec l'écran |
