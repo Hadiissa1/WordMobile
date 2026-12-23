@@ -428,6 +428,26 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     setRightTab("ai");
     setAsk({ mode, prompt });
   };
+  // Étape 18 : une demande dictée sur le téléphone suit le même chemin qu'une demande tapée ici.
+  const phoneRequest = phone.live?.request ?? null;
+  const taken = useRef<string | null>(null);
+  const canTake = validatorReady && !starting && page !== "guide";
+  useEffect(() => {
+    if (!phoneRequest || !canTake || taken.current === phoneRequest.id) return;
+    taken.current = phoneRequest.id;
+    void phone.take(phoneRequest).then((end) => {
+      if (!end) return;
+      const { kind, prompt, screen_id } = phoneRequest;
+      if (kind === "undo") return end(undoAi() ? undefined : "Le design a changé depuis : annulez dans l'éditeur.");
+      const index = designRef.current.screens.findIndex((s) => s.id === screen_id);
+      if (index < 0) return end("Cet écran n'existe plus dans l'éditeur.");
+      dispatch({ type: "select", id: designRef.current.screens[index].root.id, screen: index });
+      setRightTab("ai");
+      setAsk({ mode: kind, prompt, phone: (error) => void end(error) });
+      setToast({ kind: "ok", text: `Demande du téléphone : « ${prompt.length > 80 ? `${prompt.slice(0, 80)}…` : prompt} »` });
+    });
+  }, [phoneRequest, canTake, phone.take, undoAi]);
+
   /** Demande écrite sous le téléphone : la place choisie, sinon la sélection, sinon tout l'écran. */
   const promptAi = (prompt: string) => {
     if (!place && !selected) dispatch({ type: "select", id: screen.root.id });

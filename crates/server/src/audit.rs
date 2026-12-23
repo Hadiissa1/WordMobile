@@ -44,6 +44,8 @@ pub enum Action {
     ScreenVariantDeleted,
     PhonePreviewOpened,
     PhonePreviewStopped,
+    PhoneRequestsAllowed,
+    PhoneRequestsRefused,
 }
 
 impl Action {
@@ -72,6 +74,8 @@ impl Action {
             Action::ScreenVariantDeleted => "screen_variant.deleted",
             Action::PhonePreviewOpened => "phone_preview.opened",
             Action::PhonePreviewStopped => "phone_preview.stopped",
+            Action::PhoneRequestsAllowed => "phone_preview.requests_allowed",
+            Action::PhoneRequestsRefused => "phone_preview.requests_refused",
         }
     }
 }

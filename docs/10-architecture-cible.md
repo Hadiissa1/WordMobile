@@ -81,7 +81,7 @@ Les deux lisent et écrivent les mêmes fichiers. L'éditeur surveille le dossie
 | `packages/ai` | 🔜 | Client Claude ; un prompt par fonction ; sortie structurée validée par le schéma, avec boucle de correction ; profil de style | 4, 14, 15, 16, 17, 18 |
 | `packages/server` | 🔜 | Entrées HTTP, WebSocket et MCP ; seul endroit où vit la clé API ; sert la page mobile sur le réseau local | 3, 4, 6, 7, 11, 18, 19, 20 |
 | `apps/editor` | ✅ étape 2 ([doc 17](17-editeur.md)), le reste 🔜 | Canevas, palette, propriétés, annuler / rétablir ; vues : historique, comparaison, révisions, commentaires, parcours, vérifications, données | 2, 8, 9, 10, 12, 13, 19 |
-| `apps/preview` | 🔜 | Page web légère pour le téléphone : rendu en direct, navigation entre écrans, micro pour la dictée | 11, 18 |
+| `apps/preview` | ✅ dans `apps/editor` (page `/telephone`) | Page web légère pour le téléphone : rendu en direct, navigation entre écrans, micro pour la dictée | 11, 18 |
 
 ### Où vit chaque fonction
 
@@ -103,7 +103,7 @@ Les deux lisent et écrivent les mêmes fichiers. L'éditeur surveille le dossie
 | 15 ✅ | Mémoire du style ([document 35](35-memoire-du-style.md)) | editor (leçons) | server (table `style_lessons`), ai | préférences, par personne |
 | 16 ✅ | Capture → écran ([document 36](36-capture-vers-ecran.md)) | editor (onglet IA) | ai (image), server (`ai_jobs.image`, effacée à la fin) | design |
 | 17 ✅ | Prompt importé ([document 37](37-prompt-importe.md)) | editor (onglet IA) | ai, server | design |
-| 18 | Dictée vocale | preview (micro) | transcription à choisir, puis ai | design |
+| 18 ✅ | Dictée vocale ([document 38](38-dictee-vocale.md)) | page `/telephone`, editor | navigateur (transcription), server, ai | design |
 | 19 | Données réelles | editor | server (mcp) : Claude Code envoie | jeux de données |
 | 20 | Contrat de design | — | server (mcp), core | captures de référence |
 
@@ -243,7 +243,7 @@ Le mode révisions réutilise le diff d'arbres de l'historique (8), écrit en Ty
 
 ### Aperçu et dictée sur téléphone (étapes 11 et 18)
 
-L'aperçu existe ✅, avec un lien par le serveur au lieu du réseau local et une lecture chaque seconde au lieu d'un WebSocket : voir [le document 27](27-apercu-telephone.md). Le schéma ci-dessous est le plan d'origine ; la dictée reste 🔜.
+L'aperçu existe ✅, avec un lien par le serveur au lieu du réseau local et une lecture chaque seconde au lieu d'un WebSocket : voir [le document 27](27-apercu-telephone.md). La dictée existe aussi ✅ : le navigateur transcrit, et l'éditeur ouvert fait la demande à l'IA ([document 38](38-dictee-vocale.md)). Le schéma ci-dessous est le plan d'origine.
 
 ```mermaid
 sequenceDiagram
@@ -283,7 +283,7 @@ sequenceDiagram
 | Texte importé (prompt 17, capture 16) ↔ Claude Code | Injection de prompt | Traité comme du contenu à dessiner, jamais comme des ordres ; le développeur relit le code produit |
 | Notes (9) ↔ Claude Code | Une note d'un coéquipier demande autre chose qu'un changement de design | Suivies seulement pour l'aspect et le comportement de leur élément ; toute autre demande est refusée et signalée ([document 25](25-notes.md#sécurité)) |
 | Données réelles (19) | Données privées dans un dépôt public | Stockées dans `~/WordMobile/`, jamais dans ce dépôt |
-| Photos et voix (16, 18) | Envoi à un service externe | Le dire clairement dans l'interface avant l'envoi |
+| Photos et voix (16, 18) | Envoi à un service externe | Le dire clairement dans l'interface avant l'envoi. Voix : transcrite par le navigateur, WordMobile ne reçoit que le texte |
 
 ## Ordre de construction
 
@@ -308,5 +308,5 @@ flowchart LR
 | Premières technos prises en charge (voir doc 12) | 3 |
 | App web locale ou app bureau (Tauri) | 2 |
 | ~~Méthode de comparaison de captures et tolérance~~ : ✅ élément par élément, dans le navigateur ([document 23](23-comparer-ecran-reel.md)) | 7 |
-| Méthode de transcription de la voix | 18 |
+| ~~Méthode de transcription de la voix~~ : ✅ celle du navigateur ([document 38](38-dictee-vocale.md)) | 18 |
 | ~~Forme exacte des changements « proposés »~~ : ✅ deux arbres, avant et proposé, hors du design ([document 32](32-relire.md)) | 13 |
