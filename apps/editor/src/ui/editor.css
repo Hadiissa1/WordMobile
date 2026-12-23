@@ -75,8 +75,8 @@ h4 { margin: 14px 0 6px; font-size: 11px; text-transform: uppercase; letter-spac
 .right { border-left: 1px solid var(--line); }
 .center { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; position: sticky; top: 0; background: var(--panel); padding: 10px 0 8px; z-index: 2; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
-/* Huit onglets à droite : deux rangées de quatre. */
-.right .tabs { display: grid; grid-template-columns: repeat(4, auto); }
+/* Neuf onglets à droite : trois rangées de trois. */
+.right .tabs { display: grid; grid-template-columns: repeat(3, auto); }
 .tabs button { flex: 1 1 auto; padding: 5px 4px; white-space: nowrap; border: none; background: none; font-weight: 600; color: var(--muted); }
 .tabs button[aria-selected="true"] { color: var(--accent); background: var(--accent-soft); }
 
@@ -465,3 +465,26 @@ h4 { margin: 14px 0 6px; font-size: 11px; text-transform: uppercase; letter-spac
 }
 /* Sept écrans d'un modèle : la rangée défile au lieu de couper les noms. */
 .screens button { flex-shrink: 0; white-space: nowrap; }
+
+/* Vérifier (étape 12) */
+.check-source { position: fixed; left: -10000px; top: 0; pointer-events: none; }
+.check-bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; flex-wrap: wrap; }
+.check-bar button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.check-bar .checkbox { margin: 0 0 0 8px; }
+.canvas.check { gap: 16px; align-items: flex-start; padding: 12px 16px; overflow: auto; justify-content: safe center; }
+.check figure { margin: 0; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.check figcaption { display: flex; flex-direction: column; align-items: center; font-weight: 600; text-align: center; }
+.check-frame { overflow: hidden; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.16); background: #fff; }
+/* Écran réduit : un trait plus épais reste visible. */
+.check-frame .wm-el.wm-flagged { outline-width: 4px; outline-offset: -4px; }
+.check-frame .wm-el.wm-selected { outline: 5px solid var(--accent); outline-offset: -5px; }
+.check-panel { display: flex; flex-direction: column; gap: 8px; }
+.check-panel p, .check-panel h4 { margin: 0; }
+.check-panel h4 { margin-top: 8px; }
+.check-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.check-item { display: flex; flex-direction: column; gap: 5px; align-items: flex-start; border: 1px solid var(--line); border-left: 3px solid var(--danger); border-radius: 6px; padding: 7px 9px; }
+.check-item.hint { border-left-color: var(--warn); }
+.check-item.picked { background: var(--accent-soft); }
+.check-item .link { text-align: left; overflow-wrap: anywhere; }
+.check-item .swatch { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; }
+.check-colors { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; }

@@ -123,7 +123,7 @@ export const health = template({
     ["appointments", "Rendez-vous", (k) => ({
       header: { title: "Rendez-vous", actions: ["plus"] },
       tab: 1,
-      body: [k.sub("À venir"), k.card("rendez-vous à venir", [k.sub("Jeudi 12 juin à 9 h 15"), k.body("Dr Inès Moreau"), k.split([k.button("Déplacer", { kind: "secondary", to: "doctor" }), k.button("Itinéraire", { kind: "secondary", icon: "pin" })], "actions")]), k.sub("Passés"), k.list("rendez-vous passés", [k.item("Dr Paul Girard", "Dentiste, 4 mars", { icon: "check" })])],
+      body: [k.sub("À venir"), k.card("rendez-vous à venir", [k.sub("Jeudi 12 juin à 9 h 15"), k.body("Dr Inès Moreau"), k.split([k.button("Déplacer", { kind: "secondary", to: "doctor" }), k.button("Itinéraire", { kind: "secondary" })], "actions")]), k.sub("Passés"), k.list("rendez-vous passés", [k.item("Dr Paul Girard", "Dentiste, 4 mars", { icon: "check" })])],
     })],
     ["records", "Dossier", (k) => ({
       header: { title: "Mon dossier" },

@@ -37,6 +37,10 @@ import { FlowPanel, FlowView } from "./FlowPanel";
 import { useFlow } from "./useFlow";
 import { linksTo, pruneLinks, renameTarget } from "../model/links";
 import { createPages, needsPage } from "../model/pages";
+import { applyFix } from "../check/fix";
+import type { Finding, Fix } from "../check/rules";
+import { CheckPanel, CheckView, lookFor, type CheckLook } from "./CheckPanel";
+import { useCheck } from "./useCheck";
 import { useScenario } from "./useScenario";
 import { PhoneDialog } from "./PhoneDialog";
 import { usePhonePreview } from "./usePhonePreview";
@@ -88,7 +92,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const [serverIssues, setServerIssues] = useState<Issue[] | null>(null);
   const [theme, setTheme] = useState<Theme>(screen?.theme ?? "light");
   const [leftTab, setLeftTab] = useState<"add" | "layers">("add");
-  const [rightTab, setRightTab] = useState<"props" | "flow" | "tokens" | "notes" | "ai" | "project" | "compare" | "history">("props");
+  const [rightTab, setRightTab] = useState<"props" | "flow" | "tokens" | "notes" | "ai" | "project" | "check" | "compare" | "history">("props");
   const [cloudOpen, setCloudOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
@@ -124,6 +128,10 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   // Étape 10 : la navigation simulée, depuis l'écran ouvert.
   const flow = useFlow(design, screen, rightTab === "flow");
   const scenario = useScenario(design, flow, rightTab === "flow");
+
+  // Étape 12 : contrastes, tailles d'écran, zones à toucher.
+  const check = useCheck(design, screenIndex, rightTab === "check");
+  const [look, setLook] = useState<CheckLook>({ by: "sizes", large: false });
 
   // Le validateur WebAssembly (mêmes règles que le serveur).
   useEffect(() => {
@@ -357,6 +365,17 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     setToast({ kind: "ok", text: `${pages}${r.linked} lien${r.linked > 1 ? "s posés" : " posé"}. Annuler avec Ctrl+Z.` });
   };
 
+  const fixFinding = (fix: Fix) => {
+    setServerIssues(null);
+    dispatch({ type: "edit", design: applyFix(design, screenIndex, fix) });
+    if (fix.do === "dark") setLook({ by: "themes", large: false });
+    setToast({ kind: "ok", text: "Correction faite. Annuler avec Ctrl+Z." });
+  };
+  const pickFinding = (f: Finding) => {
+    setLook(lookFor(f, look));
+    dispatch({ type: "select", id: f.ids[0] });
+  };
+
   const addScreen = () => {
     const ids = new Set(design.screens.map((s) => s.id));
     let n = design.screens.length + 1;
@@ -513,7 +532,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     } else if (mod && e.key.toLowerCase() === "y") {
       e.preventDefault();
       dispatch({ type: "redo" });
-    } else if (!selected || rightTab === "compare" || rightTab === "history" || rightTab === "flow") {
+    } else if (!selected || rightTab === "compare" || rightTab === "history" || rightTab === "flow" || rightTab === "check") {
       return;
     } else if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
@@ -703,6 +722,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             <CompareView state={comparison} screen={screen} tokens={design.tokens} theme={theme} picked={picked} onPick={pick} />
           ) : rightTab === "flow" ? (
             <FlowView state={flow} scenario={scenario} design={design} theme={theme} />
+          ) : rightTab === "check" ? (
+            <CheckView state={check} screen={screen} tokens={design.tokens} theme={theme} look={look} onLook={setLook} selected={selected} onSelect={(id) => dispatch({ type: "select", id })} />
           ) : rightTab === "history" ? (
             <HistoryView state={history} theme={theme} picked={selected} onPick={pickInHistory} />
           ) : (
@@ -765,6 +786,9 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             <button role="tab" aria-selected={rightTab === "project"} onClick={() => setRightTab("project")}>
               Projet
             </button>
+            <button role="tab" aria-selected={rightTab === "check"} onClick={() => setRightTab("check")}>
+              Vérifier
+            </button>
             <button role="tab" aria-selected={rightTab === "compare"} onClick={() => setRightTab("compare")}>
               Comparer
             </button>
@@ -811,6 +835,21 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
               <ProjectPanel api={api} active signedIn={!!session} link={link} design={design} onAdopt={adoptProject} onUndo={undoAdopt} onOpenCloud={() => setCloudOpen(true)} />
             </>
           ) : null}
+          {rightTab === "check" ? (
+            <CheckPanel
+              state={check}
+              design={design}
+              screenIndex={screenIndex}
+              selected={selected}
+              onPick={pickFinding}
+              onFix={fixFinding}
+              onEdit={(f) => {
+                dispatch({ type: "select", id: f.ids[0] });
+                setRightTab("props");
+              }}
+              onScreen={(index) => dispatch({ type: "screen", index })}
+            />
+          ) : null}
           {rightTab === "compare" ? (
             <ComparePanel state={comparison} signedIn={!!session} link={link} screen={screen} tokens={design.tokens} theme={theme} picked={picked} onPick={pick} />
           ) : null}
@@ -829,7 +868,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
               onOpenCloud={() => setCloudOpen(true)}
             />
           ) : null}
-          {rightTab === "flow" || rightTab === "notes" || rightTab === "ai" || rightTab === "project" || rightTab === "compare" || rightTab === "history" ? null : rightTab === "tokens" ? (
+          {rightTab === "flow" || rightTab === "notes" || rightTab === "ai" || rightTab === "project" || rightTab === "check" || rightTab === "compare" || rightTab === "history" ? null : rightTab === "tokens" ? (
             <TokensPanel design={design} onChange={setTokens} />
           ) : selectedEl ? (
             <Inspector key={`${screenIndex}`} screens={design.screens} root={screen.root} el={selectedEl} tokens={design.tokens} theme={theme} commit={setRoot} onCreatePage={needsPage(screen, selectedEl.id) ? () => addPages({ screenId: screen.id, elementId: selectedEl.id }) : undefined} onAddMotion={() => setTokens(withDefaultMotion(design.tokens))} />
