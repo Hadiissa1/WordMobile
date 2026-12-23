@@ -15,7 +15,7 @@ export const social = template({
           k.item(name, when, { initials }),
           k.image(photo, 200, { to: "post" }),
           k.body(words),
-          k.row([k.icon("heart"), k.cap(likes), k.icon("chat", { to: "post" }), k.cap(comments), k.icon("share")], { role: "réactions", gap: 3 }),
+          k.row([k.icon("heart"), k.cap(likes), { ...k.icon("chat", { to: "post" }), role: "ouvrir les commentaires", style: { color: "color.text", padding: 10 } }, k.cap(comments), k.icon("share")], { role: "réactions", gap: 3 }),
         ], { style: { padding: "space.3" } });
       return { header: { title: "Cercle", actions: ["search"] }, tab: 0, body: [post("LB", "Lina Benali", "Il y a 12 min", "Photo d'un lac au lever du soleil", "Premier matin au lac. Aucun bruit.", "128", "14"), post("NR", "Noah Rossi", "Il y a 1 h", "Photo d'un pain maison", "Troisième essai, enfin réussi.", "46", "9")] };
     }],

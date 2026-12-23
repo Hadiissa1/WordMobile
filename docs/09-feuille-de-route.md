@@ -92,7 +92,7 @@ L'éditeur (étape 2) est la base de presque tout. L'import du projet (6) et l'a
 | 9 ✅ ([document 25](25-notes.md)) | Commentaires et notes | Une note posée sur un élément, transmise à Claude Code comme consigne | 2, 3 | Champ facultatif `notes` sur tous les éléments |
 | 10 ✅ ([document 26](26-parcours.md)) | Parcours entre écrans | Relier un bouton à un écran pour simuler la navigation | 2 | Champ facultatif `action` sur ce qu'on touche et sur les onglets, avec une règle de cohérence : l'écran cible doit exister |
 | 11 ✅ ([document 27](27-apercu-telephone.md)) | Aperçu sur téléphone | Voir l'écran en direct sur son téléphone via un QR code | 2 | Aucun |
-| 12 | Sombre, tailles, accessibilité | Vérifier automatiquement le mode sombre, chaque taille d'écran, les contrastes et la taille des boutons | 2 | Aucun, voir ci-dessous |
+| 12 ✅ ([document 31](31-verifier.md)) | Sombre, tailles, accessibilité | Vérifier automatiquement le mode sombre, chaque taille d'écran, les contrastes et la taille des boutons | 2 | Aucun, voir ci-dessous |
 
 ## Deuxième vague : étapes 13 à 20
 

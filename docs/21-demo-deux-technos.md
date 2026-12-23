@@ -115,9 +115,9 @@ pour l'instant.
   affichent un emplacement à la bonne taille. Les vraies images arriveront avec
   les données réelles du projet (étape 19).
 - **Mode sombre incomplet** : l'exemple ne redéfinit en sombre que `surface`,
-  `background` et `text`. `border` reste clair et se voit trop en sombre. À
-  traiter avec l'étape 12 (sombre, tailles, accessibilité), par exemple par un
-  avertissement quand une couleur utilisée n'a pas de version sombre.
+  `background` et `text`. `border` reste clair et se voit trop en sombre. L'onglet
+  [Vérifier](31-verifier.md) (étape 12) le signale maintenant et propose les
+  couleurs manquantes ; l'exemple, lu par les deux démos, est resté tel quel.
 - **Bouton secondaire sur fond primaire** : les deux démos ne l'ont pas rendu
   pareil. React Native : fond blanc, texte orange (le profil laisse le choix
   « fond transparent ou surface »). Flutter : `OutlinedButton` à bord et texte

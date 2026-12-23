@@ -66,7 +66,7 @@ Le bouton ne dit pas « orange #FF6B00 » : il dit `color.primary`. Claude Code 
 | 9 | Notes sur les éléments, transmises à Claude Code | ✅ Existe | `apps/editor/src/model/notes.ts`, `crates/server/src/mcp/brief.rs` (voir [les notes](25-notes.md)) |
 | 10 | Parcours entre écrans (navigation simulée) | ✅ Existe | `apps/editor/src/model/links.ts`, `apps/editor/src/ui/FlowPanel.tsx` (voir [le parcours](26-parcours.md)) |
 | 11 | Aperçu en direct sur téléphone via QR code | ✅ Existe | `apps/editor/src/ui/PhonePage.tsx`, `crates/server/src/routes/phone_previews.rs` (voir [l'aperçu](27-apercu-telephone.md)) |
-| 12 | Vérification du mode sombre, des tailles d'écran et de l'accessibilité | 🔜 Prévu | — |
+| 12 | Vérification du mode sombre, des tailles d'écran et de l'accessibilité | ✅ Existe | `apps/editor/src/check`, `apps/editor/src/ui/CheckPanel.tsx` (voir [vérifier](31-verifier.md)) |
 | 13 | Mode révisions : accepter ou refuser un par un les changements de l'IA | 🔜 Prévu | — |
 | 14 | États oubliés : l'IA propose les écrans de chargement, d'erreur, de panier vide | 🔜 Prévu | — |
 | 15 | Mémoire du style : l'IA apprend tes choix | 🔜 Prévu | — |

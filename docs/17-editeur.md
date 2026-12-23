@@ -43,6 +43,7 @@ flowchart LR
 | Régler les tokens | Couleurs claires et sombres, espacements, rayons, police et variantes de texte, rythmes d'animation (durée, courbe). Ajouter ou retirer un token |
 | Plusieurs écrans | Onglets au-dessus du téléphone ; sans élément sélectionné, le panneau de droite règle l'écran (nom, id, appareil, thème) |
 | Aperçu clair ou sombre | Bouton « Clair / Sombre » : les surcharges `tokens.dark` s'appliquent |
+| Vérifier le sombre, les tailles et l'accessibilité | Onglet **Vérifier** : l'écran sur cinq téléphones, ou en clair et en sombre, problèmes encadrés et corrections en un clic. Détails : [vérifier](31-verifier.md) |
 | Annuler, rétablir | Boutons ou `Ctrl+Z`, `Ctrl+Maj+Z` / `Ctrl+Y`. Les frappes dans un même champ comptent pour une seule étape |
 | Vérifier en continu | Badge en haut à droite : le **validateur Rust** (le même que celui du serveur) vérifie le design à chaque modification. Les problèmes sont listés sous le téléphone ; un clic sélectionne l'élément fautif, encadré en rouge |
 | Ne rien perdre | Le brouillon est gardé dans le navigateur à chaque modification |
@@ -191,6 +192,7 @@ Quand Claude Code se connecte au serveur MCP par OAuth, Supabase envoie la perso
 | Interface (Testing Library) | `test/app.test.tsx` | Ajouter, modifier, annuler ; raccourcis ; token retiré → élément encadré ; préréglage ; brouillon gardé ; création d'un projet et conflit |
 | Animations | `test/motion.test.tsx` | Design neuf en 0.2 et valide, ouverture d'une 0.1, préréglages sans effet sur les rythmes, aperçu (effets, délais, cascade, ressort), panneau Animation puis annuler, rythmes dans l'onglet Tokens |
 | Import du projet (étape 6) | `test/project.test.tsx` | Reprise du thème (valeurs du projet, tokens ajoutés, rien retiré, design valide), composants par élément, onglet Projet (sans profil, avec profil, reprendre puis annuler) |
+| Vérifier (étape 12) | `test/check.test.tsx` | Contrastes, création du mode sombre pour chaque modèle, débordements, zones à toucher, corrections valides, onglet |
 | IA (étape 4) | `test/ai.test.tsx` | Demande minimale (tokens + un écran), tokens jamais remplacés, proposition appliquée au design actuel, zone disparue refusée, panneau complet avec file simulée puis annulation |
 | Consentement OAuth (étape 3) | `test/consent.test.tsx` | Autoriser, refuser, mise en garde si le retour n'est pas l'ordinateur, connexion d'abord puis retour à la demande, demande déjà acceptée, lien incomplet, sans Supabase, demande expirée, retrait d'un accès |
 | CORS (Rust) | `crates/server/tests/cors.rs` | Éditeur autorisé ; sites inconnus refusés ; `ETag` lisible ; erreurs 401 et 429 lisibles ; jamais de cookies |
