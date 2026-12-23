@@ -45,7 +45,7 @@ export interface Saved {
 }
 
 /** Étape 4 : demandes à l'IA. */
-export type AiKind = "generate" | "restyle" | "edit" | "insert" | "recreate";
+export type AiKind = "generate" | "restyle" | "edit" | "insert" | "recreate" | "import";
 /** Où ajouter : dans un conteneur, après un de ses enfants (en premier si absent). */
 export interface AiPlace {
   parent_id: string;
@@ -64,6 +64,8 @@ export interface AiJobRequest {
   place?: AiPlace;
   /** Capture à recréer, seulement pour `recreate` : PNG en base64. */
   image?: string;
+  /** Prompt trouvé ailleurs, seulement pour `import`. */
+  imported?: string;
   other_screen_ids?: string[];
   /** `false` : sans la mémoire du style. */
   style_memory?: boolean;
