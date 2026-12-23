@@ -6,6 +6,7 @@
  * reçoit les notes à faire ; une note réglée (`done`) reste ici.
  */
 import type { Note } from "@wordmobile/schema";
+import { actionOf, type Action } from "./links";
 import { findById, updateElement, walk } from "./tree";
 import { isContainer, type Element } from "./types";
 
@@ -59,11 +60,22 @@ export function replaceNote(root: Element, id: string, note: Note, next: Note | 
   return setNotes(root, id, next ? notes.map((n, i) => (i === at ? next : n)) : notes.filter((_, i) => i !== at));
 }
 
-/** `el` avec, sur chaque élément, les notes qu'il a dans `current` (et aucune autre). */
-export function keepNotes(el: Element, current: Element): Element {
-  const { notes: _, ...rest } = el;
-  const notes = findById(current, el.id)?.notes;
-  const next = { ...rest, ...(notes ? { notes } : {}) } as Element;
-  if (isContainer(next)) next.children = next.children.map((c) => keepNotes(c, current));
+/**
+ * `el` avec, sur chaque élément, les notes et les liens qu'il a dans
+ * `current` (et aucun autre) : l'IA ne voit ni les uns ni les autres.
+ */
+export function keepTeamFields(el: Element, current: Element): Element {
+  const { notes: _n, action: _a, ...rest } = el as Element & { action?: Action };
+  const now = findById(current, el.id);
+  const action = now ? actionOf(now) : undefined;
+  const next = { ...rest, ...(now?.notes ? { notes: now.notes } : {}), ...(action ? { action } : {}) } as Element;
+  if (next.type === "tabbar") {
+    const tabs = now?.type === "tabbar" ? now.tabs : [];
+    next.tabs = next.tabs.map(({ action: _, ...t }, i) => {
+      const same = tabs[i]?.label === t.label ? tabs[i] : tabs.find((x) => x.label === t.label);
+      return same?.action ? { ...t, action: same.action } : t;
+    });
+  }
+  if (isContainer(next)) next.children = next.children.map((c) => keepTeamFields(c, current));
   return next;
 }

@@ -1,7 +1,7 @@
 # 12. Un outil universel : cibles et adaptateurs
 
 > **Décision du 12 décembre 2026 :** WordMobile n'est pas lié à ShopyLine. C'est un produit **pour tous les projets, tous les langages et tous les développeurs**. ShopyLine devient un exemple parmi d'autres.
-> Ce document était une proposition. **✅ Existe depuis l'étape 3** : le format des profils de cible (`wordmobile-target-profile/2` depuis les animations, `crates/profiles`), les profils **React Native et Flutter** (choix de Hadi, 12 décembre 2026) et les outils `list_targets`, `get_target_profile` et `get_screen` avec sa cible (voir [le serveur MCP](18-serveur-mcp.md)). **✅ Existe depuis l'étape 6** : le profil de projet, `push_project_profile` et `get_screen` avec le profil de projet ([document 22](22-import-projet.md)). **🔜 Encore prévu** : les autres changements du format (`component`, `project.targets`…), les autres technos (étape 21).
+> Ce document était une proposition. **✅ Existe depuis l'étape 3** : le format des profils de cible (`wordmobile-target-profile/3` : `/2` avec les animations, `/3` avec les liens entre écrans ; `crates/profiles`), les profils **React Native et Flutter** (choix de Hadi, 12 décembre 2026) et les outils `list_targets`, `get_target_profile` et `get_screen` avec sa cible (voir [le serveur MCP](18-serveur-mcp.md)). **✅ Existe depuis l'étape 6** : le profil de projet, `push_project_profile` et `get_screen` avec le profil de projet ([document 22](22-import-projet.md)). **🔜 Encore prévu** : les autres changements du format (`component`, `project.targets`…), les autres technos (étape 21).
 
 ## Le principe
 

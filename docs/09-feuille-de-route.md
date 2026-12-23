@@ -90,7 +90,7 @@ L'éditeur (étape 2) est la base de presque tout. L'import du projet (6) et l'a
 | 7 ✅ (première tranche, [document 23](23-comparer-ecran-reel.md)) | Aller-retour avec le code | Après application par Claude Code, relire l'écran réel et montrer les différences | 3, 6 | Aucun : la capture est gardée à côté du design |
 | 8 ✅ ([document 24](24-historique-et-variantes.md)) | Historique et variantes | Comparer plusieurs versions d'un écran côte à côte, comme les révisions de Word | 2 | Aucun : versions et variantes sont rangées à côté du design |
 | 9 ✅ ([document 25](25-notes.md)) | Commentaires et notes | Une note posée sur un élément, transmise à Claude Code comme consigne | 2, 3 | Champ facultatif `notes` sur tous les éléments |
-| 10 | Parcours entre écrans | Relier un bouton à un écran pour simuler la navigation | 2 | Action « aller à l'écran » sur les boutons, avec une règle de cohérence : l'écran cible doit exister |
+| 10 ✅ ([document 26](26-parcours.md)) | Parcours entre écrans | Relier un bouton à un écran pour simuler la navigation | 2 | Champ facultatif `action` sur ce qu'on touche et sur les onglets, avec une règle de cohérence : l'écran cible doit exister |
 | 11 | Aperçu sur téléphone | Voir l'écran en direct sur son téléphone via un QR code | 2 | Aucun |
 | 12 | Sombre, tailles, accessibilité | Vérifier automatiquement le mode sombre, chaque taille d'écran, les contrastes et la taille des boutons | 2 | Aucun, voir ci-dessous |
 
@@ -141,4 +141,4 @@ Ces questions n'ont pas encore de réponse. Elles seront décidées au début de
 - **Étape 11** : comment servir l'aperçu au téléphone (réseau local, app compagnon) ? Aucun choix n'est fait.
 - **Étapes 13 et 15** : où ranger les changements proposés et les préférences apprises ?
 - **Étape 19** : d'où viennent les données réelles (export du projet, API) ?
-- **Format** ✅ : `SCHEMA_VERSION` est passé à `0.2` avec les animations (13 décembre 2026, voir [les animations](19-animations.md)) ; une `0.1` reste lisible et `upgrade()` la passe en `0.2`. L'étape 9 y a ajouté `notes` ✅. Les étapes 10, 13, 19 et 20 ajouteront leurs champs de la même façon (champs facultatifs, nouvelle version si besoin).
+- **Format** ✅ : `SCHEMA_VERSION` est passé à `0.2` avec les animations (13 décembre 2026, voir [les animations](19-animations.md)) ; une `0.1` reste lisible et `upgrade()` la passe en `0.2`. L'étape 9 y a ajouté `notes` ✅ et l'étape 10 `action` ✅. Les étapes 13, 19 et 20 ajouteront leurs champs de la même façon (champs facultatifs, nouvelle version si besoin).

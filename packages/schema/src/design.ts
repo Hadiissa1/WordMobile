@@ -18,7 +18,7 @@ export type Screen = z.infer<typeof Screen>;
 
 /** Version actuelle, celle qu'écrivent l'éditeur et l'IA. */
 export const SCHEMA_VERSION = "0.2" as const;
-/** Versions lues : une 0.1 reste valide, sans les champs ajoutés par la 0.2 (animations, notes). */
+/** Versions lues : une 0.1 reste valide, sans les champs ajoutés par la 0.2 (animations, notes, liens). */
 export const SUPPORTED_VERSIONS = ["0.1", "0.2"] as const;
 
 /** Passe un design 0.1 en 0.2 : seul le numéro change (la 0.2 n'ajoute que des champs facultatifs). */

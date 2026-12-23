@@ -11,7 +11,7 @@ flowchart LR
     SRC -->|"WebAssembly<br/>crates/validator-wasm ✅"| WEB["Éditeur web<br/>✅ étape 2"]
     SRC -->|"WebAssembly"| DESK["App bureau Tauri<br/>🔜"]
     TS["packages/schema<br/>Zod ✅"] -.->|"référence de parité,<br/>retirée plus tard"| SRC
-    CASES["conformance/cases.json ✅<br/>84 cas partagés"] --> SRC
+    CASES["conformance/cases.json ✅<br/>97 cas partagés"] --> SRC
     CASES --> TS
 ```
 
@@ -109,7 +109,7 @@ Le fichier d'exemple ShopyLine respecte déjà toutes ces règles. Le JSON Schem
 
 | Test | Où | Ce qu'il garantit |
 | --- | --- | --- |
-| **84 cas de conformance** | `conformance/cases.json` | Chaque cas part de l'exemple ShopyLine, change une seule chose (patch JSON) et donne le chemin et le code attendus. Le même fichier est joué par Rust, par le module WebAssembly et par la référence TypeScript : **les trois donnent le même verdict** |
+| **97 cas de conformance** | `conformance/cases.json` | Chaque cas part de l'exemple ShopyLine, change une seule chose (patch JSON) et donne le chemin et le code attendus. Le même fichier est joué par Rust, par le module WebAssembly et par la référence TypeScript : **les trois donnent le même verdict** |
 | Limites | `crates/validator/tests/robustness.rs` | 100 000 niveaux d'imbrication, arbre de 60 niveaux, fichier trop gros, trop d'éléments, texte trop long, liste de problèmes coupée : refus propre, sans plantage |
 | **Tests aléatoires** (proptest) | même fichier | Des milliers d'entrées générées à chaque lancement : texte quelconque, JSON quelconque, exemple avec une valeur aléatoire greffée n'importe où → jamais de plantage. Designs valides générés au hasard → toujours acceptés, et l'aller-retour vers les types Rust ne perd rien |
 | **Fuzzing** (cargo-fuzz) | `fuzz/` | Octets quelconques → jamais de plantage. Première campagne : 2,1 millions d'entrées en 3 minutes, aucun problème |

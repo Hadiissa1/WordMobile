@@ -1,0 +1,62 @@
+/** Navigation simulée de l'onglet « Parcours » (étape 10). */
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { goBack, keepExisting, openScreen, openTab, startFlow, type Flow, type Link } from "../model/links";
+import type { Design, Screen } from "../model/types";
+
+/** Durée d'une transition de l'aperçu, en ms (même valeur dans editor.css). */
+export const FLOW_MS = 300;
+
+export interface FlowState {
+  flow: Flow;
+  /** Écran affiché. */
+  current: Screen;
+  follow: (to: string | null, how: { transition?: Link["transition"]; tab?: boolean }) => void;
+  restart: () => void;
+  /** Vrai un instant après un toucher sans effet : les zones reliées s'éclairent. */
+  hint: boolean;
+  miss: () => void;
+  /** Dit pourquoi un toucher n'a rien fait. */
+  message: string | null;
+}
+
+export function useFlow(design: Design, screen: Screen | undefined, active: boolean): FlowState {
+  const first = screen?.id ?? design.screens[0].id;
+  const [raw, setFlow] = useState<Flow>(() => startFlow(first));
+  const [hint, setHint] = useState(0);
+  const [message, setMessage] = useState<string | null>(null);
+  const flow = useMemo(() => keepExisting(raw, design), [raw, design]);
+
+  // On part de l'écran ouvert dans l'éditeur, à chaque ouverture de l'onglet.
+  const restart = useCallback(() => {
+    setFlow((f) => startFlow(first, f.next));
+    setMessage(null);
+  }, [first]);
+  useEffect(() => {
+    if (active) restart();
+  }, [active, restart]);
+
+  const leaving = flow.leaving?.key;
+  useEffect(() => {
+    if (leaving === undefined) return;
+    const t = setTimeout(() => setFlow((f) => (f.leaving?.key === leaving ? { ...f, leaving: null } : f)), FLOW_MS);
+    return () => clearTimeout(t);
+  }, [leaving]);
+  useEffect(() => {
+    if (!hint) return;
+    const t = setTimeout(() => setHint(0), 700);
+    return () => clearTimeout(t);
+  }, [hint]);
+
+  return {
+    flow,
+    current: design.screens.find((s) => s.id === flow.stack.at(-1)!.screenId) ?? design.screens[0],
+    follow: (to, { transition = "push", tab }) => {
+      setMessage(to === null && flow.stack.length < 2 ? "Rien avant cet écran : c'est le départ du parcours." : null);
+      setFlow(to === null ? goBack(flow) : tab ? openTab(flow, to) : openScreen(flow, to, transition));
+    },
+    restart,
+    hint: hint > 0,
+    miss: () => setHint((n) => n + 1),
+    message,
+  };
+}

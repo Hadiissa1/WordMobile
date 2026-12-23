@@ -1,8 +1,8 @@
 {
- "format": "wordmobile-target-profile/2",
+ "format": "wordmobile-target-profile/3",
  "id": "react-native",
  "name": "React Native",
- "version": "1.1.0",
+ "version": "1.2.0",
  "language": "TypeScript (ou JavaScript si le projet n'utilise pas TypeScript)",
  "min_version": "React Native 0.71 ou plus récent (gap, rowGap, columnGap). boxShadow demande 0.76+ avec la nouvelle architecture.",
  "detect": [
@@ -139,6 +139,17 @@
   },
   "reduce_motion": "Par défaut, les animations Reanimated suivent le réglage du système (ReduceMotion.System) : avec « réduire les animations », elles sont coupées et l'élément s'affiche directement. Ne pas mettre ReduceMotion.Never, sauf pour un simple fondu qui remplace un mouvement (useReducedMotion() permet de choisir)."
  },
+ "navigation": {
+  "library": "La navigation que le projet a déjà : Expo Router ou React Navigation (native stack et bottom tabs). Ne pas en ajouter une seconde. Sans navigation, proposer React Navigation à la personne avant de l'installer.",
+  "transitions": {
+   "push": "router.push('/ecran') ou navigation.push('Ecran') avec les options par défaut du native stack (glisse depuis la droite sur iOS, animation du système sur Android).",
+   "modal": "Option d'écran presentation: 'modal' dans le native stack (ou <Stack.Screen options={{ presentation: 'modal' }} />), puis le même push.",
+   "fade": "Option d'écran animation: 'fade' dans le native stack, puis le même push.",
+   "none": "Option d'écran animation: 'none' dans le native stack, puis le même push."
+  },
+  "back": "router.back() ou navigation.goBack(). Garder le geste et le bouton retour du système. Si l'écran peut être ouvert seul (lien profond), tester canGoBack() et prévoir où aller.",
+  "tabs": "Un onglet change de section, il n'empile pas d'écran : Tabs d'Expo Router ou createBottomTabNavigator, un écran du design par onglet relié. active de la barre = l'onglet de cet écran."
+ },
  "screenshot": {
   "tool": "Simulateur iOS ou émulateur Android",
   "how": "Application lancée sur l'écran voulu : xcrun simctl io booted screenshot capture.png (iOS), ou adb exec-out screencap -p > capture.png (Android). Maestro (takeScreenshot) automatise l'arrivée sur l'écran."
@@ -175,6 +186,7 @@
   "https://reactnative.dev/docs/flexbox",
   "https://reactnative.dev/docs/layout-props",
   "https://reactnative.dev/docs/view-style-props",
-  "https://docs.swmansion.com/react-native-reanimated/docs/layout-animations/entering-exiting-animations"
+  "https://docs.swmansion.com/react-native-reanimated/docs/layout-animations/entering-exiting-animations",
+  "https://reactnavigation.org/docs/native-stack-navigator/"
  ]
 }

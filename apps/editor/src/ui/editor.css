@@ -75,7 +75,7 @@ h4 { margin: 14px 0 6px; font-size: 11px; text-transform: uppercase; letter-spac
 .right { border-left: 1px solid var(--line); }
 .center { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; position: sticky; top: 0; background: var(--panel); padding: 10px 0 8px; z-index: 2; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
-/* Sept onglets à droite : une rangée de quatre, une de trois. */
+/* Huit onglets à droite : deux rangées de quatre. */
 .right .tabs { display: grid; grid-template-columns: repeat(4, auto); }
 .tabs button { flex: 1 1 auto; padding: 5px 4px; white-space: nowrap; border: none; background: none; font-weight: 600; color: var(--muted); }
 .tabs button[aria-selected="true"] { color: var(--accent); background: var(--accent-soft); }
@@ -311,3 +311,44 @@ h4 { margin: 14px 0 6px; font-size: 11px; text-transform: uppercase; letter-spac
 .note textarea { width: 100%; }
 .note-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .note-actions button { font-size: 12px; padding: 3px 8px; }
+
+/* Parcours (étape 10) */
+.layer-link { margin-left: auto; color: var(--accent); font-weight: 700; }
+.layer-link + .layer-notes { margin-left: 0; }
+.flow-phone { position: relative; }
+.flow-layer { position: absolute; inset: 0; background: #fff; }
+.flow-layer .wm-el:hover { outline: none; }
+.flow-layer .wm-link { cursor: pointer; }
+.flow-layer .wm-link:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.flow-hint .wm-link, .flow-hint .wm-el.wm-link:hover { outline: 3px solid var(--accent); outline-offset: -3px; }
+.flow-hidden { visibility: hidden; }
+.flow-under { visibility: hidden; animation: wm-flow-stay 300ms; }
+.flow-under-push { animation-name: wm-flow-aside; }
+.flow-under-none { animation: none; }
+.flow-enter-push { animation: wm-flow-right 300ms ease-out; }
+.flow-enter-modal { animation: wm-flow-bottom 300ms ease-out; }
+.flow-enter-fade { animation: wm-fade 300ms ease-out; }
+.flow-leave { pointer-events: none; visibility: hidden; }
+.flow-leave-push { visibility: visible; animation: wm-flow-right 300ms ease-in reverse both; }
+.flow-leave-modal { visibility: visible; animation: wm-flow-bottom 300ms ease-in reverse both; }
+.flow-leave-fade { visibility: visible; animation: wm-fade-out 300ms ease-in both; }
+/* L'écran du dessous reste visible le temps que l'autre arrive. */
+@keyframes wm-flow-stay { from, to { visibility: visible; } }
+@keyframes wm-flow-aside { from { visibility: visible; transform: none; } to { visibility: visible; transform: translateX(-25%); } }
+@keyframes wm-flow-right { from { transform: translateX(100%); } }
+@keyframes wm-flow-bottom { from { transform: translateY(100%); } }
+@keyframes wm-fade-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .flow-layer { animation: none; }
+  .flow-leave { visibility: hidden; }
+}
+.flow-panel { display: flex; flex-direction: column; gap: 8px; }
+.flow-panel p, .flow-panel h4 { margin: 0; }
+.flow-panel h4 { margin-top: 8px; }
+.flow-path { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.flow-path li:not(:last-child)::after { content: " ›"; color: var(--muted); }
+.flow-path li[aria-current] { font-weight: 700; color: var(--accent); }
+.flow-links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.flow-links li { display: flex; justify-content: space-between; gap: 8px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.flow-links span { overflow-wrap: anywhere; }
+.flow-links button { flex-shrink: 0; }

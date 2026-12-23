@@ -8,7 +8,7 @@
 //! Un profil est un fichier **JSON de données** : WordMobile ne l'exécute
 //! jamais. Il est vérifié par [`check`] avant d'être servi :
 //!
-//! - format connu (`wordmobile-target-profile/2`), aucun champ inconnu ;
+//! - format connu (`wordmobile-target-profile/3`), aucun champ inconnu ;
 //! - **couverture complète** : chaque type d'élément du validateur, chaque
 //!   variante (boutons, champs, images), chaque règle de mise en page et
 //!   chaque propriété de style et chaque animation (effets, courbes) a une
@@ -30,11 +30,12 @@ pub use project::{
 };
 
 use serde::{Deserialize, Serialize};
-use wordmobile_validator::{EASINGS, ELEMENT_TYPES, ENTER_EFFECTS, PRESS_EFFECTS};
+use wordmobile_validator::{EASINGS, ELEMENT_TYPES, ENTER_EFFECTS, PRESS_EFFECTS, TRANSITIONS};
 
 /// Identifiant du format des profils. `/2` ajoute la section `motion`
-/// (animations du format de design 0.2).
-pub const FORMAT: &str = "wordmobile-target-profile/2";
+/// (animations du format de design 0.2), `/3` la section `navigation` (liens
+/// entre écrans).
+pub const FORMAT: &str = "wordmobile-target-profile/3";
 
 /// Taille maximum d'un profil (JSON).
 pub const MAX_PROFILE_BYTES: usize = 64 * 1024;
@@ -120,6 +121,8 @@ pub struct TargetProfile {
     pub style: BTreeMap<String, String>,
     /// Comment coder les animations du design.
     pub motion: MotionMapping,
+    /// Comment coder les liens entre écrans.
+    pub navigation: NavigationMapping,
     /// Comment prendre une capture de l'écran réel (aller-retour, étape 7).
     pub screenshot: Method,
     /// Quel outil de test visuel utiliser (contrat de design, étape 20).
@@ -184,6 +187,19 @@ pub struct MotionMapping {
     pub easings: BTreeMap<String, String>,
     /// Comment respecter le réglage « réduire les animations » du système.
     pub reduce_motion: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NavigationMapping {
+    /// Bibliothèque ou API à utiliser.
+    pub library: String,
+    /// Chaque transition du format (`push`, `modal`, `fade`, `none`).
+    pub transitions: BTreeMap<String, String>,
+    /// Revenir à l'écran précédent.
+    pub back: String,
+    /// Barre d'onglets reliée à des écrans.
+    pub tabs: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -264,6 +280,12 @@ pub fn check(p: &TargetProfile) -> Vec<String> {
         &effects,
     );
     exact_keys(&mut out, "motion.easings", p.motion.easings.keys(), EASINGS);
+    exact_keys(
+        &mut out,
+        "navigation.transitions",
+        p.navigation.transitions.keys(),
+        TRANSITIONS,
+    );
     for (ty, mapping) in &p.elements {
         let expected = ELEMENT_VARIANTS
             .iter()
@@ -360,6 +382,12 @@ fn texts(p: &TargetProfile) -> Vec<(String, String)> {
     for (k, v) in &p.motion.easings {
         t.push((format!("motion.easings.{k}"), v.clone()));
     }
+    t.push(("navigation.library".into(), p.navigation.library.clone()));
+    t.push(("navigation.back".into(), p.navigation.back.clone()));
+    t.push(("navigation.tabs".into(), p.navigation.tabs.clone()));
+    for (k, v) in &p.navigation.transitions {
+        t.push((format!("navigation.transitions.{k}"), v.clone()));
+    }
     for (i, l) in p.limits.iter().enumerate() {
         t.push((format!("limits[{i}].topic"), l.topic.clone()));
         t.push((format!("limits[{i}].workaround"), l.workaround.clone()));
@@ -455,11 +483,15 @@ mod tests {
         p.layout.insert("justify.evenly".into(), "x".into());
         p.style.remove("shadow.lg");
         p.motion.effects.remove("stagger");
+        p.navigation.transitions.remove("modal");
         p.motion.easings.insert("bounce".into(), "x".into());
         let problems = check(&p);
         assert!(problems
             .iter()
             .any(|m| m.contains("motion.effects : « stagger » manque")));
+        assert!(problems
+            .iter()
+            .any(|m| m.contains("navigation.transitions : « modal » manque")));
         assert!(problems.iter().any(|m| m.contains("« bounce »")));
         assert!(problems.iter().any(|m| m.contains("« tabbar » manque")));
         assert!(problems.iter().any(|m| m.contains("« justify.evenly »")));

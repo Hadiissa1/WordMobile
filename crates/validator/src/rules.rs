@@ -7,9 +7,9 @@ use std::collections::HashSet;
 use serde_json::{Map, Value};
 
 use crate::{
-    motion_fields, Code, Issue, Limits, DEVICES, EASINGS, ELEMENT_TYPES, ENTER_EFFECTS,
+    has_action, motion_fields, Code, Issue, Limits, DEVICES, EASINGS, ELEMENT_TYPES, ENTER_EFFECTS,
     MAX_MOTION_MS, MAX_NOTES, MAX_NOTE_CHARS, MAX_STAGGER_MS, PRESS_EFFECTS, SCHEMA_VERSION,
-    SUPPORTED_VERSIONS,
+    SUPPORTED_VERSIONS, TRANSITIONS,
 };
 
 pub(crate) const ROOT: &str = "(racine)";
@@ -111,12 +111,24 @@ struct Checker<'l> {
     elements: usize,
     elements_capped: bool,
     tokens: Option<TokenTable>,
-    /// Le document est-il en `0.2` (ou plus récent) ? Les animations et
-    /// les notes n'existent pas en `0.1`.
+    /// Le document est-il en `0.2` (ou plus récent) ? Les animations, les
+    /// notes et les liens n'existent pas en `0.1`.
     v2: bool,
+    /// Liens vers des écrans (chemin, écran visé), vérifiés à la fin : un
+    /// lien peut mener à un écran écrit plus loin.
+    links: Vec<(String, String)>,
 }
 
 pub(crate) fn check(value: &Value, limits: &Limits) -> Vec<Issue> {
+    run(value, limits, true)
+}
+
+/// Comme [`check`], sans exiger que l'écran visé par un lien soit présent.
+pub(crate) fn check_excerpt(value: &Value, limits: &Limits) -> Vec<Issue> {
+    run(value, limits, false)
+}
+
+fn run(value: &Value, limits: &Limits, resolve_links: bool) -> Vec<Issue> {
     let mut c = Checker {
         limits,
         issues: Vec::new(),
@@ -125,8 +137,9 @@ pub(crate) fn check(value: &Value, limits: &Limits) -> Vec<Issue> {
         elements_capped: false,
         tokens: None,
         v2: true,
+        links: Vec::new(),
     };
-    c.design(value);
+    c.design(value, resolve_links);
     c.issues
 }
 
@@ -715,6 +728,47 @@ impl Checker<'_> {
         }
     }
 
+    /// Ce qui se passe au toucher (étape 10) : ouvrir un écran ou revenir.
+    /// Un onglet ne fait qu'ouvrir un écran, sans transition.
+    fn action(&mut self, v: &Value, path: &str, tab: bool) {
+        let fields: &[&str] = if tab {
+            &["navigate"]
+        } else {
+            &["navigate", "transition", "back"]
+        };
+        let Some(map) = self.object(v, path, fields) else {
+            return;
+        };
+        if tab || !map.contains_key("back") {
+            if let Some(target) = self.required(map, "navigate", path) {
+                let p = join(path, "navigate");
+                if let Some(id) = self.id(target, &p) {
+                    self.links.push((p, id));
+                }
+            }
+            self.opt_one_of(map, "transition", path, TRANSITIONS);
+            return;
+        }
+        let p = join(path, "back");
+        match map.get("back") {
+            Some(Value::Bool(true)) => {}
+            Some(Value::Bool(false)) => {
+                self.push(p, Code::InvalidValue, "seule valeur permise : true");
+            }
+            Some(other) => self.wrong_type(&p, "booléen (true)", other),
+            None => {}
+        }
+        for key in ["navigate", "transition"] {
+            if map.contains_key(key) {
+                self.push(
+                    join(path, key),
+                    Code::InvalidValue,
+                    format!("« {key} » ne va pas avec « back » : ouvrir un écran ou revenir, pas les deux"),
+                );
+            }
+        }
+    }
+
     /// Notes posées sur un élément (étape 9) : un texte et, si elle est
     /// réglée, `done`.
     fn notes(&mut self, v: &Value, path: &str) {
@@ -847,6 +901,9 @@ impl Checker<'_> {
         let mut allowed = vec!["id", "type", "role", "style"];
         if self.v2 {
             allowed.extend_from_slice(&["motion", "notes"]);
+            if has_action(ty) {
+                allowed.push("action");
+            }
         }
         allowed.extend_from_slice(specific);
         let Some(map) = self.object(v, path, &allowed) else {
@@ -878,6 +935,9 @@ impl Checker<'_> {
             }
             if let Some(notes) = map.get("notes") {
                 self.notes(notes, &join(path, "notes"));
+            }
+            if let Some(action) = map.get("action").filter(|_| has_action(ty)) {
+                self.action(action, &join(path, "action"), false);
             }
         }
 
@@ -981,9 +1041,17 @@ impl Checker<'_> {
                 }
                 for (i, tab) in tabs.iter().enumerate() {
                     let p = index(&tp, i);
-                    if let Some(tab) = self.object(tab, &p, &["label", "icon"]) {
+                    let fields: &[&str] = if self.v2 {
+                        &["label", "icon", "action"]
+                    } else {
+                        &["label", "icon"]
+                    };
+                    if let Some(tab) = self.object(tab, &p, fields) {
                         self.req_string(tab, "label", &p, false);
                         self.req_string(tab, "icon", &p, false);
+                        if let Some(action) = tab.get("action").filter(|_| self.v2) {
+                            self.action(action, &join(&p, "action"), true);
+                        }
                     }
                 }
             }
@@ -1043,7 +1111,7 @@ impl Checker<'_> {
         }
     }
 
-    fn design(&mut self, v: &Value) {
+    fn design(&mut self, v: &Value, resolve_links: bool) {
         let Some(map) = self.object(
             v,
             ROOT,
@@ -1088,6 +1156,18 @@ impl Checker<'_> {
                         self.screen(s, &index("screens", i), &mut screen_ids);
                         if self.elements_capped {
                             break;
+                        }
+                    }
+                    // Lecture interrompue : tous les écrans ne sont pas connus.
+                    if resolve_links && !self.elements_capped {
+                        for (path, id) in std::mem::take(&mut self.links) {
+                            if !screen_ids.contains(&id) {
+                                self.push(
+                                    path,
+                                    Code::UnknownScreen,
+                                    format!("écran inconnu : {id}"),
+                                );
+                            }
                         }
                     }
                 }

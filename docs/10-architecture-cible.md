@@ -95,7 +95,7 @@ Les deux lisent et écrivent les mêmes fichiers. L'éditeur surveille le dossie
 | 7 | ✅ Aller-retour avec le code ([document 23](23-comparer-ecran-reel.md)) | editor (onglet Comparer, comparaison dans le navigateur) | server (mcp `push_implementation_screenshot`, table `screen_captures`) | captures réelles |
 | 8 | ✅ Historique et variantes ([document 24](24-historique-et-variantes.md)) | editor (onglet Historique, diff dans le navigateur) | server (`design_versions`, table `screen_variants`) | versions, variantes |
 | 9 | ✅ Commentaires et notes ([document 25](25-notes.md)) | editor (onglet Notes) | validator et schema (champ `notes`), server (brief MCP) | design |
-| 10 | Parcours entre écrans | editor, preview | schema (actions) | design |
+| 10 | ✅ Parcours entre écrans ([document 26](26-parcours.md)) | editor (onglet Parcours) | validator et schema (champ `action`), profiles (`navigation`), server (brief MCP) | design |
 | 11 | Aperçu sur téléphone | preview | server (HTTP local, QR) | — |
 | 12 | Sombre, tailles, accessibilité | editor (panneau) | core (vérifications) | — |
 | 13 | Mode révisions | editor | core (diff), ai | propositions |
@@ -115,7 +115,7 @@ Le serveur MCP passe des outils de lecture (étape 3, ✅ six outils, voir [le s
 | --- | --- | --- | --- |
 | `list_projects` ✅ | WordMobile → Claude Code | 3 | Projets disponibles |
 | `list_screens` ✅ | WordMobile → Claude Code | 3 | Écrans d'un projet |
-| `get_screen` ✅ | WordMobile → Claude Code | 3, 9 | Arbre JSON + tokens utilisés + brief + profil de cible ; notes à faire (✅ étape 9) |
+| `get_screen` ✅ | WordMobile → Claude Code | 3, 9, 10 | Arbre JSON + tokens utilisés + brief + profil de cible ; notes à faire (✅ étape 9) |
 | `get_tokens` ✅ | WordMobile → Claude Code | 3 | Couleurs, espacements, rayons, polices |
 | `list_targets`, `get_target_profile` ✅ | WordMobile → Claude Code | 3 | Technos prises en charge et leurs profils |
 | `get_screenshot` | WordMobile → Claude Code | 7, 20 | Capture du design (référence) ; prévu à l'étape 3, reporté : il faut un rendu côté serveur |
@@ -150,8 +150,8 @@ Garder les versions, propositions et données **dans des fichiers séparés** é
 | Ajout | Où dans le schéma | Étape |
 | --- | --- | --- |
 | ✅ `notes` : liste de consignes `{ text, done? }` sur un élément ([document 25](25-notes.md)) | `Base` (tous les éléments) | 9 |
-| `action: { navigate: "<id d'écran>" }` | `ButtonEl` (puis autres éléments cliquables) | 10 |
-| Règle : l'écran cible d'une action existe | `validateDesign` | 10 |
+| ✅ `action: { navigate: "<id d'écran>", transition? }` ou `{ back: true }` ([document 26](26-parcours.md)) | `button`, `image`, `icon`, `card`, `row` et onglets de `tabbar` | 10 |
+| ✅ Règle : l'écran cible d'une action existe (`unknown_screen`) | `crates/validator`, `validateDesign` | 10 |
 | `bind` : champ de données lié à un texte ou une image | `TextEl`, `ImageEl` | 19 |
 | `source` : prompt ou capture d'origine | `Screen` | 16, 17 |
 | ✅ `motion` : animations (apparition, toucher, cascade) et tokens `motion` ([document 19](19-animations.md)) | `Base`, `Tokens` | après 3 |

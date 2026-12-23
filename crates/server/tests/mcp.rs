@@ -632,3 +632,49 @@ async fn open_notes_reach_claude_code_and_settled_ones_do_not() {
     let r = t.get(&format!("/v1/projects/{p}/design"), &a.token).await;
     assert_eq!(r.json["document"], d);
 }
+
+/// Étape 10 : les liens entre écrans arrivent à Claude Code, et un lien vers
+/// un écran absent est refusé à l'enregistrement.
+#[tokio::test]
+async fn links_between_screens_reach_claude_code() {
+    let t = TestApp::new().await;
+    let a = t.user("Hadi").await;
+    let p = t.project(&a, "ShopyLine").await;
+    let mut d: Value = serde_json::from_str(&common::example()).unwrap();
+    let cta = "/screens/0/root/children/1/children/2/children/1";
+    d.pointer_mut(cta).unwrap()["action"] = json!({ "navigate": "panier" });
+    let r = t.put_design(p, &a.token, &d.to_string(), None).await;
+    assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", r.json);
+    assert!(r.json.to_string().contains("unknown_screen"));
+
+    d.pointer_mut(cta).unwrap()["action"] = json!({ "navigate": "login" });
+    let r = t.put_design(p, &a.token, &d.to_string(), None).await;
+    assert_eq!(r.status, StatusCode::CREATED, "{}", r.json);
+    let r = call_tool(&t, &a.token, "list_screens", json!({ "project_id": p })).await;
+    let screens = &r["structuredContent"]["screens"];
+    assert_eq!(screens[0]["opens"], json!(["login"]));
+    assert_eq!(screens[1]["opens"], json!([]));
+    let r = call_tool(
+        &t,
+        &a.token,
+        "get_screen",
+        json!({ "project_id": p, "screen_id": "home", "target": "react-native" }),
+    )
+    .await;
+    let s = &r["structuredContent"];
+    assert!(s["brief"].as_str().unwrap().contains("## Navigation"));
+    assert!(s["target"]["navigation"]["transitions"]["push"].is_string());
+
+    // Une variante est un écran seul : son lien reste.
+    let mut one = d.clone();
+    one["screens"].as_array_mut().unwrap().truncate(1);
+    let r = t
+        .post(
+            &format!("/v1/projects/{p}/variants"),
+            &a.token,
+            json!({ "name": "Avec lien", "document": one }),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{}", r.json);
+    t.cleanup().await;
+}

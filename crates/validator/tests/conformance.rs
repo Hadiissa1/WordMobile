@@ -120,3 +120,26 @@ fn cas_de_conformance() {
         failures.join("\n")
     );
 }
+
+/// Une variante est un écran seul : ses liens mènent ailleurs. Tout le reste
+/// est vérifié comme d'habitude.
+#[test]
+fn un_extrait_garde_ses_liens_vers_les_ecrans_absents() {
+    use wordmobile_validator::{parse_valid_excerpt_with, Code};
+    let mut d: Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("examples/shopyline.wordmobile.json")).unwrap(),
+    )
+    .unwrap();
+    d["screens"].as_array_mut().unwrap().truncate(1);
+    let cta = "/screens/0/root/children/1/children/2/children/1";
+    d.pointer_mut(cta).unwrap()["action"] = serde_json::json!({ "navigate": "login" });
+    let limits = Limits::default();
+    let issues = parse_valid_value_with(&d.to_string(), &limits).unwrap_err();
+    assert_eq!(issues[0].code, Code::UnknownScreen);
+    assert_eq!(
+        parse_valid_excerpt_with(&d.to_string(), &limits).unwrap(),
+        d
+    );
+    d.pointer_mut(cta).unwrap()["action"]["navigate"] = serde_json::json!("pas un id");
+    assert!(parse_valid_excerpt_with(&d.to_string(), &limits).is_err());
+}

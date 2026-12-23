@@ -5,6 +5,7 @@
  * Tout est pur (ni DOM ni réseau). La comparaison suit les **ids** : un
  * élément qui garde son id est le même élément, même déplacé ou retouché.
  */
+import { pruneLinks, TRANSITIONS, type Action } from "./links";
 import type { Note } from "./notes";
 import { resolveColor } from "./tokens";
 import { countElements, walk } from "./tree";
@@ -66,6 +67,7 @@ const FIELDS: Record<string, string> = {
   scroll: "défilement",
   motion: "animation",
   notes: "notes",
+  action: "au toucher",
   "style.bg": "fond",
   "style.color": "couleur",
   "style.radius": "arrondi",
@@ -103,10 +105,14 @@ function notesSummary(notes: Note[] = []): string {
 
 function show(field: string, v: unknown): string {
   if (field === "notes") return notesSummary(v as Note[] | undefined);
-  if (v === undefined) return "aucun";
+  if (v === undefined) return field === "action" ? "rien" : "aucun";
   if (typeof v === "boolean") return v ? "oui" : "non";
   if (typeof v === "string") return TEXTS.has(field) ? `«\u00a0${short(v)}\u00a0»` : short(v);
   if (typeof v === "number") return field === "active" ? String(v + 1) : String(v);
+  if (field === "action") {
+    const a = v as Action;
+    return a.navigate ? `ouvre ${a.navigate} (${TRANSITIONS.find((t) => t.value === (a.transition ?? "push"))?.label})` : "écran précédent";
+  }
   if (field === "actions") return (v as string[]).join(", ") || "aucune";
   if (field === "tabs") return (v as { label: string }[]).map((t) => t.label).join(", ");
   if (field === "style.padding" || field === "style.margin") {
@@ -279,9 +285,10 @@ export function isSame(d: ScreenDiff): boolean {
  *
  * Les tokens du design gardent leurs valeurs d'aujourd'hui : ils servent aux
  * autres écrans. Seuls ceux qui manquent, et dont l'écran repris a besoin,
- * reviennent ; `added` les nomme.
+ * reviennent ; `added` les nomme. Ses liens vers des écrans qui n'existent
+ * plus sont retirés ; `cut` les compte.
  */
-export function restoreScreen(design: Design, at: number, from: Snapshot): { design: Design; added: string[] } {
+export function restoreScreen(design: Design, at: number, from: Snapshot): { design: Design; added: string[]; cut: number } {
   const current = design.screens[at];
   const now = design.tokens;
   const old = from.tokens;
@@ -303,10 +310,8 @@ export function restoreScreen(design: Design, at: number, from: Snapshot): { des
   if (space > now.space.length) tokens.space = [...now.space, ...old.space.slice(now.space.length, space)];
   // L'écran garde son id (captures, Claude Code) ; son nom aussi s'il vient d'un autre écran.
   const screen: Screen = { ...from.screen, id: current.id, name: from.screen.id === current.id ? from.screen.name : current.name };
-  return {
-    design: { ...design, tokens: missing.length ? tokens : now, screens: design.screens.map((s, i) => (i === at ? screen : s)) },
-    added: missing,
-  };
+  const restored = pruneLinks({ ...design, tokens: missing.length ? tokens : now, screens: design.screens.map((s, i) => (i === at ? screen : s)) });
+  return { ...restored, added: missing };
 }
 
 /** Le document d'une variante : les tokens et l'écran, sans le reste du design. */

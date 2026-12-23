@@ -85,7 +85,7 @@ Tous les outils sont en **lecture seule** (`readOnlyHint: true`), sauf `push_pro
 | Outil | Arguments | Renvoie |
 | --- | --- | --- |
 | `list_projects` | aucun | Projets lisibles (200 au plus), leur équipe, le rôle, la révision du design |
-| `list_screens` | `project_id` | Écrans : id, nom, appareil, thème, nombre d'éléments, notes à faire (`open_notes`) ; technos disponibles |
+| `list_screens` | `project_id` | Écrans : id, nom, appareil, thème, nombre d'éléments, notes à faire (`open_notes`), écrans qu'il ouvre (`opens`) ; technos disponibles |
 | `get_screen` | `project_id`, `screen_id`, `target` (facultatif) | L'écran (arbre), l'appareil et sa taille, les **tokens utilisés** avec leurs valeurs (et la valeur sombre), tous les tokens, le **profil de cible** si `target` est donné (sinon celui de la techno du profil de projet, si elle est prise en charge), le **profil de projet** s'il y en a un, et un **brief** en Markdown (avec les sections « Le vrai projet » et « Notes à appliquer ») |
 | `get_tokens` | `project_id` | Tous les tokens du design |
 | `list_targets` | aucun | Technos prises en charge : id, version du profil, langage, version minimum, comment les reconnaître |
@@ -196,7 +196,7 @@ Chaque appel d'outil est écrit dans les journaux (outil, personne, application 
 | Tests | Commande | Ce qu'ils vérifient |
 | --- | --- | --- |
 | Profils (5) | `cargo test -p wordmobile-profiles` | Profils fournis valides et complets ; clés manquantes ou en trop, variantes, textes, liens, ids, champs inconnus, taille |
-| Brief et protocole (5) | `cargo test -p wordmobile-server --lib mcp` | Brief (structure, tokens, cible, animations et départs en cascade, notes citées), en-têtes encodés en base64, négociation de version |
+| Brief et protocole (6) | `cargo test -p wordmobile-server --lib mcp` | Brief (structure, tokens, cible, animations et départs en cascade, notes citées, liens entre écrans), en-têtes encodés en base64, négociation de version |
 | Intégration (6) | `cargo test -p wordmobile-server --test mcp` | Parcours complet en ancienne époque, isolation des équipes, époque moderne et ses en-têtes, règles du transport (405, lots, JSON cassé, taille, origine), 401 et métadonnées OAuth, jetons d'application limités à `/mcp` et coupés par « déconnecter partout » |
 | Page de consentement (9) | `pnpm --filter @wordmobile/editor test` | Autoriser, refuser, mise en garde si le retour n'est pas `localhost`, connexion d'abord puis retour à la demande, demande déjà acceptée, lien incomplet, sans Supabase, demande expirée, retrait d'un accès |
 | Bout en bout (3) | `pnpm --filter @wordmobile/editor e2e:mcp` | Les SDK MCP officiels v1 et v2 contre le vrai serveur et PostgreSQL (dont le rythme d'animation, la section Animations et le profil React Native) ; 401 sans jeton |
