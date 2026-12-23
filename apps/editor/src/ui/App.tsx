@@ -138,6 +138,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const [zoom, setZoom] = useState<number | null>(null);
   const [fit, setFit] = useState(1);
   const [run, setRun] = useState(0);
+  // Une longue liste d'écrans défile : l'écran ouvert reste visible.
+  const activeScreen = useCallback((el: HTMLButtonElement | null) => el?.scrollIntoView?.({ block: "nearest", inline: "nearest" }), []);
   const [aiBusy, setAiBusy] = useState(false);
   const [guide, setGuide] = useState<{ step: number; start: Design } | null>(null);
   const [cloudOpen, setCloudOpen] = useState(false);
@@ -787,10 +789,10 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           <button type="button" className="quiet square" onClick={() => dispatch({ type: "redo" })} disabled={!state.future.length} aria-label="Rétablir (Ctrl+Maj+Z)" title="Rétablir (Ctrl+Maj+Z)">
             <UiIcon name="redo" />
           </button>
-          <button type="button" className="quiet" onClick={() => setStarting({ first: false })} title="Choisir un langage et un modèle">
+          <button type="button" onClick={() => setStarting({ first: false })} title="Choisir un langage et un modèle">
             Nouveau
           </button>
-          <button type="button" className="quiet" onClick={() => fileInput.current?.click()} disabled={!validatorReady} title="Ouvrir un fichier .wordmobile.json">
+          <button type="button" onClick={() => fileInput.current?.click()} disabled={!validatorReady} title="Ouvrir un fichier .wordmobile.json">
             Ouvrir…
           </button>
           <input
@@ -854,20 +856,6 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
               Composants
             </button>
           </div>
-          <div className="screens-head">
-            <h3>Écrans</h3>
-            <button type="button" className="quiet square" onClick={addScreen} aria-label="Ajouter un écran" title="Ajouter un écran">
-              +
-            </button>
-          </div>
-          <nav className="screens" aria-label="Écrans">
-            {design.screens.map((s, i) => (
-              <button key={`${s.id}-${i}`} type="button" className={i === screenIndex ? "active" : undefined} aria-current={i === screenIndex ? "true" : undefined} onClick={() => dispatch({ type: "screen", index: i })}>
-                <UiIcon name="phone" size={16} />
-                {s.name}
-              </button>
-            ))}
-          </nav>
           {leftTab === "add" ? (
             <Palette onAdd={add} dnd={dnd} />
           ) : (
@@ -885,23 +873,18 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
         </aside>
 
         <section className="center">
-          <div className="stage-bar" role="toolbar" aria-label="Affichage">
-            <span className="stage-device" title={`${size.width} × ${size.height} points`}>
-              <UiIcon name="phone" size={16} /> {size.label}
-            </span>
-            {onCanvas ? (
-              <span className="stage-zoom">
-                <button type="button" className="quiet square" aria-label="Réduire" title="Réduire" onClick={() => zoomBy(-0.1)}>
-                  −
+          <div className="screen-bar">
+            <nav className="screens" aria-label="Écrans">
+              {design.screens.map((s, i) => (
+                <button key={`${s.id}-${i}`} ref={i === screenIndex ? activeScreen : undefined} type="button" className={i === screenIndex ? "active" : undefined} aria-current={i === screenIndex ? "true" : undefined} onClick={() => dispatch({ type: "screen", index: i })}>
+                  {s.name}
                 </button>
-                <button type="button" className="quiet" onClick={() => setZoom(null)} title="Remplir la place">
-                  {Math.round((zoom ?? fit) * 100)} %
-                </button>
-                <button type="button" className="quiet square" aria-label="Agrandir" title="Agrandir" onClick={() => zoomBy(0.1)}>
-                  +
-                </button>
-              </span>
-            ) : null}
+              ))}
+            </nav>
+            <button type="button" className="quiet add-screen" onClick={addScreen} title="Ajouter un écran">
+              + Écran
+            </button>
+            <div className="stage-bar" role="toolbar" aria-label="Affichage">
             <button type="button" className="quiet" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} title="Aperçu clair ou sombre">
               {theme === "dark" ? "☾ Sombre" : "☀ Clair"}
             </button>
@@ -913,6 +896,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             <button type="button" className="quiet" onClick={() => setPhoneOpen(true)} title="Voir le design en direct sur un vrai téléphone">
               {phone.live ? (phone.live.watching ? "● Téléphone connecté" : "○ Téléphone attendu") : "Sur téléphone"}
             </button>
+            </div>
           </div>
           {rightTab === "compare" ? (
             <CompareView state={comparison} screen={screen} tokens={design.tokens} theme={theme} picked={picked} onPick={pick} />
@@ -928,6 +912,17 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             <>
               <Canvas screen={screen} dnd={dnd} tokens={design.tokens} theme={theme} selected={selected} flagged={flagged} onSelect={choose} onNotes={showNotes} place={place} circling={circling} onZone={chooseZone} zoom={zoom} onFit={setFit} run={run} />
               <div className="dock">
+                <div className="stage-zoom" role="toolbar" aria-label="Zoom">
+                  <button type="button" className="quiet square" aria-label="Réduire" title="Réduire" onClick={() => zoomBy(-0.1)}>
+                    −
+                  </button>
+                  <button type="button" className="quiet" onClick={() => setZoom(null)} title={`${size.label}, ${size.width} × ${size.height} points. Cliquer pour remplir la place`}>
+                    {Math.round((zoom ?? fit) * 100)} %
+                  </button>
+                  <button type="button" className="quiet square" aria-label="Agrandir" title="Agrandir" onClick={() => zoomBy(0.1)}>
+                    +
+                  </button>
+                </div>
               <ZoneBar
                 root={screen.root}
                 selected={selectedEl}

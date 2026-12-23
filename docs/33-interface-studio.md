@@ -3,29 +3,39 @@
 L'interface suit la maquette de Hadi, gardée dans [`design/`](../design) :
 `WordMobile.fig` (24 pages du studio, puis 16 modèles) et
 `WordMobile-Studio.html`, le prototype qui se clique. La maquette sert de
-base : les fonctions des étapes 1 à 12 y ont trouvé leur place.
+base, et Hadi a choisi un mélange : « un chose entre les 2 c'est mieux ». Le
+studio garde donc la sobriété de la première interface et prend à la maquette
+son identité et ses pages. Les fonctions des étapes 1 à 13 y sont toutes.
 
-![Le studio : écrans et calques à gauche, téléphone et barre IA au centre, style et outils à droite](captures/studio.png)
+![Le studio : calques à gauche, écrans en onglets, téléphone et barre IA au centre, style et outils à droite](captures/studio.png)
 
 ## Ce qui vient de la maquette
 
 | Maquette | Dans l'éditeur |
 | --- | --- |
-| 01 Studio | Barre du haut, écrans puis arborescence à gauche, téléphone sur fond à points, barre « Décrivez une modification » dessous |
-| 02 Composants | Onglet **Composants** : la palette en deux colonnes, avec la recherche |
+| 01 Studio | Logo, violet, police Inter, barre « Décrivez une modification » sous le téléphone |
+| 02 Composants | Onglet **Composants** : la palette, avec la recherche et le nombre de composants |
 | 03 Thème, 04 Mouvement | Onglets **Style**, **Thème** et **Animation** en haut à droite |
 | 08 et 09 Aperçu | **Aperçu** : plein écran sombre, iPhone 15 ou Pixel 8, les liens marchent |
 | 10 à 12 Export, Claude Code | **Exporter** : brief à copier, commande `claude mcp add`, fichier à télécharger |
 | Langage, galerie | Page de démarrage en deux temps, une illustration par modèle ([doc 30](30-demarrer-un-projet.md)) |
 | Scénario de Lina | **Scénario guidé**, joué dans le vrai studio |
 
+## Ce qui vient de la première interface
+
+- Les écrans en onglets au-dessus du téléphone : la colonne de gauche reste
+  libre pour les calques et les composants.
+- Un fond gris uni et des barres fines : le téléphone est plus grand.
+- La palette avec un composant par ligne, son nom et son terme anglais.
+- Les champs blancs à bord fin et les titres de section gris.
+
 ## Ce que la maquette n'avait pas
 
 - **La barre d'icônes de droite** porte les outils : IA, Parcours, Notes,
   Vérifier, Relire, Projet, Comparer, Historique.
-- **La pastille au-dessus du téléphone** porte le zoom, le thème clair ou
-  sombre, « Rejouer les animations » et « Sur téléphone ».
-- **La barre de zone** ([doc 29](29-zone-et-visuels.md)) partage le cadre de la
+- **À droite des onglets d'écrans** : le thème clair ou sombre, « Rejouer les
+  animations » et « Sur téléphone ». Le zoom est en bas à droite du téléphone.
+- **La barre de zone** ([doc 29](29-zone-et-visuels.md)) est posée sur la
   barre IA : à la main au-dessus, avec l'IA en dessous.
 
 ## La barre IA
