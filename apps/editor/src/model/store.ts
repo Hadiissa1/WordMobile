@@ -7,6 +7,7 @@
  */
 import { upgradeDesign } from "./motion";
 import type { Review } from "./review";
+import type { Decision } from "./taste";
 import type { Design } from "./types";
 
 export const HISTORY_LIMIT = 200;
@@ -16,6 +17,8 @@ export interface Step {
   design: Design;
   /** Changements proposés par l'IA, pas encore acceptés ni refusés (un par écran au plus). */
   reviews: Review[];
+  /** Le clic de relecture qui a mené à cette étape : l'annuler le fait oublier (étape 15). */
+  decision?: Decision;
 }
 
 export interface EditorState extends Step {
@@ -27,7 +30,7 @@ export interface EditorState extends Step {
 }
 
 export type Action =
-  | { type: "edit"; design: Design; reviews?: Review[]; mergeKey?: string; select?: string | null; screen?: number }
+  | { type: "edit"; design: Design; reviews?: Review[]; decision?: Decision; mergeKey?: string; select?: string | null; screen?: number }
   | { type: "load"; design: Design }
   | { type: "select"; id: string | null; screen?: number }
   | { type: "screen"; index: number }
@@ -39,7 +42,7 @@ export function initialState(design: Design, reviews: Review[] = []): EditorStat
   return { design: upgradeDesign(design), reviews, screen: 0, selected: null, past: [], future: [], lastMergeKey: null };
 }
 
-const stepOf = ({ design, reviews }: EditorState): Step => ({ design, reviews });
+const stepOf = ({ design, reviews, decision }: EditorState): Step => ({ design, reviews, decision });
 
 function clampScreen(design: Design, i: number): number {
   return Math.max(0, Math.min(i, design.screens.length - 1));
@@ -59,6 +62,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
       return {
         design: action.design,
         reviews,
+        decision: action.decision,
         screen,
         selected: action.select !== undefined ? action.select : state.selected,
         past,

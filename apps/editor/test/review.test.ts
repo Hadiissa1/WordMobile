@@ -81,7 +81,7 @@ describe("changements un par un", () => {
       const roll = dice(seed);
       const [a, b] = [tree(roll, names), tree(roll, [...names].reverse())];
       const start = designOf(a);
-      let reviews: Review[] = [{ screenId: start.screens[0].id, before: a, after: b, tokens: {}, why: [] }];
+      let reviews: Review[] = [{ id: "r", screenId: start.screens[0].id, before: a, after: b, tokens: {}, why: [] }];
       let d = start;
       for (let turn = 0; reviews.length; turn++) {
         const ids = [...allIds(root(d))].filter((id) => id !== "root");
@@ -250,7 +250,7 @@ describe("annuler pendant la relecture", () => {
   it("un écran supprimé emporte sa relecture, et la retrouve en annulant", () => {
     const d = shopyline();
     const two: Design = { ...d, screens: [...d.screens, { ...d.screens[0], id: "autre" }] };
-    const r: Review = { screenId: "autre", before: text("x"), after: text("x", "y"), tokens: {}, why: [] };
+    const r: Review = { id: "r", screenId: "autre", before: text("x"), after: text("x", "y"), tokens: {}, why: [] };
     let s = initialState(two, [r]);
     s = reducer(s, { type: "edit", design: d });
     expect(s.reviews).toEqual([]);

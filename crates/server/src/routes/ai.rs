@@ -21,7 +21,7 @@ use crate::auth::AuthUser;
 use crate::db::begin_as;
 use crate::error::{ApiError, ApiResult};
 use crate::extract::{Json, Path};
-use crate::AppState;
+use crate::{style_memory, AppState};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -37,6 +37,13 @@ pub struct CreateJob {
     pub place: Option<Place>,
     #[serde(default)]
     pub other_screen_ids: Vec<String>,
+    /// Tenir compte de la mémoire du style (étape 15) ; oui par défaut.
+    #[serde(default = "yes")]
+    pub style_memory: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 fn disabled() -> ApiError {
@@ -151,6 +158,7 @@ fn check_request(body: CreateJob) -> Result<(Kind, Request), ApiError> {
             element_id: body.element_id,
             place: body.place,
             other_screen_ids: body.other_screen_ids,
+            taste: Vec::new(),
         },
     ))
 }
@@ -163,12 +171,17 @@ pub async fn create(
 ) -> ApiResult<Response> {
     let ai = state.ai.clone().ok_or_else(disabled)?;
     // Vérification (validateur compris) hors transaction, sur un fil dédié.
-    let (kind, request) = tokio::task::spawn_blocking(move || check_request(body))
+    let with_taste = body.style_memory;
+    let (kind, mut request) = tokio::task::spawn_blocking(move || check_request(body))
         .await
         .map_err(|_| ApiError::internal())??;
-    let request_json = serde_json::to_value(&request).map_err(|_| ApiError::internal())?;
 
     let mut tx = begin_as(&state.db, user.user_id).await?;
+    if with_taste {
+        request.taste =
+            style_memory::prompt_lines(&style_memory::load(&mut tx, user.user_id).await?);
+    }
+    let request_json = serde_json::to_value(&request).map_err(|_| ApiError::internal())?;
     let (status, job_id, used): (String, Option<Uuid>, Option<i32>) =
         sqlx::query_as("SELECT * FROM wm_ai_enqueue($1, $2, $3, $4, $5, $6)")
             .bind(project_id)
