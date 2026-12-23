@@ -328,7 +328,7 @@ impl Element {
     }
 
     /// Ids des écrans que l'élément ouvre (un par onglet relié pour une barre
-    /// d'onglets).
+    /// d'onglets, un par icône reliée pour une barre de titre).
     pub fn targets(&self) -> Vec<&str> {
         let actions: Vec<&Option<Action>> = match self {
             Element::Row(c) | Element::Card(c) => vec![&c.action],
@@ -336,6 +336,17 @@ impl Element {
             Element::Image(e) => vec![&e.action],
             Element::Icon(e) => vec![&e.action],
             Element::TabBar(e) => e.tabs.iter().map(|t| &t.action).collect(),
+            Element::Header(e) => {
+                return e
+                    .actions
+                    .iter()
+                    .flatten()
+                    .filter_map(|a| match a {
+                        HeaderAction::Linked(l) => l.action.navigate.as_deref(),
+                        HeaderAction::Icon(_) => None,
+                    })
+                    .collect()
+            }
             _ => Vec::new(),
         };
         actions
@@ -496,12 +507,27 @@ element_struct!(Icon {
     action: Option<Action>,
 });
 
+/// Icône d'une barre de titre : son nom, ou son nom et ce qu'elle ouvre.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum HeaderAction {
+    Icon(String),
+    Linked(LinkedIcon),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LinkedIcon {
+    pub icon: String,
+    pub action: Action,
+}
+
 element_struct!(Header {
     title: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     back: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    actions: Option<Vec<String>>,
+    actions: Option<Vec<HeaderAction>>,
 });
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

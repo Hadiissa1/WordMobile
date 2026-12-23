@@ -139,6 +139,7 @@ Ces questions n'ont pas encore de réponse. Elles seront décidées au début de
 - **Étape 3** ✅ : premières technos décidées et faites : React Native et Flutter. Voir [Un outil universel](12-universel-cibles-et-adaptateurs.md) et [le serveur MCP](18-serveur-mcp.md).
 - **Étape 8** ✅ : ni l'un ni l'autre. Les versions et les variantes sont dans la base du serveur, à côté du design ([document 24](24-historique-et-variantes.md)).
 - **Étape 11** ✅ : ni réseau local ni app compagnon. Une page web, lue par le serveur avec un lien secret de deux heures ([document 27](27-apercu-telephone.md)).
+- **Après l'étape 11** ✅, demandé par Hadi : une page derrière chaque bouton et un scénario d'utilisation ([document 28](28-pages-et-scenario.md)).
 - **Étapes 13 et 15** : où ranger les changements proposés et les préférences apprises ?
 - **Étape 19** : d'où viennent les données réelles (export du projet, API) ?
 - **Format** ✅ : `SCHEMA_VERSION` est passé à `0.2` avec les animations (13 décembre 2026, voir [les animations](19-animations.md)) ; une `0.1` reste lisible et `upgrade()` la passe en `0.2`. L'étape 9 y a ajouté `notes` ✅ et l'étape 10 `action` ✅. Les étapes 13, 19 et 20 ajouteront leurs champs de la même façon (champs facultatifs, nouvelle version si besoin).

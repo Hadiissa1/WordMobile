@@ -1016,12 +1016,28 @@ impl Checker<'_> {
                     let ap = join(path, "actions");
                     if let Some(actions) = self.array(actions, &ap) {
                         for (i, a) in actions.iter().enumerate() {
-                            self.string(a, &index(&ap, i), false);
+                            self.header_action(a, &index(&ap, i));
                         }
                     }
                 }
             }
             _ => self.tabbar(map, path),
+        }
+    }
+
+    /// Icône d'une barre de titre : un nom, ou `{ icon, action }` si elle mène
+    /// quelque part (format 0.2).
+    fn header_action(&mut self, v: &Value, path: &str) {
+        if !self.v2 || !v.is_object() {
+            self.string(v, path, false);
+            return;
+        }
+        let Some(map) = self.object(v, path, &["icon", "action"]) else {
+            return;
+        };
+        self.req_string(map, "icon", path, true);
+        if let Some(action) = self.required(map, "action", path) {
+            self.action(action, &join(path, "action"), false);
         }
     }
 

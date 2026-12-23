@@ -49,6 +49,7 @@ sequenceDiagram
 | Ouvrir | `navigate` : id d'un écran **du même design**, sinon `unknown_screen` |
 | `transition` | Facultatif : `push` (glisse depuis la droite, par défaut), `modal` (monte du bas), `fade`, `none` |
 | Revenir | `{ "back": true }`, seul |
+| Icône de barre de titre | Dans `actions`, `{ "icon": "cart", "action": { … } }` au lieu du nom seul |
 | Onglet | `navigate` seulement |
 | Version | `0.2` ; refusé dans une `0.1` |
 
@@ -98,8 +99,6 @@ le Navigator du SDK.
 
 ## Limites connues
 
-- **Icônes d'une barre de titre** (`actions`) : elles ne se relient pas encore.
-  Poser une icône dans une ligne à la place.
 - **Pas de condition** (« si connecté ») ni de lien vers un site : une
   [note](25-notes.md) peut le dire.
 - **L'IA** ne propose pas de liens.

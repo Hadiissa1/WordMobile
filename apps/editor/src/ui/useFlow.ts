@@ -1,6 +1,6 @@
 /** Navigation simulée de l'onglet « Parcours » (étape 10). */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { goBack, keepExisting, openScreen, openTab, startFlow, type Flow, type Link } from "../model/links";
+import { goBack, keepExisting, openScreen, openTab, placeFlow, startFlow, type Flow, type Link } from "../model/links";
 import type { Design, Screen } from "../model/types";
 
 /** Durée d'une transition de l'aperçu, en ms (même valeur dans editor.css). */
@@ -12,6 +12,8 @@ export interface FlowState {
   current: Screen;
   follow: (to: string | null, how: { transition?: Link["transition"]; tab?: boolean }) => void;
   restart: () => void;
+  /** Pose le parcours à un moment d'un scénario. */
+  place: (stack: { screenId: string; transition: Link["transition"] }[]) => void;
   /** Vrai un instant après un toucher sans effet : les zones reliées s'éclairent. */
   hint: boolean;
   miss: () => void;
@@ -55,6 +57,10 @@ export function useFlow(design: Design, screen: Screen | undefined, active: bool
       setFlow(to === null ? goBack(flow) : tab ? openTab(flow, to) : openScreen(flow, to, transition));
     },
     restart,
+    place: (stack) => {
+      setMessage(null);
+      setFlow((f) => placeFlow(f, stack));
+    },
     hint: hint > 0,
     miss: () => setHint((n) => n + 1),
     message,

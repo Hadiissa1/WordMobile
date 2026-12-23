@@ -34,6 +34,8 @@ import { restoreScreen, variantDocument, type Snapshot } from "../model/history"
 import { FlowPanel, FlowView } from "./FlowPanel";
 import { useFlow } from "./useFlow";
 import { linksTo, pruneLinks, renameTarget } from "../model/links";
+import { createPages, needsPage } from "../model/pages";
+import { useScenario } from "./useScenario";
 import { PhoneDialog } from "./PhoneDialog";
 import { usePhonePreview } from "./usePhonePreview";
 import { NotesPanel } from "./NotesPanel";
@@ -114,6 +116,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
 
   // Étape 10 : la navigation simulée, depuis l'écran ouvert.
   const flow = useFlow(design, screen, rightTab === "flow");
+  const scenario = useScenario(design, flow, rightTab === "flow");
 
   // Le validateur WebAssembly (mêmes règles que le serveur).
   useEffect(() => {
@@ -299,6 +302,19 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     }),
     [screen, setRoot],
   );
+
+  /** Une page derrière chaque bouton, ou derrière un seul élément ; annulable d'un coup. */
+  const addPages = (only?: { screenId: string; elementId: string }) => {
+    const r = createPages(design, only);
+    if (!r.linked) return;
+    const check = validatorReady && report?.ok ? validateDesign(r.design) : null;
+    if (check && !check.ok) return setToast({ kind: "error", text: `Les pages n'ont pas été créées : ${check.issues[0].message}.` });
+    setServerIssues(null);
+    dispatch({ type: "edit", design: r.design });
+    const n = r.added.length;
+    const pages = n ? `${n} page${n > 1 ? "s créées" : " créée"}, ` : "";
+    setToast({ kind: "ok", text: `${pages}${r.linked} lien${r.linked > 1 ? "s posés" : " posé"}. Annuler avec Ctrl+Z.` });
+  };
 
   const addScreen = () => {
     const ids = new Set(design.screens.map((s) => s.id));
@@ -606,7 +622,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           {rightTab === "compare" ? (
             <CompareView state={comparison} screen={screen} tokens={design.tokens} theme={theme} picked={picked} onPick={pick} />
           ) : rightTab === "flow" ? (
-            <FlowView state={flow} design={design} theme={theme} />
+            <FlowView state={flow} scenario={scenario} design={design} theme={theme} />
           ) : rightTab === "history" ? (
             <HistoryView state={history} theme={theme} picked={selected} onPick={pickInHistory} />
           ) : (
@@ -657,7 +673,9 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           {rightTab === "flow" ? (
             <FlowPanel
               state={flow}
+              scenario={scenario}
               design={design}
+              onCreatePages={() => addPages()}
               onEdit={(screenId, id) => {
                 dispatch({ type: "select", id, screen: design.screens.findIndex((s) => s.id === screenId) });
                 setRightTab("props");
@@ -705,7 +723,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           {rightTab === "flow" || rightTab === "notes" || rightTab === "ai" || rightTab === "project" || rightTab === "compare" || rightTab === "history" ? null : rightTab === "tokens" ? (
             <TokensPanel design={design} onChange={setTokens} />
           ) : selectedEl ? (
-            <Inspector key={`${screenIndex}`} screens={design.screens} root={screen.root} el={selectedEl} tokens={design.tokens} theme={theme} commit={setRoot} onAddMotion={() => setTokens(withDefaultMotion(design.tokens))} />
+            <Inspector key={`${screenIndex}`} screens={design.screens} root={screen.root} el={selectedEl} tokens={design.tokens} theme={theme} commit={setRoot} onCreatePage={needsPage(screen, selectedEl.id) ? () => addPages({ screenId: screen.id, elementId: selectedEl.id }) : undefined} onAddMotion={() => setTokens(withDefaultMotion(design.tokens))} />
           ) : (
             <ScreenSettings screen={screen} taken={design.screens.filter((s) => s !== screen).map((s) => s.id)} canRemove={design.screens.length > 1} onChange={setScreen} onRemove={removeScreen} onPreviewTheme={setTheme} />
           )}
