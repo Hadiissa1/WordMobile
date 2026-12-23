@@ -1900,6 +1900,147 @@
      "code": "unknown_field"
     }
    ]
+  },
+  {
+   "name": "lien : les icônes d'une barre de titre ouvrent un écran ou reviennent",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/0/root/children/0/actions/0",
+     "value": {
+      "icon": "back",
+      "action": {
+       "back": true
+      }
+     }
+    },
+    {
+     "op": "replace",
+     "path": "/screens/0/root/children/0/actions/1",
+     "value": {
+      "icon": "cart",
+      "action": {
+       "navigate": "login",
+       "transition": "modal"
+      }
+     }
+    }
+   ],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "lien : une icône de barre de titre vise un écran absent",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/0/root/children/0/actions/1",
+     "value": {
+      "icon": "cart",
+      "action": {
+       "navigate": "panier"
+      }
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[0].actions[1].action.navigate",
+     "code": "unknown_screen"
+    }
+   ]
+  },
+  {
+   "name": "lien : une icône de barre de titre ouvre et revient à la fois",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/0/root/children/0/actions/1",
+     "value": {
+      "icon": "cart",
+      "action": {
+       "navigate": "login",
+       "back": true
+      }
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[0].actions[1].action.navigate",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "actions d'une barre de titre : ni texte ni icône reliée",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/screens/0/root/children/0/actions/0",
+     "value": 4
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[0].actions[0]",
+     "code": "wrong_type"
+    }
+   ]
+  },
+  {
+   "name": "version 0.1 : une icône de barre de titre ne se relie pas",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/version",
+     "value": "0.1"
+    },
+    {
+     "op": "remove",
+     "path": "/tokens/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/2/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/4/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/4/children/0/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/4/children/1/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/1/root/children/4/motion"
+    },
+    {
+     "op": "replace",
+     "path": "/screens/0/root/children/0/actions/1",
+     "value": {
+      "icon": "cart",
+      "action": {
+       "navigate": "login"
+      }
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[0].actions[1]",
+     "code": "wrong_type"
+    }
+   ]
   }
  ]
 }

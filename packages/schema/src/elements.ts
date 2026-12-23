@@ -113,7 +113,11 @@ export const ButtonEl = z.strictObject({ ...Pressable, type: z.literal("button")
 export const InputEl = z.strictObject({ ...Base, type: z.literal("input"), placeholder: z.string().optional(), label: z.string().optional(), kind: z.enum(["text", "email", "password", "number", "search"]).optional() });
 export const ImageEl = z.strictObject({ ...Pressable, type: z.literal("image"), src: z.string().optional(), alt: z.string(), fit: z.enum(["cover", "contain"]).optional() });
 export const IconEl = z.strictObject({ ...Pressable, type: z.literal("icon"), name: z.string().min(1), size: SizeValue.optional() });
-export const HeaderEl = z.strictObject({ ...Base, type: z.literal("header"), title: z.string(), back: z.boolean().optional(), actions: z.array(z.string()).optional() });
+/** Icône d'une barre de titre : son nom, ou `{ icon, action }` si elle mène quelque part (format 0.2). */
+export const HeaderAction = z.union([z.string(), z.strictObject({ icon: z.string().min(1), action: Action })]);
+export type HeaderAction = z.infer<typeof HeaderAction>;
+
+export const HeaderEl = z.strictObject({ ...Base, type: z.literal("header"), title: z.string(), back: z.boolean().optional(), actions: z.array(HeaderAction).optional() });
 export const TabBarEl = z.strictObject({
   ...Base,
   type: z.literal("tabbar"),

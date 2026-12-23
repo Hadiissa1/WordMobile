@@ -13,7 +13,7 @@ import { resolveColor, resolveFont, resolveSize, type Theme } from "../model/tok
 import { cssEasing, resolveMotion } from "../model/motion";
 import { openNotes } from "../model/notes";
 import type { ChangeKind } from "../model/history";
-import { actionOf, type Transition } from "../model/links";
+import { actionOf, iconOf, type Transition } from "../model/links";
 import { Icon } from "./icons";
 import type { DragHandlers } from "../ui/dnd";
 
@@ -35,6 +35,8 @@ export interface RenderOptions {
   dnd?: DragHandlers;
   /** Parcours : les liens marchent. `to` : id de l'écran à ouvrir, `null` pour revenir. */
   onLink?: (to: string | null, how: { transition?: Transition; tab?: boolean }) => void;
+  /** Scénario : ce qui va être touché, éclairé (`spotOf` d'un lien). */
+  spot?: string | null;
   /** Jouer les animations du design (sinon l'écran s'affiche directement). */
   animate?: boolean;
 }
@@ -266,7 +268,8 @@ function content(el: Element, o: RenderOptions, dir: Dir | null): { css: CSSProp
         body: (
           <span className="wm-image-ph" title={el.src ?? ""}>
             <Icon name="image" size={28} />
-            <span>{el.alt}</span>
+            {/* Une vignette n'a pas la place de sa description (elle reste dans le design). */}
+            {(resolveSize(t, el.style?.width) ?? 100) < 100 ? null : <span>{el.alt}</span>}
           </span>
         ),
       };
@@ -281,7 +284,7 @@ function content(el: Element, o: RenderOptions, dir: Dir | null): { css: CSSProp
           <>
             {el.back ? (
               o.onLink ? (
-                <span className="wm-link" aria-label="Retour" style={{ display: "inline-flex" }} {...linkProps(() => o.onLink!(null, {}))}>
+                <span className={`wm-link${o.spot === `${el.id}#back` ? " wm-spot" : ""}`} aria-label="Retour" style={{ display: "inline-flex" }} {...linkProps(() => o.onLink!(null, {}))}>
                   {part("retour", <Icon name="back" />)}
                 </span>
               ) : (
@@ -291,7 +294,16 @@ function content(el: Element, o: RenderOptions, dir: Dir | null): { css: CSSProp
             <span style={{ flex: 1, ...fontCss(o, "font.subtitle") }}>
               <span data-wm-part="titre">{el.title}</span>
             </span>
-            {(el.actions ?? []).map((a, i) => part(a, <Icon name={a} />, i))}
+            {(el.actions ?? []).map((a, i) => {
+              const icon = part(iconOf(a), <Icon name={iconOf(a)} />, i);
+              if (!o.onLink || typeof a === "string") return icon;
+              const { navigate, transition } = a.action;
+              return (
+                <span key={i} className={`wm-link${o.spot === `${el.id}#icon${i}` ? " wm-spot" : ""}`} aria-label={a.icon} style={{ display: "inline-flex" }} {...linkProps(() => o.onLink!(navigate ?? null, { transition }))}>
+                  {icon}
+                </span>
+              );
+            })}
           </>
         ),
       };
@@ -299,7 +311,7 @@ function content(el: Element, o: RenderOptions, dir: Dir | null): { css: CSSProp
       return {
         css: { display: "flex", minHeight: 64, background: c(o, "color.surface", "#FFFFFF"), borderTop: `1px solid ${c(o, "color.border", "#E5E7EB")}` },
         body: el.tabs.map((tab, i) => (
-          <span key={i} className={`wm-tab${o.onLink && tab.action ? " wm-link" : ""}`} data-wm-part={tab.label} {...(o.onLink && tab.action ? linkProps(() => o.onLink!(tab.action!.navigate, { tab: true })) : {})} style={{ color: i === (el.active ?? 0) ? c(o, "color.primary", "#2563EB") : c(o, "color.muted", "#6B7280"), ...fontCss(o, "font.caption") }}>
+          <span key={i} className={`wm-tab${o.onLink && tab.action ? " wm-link" : ""}${o.spot === `${el.id}#tab${i}` ? " wm-spot" : ""}`} data-wm-part={tab.label} {...(o.onLink && tab.action ? linkProps(() => o.onLink!(tab.action!.navigate, { tab: true })) : {})} style={{ color: i === (el.active ?? 0) ? c(o, "color.primary", "#2563EB") : c(o, "color.muted", "#6B7280"), ...fontCss(o, "font.caption") }}>
             <Icon name={tab.icon} size={22} />
             <span>{tab.label}</span>
           </span>
@@ -354,6 +366,7 @@ export function renderElement(el: Element, o: RenderOptions, parentDir: Dir | nu
   const action = o.onLink ? actionOf(el) : undefined;
   const link = action ? linkProps(() => o.onLink!(action.navigate ?? null, { transition: action.transition })) : {};
   if (action) classes.push("wm-link");
+  if (action && o.spot === el.id) classes.push("wm-spot");
   const notes = o.onNotes ? openNotes(el) : [];
   return (
     <div key={el.id} data-wm-id={el.id} data-wm-type={el.type} className={classes.join(" ")} style={style} onClick={onClick} {...dragProps} {...link} title={o.onLink ? undefined : el.role ? `${el.id} · ${el.role}` : el.id}>
