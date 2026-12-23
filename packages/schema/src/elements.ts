@@ -56,12 +56,27 @@ export function motionFields(type: string): ReadonlyArray<keyof Motion> {
   return ["enter"];
 }
 
+export const MAX_NOTES = 20;
+export const MAX_NOTE_CHARS = 1000;
+
+/** Note posée sur un élément (étape 9). `done` : réglée, plus transmise à Claude Code. */
+export const Note = z.strictObject({
+  text: z
+    .string()
+    .min(1)
+    // En caractères, comme le validateur Rust (`length` compte un emoji pour deux).
+    .refine((s) => [...s].length <= MAX_NOTE_CHARS, `note trop longue (maximum ${MAX_NOTE_CHARS} caractères)`),
+  done: z.boolean().optional(),
+});
+export type Note = z.infer<typeof Note>;
+
 const Base = {
   id: z.string().min(1).regex(/^[A-Za-z0-9_-]+$/, "id : lettres, chiffres, _ et - uniquement"),
   /** Intention lisible par Claude Code, ex. "bouton principal", "carte produit". */
   role: z.string().optional(),
   style: Style.optional(),
   motion: MotionEnter.optional(),
+  notes: z.array(Note).min(1).max(MAX_NOTES).optional(),
 };
 const Pressable = { ...Base, motion: MotionPress.optional() };
 
@@ -96,6 +111,7 @@ export interface Container {
   role?: string;
   style?: Style;
   motion?: Motion;
+  notes?: Note[];
   type: "column" | "row" | "card" | "list";
   gap?: z.infer<typeof SizeValue>;
   align?: "start" | "center" | "end" | "stretch";

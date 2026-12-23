@@ -31,6 +31,8 @@ import { useComparison } from "./useComparison";
 import { HistoryPanel, HistoryView } from "./HistoryPanel";
 import { useHistory } from "./useHistory";
 import { restoreScreen, variantDocument, type Snapshot } from "../model/history";
+import { NotesPanel } from "./NotesPanel";
+import { countOpen } from "../model/notes";
 import { ProjectPanel } from "./ProjectPanel";
 import { CloudPanel, type CloudLink } from "./CloudPanel";
 import { Inspector } from "./Inspector";
@@ -75,7 +77,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const [serverIssues, setServerIssues] = useState<Issue[] | null>(null);
   const [theme, setTheme] = useState<Theme>(screen?.theme ?? "light");
   const [leftTab, setLeftTab] = useState<"add" | "layers">("add");
-  const [rightTab, setRightTab] = useState<"props" | "tokens" | "ai" | "project" | "compare" | "history">("props");
+  const [rightTab, setRightTab] = useState<"props" | "tokens" | "notes" | "ai" | "project" | "compare" | "history">("props");
   const [cloudOpen, setCloudOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [toast, setToast] = useState<Toast>(null);
@@ -457,6 +459,11 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   }, [dirty]);
 
   if (!screen) return null;
+  const openCount = countOpen(screen.root);
+  const showNotes = (id: string) => {
+    dispatch({ type: "select", id: id === screen.root.id ? null : id });
+    setRightTab("notes");
+  };
   const selectedEl = selected ? findById(screen.root, selected) : null;
 
   return (
@@ -581,7 +588,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           ) : rightTab === "history" ? (
             <HistoryView state={history} theme={theme} picked={selected} onPick={pickInHistory} />
           ) : (
-            <Canvas screen={screen} dnd={dnd} tokens={design.tokens} theme={theme} selected={selected} flagged={flagged} onSelect={(id) => dispatch({ type: "select", id })} />
+            <Canvas screen={screen} dnd={dnd} tokens={design.tokens} theme={theme} selected={selected} flagged={flagged} onSelect={(id) => dispatch({ type: "select", id })} onNotes={showNotes} />
           )}
           <IssuesPanel
             issues={issues}
@@ -602,6 +609,9 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             <button role="tab" aria-selected={rightTab === "tokens"} onClick={() => setRightTab("tokens")}>
               Tokens
             </button>
+            <button role="tab" aria-selected={rightTab === "notes"} onClick={() => setRightTab("notes")}>
+              Notes{openCount ? ` (${openCount})` : ""}
+            </button>
             <button role="tab" aria-selected={rightTab === "ai"} onClick={() => setRightTab("ai")}>
               ✦ IA
             </button>
@@ -619,6 +629,19 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           <div hidden={rightTab !== "ai"}>
             <AiPanel api={api} active={rightTab === "ai"} signedIn={!!session} link={link} design={design} screenIndex={screenIndex} selected={selected} onApply={applyAi} onUndo={undoAi} onOpenCloud={() => setCloudOpen(true)} />
           </div>
+          {rightTab === "notes" ? (
+            <NotesPanel
+              design={design}
+              screenIndex={screenIndex}
+              selected={selected}
+              link={link}
+              dirty={dirty}
+              onChange={(root) => setRoot(root)}
+              onSelect={(id) => dispatch({ type: "select", id })}
+              onScreen={(index) => dispatch({ type: "screen", index })}
+              onOpenCloud={() => setCloudOpen(true)}
+            />
+          ) : null}
           {rightTab === "project" ? (
             <ProjectPanel api={api} active signedIn={!!session} link={link} design={design} onAdopt={adoptProject} onUndo={undoAdopt} onOpenCloud={() => setCloudOpen(true)} />
           ) : null}
@@ -640,7 +663,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
               onOpenCloud={() => setCloudOpen(true)}
             />
           ) : null}
-          {rightTab === "ai" || rightTab === "project" || rightTab === "compare" || rightTab === "history" ? null : rightTab === "tokens" ? (
+          {rightTab === "notes" || rightTab === "ai" || rightTab === "project" || rightTab === "compare" || rightTab === "history" ? null : rightTab === "tokens" ? (
             <TokensPanel design={design} onChange={setTokens} />
           ) : selectedEl ? (
             <Inspector key={`${screenIndex}`} root={screen.root} el={selectedEl} tokens={design.tokens} theme={theme} commit={setRoot} onAddMotion={() => setTokens(withDefaultMotion(design.tokens))} />

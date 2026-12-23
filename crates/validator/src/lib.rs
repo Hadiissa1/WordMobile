@@ -33,7 +33,7 @@ use serde_json::Value;
 pub const SCHEMA_VERSION: &str = "0.2";
 
 /// Versions lues par ce validateur. Une `0.1` reste valide telle quelle ;
-/// seuls les champs ajoutés en `0.2` (animations) lui sont refusés.
+/// seuls les champs ajoutés en `0.2` (animations, notes) lui sont refusés.
 pub const SUPPORTED_VERSIONS: &[&str] = &["0.1", "0.2"];
 
 /// Effets d'apparition (`motion.enter.effect`).
@@ -50,6 +50,12 @@ pub const MAX_MOTION_MS: u32 = 2000;
 
 /// Écart maximum entre deux enfants qui apparaissent en cascade, en millisecondes.
 pub const MAX_STAGGER_MS: u32 = 500;
+
+/// Notes posées sur un même élément, au plus.
+pub const MAX_NOTES: usize = 20;
+
+/// Longueur maximum d'une note, en caractères.
+pub const MAX_NOTE_CHARS: usize = 1000;
 
 /// Champs de `motion` permis pour un type d'élément : `press` seulement sur ce
 /// qu'on touche, `stagger` seulement sur les conteneurs.

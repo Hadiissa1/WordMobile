@@ -75,8 +75,8 @@ h4 { margin: 14px 0 6px; font-size: 11px; text-transform: uppercase; letter-spac
 .right { border-left: 1px solid var(--line); }
 .center { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; position: sticky; top: 0; background: var(--panel); padding: 10px 0 8px; z-index: 2; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
-/* Six onglets à droite : deux rangées de trois. */
-.right .tabs { display: grid; grid-template-columns: repeat(3, 1fr); }
+/* Sept onglets à droite : une rangée de quatre, une de trois. */
+.right .tabs { display: grid; grid-template-columns: repeat(4, auto); }
 .tabs button { flex: 1 1 auto; padding: 5px 4px; white-space: nowrap; border: none; background: none; font-weight: 600; color: var(--muted); }
 .tabs button[aria-selected="true"] { color: var(--accent); background: var(--accent-soft); }
 
@@ -293,3 +293,21 @@ h4 { margin: 14px 0 6px; font-size: 11px; text-transform: uppercase; letter-spac
 .history-kind.added { color: var(--ok); }
 .history-kind.removed { color: var(--danger); }
 .history-tokens { margin: 0; padding-left: 16px; }
+
+/* Notes (étape 9) */
+.wm-notes { position: absolute; top: 3px; right: 3px; z-index: 4; min-width: 20px; height: 20px; padding: 0 5px; border: 2px solid #fff; border-radius: 10px 10px 10px 2px; background: #b45309; color: #fff; font: 700 11px/16px system-ui, sans-serif; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.wm-notes:hover:not(:disabled) { background: #92400e; border-color: #fff; }
+.wm-notes-root { right: auto; left: calc(50% - 10px); }
+.layer-notes { margin-left: auto; padding: 0 6px; border-radius: 99px; background: var(--warn); color: #fff; font-size: 11px; font-weight: 700; }
+.notes-panel { display: flex; flex-direction: column; gap: 8px; }
+.notes-panel p, .notes-panel h4 { margin: 0; }
+.notes-panel h4 { margin-top: 8px; }
+.note-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.note { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 6px; padding: 7px 9px; }
+.note.done { border-left-color: var(--ok); }
+.note.done p { color: var(--muted); }
+.note.picked { background: var(--accent-soft); }
+.note p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.note textarea { width: 100%; }
+.note-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.note-actions button { font-size: 12px; padding: 3px 8px; }

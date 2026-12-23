@@ -8,7 +8,8 @@ use serde_json::{Map, Value};
 
 use crate::{
     motion_fields, Code, Issue, Limits, DEVICES, EASINGS, ELEMENT_TYPES, ENTER_EFFECTS,
-    MAX_MOTION_MS, MAX_STAGGER_MS, PRESS_EFFECTS, SCHEMA_VERSION, SUPPORTED_VERSIONS,
+    MAX_MOTION_MS, MAX_NOTES, MAX_NOTE_CHARS, MAX_STAGGER_MS, PRESS_EFFECTS, SCHEMA_VERSION,
+    SUPPORTED_VERSIONS,
 };
 
 pub(crate) const ROOT: &str = "(racine)";
@@ -110,8 +111,8 @@ struct Checker<'l> {
     elements: usize,
     elements_capped: bool,
     tokens: Option<TokenTable>,
-    /// Le document est-il en `0.2` (ou plus récent) ? Les champs d'animation
-    /// n'existent pas en `0.1`.
+    /// Le document est-il en `0.2` (ou plus récent) ? Les animations et
+    /// les notes n'existent pas en `0.1`.
     v2: bool,
 }
 
@@ -714,6 +715,42 @@ impl Checker<'_> {
         }
     }
 
+    /// Notes posées sur un élément (étape 9) : un texte et, si elle est
+    /// réglée, `done`.
+    fn notes(&mut self, v: &Value, path: &str) {
+        let Some(notes) = self.array(v, path) else {
+            return;
+        };
+        if !(1..=MAX_NOTES).contains(&notes.len()) {
+            self.push(
+                path,
+                Code::InvalidLength,
+                format!(
+                    "entre 1 et {MAX_NOTES} notes attendues, reçu : {}",
+                    notes.len()
+                ),
+            );
+        }
+        for (i, note) in notes.iter().take(MAX_NOTES).enumerate() {
+            let p = index(path, i);
+            let Some(note) = self.object(note, &p, &["text", "done"]) else {
+                continue;
+            };
+            if let Some(text) = self.req_string(note, "text", &p, true) {
+                if text.chars().count() > MAX_NOTE_CHARS {
+                    self.push(
+                        join(&p, "text"),
+                        Code::StringTooLong,
+                        format!("note trop longue (maximum {MAX_NOTE_CHARS} caractères)"),
+                    );
+                }
+            }
+            if let Some(done) = note.get("done") {
+                self.boolean(done, &join(&p, "done"));
+            }
+        }
+    }
+
     fn font_variant(&mut self, v: &Value, path: &str) {
         let Some(map) = self.object(v, path, &["size", "weight", "lineHeight"]) else {
             return;
@@ -809,7 +846,7 @@ impl Checker<'_> {
         };
         let mut allowed = vec!["id", "type", "role", "style"];
         if self.v2 {
-            allowed.push("motion");
+            allowed.extend_from_slice(&["motion", "notes"]);
         }
         allowed.extend_from_slice(specific);
         let Some(map) = self.object(v, path, &allowed) else {
@@ -838,6 +875,9 @@ impl Checker<'_> {
         if self.v2 {
             if let Some(motion) = map.get("motion") {
                 self.motion(motion, &join(path, "motion"), ty);
+            }
+            if let Some(notes) = map.get("notes") {
+                self.notes(notes, &join(path, "notes"));
             }
         }
 

@@ -393,7 +393,7 @@ erDiagram
     AUDIT_LOG { bigint id timestamptz at uuid actor_id uuid org_id text action uuid target_id text via inet ip jsonb details }
 ```
 
-Ce sont les tables du [modèle de données produit](11-architecture-produit.md#modèle-de-données-postgresql) utiles dès maintenant. Les tâches IA (`0005`), le profil de projet (`0006`), les captures (`0007`) et les variantes (`0008`) ont leurs propres documents. Les autres (commentaires, propositions, accès MCP) viendront avec leurs étapes. Le journal d'audit (migration `0003`) n'a volontairement pas de lien fort vers les équipes : il survit à leur suppression.
+Ce sont les tables du [modèle de données produit](11-architecture-produit.md#modèle-de-données-postgresql) utiles dès maintenant. Les tâches IA (`0005`), le profil de projet (`0006`), les captures (`0007`) et les variantes (`0008`) ont leurs propres documents. Les notes (étape 9) n'ont pas de table : elles sont dans le design. Les autres (propositions, accès MCP) viendront avec leurs étapes. Le journal d'audit (migration `0003`) n'a volontairement pas de lien fort vers les équipes : il survit à leur suppression.
 
 - **Contraintes en base** : rôle parmi `owner` / `editor` / `viewer`, noms de 1 à 100 caractères, empreinte de jeton de 32 octets, révision ≥ 1, document JSON objet. Même un bug dans le code ne peut pas écrire ces valeurs absurdes.
 - **Suppressions en cascade** : supprimer un projet supprime son design et son historique ; supprimer une personne supprime ses jetons et ses adhésions.
