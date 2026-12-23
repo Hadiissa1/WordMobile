@@ -69,7 +69,8 @@ l'onglet Tokens.
 - Non vérifiés : les textes et couleurs des dessins, diagrammes et graphiques en
   courbe, les icônes de la barre de titre (taille de la zone à toucher), le
   mode paysage, les tablettes, la zone de l'encoche.
-- Les mesures utilisent la police installée sur l'ordinateur, sinon une proche.
+- Les mesures utilisent la police installée sur l'ordinateur, sinon une autre : un
+  constat limite peut changer d'un ordinateur à l'autre.
 - Une correction regarde l'écran ouvert : une couleur réglée pour lui peut
   gêner un autre écran, que l'onglet signale alors.
 - Claude Code reçoit le design corrigé, pas la liste des constats.
