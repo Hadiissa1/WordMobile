@@ -29,7 +29,8 @@ Fondations F1 à F5 terminées, **prototype complet (étapes 1 à 5 sur 21)** : 
 | 11 | Aperçu sur téléphone : un QR code ouvre le design en taille réelle, qui suit l'éditeur en direct (voir [l'aperçu](docs/27-apercu-telephone.md)) | ✅ |
 | 12 | Vérifier : contrastes en clair et en sombre, cinq tailles de téléphone, texte agrandi, zones à toucher, avec corrections en un clic (voir [vérifier](docs/31-verifier.md)) | ✅ |
 | + | Démarrage : choisir le langage du projet, puis un modèle (e-commerce, agent IA, SaaS...) ou un exemple blanc (voir [démarrer un projet](docs/30-demarrer-un-projet.md)) | ✅ |
-| 13 à 21 | Mode révisions, IA qui apprend ton style, capture ou prompt importé, dictée, données réelles, contrat de design (voir [feuille de route](docs/09-feuille-de-route.md)) | à venir |
+| 13 | Relire les changements de l'IA comme dans Word : barrés ou surlignés, acceptés ou refusés un par un (voir [relire](docs/32-relire.md)) | ✅ |
+| 14 à 21 | États oubliés, IA qui apprend ton style, capture ou prompt importé, dictée, données réelles, contrat de design (voir [feuille de route](docs/09-feuille-de-route.md)) | à venir |
 
 ## Le format
 

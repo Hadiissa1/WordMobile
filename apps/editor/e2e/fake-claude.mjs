@@ -66,6 +66,23 @@ function answer(message) {
   const edited = message.match(/Modifie SEULEMENT l'élément "([^"]+)"/)?.[1];
   if (edited) {
     const el = structuredClone(find(screen.root, edited));
+    // Essai de la relecture (étape 13) : un texte changé, un bouton retiré, une image ajoutée.
+    if (message.includes("Prépare les soldes")) {
+      const title = el.children.find((c) => c.type === "text");
+      const button = el.children.find((c) => c.type === "button");
+      title.content = "Soldes d'hiver : jusqu'à -50 %";
+      title.style = { ...title.style, color: "color.ai-sale" };
+      el.children = [{ id: "ai-image", type: "image", alt: "Vitrine d'hiver", style: { height: 96, radius: "radius.md" } }, ...el.children.filter((c) => c !== button)];
+      return {
+        element: el,
+        tokens: { color: { "ai-sale": "#FEF3C7" } },
+        changes: [
+          { id: title.id, why: "Le rabais se lit en premier" },
+          { id: button.id, why: "Toute la carte se touche, le bouton est de trop" },
+          { id: "ai-image", why: "Une image donne envie d'entrer" },
+        ],
+      };
+    }
     el.children = [...(el.children ?? []), { id: "ai-note", type: "text", content: "Livraison offerte" }];
     return { element: el, tokens: {}, changes: [{ id: "ai-note", why: "Un argument de plus sous la promotion" }] };
   }

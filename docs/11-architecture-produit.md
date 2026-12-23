@@ -115,7 +115,6 @@ erDiagram
     PROJECT ||--|| DESIGN : "design courant"
     DESIGN ||--o{ DESIGN_VERSION : "historique (8)"
     PROJECT ||--o{ SCREEN_VARIANT : "variantes d'écran (8)"
-    DESIGN ||--o{ PROPOSAL : "révisions IA (13)"
     PROJECT ||--o{ ASSET : "captures, images"
     PROJECT ||--o{ MCP_GRANT : "accès Claude Code"
     USER ||--o{ AI_JOB : "demande"

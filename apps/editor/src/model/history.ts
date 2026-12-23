@@ -123,27 +123,29 @@ function show(field: string, v: unknown): string {
   return "";
 }
 
-function fieldChanges(a: Element, b: Element): string[] {
-  const flat = (el: Element): Record<string, unknown> => {
-    const { id: _id, children: _children, style, ...rest } = el as Element & { children?: unknown };
-    const out: Record<string, unknown> = { ...rest };
-    for (const [k, v] of Object.entries(style ?? {})) out[`style.${k}`] = v;
-    return out;
-  };
-  const [x, y] = [flat(a), flat(b)];
-  const out: string[] = [];
-  for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) {
-    if (same(x[k], y[k])) continue;
-    const [from, to] = [show(k, x[k]), show(k, y[k])];
-    // Valeurs trop riches pour une ligne, ou identiques une fois raccourcies.
-    const detail = from && to && from !== to ? ` : ${from} → ${to}` : x[k] === undefined ? " : ajout" : y[k] === undefined ? " : retrait" : " : modification";
-    out.push(`${FIELDS[k] ?? k}${detail}`);
-  }
+/** Champs propres d'un élément, à plat (`label`, `style.bg`...), sans son id ni ses enfants. */
+export function flatFields(el: Element): Record<string, unknown> {
+  const { id: _id, children: _children, style, ...rest } = el as Element & { children?: unknown };
+  const out: Record<string, unknown> = { ...rest };
+  for (const [k, v] of Object.entries(style ?? {})) out[`style.${k}`] = v;
   return out;
 }
 
+/** « fond : color.surface → color.primary ». */
+export function fieldText(field: string, was: unknown, now: unknown): string {
+  const [from, to] = [show(field, was), show(field, now)];
+  // Valeurs trop riches pour une ligne, ou identiques une fois raccourcies.
+  const detail = from && to && from !== to ? ` : ${from} → ${to}` : was === undefined ? " : ajout" : now === undefined ? " : retrait" : " : modification";
+  return `${FIELDS[field] ?? field}${detail}`;
+}
+
+function fieldChanges(a: Element, b: Element): string[] {
+  const [x, y] = [flatFields(a), flatFields(b)];
+  return [...new Set([...Object.keys(x), ...Object.keys(y)])].filter((k) => !same(x[k], y[k])).map((k) => fieldText(k, x[k], y[k]));
+}
+
 /** Ids à garder en place : la plus longue suite déjà dans le bon ordre. */
-function stable(before: string[], after: string[]): Set<string> {
+export function stable(before: string[], after: string[]): Set<string> {
   const at = new Map(before.map((id, i) => [id, i]));
   const seq = after.map((id) => at.get(id)!);
   // tails[n] : indice, dans `seq`, de la fin de la meilleure suite de longueur n + 1.

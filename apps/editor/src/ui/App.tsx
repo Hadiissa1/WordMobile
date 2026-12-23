@@ -41,6 +41,8 @@ import { applyFix } from "../check/fix";
 import type { Finding, Fix } from "../check/rules";
 import { CheckPanel, CheckView, lookFor, type CheckLook } from "./CheckPanel";
 import { useCheck } from "./useCheck";
+import { countUnits, decide, reviewItems, startReview, type Review, type Unit } from "../model/review";
+import { ReviewPanel, ReviewView, useReview } from "./ReviewPanel";
 import { useScenario } from "./useScenario";
 import { PhoneDialog } from "./PhoneDialog";
 import { usePhonePreview } from "./usePhonePreview";
@@ -69,6 +71,21 @@ const DRAFT_KEY = "wordmobile.draft.v1";
 interface Draft {
   design: Design;
   link: CloudLink | null;
+  /** Changements de l'IA à relire : hors du design, donc jamais envoyés en ligne. */
+  reviews?: Review[];
+}
+
+/** Relectures du brouillon ; une relecture illisible est oubliée, le design reste. */
+function draftReviews(d: Draft | null): Review[] {
+  if (!d || !Array.isArray(d.reviews)) return [];
+  return d.reviews.filter((r) => {
+    try {
+      const screen = d.design.screens.find((s) => s.id === r.screenId);
+      return !!screen && Array.isArray(r.why) && !!r.tokens && reviewItems(r, screen.root).length > 0;
+    } catch {
+      return false;
+    }
+  });
 }
 
 function loadDraft(): Draft | null {
@@ -82,7 +99,7 @@ function loadDraft(): Draft | null {
   }
 }
 
-type RightTab = "props" | "tokens" | "motion" | "ai" | "flow" | "notes" | "check" | "project" | "compare" | "history";
+type RightTab = "props" | "tokens" | "motion" | "ai" | "flow" | "notes" | "check" | "review" | "project" | "compare" | "history";
 
 /** Les outils, dans la barre d'icônes de droite. Style, Thème et Animation sont au-dessus du panneau. */
 const TOOLS: { id: RightTab; label: string; icon: UiIconName }[] = [
@@ -90,6 +107,7 @@ const TOOLS: { id: RightTab; label: string; icon: UiIconName }[] = [
   { id: "flow", label: "Parcours", icon: "flow" },
   { id: "notes", label: "Notes", icon: "note" },
   { id: "check", label: "Vérifier", icon: "check" },
+  { id: "review", label: "Relire", icon: "review" },
   { id: "project", label: "Projet", icon: "project" },
   { id: "compare", label: "Comparer", icon: "compare" },
   { id: "history", label: "Historique", icon: "history" },
@@ -100,8 +118,8 @@ type Toast = { kind: "ok" | "error"; text: string } | null;
 
 export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1:8080", auth: authProp, fetchImpl }: { apiUrl?: string; auth?: Auth; fetchImpl?: typeof fetch } = {}) {
   const draft = useMemo(loadDraft, []);
-  const [state, dispatch] = useReducer(reducer, draft?.design ?? blankDesign(), initialState);
-  const { design, screen: screenIndex, selected } = state;
+  const [state, dispatch] = useReducer(reducer, draft, (d) => initialState(d?.design ?? blankDesign(), draftReviews(d)));
+  const { design, reviews, screen: screenIndex, selected } = state;
   const screen = design.screens[screenIndex];
 
   const [validatorReady, setValidatorReady] = useState(false);
@@ -162,6 +180,9 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const check = useCheck(design, screenIndex, rightTab === "check");
   const [look, setLook] = useState<CheckLook>({ by: "sizes", large: false });
 
+  // Étape 13 : les changements de l'IA à relire.
+  const review = useReview(design, reviews, screen?.id);
+
   // Le validateur WebAssembly (mêmes règles que le serveur).
   useEffect(() => {
     loadValidator()
@@ -191,13 +212,13 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     if (nothingYet) return;
     const t = setTimeout(() => {
       try {
-        localStorage.setItem(DRAFT_KEY, JSON.stringify({ design, link } satisfies Draft));
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({ design, link, ...(reviews.length ? { reviews } : {}) } satisfies Draft));
       } catch {
         /* stockage plein ou interdit : l'export de fichier reste possible */
       }
     }, 300);
     return () => clearTimeout(t);
-  }, [design, link, nothingYet]);
+  }, [design, link, reviews, nothingYet]);
 
   useEffect(() => {
     if (!toast) return;
@@ -235,6 +256,41 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     return r;
   }, []);
 
+  const reviewsRef = useRef(reviews);
+  reviewsRef.current = reviews;
+  const rightTabRef = useRef(rightTab);
+  rightTabRef.current = rightTab;
+  /** Met une proposition de côté pour la relire ; le design ne bouge pas. */
+  const proposeAi = useCallback((p: AiProposal) => {
+    const r = startReview(designRef.current, p);
+    if (!r.ok) return r;
+    if (!r.review) return { ok: true as const, count: 0 };
+    const next = r.review;
+    const count = countUnits(reviewItems(next, designRef.current.screens[r.screen].root));
+    // Qui attend devant le panneau IA passe à la relecture ; qui travaille ailleurs n'est pas dérangé.
+    const waiting = rightTabRef.current === "ai";
+    dispatch({ type: "edit", design: designRef.current, reviews: [...reviewsRef.current.filter((x) => x.screenId !== next.screenId), next], ...(waiting ? { screen: r.screen, select: null } : {}) });
+    if (waiting) setRightTab("review");
+    else setToast({ kind: "ok", text: `L'IA propose ${count} changement${count > 1 ? "s" : ""} : ouvrez l'onglet Relire.` });
+    return { ok: true as const, count };
+  }, []);
+
+  const decideReview = (units: Unit[] | "all", accept: boolean) => {
+    if (!review.review) return;
+    const r = decide(design, reviews, review.review, units, accept);
+    const check = validatorReady && report?.ok && r.design !== design ? validateDesign(r.design) : null;
+    if (check && !check.ok) return setToast({ kind: "error", text: `Ce changement ne tient pas tout seul (${check.issues[0].message}). Acceptez aussi ceux qui vont avec, ou refusez-le.` });
+    setServerIssues(null);
+    dispatch({ type: "edit", design: r.design, reviews: r.reviews, select: null });
+    const before = countUnits(review.items);
+    const left = r.reviews.find((x) => x.screenId === review.review!.screenId);
+    const after = left ? countUnits(reviewItems(left, r.design.screens[screenIndex].root)) : 0;
+    const linked = units === "all" ? 0 : before - after - units.length;
+    const done = units === "all" || !after ? "Relecture terminée. " : "";
+    const also = linked > 0 ? `${linked} changement${linked > 1 ? "s liés ont suivi" : " lié a suivi"}. ` : "";
+    if (done || also) setToast({ kind: "ok", text: `${done}${also}Annuler avec Ctrl+Z.` });
+  };
+
   // Thème du vrai projet repris (étape 6) : annulable comme une proposition de l'IA.
   const adopted = useRef<Design | null>(null);
   const adoptProject = useCallback((stored: StoredProjectProfile) => {
@@ -270,7 +326,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const takeScreen = (from: Snapshot, label: string) => {
     const r = restoreScreen(design, screenIndex, from);
     setServerIssues(null);
-    dispatch({ type: "edit", design: r.design, select: null });
+    // Des changements proposés pour l'écran remplacé n'ont plus de sens.
+    dispatch({ type: "edit", design: r.design, reviews: reviews.filter((x) => x.screenId !== screen.id), select: null });
     if (from.screen.theme) setTheme(from.screen.theme);
     const back = r.added.length ? ` Tokens remis dans le design : ${r.added.join(", ")}.` : "";
     const cut = r.cut ? ` ${r.cut} lien${r.cut > 1 ? "s retirés" : " retiré"} : l'écran visé n'existe plus.` : "";
@@ -278,7 +335,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   };
   const takeDesign = (d: Design, label: string) => {
     setServerIssues(null);
-    dispatch({ type: "edit", design: d, select: null });
+    dispatch({ type: "edit", design: d, reviews: [], select: null });
     setToast({ kind: "ok", text: `Design entier repris : ${label}. Annuler avec Ctrl+Z.` });
   };
 
@@ -300,10 +357,12 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
         return next;
       });
       const next = { ...design, screens };
-      // Les liens suivent l'écran qui change d'identifiant.
-      dispatch({ type: "edit", design: patch.id === undefined ? next : renameTarget(next, design.screens[screenIndex].id, patch.id), mergeKey });
+      const [was, id] = [design.screens[screenIndex].id, patch.id];
+      if (id === undefined) return dispatch({ type: "edit", design: next, mergeKey });
+      // Les liens et la relecture suivent l'écran qui change d'identifiant.
+      dispatch({ type: "edit", design: renameTarget(next, was, id), reviews: reviews.map((r) => (r.screenId === was ? { ...r, screenId: id } : r)), mergeKey });
     },
-    [design, screenIndex],
+    [design, reviews, screenIndex],
   );
 
   const setTarget = (target: string | undefined) => {
@@ -469,7 +528,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   }, [step]);
 
   const guarded = (message: string, run: () => void) => {
-    if (dirty || (!link && state.past.length > 0)) setConfirm({ message, confirmLabel: "Continuer", run });
+    if (dirty || review.total > 0 || (!link && state.past.length > 0)) setConfirm({ message, confirmLabel: "Continuer", run });
     else run();
   };
 
@@ -530,7 +589,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
       savedDesign.current = design;
       setConflict(null);
       setServerIssues(null);
-      setToast({ kind: "ok", text: `Enregistré en ligne (révision ${saved.revision}).` });
+      const waiting = review.total ? ` ${review.total} changement${review.total > 1 ? "s" : ""} à relire : pas encore dans le design.` : "";
+      setToast({ kind: "ok", text: `Enregistré en ligne (révision ${saved.revision}).${waiting}` });
     } catch (e) {
       if (e instanceof ApiError && e.code === "revision_conflict") setConflict(e.currentRevision ?? null);
       else if (e instanceof ApiError && e.code === "invalid_design") setServerIssues(e.issues);
@@ -589,7 +649,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     } else if (mod && e.key.toLowerCase() === "y") {
       e.preventDefault();
       dispatch({ type: "redo" });
-    } else if (!selected || rightTab === "compare" || rightTab === "history" || rightTab === "flow" || rightTab === "check") {
+    } else if (!selected || rightTab === "compare" || rightTab === "history" || rightTab === "flow" || rightTab === "check" || rightTab === "review") {
       return;
     } else if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
@@ -701,7 +761,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   ) : null;
   const target = findTarget(design.target);
   const size = DEVICES[screen.device] ?? DEVICES["iphone-15"];
-  const onCanvas = rightTab !== "compare" && rightTab !== "flow" && rightTab !== "check" && rightTab !== "history";
+  const onCanvas = rightTab !== "review" && rightTab !== "compare" && rightTab !== "flow" && rightTab !== "check" && rightTab !== "history";
   const openPalette = () => {
     setLeftTab("add");
     // La recherche décrit ce qu'on veut avec ses mots.
@@ -750,9 +810,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           {link ? (
             <>
               <span className="link-info" title={`Projet en ligne : ${link.projectName}`}>
-                {link.projectName}
-                {link.revision ? ` · r${link.revision}` : ""}
-                {dirty ? " · modifié" : ""}
+                {/* Le nom est déjà à gauche ; il ne revient ici que s'il diffère. */}
+                {[link.projectName === design.project ? "En ligne" : link.projectName, link.revision ? `r${link.revision}` : null, dirty ? "modifié" : null].filter(Boolean).join(" · ")}
               </span>
               <button type="button" onClick={() => void save()} disabled={saving || !session} title={session ? "Enregistrer en ligne (Ctrl+S)" : "Connectez-vous pour enregistrer"}>
                 {saving ? "Enregistrement…" : "Enregistrer"}
@@ -861,6 +920,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             <FlowView state={flow} scenario={scenario} design={design} theme={theme} />
           ) : rightTab === "check" ? (
             <CheckView state={check} screen={screen} tokens={design.tokens} theme={theme} look={look} onLook={setLook} selected={selected} onSelect={(id) => dispatch({ type: "select", id })} />
+          ) : rightTab === "review" ? (
+            <ReviewView state={review} design={design} screenIndex={screenIndex} theme={theme} />
           ) : rightTab === "history" ? (
             <HistoryView state={history} theme={theme} picked={selected} onPick={pickInHistory} />
           ) : (
@@ -916,7 +977,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           </div>
           {/* Toujours monté (caché sinon) : une demande en cours continue d'être suivie. */}
           <div hidden={rightTab !== "ai"}>
-            <AiPanel api={api} active={rightTab === "ai"} signedIn={!!session} link={link} design={design} screenIndex={screenIndex} selected={selected} place={place} ask={ask} onBusy={setAiBusy} onApply={applyAi} onUndo={undoAi} onOpenCloud={() => setCloudOpen(true)} />
+            <AiPanel api={api} active={rightTab === "ai"} signedIn={!!session} link={link} design={design} screenIndex={screenIndex} selected={selected} place={place} ask={ask} onBusy={setAiBusy} pending={screen ? (review.counts.get(screen.id) ?? 0) : 0} onApply={applyAi} onPropose={proposeAi} onReview={() => setRightTab("review")} onUndo={undoAi} onOpenCloud={() => setCloudOpen(true)} />
           </div>
           {rightTab === "flow" ? (
             <FlowPanel
@@ -968,6 +1029,9 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
               onScreen={(index) => dispatch({ type: "screen", index })}
             />
           ) : null}
+          {rightTab === "review" ? (
+            <ReviewPanel state={review} design={design} screenIndex={screenIndex} onDecide={decideReview} onScreen={(index) => dispatch({ type: "screen", index })} onAskAi={() => setRightTab("ai")} />
+          ) : null}
           {rightTab === "compare" ? (
             <ComparePanel state={comparison} signedIn={!!session} link={link} screen={screen} tokens={design.tokens} theme={theme} picked={picked} onPick={pick} />
           ) : null}
@@ -1010,6 +1074,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
               <span>
                 {t.label}
                 {t.id === "notes" && openCount ? ` (${openCount})` : ""}
+                {t.id === "review" && review.total ? ` (${review.total})` : ""}
               </span>
             </button>
           ))}

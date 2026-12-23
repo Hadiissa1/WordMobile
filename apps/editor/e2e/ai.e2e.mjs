@@ -39,6 +39,8 @@ test("demander à l'IA de restyler une zone, puis de créer un écran", { skip: 
     await p.getByText(/aujourd'hui/).waitFor();
     await p.getByRole("radio", { name: /Restyler la sélection/ }).check();
     await p.getByLabel(/Votre demande/).fill("Plus doux, coins très ronds");
+    // D'un coup, sans relecture (la relecture a son essai : review.e2e.mjs).
+    await p.getByRole("checkbox", { name: /un par un/ }).uncheck();
     await p.getByRole("button", { name: "Demander à l'IA" }).click();
     await p.getByText("Proposition appliquée.").waitFor({ timeout: 30_000 });
     await p.getByText(/Coins entièrement arrondis/).waitFor();

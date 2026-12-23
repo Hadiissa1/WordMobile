@@ -68,7 +68,7 @@ function freeIds(el: Element, taken: Set<string>): Element {
 }
 
 /** Nombre de notes et de liens portés par un élément et ses enfants. */
-function teamFields(el: Element): number {
+export function teamFields(el: Element): number {
   let n = 0;
   walk(el, (e) => (n += (e.notes?.length ?? 0) + (actionOf(e) ? 1 : 0) + (e.type === "tabbar" ? e.tabs.filter((t) => t.action).length : 0) + (e.type === "header" ? (e.actions ?? []).filter((x) => typeof x !== "string").length : 0)));
   return n;

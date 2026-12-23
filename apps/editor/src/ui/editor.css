@@ -77,7 +77,7 @@ h3 { font-size: 15px; font-weight: 700; margin: 0; }
 .toolbar, .cloud { display: flex; align-items: center; gap: 6px; }
 .cloud { margin-left: auto; }
 .cloud button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; }
-.link-info { color: var(--muted); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-info { color: var(--muted); max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badge { padding: 5px 12px; border-radius: 99px; background: #eef0f6; color: var(--muted); font-weight: 600; font-size: 12px; }
 .badge.ok { background: var(--ok-soft); color: var(--ok); }
 .badge.bad { background: #ffe9e5; color: var(--danger); }
@@ -648,6 +648,27 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 .check-item .swatch { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; }
 .check-colors { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; }
 
+/* Relire les changements de l'IA (étape 13) */
+.review-phone .wm-el.wm-mark-added { background-image: linear-gradient(rgba(21, 127, 59, 0.12), rgba(21, 127, 59, 0.12)); }
+.review-phone .wm-el.wm-mark-removed { opacity: 0.55; background-image: linear-gradient(rgba(192, 38, 45, 0.1), rgba(192, 38, 45, 0.1)); }
+.review-phone .wm-el.wm-mark-removed, .review-phone .wm-el.wm-mark-removed .wm-el { text-decoration: line-through; text-decoration-thickness: 2px; }
+.review-panel { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.review-panel p, .review-panel h4 { margin: 0; }
+.review-panel > .row-fields button { flex: 1; }
+.review-list, .review-units { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.review-item { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 6px; padding: 7px 9px; }
+.review-item.added { border-left-color: var(--ok); }
+.review-item.removed { border-left-color: var(--danger); }
+.review-item.picked { background: var(--accent-soft); border-color: var(--accent); }
+.review-head { display: flex; gap: 8px; align-items: baseline; }
+.review-units li { display: flex; gap: 8px; justify-content: space-between; align-items: center; }
+.review-units .small, .review-item > p { overflow-wrap: anywhere; min-width: 0; }
+.review-one, .review-actions { display: flex; gap: 4px; flex-shrink: 0; }
+.review-actions button { flex: 1; }
+.review-one button { width: 28px; height: 28px; padding: 0; }
+.review-panel .accept { color: var(--ok); }
+.review-panel .refuse { color: var(--danger); }
+
 /* Petites fenêtres : on réduit les barres pour garder un téléphone lisible. */
 @media (max-height: 800px) {
   .topbar { min-height: 56px; padding-block: 6px; }
@@ -655,7 +676,10 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
   .dock { margin-bottom: 8px; }
   .zone-bar { height: 46px; flex-direction: row; align-items: center; gap: 10px; padding-block: 6px; }
   .zone-bar-head { flex: 1 1 40%; min-width: 0; }
-  .zone-bar-actions { flex: 0 1 auto; min-width: 0; }
+  .zone-bar { gap: 6px; padding-inline: 12px; }
+  .zone-bar-head { gap: 5px; }
+  .zone-bar-actions { flex: 0 1 auto; min-width: 0; gap: 5px; }
+  .zone-bar-head button, .zone-bar-actions button { padding-inline: 8px; font-size: 11.5px; }
   .prompt-bar { padding-block: 4px; }
   .prompt-bar button { width: 38px; height: 38px; }
 }

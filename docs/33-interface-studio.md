@@ -1,4 +1,4 @@
-# 32. L'interface du studio
+# 33. L'interface du studio
 
 L'interface suit la maquette de Hadi, gardée dans [`design/`](../design) :
 `WordMobile.fig` (24 pages du studio, puis 16 modèles) et
@@ -22,7 +22,7 @@ base : les fonctions des étapes 1 à 12 y ont trouvé leur place.
 ## Ce que la maquette n'avait pas
 
 - **La barre d'icônes de droite** porte les outils : IA, Parcours, Notes,
-  Vérifier, Projet, Comparer, Historique.
+  Vérifier, Relire, Projet, Comparer, Historique.
 - **La pastille au-dessus du téléphone** porte le zoom, le thème clair ou
   sombre, « Rejouer les animations » et « Sur téléphone ».
 - **La barre de zone** ([doc 29](29-zone-et-visuels.md)) partage le cadre de la
