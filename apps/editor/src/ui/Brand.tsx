@@ -20,6 +20,7 @@ const PATHS = {
   send: "M12 19V5M6 11l6-6 6 6",
   spark: "M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z",
   flow: "M4 4h6v7H4zM14 13h6v7h-6zM10 7.5h4a3 3 0 0 1 3 3V13",
+  states: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13.5v3.5l2 1.5",
   note: "M5 4h14v11H12l-4.5 4.5V15H5z",
   project: "M3.5 6.5h6l2 2.5h9v10h-17z",
   check: "M4 12.5l5 5L20 6.5",

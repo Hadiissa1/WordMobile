@@ -15,7 +15,7 @@ use std::fmt::Write as _;
 
 use serde_json::{json, Value};
 use wordmobile_profiles::{ProjectProfile, TargetProfile};
-use wordmobile_validator::model::{Screen, Tokens};
+use wordmobile_validator::model::{Screen, StateKind, Tokens};
 use wordmobile_validator::DEVICES;
 
 /// Lignes de structure au plus, pour garder le brief court.
@@ -343,6 +343,9 @@ fn element_line(el: &Value, depth: usize) -> String {
         if let Some(st) = motion.get("stagger") {
             details.push(format!("cascade {} ms", compact(st)));
         }
+        if let Some(e) = effect("loop") {
+            details.push(format!("en boucle {e}"));
+        }
     }
     if !details.is_empty() {
         let _ = write!(line, " ({})", details.join(", "));
@@ -382,6 +385,13 @@ fn animations(el: &Value, start_offset: f64, lines: &mut Vec<String>) {
             press["timing"].as_str().unwrap_or("?")
         ));
     }
+    if let Some(l) = motion.and_then(|m| m.get("loop")) {
+        lines.push(format!(
+            "- {ty} `{id}` : en boucle **{}** au rythme `{}`, tant que l'élément est affiché",
+            l["effect"].as_str().unwrap_or("?"),
+            l["timing"].as_str().unwrap_or("?")
+        ));
+    }
     let stagger = motion
         .and_then(|m| m.get("stagger"))
         .and_then(Value::as_f64);
@@ -411,8 +421,12 @@ fn screen_label(id: &str, screens: &[Screen]) -> String {
 }
 
 /// Ce que fait un toucher : ouvrir un écran ou revenir.
-fn effect_of(action: &Value, screens: &[Screen]) -> Option<String> {
+fn effect_of(action: &Value, b: &BriefInput<'_>) -> Option<String> {
+    let screens = b.screens;
     if let Some(id) = action["navigate"].as_str() {
+        if b.screen.state.as_ref().is_some_and(|s| s.of == id) {
+            return Some("essaie de nouveau : le même écran, sans navigation".into());
+        }
         return Some(format!(
             "ouvre l'écran {}, transition **{}**",
             screen_label(id, screens),
@@ -423,7 +437,7 @@ fn effect_of(action: &Value, screens: &[Screen]) -> Option<String> {
 }
 
 /// Une ligne par lien de l'écran (étape 10), dans l'ordre de l'arbre.
-fn links(el: &Value, screens: &[Screen], lines: &mut Vec<String>) {
+fn links(el: &Value, b: &BriefInput<'_>, lines: &mut Vec<String>) {
     let s = |k: &str| el.get(k).and_then(Value::as_str);
     let mut who = format!(
         "- {} `{}`",
@@ -433,14 +447,14 @@ fn links(el: &Value, screens: &[Screen], lines: &mut Vec<String>) {
     if let Some(label) = s("label").or_else(|| s("alt")) {
         let _ = write!(who, " {}", quote(label));
     }
-    lines.extend(effect_of(&el["action"], screens).map(|e| format!("{who} : {e}")));
+    lines.extend(effect_of(&el["action"], b).map(|e| format!("{who} : {e}")));
     if s("type") == Some("header") && el["back"] == true {
         lines.push(format!(
             "{who}, bouton retour : revient à l'écran précédent"
         ));
     }
     for a in el["actions"].as_array().into_iter().flatten() {
-        if let Some(e) = effect_of(&a["action"], screens) {
+        if let Some(e) = effect_of(&a["action"], b) {
             let icon = quote(a["icon"].as_str().unwrap_or_default());
             lines.push(format!("{who}, icône {icon} : {e}"));
         }
@@ -450,21 +464,26 @@ fn links(el: &Value, screens: &[Screen], lines: &mut Vec<String>) {
             lines.push(format!(
                 "{who}, onglet {} : affiche l'écran {}, sans l'empiler",
                 quote(tab["label"].as_str().unwrap_or_default()),
-                screen_label(id, screens)
+                screen_label(id, b.screens)
             ));
         }
     }
     for c in el["children"].as_array().into_iter().flatten() {
-        links(c, screens, lines);
+        links(c, b, lines);
     }
 }
 
 /// Section « Navigation » (étape 10) : où mène l'écran, et d'où on y vient.
 fn navigation_section(out: &mut String, b: &BriefInput<'_>) {
     let mut lines = Vec::new();
-    links(&b.screen_value["root"], b.screens, &mut lines);
+    links(&b.screen_value["root"], b, &mut lines);
     let mut from = Vec::new();
-    for s in b.screens.iter().filter(|s| s.id != b.screen.id) {
+    // Les états d'un écran sont cet écran : on n'en « arrive » pas.
+    for s in b
+        .screens
+        .iter()
+        .filter(|s| s.id != b.screen.id && s.state.as_ref().is_none_or(|st| st.of != b.screen.id))
+    {
         let mut leads_here = false;
         s.root
             .walk(|el, _| leads_here |= el.targets().contains(&b.screen.id.as_str()));
@@ -497,6 +516,46 @@ fn navigation_section(out: &mut String, b: &BriefInput<'_>) {
     out.push_str(
         ". Si un écran visé n'existe pas encore dans le projet, ne l'inventez pas : signalez-le, la personne dira s'il faut l'appliquer aussi (`get_screen` avec son id).\n",
     );
+}
+
+/// Nom d'un état et moment où il s'affiche.
+fn state_words(kind: StateKind) -> (&'static str, &'static str) {
+    match kind {
+        StateKind::Loading => ("chargement", "pendant que les données arrivent"),
+        StateKind::Empty => ("vide", "quand tout est chargé mais qu'il n'y a rien à montrer"),
+        StateKind::Error => (
+            "erreur",
+            "quand le chargement ou l'envoi a échoué ; si le projet reçoit un message d'erreur précis, l'afficher à la place du texte d'exemple",
+        ),
+    }
+}
+
+/// Section « États » (étape 14) : un état n'est pas une page de plus.
+fn states_section(out: &mut String, b: &BriefInput<'_>) {
+    if let Some(state) = &b.screen.state {
+        let (name, when) = state_words(state.kind);
+        let _ = writeln!(
+            out,
+            "\n## Un état, pas une page\n\n\
+Ce design est l'état **{name}** de l'écran {}. N'en faites ni une route ni une entrée de menu : affichez-le dans l'écran existant, à la place de son contenu, {when}. Ce qui est identique dans les deux (barre de titre, onglets) reste en place.",
+            screen_label(&state.of, b.screens)
+        );
+        return;
+    }
+    let mut lines = String::new();
+    for s in b.screens {
+        if let Some(state) = s.state.as_ref().filter(|st| st.of == b.screen.id) {
+            let (name, when) = state_words(state.kind);
+            let _ = writeln!(lines, "- **{name}** : `{}`, {when}", s.id);
+        }
+    }
+    if !lines.is_empty() {
+        let _ = write!(
+            out,
+            "\n## États de cet écran\n\n{lines}\n\
+Codez-les avec l'écran, dans le même composant : appelez `get_screen` avec chaque id. Branchez-les sur la façon dont le projet charge déjà ses données.\n"
+        );
+    }
 }
 
 /// Le brief complet d'un écran.
@@ -567,6 +626,8 @@ pub(super) fn screen_brief(b: &BriefInput<'_>) -> String {
         );
         notes_section(&mut out, &items);
     }
+
+    states_section(&mut out, b);
 
     out.push_str("\n## Structure\n\n");
     let mut lines = Vec::new();
@@ -997,6 +1058,57 @@ mod tests {
             },
         );
         assert_eq!(out, "");
+    }
+
+    #[test]
+    fn a_state_is_not_one_more_page() {
+        let mut d: Value = serde_json::from_str(EXAMPLE).unwrap();
+        let home = d["screens"][0].clone();
+        for (kind, label) in [("loading", "chargement"), ("error", "erreur")] {
+            let mut s = home.clone();
+            s["id"] = json!(format!("home-{kind}"));
+            s["name"] = json!(format!("Accueil · {label}"));
+            s["state"] = json!({ "of": "home", "kind": kind });
+            d["screens"].as_array_mut().unwrap().push(s);
+        }
+        let n = d["screens"].as_array().unwrap().len();
+        let retry = json!({ "id": "retry", "type": "button", "label": "Réessayer", "action": { "navigate": "home", "transition": "none" } });
+        d["screens"][n - 1]["root"]["children"][1]["children"]
+            .as_array_mut()
+            .unwrap()
+            .push(retry);
+        let design = parse_design(&d.to_string()).unwrap();
+        let brief = |i: usize| {
+            let screen = &design.screens[i];
+            let value = serde_json::to_value(screen).unwrap();
+            screen_brief(&BriefInput {
+                project_name: "ShopyLine",
+                revision: 1,
+                screen,
+                screens: &design.screens,
+                screen_value: &value,
+                tokens_used: &tokens_used(&value["root"], &design.tokens),
+                profile: None,
+                declared: None,
+                design_notes: None,
+                project: None,
+            })
+        };
+        let base = brief(0);
+        assert!(base.contains("## États de cet écran"));
+        assert!(base.contains("- **chargement** : `home-loading`, pendant que"));
+        assert!(base.contains("- **erreur** : `home-error`, quand"));
+        assert!(
+            !base.contains("On arrive ici"),
+            "un état n'est pas un écran d'où l'on vient"
+        );
+        let error = brief(n - 1);
+        assert!(error.contains("## Un état, pas une page"));
+        assert!(error.contains("l'état **erreur** de l'écran « Accueil » (`home`)"));
+        assert!(error.contains("essaie de nouveau : le même écran, sans navigation"));
+        assert!(!error.contains("## États de cet écran"));
+        // Un écran sans état n'en parle pas.
+        assert!(!brief(1).contains("## États"));
     }
 
     #[test]

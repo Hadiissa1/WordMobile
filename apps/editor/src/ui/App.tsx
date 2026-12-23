@@ -22,6 +22,7 @@ import {
   outdentElement,
   removeElement,
 } from "../model/tree";
+import type { ScreenState } from "@wordmobile/schema";
 import { DEVICES, type DeviceId, type Design, type Element, type Screen, type Tokens } from "../model/types";
 import { canOpen, loadValidator, validateDesign, validateText, type Issue, type Report } from "../validator";
 import { Canvas } from "./Canvas";
@@ -42,6 +43,8 @@ import type { Finding, Fix } from "../check/rules";
 import { CheckPanel, CheckView, lookFor, type CheckLook } from "./CheckPanel";
 import { useCheck } from "./useCheck";
 import { countUnits, decide, reviewItems, startReview, type Review, type Unit } from "../model/review";
+import { createStates, isListed, statePrompt, statesOf, withoutScreen, type StateKind } from "../model/states";
+import { StatesPanel } from "./StatesPanel";
 import { ReviewPanel, ReviewView, useReview } from "./ReviewPanel";
 import { useScenario } from "./useScenario";
 import { PhoneDialog } from "./PhoneDialog";
@@ -99,12 +102,13 @@ function loadDraft(): Draft | null {
   }
 }
 
-type RightTab = "props" | "tokens" | "motion" | "ai" | "flow" | "notes" | "check" | "review" | "project" | "compare" | "history";
+type RightTab = "props" | "tokens" | "motion" | "ai" | "flow" | "states" | "notes" | "check" | "review" | "project" | "compare" | "history";
 
 /** Les outils, dans la barre d'icônes de droite. Style, Thème et Animation sont au-dessus du panneau. */
 const TOOLS: { id: RightTab; label: string; icon: UiIconName }[] = [
   { id: "ai", label: "IA", icon: "spark" },
   { id: "flow", label: "Parcours", icon: "flow" },
+  { id: "states", label: "États", icon: "states" },
   { id: "notes", label: "Notes", icon: "note" },
   { id: "check", label: "Vérifier", icon: "check" },
   { id: "review", label: "Relire", icon: "review" },
@@ -248,8 +252,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   designRef.current = design;
   const aiApplied = useRef<Design | null>(null);
 
-  const applyAi = useCallback((p: AiProposal) => {
-    const r = applyProposal(designRef.current, p);
+  const applyAi = useCallback((p: AiProposal, as?: ScreenState) => {
+    const r = applyProposal(designRef.current, p, as);
     if (r.ok) {
       setServerIssues(null);
       aiApplied.current = r.design;
@@ -460,6 +464,26 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     setToast({ kind: "ok", text: `${pages}${r.linked} lien${r.linked > 1 ? "s posés" : " posé"}. Annuler avec Ctrl+Z.` });
   };
 
+  /** Dessine des états (chargement, vide, erreur) à partir de leurs écrans ; annulable d'un coup. */
+  const addStates = (wanted: { screenId: string; kind: StateKind }[]) => {
+    const r = createStates(design, wanted);
+    if (!r.added.length) return;
+    const check = validatorReady && report?.ok ? validateDesign(r.design) : null;
+    if (check && !check.ok) return setToast({ kind: "error", text: `Les états n'ont pas été créés : ${check.issues[0].message}.` });
+    setServerIssues(null);
+    // Un seul état demandé : on le montre. Plusieurs : on reste où l'on est.
+    const show = r.added.length === 1 ? r.added[0].id : screen.id;
+    dispatch({ type: "edit", design: r.design, screen: r.design.screens.findIndex((s) => s.id === show), select: null });
+    const n = r.added.length;
+    setToast({ kind: "ok", text: `${n} état${n > 1 ? "s créés" : " créé"}. Annuler avec Ctrl+Z.` });
+  };
+  const askState = (base: Screen, kind: StateKind) => {
+    // L'IA prend modèle sur l'écran ouvert.
+    dispatch({ type: "screen", index: design.screens.indexOf(base) });
+    setRightTab("ai");
+    setAsk({ mode: "generate", prompt: statePrompt(base, kind), state: { of: base.id, kind } });
+  };
+
   const fixFinding = (fix: Fix) => {
     setServerIssues(null);
     dispatch({ type: "edit", design: applyFix(design, screenIndex, fix) });
@@ -480,13 +504,16 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   };
 
   const removeScreen = () => {
-    if (design.screens.length <= 1) return;
+    const rest = withoutScreen(design, screen.id);
+    if (!rest.screens.length) return;
+    const states = Object.keys(statesOf(design, screen.id)).length;
+    const also = states ? ` ${states > 1 ? `Ses ${states} états seront supprimés` : "Son état sera supprimé"} aussi.` : "";
     const n = linksTo(design, screen.id);
     const links = n ? ` ${n} lien${n > 1 ? "s" : ""} vers cet écran ${n > 1 ? "seront retirés" : "sera retiré"}.` : "";
     setConfirm({
-      message: `Supprimer l'écran « ${screen.name} » ?${links} (Annuler avec Ctrl+Z reste possible.)`,
+      message: `Supprimer l'écran « ${screen.name} » ?${also}${links} (Annuler avec Ctrl+Z reste possible.)`,
       confirmLabel: "Supprimer l'écran",
-      run: () => dispatch({ type: "edit", design: pruneLinks({ ...design, screens: design.screens.filter((_, i) => i !== screenIndex) }).design, select: null }),
+      run: () => dispatch({ type: "edit", design: pruneLinks(rest).design, select: null }),
     });
   };
 
@@ -875,7 +902,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
         <section className="center">
           <div className="screen-bar">
             <nav className="screens" aria-label="Écrans">
-              {design.screens.map((s, i) => (
+              {design.screens.map((s, i) => isListed(screen, s) && (
                 <button key={`${s.id}-${i}`} ref={i === screenIndex ? activeScreen : undefined} type="button" className={i === screenIndex ? "active" : undefined} aria-current={i === screenIndex ? "true" : undefined} onClick={() => dispatch({ type: "screen", index: i })}>
                   {s.name}
                 </button>
@@ -990,6 +1017,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
               }}
             />
           ) : null}
+          {rightTab === "states" ? <StatesPanel design={design} screen={screen} onCreate={addStates} onAskAi={askState} onScreen={(id) => dispatch({ type: "screen", index: design.screens.findIndex((s) => s.id === id) })} /> : null}
           {rightTab === "notes" ? (
             <NotesPanel
               design={design}
@@ -1057,7 +1085,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             selectedEl ? (
               <Inspector key={`${screenIndex}`} screens={design.screens} root={screen.root} el={selectedEl} tokens={design.tokens} theme={theme} commit={setRoot} onCreatePage={needsPage(screen, selectedEl.id) ? () => addPages({ screenId: screen.id, elementId: selectedEl.id }) : undefined} />
             ) : (
-              <ScreenSettings screen={screen} taken={design.screens.filter((s) => s !== screen).map((s) => s.id)} canRemove={design.screens.length > 1} onChange={setScreen} onRemove={removeScreen} onPreviewTheme={setTheme} />
+              <ScreenSettings screen={screen} taken={design.screens.filter((s) => s !== screen).map((s) => s.id)} canRemove={withoutScreen(design, screen.id).screens.length > 0} onChange={setScreen} onRemove={removeScreen} onPreviewTheme={setTheme} />
             )
           ) : null}
         </aside>

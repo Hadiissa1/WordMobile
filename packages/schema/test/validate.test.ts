@@ -92,7 +92,7 @@ describe("format 0.2 (animations)", () => {
   it("motionFields suit les règles du validateur Rust", () => {
     expect(motionFields("text")).toEqual(["enter"]);
     expect(motionFields("button")).toEqual(["enter", "press"]);
-    expect(motionFields("column")).toEqual(["enter", "stagger"]);
-    expect(motionFields("card")).toEqual(["enter", "press", "stagger"]);
+    expect(motionFields("column")).toEqual(["enter", "stagger", "loop"]);
+    expect(motionFields("card")).toEqual(["enter", "press", "stagger", "loop"]);
   });
 });

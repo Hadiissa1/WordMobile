@@ -30,7 +30,9 @@ pub use project::{
 };
 
 use serde::{Deserialize, Serialize};
-use wordmobile_validator::{EASINGS, ELEMENT_TYPES, ENTER_EFFECTS, PRESS_EFFECTS, TRANSITIONS};
+use wordmobile_validator::{
+    EASINGS, ELEMENT_TYPES, ENTER_EFFECTS, LOOP_EFFECTS, PRESS_EFFECTS, TRANSITIONS,
+};
 
 /// Identifiant du format des profils. `/2` ajoute la section `motion`
 /// (animations du format de design 0.2), `/3` la section `navigation` (liens
@@ -270,6 +272,7 @@ pub fn check(p: &TargetProfile) -> Vec<String> {
     let effects: Vec<&str> = ENTER_EFFECTS
         .iter()
         .chain(PRESS_EFFECTS)
+        .chain(LOOP_EFFECTS)
         .copied()
         .chain([STAGGER_KEY])
         .collect();

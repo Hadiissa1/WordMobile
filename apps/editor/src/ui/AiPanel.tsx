@@ -12,6 +12,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { ApiError, explain, type AiChange, type AiJob, type AiKind, type AiProposal, type AiUsage, type ApiClient } from "../api/client";
+import type { ScreenState } from "@wordmobile/schema";
 import { buildRequest, type Applied } from "../model/ai";
 import type { Design } from "../model/types";
 import type { Place } from "../model/zone";
@@ -24,6 +25,8 @@ type Mode = AiMode;
 export interface AiAsk {
   mode: AiMode;
   prompt?: string;
+  /** Le nouvel écran sera un état d'un autre (étape 14). */
+  state?: ScreenState;
 }
 
 const PLACEHOLDERS: Record<Mode, string> = {
@@ -101,7 +104,7 @@ export function AiPanel({
   onBusy?: (busy: boolean) => void;
   /** Changements déjà en attente sur l'écran ouvert. */
   pending: number;
-  onApply: (p: AiProposal) => Applied;
+  onApply: (p: AiProposal, state?: ScreenState) => Applied;
   /** Met les changements à relire de côté ; renvoie leur nombre (0 : rien ne change). */
   onPropose: (p: AiProposal) => { ok: true; count: number } | { ok: false; reason: string };
   onReview: () => void;
@@ -159,7 +162,7 @@ export function AiPanel({
     return () => clearInterval(t);
   }, [waiting]);
 
-  const poll = (jobId: string, since: number, m: Mode, review: boolean, delay = 800) => {
+  const poll = (jobId: string, since: number, m: Mode, review: boolean, state: ScreenState | undefined, delay = 800) => {
     setTimeout(async () => {
       if (!alive.current) return;
       let job: AiJob;
@@ -167,13 +170,13 @@ export function AiPanel({
         job = await api.aiJob(jobId);
       } catch (e) {
         // Coupure réseau passagère : on réessaie, plus lentement.
-        if (e instanceof ApiError && (e.code === "network" || e.code === "unavailable" || e.code === "rate_limited")) return poll(jobId, since, m, review, Math.min(delay * 2, 8000));
+        if (e instanceof ApiError && (e.code === "network" || e.code === "unavailable" || e.code === "rate_limited")) return poll(jobId, since, m, review, state, Math.min(delay * 2, 8000));
         return setStatus({ kind: "error", text: explain(e) });
       }
       if (!alive.current) return;
       if (job.status === "queued" || job.status === "running") {
         setStatus({ kind: "waiting", jobId, since, queued: job.status === "queued" });
-        return poll(jobId, since, m, review, Math.min(delay * 1.5, 3000));
+        return poll(jobId, since, m, review, state, Math.min(delay * 1.5, 3000));
       }
       if (job.status === "failed" || !job.result) {
         return setStatus({ kind: "error", text: job.error?.message ?? "La demande a échoué.", issues: job.error?.issues });
@@ -184,7 +187,7 @@ export function AiPanel({
         if (!r.count) return setStatus({ kind: "error", text: "L'IA n'a rien changé. Précisez votre demande et réessayez." });
         return setStatus({ kind: "review", count: r.count, model: job.usage?.model });
       }
-      const applied = onApply(job.result);
+      const applied = onApply(job.result, state);
       if (!applied.ok) return setStatus({ kind: "error", text: applied.reason });
       setStatus({ kind: "done", changes: job.result.changes, model: job.usage?.model, mode: m, lost: applied.lost });
     }, delay);
@@ -193,17 +196,24 @@ export function AiPanel({
   // Une nouvelle proposition partirait de l'écran sans les changements en attente.
   const isBlocked = (m: Mode) => pending > 0 && REVIEWED.has(m);
   const blocked = isBlocked(mode);
+  // Vrai dès le clic, avant même la réponse du serveur : une demande ne part jamais deux fois.
+  const sending = useRef(false);
+  // Un état demandé depuis l'outil États le reste si la suite de la phrase est retouchée.
+  const stateFor = (mode: Mode, prompt: string) => (mode === "generate" && ask?.state && ask.prompt && prompt.startsWith(ask.prompt.split(" », ")[0]) ? ask.state : undefined);
   const send = async (mode: Mode, prompt: string) => {
-    if (!link || !screen || !prompt.trim() || waiting || isBlocked(mode)) return;
+    if (!link || !screen || !prompt.trim() || waiting || sending.current || isBlocked(mode)) return;
+    sending.current = true;
     const body = buildRequest(design, screenIndex, KINDS[mode], prompt, mode === "zone" ? zoneId : mode === "edit" ? selected : null, mode === "insert" ? place : null);
     try {
       const r = await api.aiCreate(link.projectId, body);
       const since = Date.now();
       setStatus({ kind: "waiting", jobId: r.id, since, queued: true });
       setUsage((u) => (u ? { ...u, used_today: r.used_today, daily_limit: r.daily_limit } : u));
-      poll(r.id, since, mode, track && REVIEWED.has(mode));
+      poll(r.id, since, mode, track && REVIEWED.has(mode), stateFor(mode, prompt));
     } catch (e) {
       setStatus({ kind: "error", text: explain(e), issues: e instanceof ApiError ? e.issues : undefined });
+    } finally {
+      sending.current = false;
     }
   };
 

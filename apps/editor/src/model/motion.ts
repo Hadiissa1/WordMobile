@@ -8,8 +8,9 @@ import type { Design, Tokens } from "./types";
 export const SCHEMA_VERSION = "0.2";
 
 export type Easing = "linear" | "ease-in" | "ease-out" | "ease-in-out" | "spring";
-export type EnterEffect = "fade" | "fadeUp" | "slideUp" | "scaleIn";
-export type MotionField = "enter" | "press" | "stagger";
+export type EnterEffect = "fade" | "fadeUp" | "slideUp" | "scaleIn" | "countUp";
+export type LoopEffect = "pulse";
+export type MotionField = "enter" | "press" | "stagger" | "loop";
 export type MotionTokens = NonNullable<Tokens["motion"]>;
 
 /** Rythmes proposés par défaut : courts, pour ne jamais faire attendre. */
@@ -33,15 +34,21 @@ export const ENTER_EFFECTS: { value: EnterEffect; label: string }[] = [
   { value: "fadeUp", label: "fondu en montant" },
   { value: "slideUp", label: "arrive du bas" },
   { value: "scaleIn", label: "grandit" },
+  { value: "countUp", label: "le nombre défile depuis 0" },
 ];
+
+/** Effets d'apparition permis : seul un texte a un nombre à faire défiler. */
+export function enterEffects(type: string) {
+  return ENTER_EFFECTS.filter((e) => e.value !== "countUp" || type === "text");
+}
 
 export const MAX_MOTION_MS = 2000;
 export const MAX_STAGGER_MS = 500;
 
-/** `press` sur ce qu'on touche, `stagger` sur les conteneurs. */
+/** `press` sur ce qu'on touche, `stagger` et `loop` sur les conteneurs. */
 export function motionFields(type: string): readonly MotionField[] {
-  if (type === "row" || type === "card") return ["enter", "press", "stagger"];
-  if (type === "column" || type === "list") return ["enter", "stagger"];
+  if (type === "row" || type === "card") return ["enter", "press", "stagger", "loop"];
+  if (type === "column" || type === "list") return ["enter", "stagger", "loop"];
   if (type === "button" || type === "image" || type === "icon") return ["enter", "press"];
   return ["enter"];
 }

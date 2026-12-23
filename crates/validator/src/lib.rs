@@ -33,15 +33,24 @@ use serde_json::Value;
 pub const SCHEMA_VERSION: &str = "0.2";
 
 /// Versions lues par ce validateur. Une `0.1` reste valide telle quelle ;
-/// seuls les ajouts de la `0.2` (animations, notes, liens, éléments visuels) lui
+/// seuls les ajouts de la `0.2` (animations, notes, liens, états, éléments visuels) lui
 /// sont refusés.
 pub const SUPPORTED_VERSIONS: &[&str] = &["0.1", "0.2"];
 
-/// Effets d'apparition (`motion.enter.effect`).
-pub const ENTER_EFFECTS: &[&str] = &["fade", "fadeUp", "slideUp", "scaleIn"];
+/// Effets d'apparition (`motion.enter.effect`). [`COUNT_UP`] ne va que sur un texte.
+pub const ENTER_EFFECTS: &[&str] = &["fade", "fadeUp", "slideUp", "scaleIn", COUNT_UP];
+
+/// Le premier nombre d'un texte défile depuis zéro.
+pub const COUNT_UP: &str = "countUp";
 
 /// Effets au toucher (`motion.press.effect`).
 pub const PRESS_EFFECTS: &[&str] = &["pressScale"];
+
+/// Effets qui durent tant que l'élément est affiché (`motion.loop.effect`).
+pub const LOOP_EFFECTS: &[&str] = &["pulse"];
+
+/// États d'un écran en plus de son état normal (`screen.state.kind`).
+pub const STATE_KINDS: &[&str] = &["loading", "empty", "error"];
 
 /// Courbes permises dans un token de mouvement.
 pub const EASINGS: &[&str] = &["linear", "ease-in", "ease-out", "ease-in-out", "spring"];
@@ -59,11 +68,11 @@ pub const MAX_NOTES: usize = 20;
 pub const MAX_NOTE_CHARS: usize = 1000;
 
 /// Champs de `motion` permis pour un type d'élément : `press` seulement sur ce
-/// qu'on touche, `stagger` seulement sur les conteneurs.
+/// qu'on touche, `stagger` et `loop` seulement sur les conteneurs.
 pub fn motion_fields(element_type: &str) -> &'static [&'static str] {
     match element_type {
-        "row" | "card" => &["enter", "press", "stagger"],
-        "column" | "list" => &["enter", "stagger"],
+        "row" | "card" => &["enter", "press", "stagger", "loop"],
+        "column" | "list" => &["enter", "stagger", "loop"],
         "button" | "image" | "icon" => &["enter", "press"],
         _ => &["enter"],
     }

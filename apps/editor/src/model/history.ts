@@ -310,8 +310,9 @@ export function restoreScreen(design: Design, at: number, from: Snapshot): { des
   }
   // `space` est une liste : les positions manquantes reviennent dans l'ordre.
   if (space > now.space.length) tokens.space = [...now.space, ...old.space.slice(now.space.length, space)];
-  // L'écran garde son id (captures, Claude Code) ; son nom aussi s'il vient d'un autre écran.
-  const screen: Screen = { ...from.screen, id: current.id, name: from.screen.id === current.id ? from.screen.name : current.name };
+  // L'écran garde son id et son rang d'état (captures, Claude Code) ; son nom aussi s'il vient d'un autre écran.
+  const { state: _, ...taken } = from.screen;
+  const screen: Screen = { ...taken, ...(current.state ? { state: current.state } : {}), id: current.id, name: from.screen.id === current.id ? from.screen.name : current.name };
   const restored = pruneLinks({ ...design, tokens: missing.length ? tokens : now, screens: design.screens.map((s, i) => (i === at ? screen : s)) });
   return { ...restored, added: missing };
 }
