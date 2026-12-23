@@ -89,10 +89,12 @@ function answer(message) {
   const target = message.match(/SEULEMENT l'élément "([^"]+)"/)?.[1] ?? screen.root.id;
   const el = structuredClone(find(screen.root, target));
   el.style = { ...(el.style ?? {}), radius: "radius.ai-pill" };
+  // Étape 15 : répéter les goûts reçus, pour voir qu'ils arrivent jusqu'ici.
+  const tastes = message.match(/<gouts>\n([\s\S]*?)\n<\/gouts>/)?.[1];
   return {
     element: el,
     tokens: { radius: { "ai-pill": 999 } },
-    changes: [{ id: target, why: "Coins entièrement arrondis pour un style plus doux" }],
+    changes: [{ id: target, why: tastes ? `Goûts suivis ${tastes}` : "Coins entièrement arrondis pour un style plus doux" }],
   };
 }
 

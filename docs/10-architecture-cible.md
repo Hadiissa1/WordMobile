@@ -100,7 +100,7 @@ Les deux lisent et écrivent les mêmes fichiers. L'éditeur surveille le dossie
 | 12 | Sombre, tailles, accessibilité | editor (panneau) | core (vérifications) | — |
 | 13 | Mode révisions | editor | core (diff), ai | propositions (✅ dans le brouillon de l'éditeur, [document 32](32-relire.md)) |
 | 14 ✅ | États oubliés ([document 34](34-etats.md)) | editor (règles) | ai (au choix) | design |
-| 15 | Mémoire du style | — | ai | préférences |
+| 15 ✅ | Mémoire du style ([document 35](35-memoire-du-style.md)) | editor (leçons) | server (table `style_lessons`), ai | préférences, par personne |
 | 16 | Capture → écran | editor | ai (image), server | design |
 | 17 | Prompt importé | editor | ai, server | design (+ prompt d'origine) |
 | 18 | Dictée vocale | preview (micro) | transcription à choisir, puis ai | design |

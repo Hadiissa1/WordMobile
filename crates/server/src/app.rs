@@ -60,6 +60,19 @@ pub fn router(state: AppState) -> Router {
         .route("/me", get(routes::me::me).patch(routes::me::update))
         .route("/me/logout-all", post(routes::me::logout_all))
         .route("/me/audit", get(routes::audit::mine))
+        // Étape 15 : mémoire du style, propre à chaque personne.
+        .route(
+            "/me/style",
+            get(routes::style_memory::get).delete(routes::style_memory::forget_all),
+        )
+        .route(
+            "/me/style/decisions/{decision_id}",
+            axum::routing::put(routes::style_memory::record).delete(routes::style_memory::undo),
+        )
+        .route(
+            "/me/style/preferences/{family}/{trait}",
+            axum::routing::delete(routes::style_memory::forget),
+        )
         .route("/orgs/{org_id}/audit", get(routes::audit::org))
         .route("/orgs", get(routes::orgs::list).post(routes::orgs::create))
         .route(

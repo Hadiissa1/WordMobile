@@ -5,6 +5,7 @@
  * (`credentials: "omit"`). Les erreurs du serveur gardent leur `code`
  * stable pour que l'éditeur réagisse au bon cas (conflit, design refusé...).
  */
+import type { Decision } from "../model/taste";
 import type { Design } from "../model/types";
 import type { StoredProjectProfile } from "../model/project";
 import type { Issue } from "../validator";
@@ -62,6 +63,8 @@ export interface AiJobRequest {
   /** Seulement pour un ajout. */
   place?: AiPlace;
   other_screen_ids?: string[];
+  /** `false` : sans la mémoire du style. */
+  style_memory?: boolean;
 }
 export interface AiChange {
   id?: string;
@@ -92,6 +95,22 @@ export interface AiUsage {
   used_today?: number;
   daily_limit?: number;
   available?: boolean;
+}
+
+/** Étape 15 : un goût retenu par la mémoire du style. */
+export interface StylePreference {
+  family: string;
+  trait: string;
+  /** Faux : à éviter. */
+  likes: boolean;
+  accepted: number;
+  refused: number;
+  text: string;
+}
+export interface StyleMemory {
+  preferences: StylePreference[];
+  /** Nombre de propositions relues. */
+  reviews: number;
 }
 
 /** Étape 7 : capture de l'écran réel envoyée par Claude Code. */
@@ -320,6 +339,22 @@ export class ApiClient {
   }
   aiJob(jobId: string) {
     return this.request<AiJob>("GET", `/v1/ai/jobs/${encodeURIComponent(jobId)}`).then((r) => r.data);
+  }
+  /** Mémoire du style (étape 15) ; chaque appel renvoie la mémoire à jour. */
+  styleMemory() {
+    return this.request<StyleMemory>("GET", "/v1/me/style").then((r) => r.data);
+  }
+  styleDecide(d: Decision) {
+    return this.request<StyleMemory>("PUT", `/v1/me/style/decisions/${encodeURIComponent(d.id)}`, { body: { review_id: d.reviewId, lessons: d.lessons } }).then((r) => r.data);
+  }
+  styleUndo(decisionId: string) {
+    return this.request<StyleMemory>("DELETE", `/v1/me/style/decisions/${encodeURIComponent(decisionId)}`).then((r) => r.data);
+  }
+  styleForget(family: string, trait: string) {
+    return this.request<StyleMemory>("DELETE", `/v1/me/style/preferences/${encodeURIComponent(family)}/${encodeURIComponent(trait)}`).then((r) => r.data);
+  }
+  styleForgetAll() {
+    return this.request<StyleMemory>("DELETE", "/v1/me/style").then((r) => r.data);
   }
   logoutAll() {
     return this.request<unknown>("POST", "/v1/me/logout-all").then(() => undefined);

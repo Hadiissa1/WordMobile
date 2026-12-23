@@ -121,6 +121,9 @@ pub struct Request {
     /// Identifiants des autres écrans du design (pour ne pas les réutiliser).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub other_screen_ids: Vec<String>,
+    /// Ce que la personne aime ou évite (étape 15), une phrase par ligne.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub taste: Vec<String>,
 }
 
 /// Un problème trouvé dans la réponse de l'IA (même forme que ceux du
@@ -405,8 +408,22 @@ pub fn user_message(kind: Kind, req: &Request) -> String {
         }
     };
     format!(
-        "<demande>\n{prompt}\n</demande>\n\n<design>\n{design}\n</design>\n\n{task}",
-        prompt = req.prompt
+        "<demande>\n{prompt}\n</demande>\n\n<design>\n{design}\n</design>\n\n{taste}{task}",
+        prompt = req.prompt,
+        taste = taste_section(&req.taste)
+    )
+}
+
+/// Les goûts appris des relectures passées. Ils ne départagent que ce que la
+/// demande laisse libre.
+fn taste_section(taste: &[String]) -> String {
+    if taste.is_empty() {
+        return String::new();
+    }
+    format!(
+        "<gouts>\n- {}\n</gouts>\n\
+         Ces goûts viennent de ce que la personne a accepté ou refusé dans tes propositions passées. Suis-les là où la demande te laisse le choix. La demande passe toujours avant, puis le thème du design : prends le token existant le plus proche. Ils n'élargissent pas la demande : ne change pas un élément seulement pour les suivre.\n\n",
+        taste.join("\n- ")
     )
 }
 
@@ -991,6 +1008,7 @@ mod tests {
             element_id: element.map(str::to_owned),
             place: None,
             other_screen_ids: vec!["profile".into()],
+            taste: Vec::new(),
         }
     }
 
@@ -1193,6 +1211,22 @@ mod tests {
             &[Problem::new("screen", "missing_field", "manquant")],
         );
         assert!(fix.contains("- screen : manquant (missing_field)"));
+    }
+
+    #[test]
+    fn tastes_come_with_the_request_and_after_it() {
+        let mut r = req(None);
+        assert!(!user_message(Kind::Restyle, &r).contains("<gouts>"));
+        r.taste = vec!["aime : Boutons : coins en pilule".into()];
+        for kind in [Kind::Generate, Kind::Restyle, Kind::Edit, Kind::Insert] {
+            let msg = user_message(kind, &r);
+            assert!(msg.contains("<gouts>\n- aime : Boutons : coins en pilule\n</gouts>"));
+            assert!(msg.contains("La demande passe toujours avant"));
+        }
+        assert!(
+            !SYSTEM.contains("gouts"),
+            "les consignes en cache restent communes à tous"
+        );
     }
 
     fn place(parent: &str, after: Option<&str>) -> Request {

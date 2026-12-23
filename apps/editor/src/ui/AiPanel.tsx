@@ -17,6 +17,7 @@ import { buildRequest, type Applied } from "../model/ai";
 import type { Design } from "../model/types";
 import type { Place } from "../model/zone";
 import type { CloudLink } from "./CloudPanel";
+import { StyleMemoryBox, type StyleMemoryState } from "./StyleMemory";
 
 export type AiMode = "generate" | "screen" | "zone" | "edit" | "insert";
 type Mode = AiMode;
@@ -82,6 +83,7 @@ export function AiPanel({
   ask,
   onBusy,
   pending,
+  taste,
   onApply,
   onPropose,
   onReview,
@@ -104,6 +106,8 @@ export function AiPanel({
   onBusy?: (busy: boolean) => void;
   /** Changements déjà en attente sur l'écran ouvert. */
   pending: number;
+  /** Mémoire du style (étape 15). */
+  taste: StyleMemoryState;
   onApply: (p: AiProposal, state?: ScreenState) => Applied;
   /** Met les changements à relire de côté ; renvoie leur nombre (0 : rien ne change). */
   onPropose: (p: AiProposal) => { ok: true; count: number } | { ok: false; reason: string };
@@ -204,6 +208,7 @@ export function AiPanel({
     if (!link || !screen || !prompt.trim() || waiting || sending.current || isBlocked(mode)) return;
     sending.current = true;
     const body = buildRequest(design, screenIndex, KINDS[mode], prompt, mode === "zone" ? zoneId : mode === "edit" ? selected : null, mode === "insert" ? place : null);
+    if (!taste.on) body.style_memory = false;
     try {
       const r = await api.aiCreate(link.projectId, body);
       const since = Date.now();
@@ -308,6 +313,7 @@ export function AiPanel({
           Relire les changements un par un
         </label>
       ) : null}
+      <StyleMemoryBox state={taste} />
       {blocked && !waiting && status.kind !== "review" ? (
         <p className="notice small">
           Cet écran a déjà {pending} changement{pending > 1 ? "s" : ""} à relire : acceptez-les ou refusez-les d'abord.{" "}

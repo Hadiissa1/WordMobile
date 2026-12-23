@@ -724,6 +724,16 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 .review-panel .accept { color: var(--ok); }
 .review-panel .refuse { color: var(--danger); }
 
+/* Mémoire du style (étape 15). */
+.style-memory { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; font-size: 13px; }
+.style-memory summary { cursor: pointer; font-weight: 600; }
+.style-memory summary span { font-weight: 400; margin-left: 4px; }
+.style-memory h4 { margin: 8px 0 4px; }
+.style-memory p { margin: 6px 0; }
+.style-list { list-style: none; margin: 0; padding: 0; }
+.style-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.style-list button { width: 28px; height: 28px; padding: 0; flex-shrink: 0; }
+
 /* Petites fenêtres : on réduit les barres pour garder un téléphone lisible. */
 @media (max-width: 1300px), (max-height: 800px) {
   .zone-bar { gap: 6px; }

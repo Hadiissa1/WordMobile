@@ -44,6 +44,9 @@ import { CheckPanel, CheckView, lookFor, type CheckLook } from "./CheckPanel";
 import { useCheck } from "./useCheck";
 import { countUnits, decide, reviewItems, startReview, type Review, type Unit } from "../model/review";
 import { createStates, isListed, statePrompt, statesOf, withoutScreen, type StateKind } from "../model/states";
+import { lessonsOf, type Decision } from "../model/taste";
+import { uuid } from "../model/uuid";
+import { useStyleMemory } from "./StyleMemory";
 import { StatesPanel } from "./StatesPanel";
 import { ReviewPanel, ReviewView, useReview } from "./ReviewPanel";
 import { useScenario } from "./useScenario";
@@ -82,7 +85,7 @@ interface Draft {
 /** Relectures du brouillon ; une relecture illisible est oubliée, le design reste. */
 function draftReviews(d: Draft | null): Review[] {
   if (!d || !Array.isArray(d.reviews)) return [];
-  return d.reviews.filter((r) => {
+  const readable = d.reviews.filter((r) => {
     try {
       const screen = d.design.screens.find((s) => s.id === r.screenId);
       return !!screen && Array.isArray(r.why) && !!r.tokens && reviewItems(r, screen.root).length > 0;
@@ -90,6 +93,8 @@ function draftReviews(d: Draft | null): Review[] {
       return false;
     }
   });
+  // Un brouillon d'avant l'étape 15 n'a pas d'identifiant de relecture.
+  return readable.map((r) => (r.id ? r : { ...r, id: uuid() }));
 }
 
 function loadDraft(): Draft | null {
@@ -195,6 +200,18 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   // Étape 13 : les changements de l'IA à relire.
   const review = useReview(design, reviews, screen?.id);
 
+  // Étape 15 : ce que ces choix disent du goût de la personne.
+  const taste = useStyleMemory(api, session ? `${session.kind} ${session.label}` : undefined, rightTab === "ai" || rightTab === "review");
+  const undo = () => {
+    if (state.decision) taste.unteach(state.decision);
+    dispatch({ type: "undo" });
+  };
+  const redo = () => {
+    const decision = state.future[0]?.decision;
+    if (decision) taste.teach(decision);
+    dispatch({ type: "redo" });
+  };
+
   // Le validateur WebAssembly (mêmes règles que le serveur).
   useEffect(() => {
     loadValidator()
@@ -293,7 +310,10 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     const check = validatorReady && report?.ok && r.design !== design ? validateDesign(r.design) : null;
     if (check && !check.ok) return setToast({ kind: "error", text: `Ce changement ne tient pas tout seul (${check.issues[0].message}). Acceptez aussi ceux qui vont avec, ou refusez-le.` });
     setServerIssues(null);
-    dispatch({ type: "edit", design: r.design, reviews: r.reviews, select: null });
+    const decided = units === "all" ? review.items.flatMap((i) => i.units.map((u) => u.unit)) : units;
+    const decision: Decision = { id: uuid(), reviewId: review.review.id, lessons: lessonsOf(review.review, screen.root, design.tokens, decided, accept) };
+    taste.teach(decision);
+    dispatch({ type: "edit", design: r.design, reviews: r.reviews, decision, select: null });
     const before = countUnits(review.items);
     const left = r.reviews.find((x) => x.screenId === review.review!.screenId);
     const after = left ? countUnits(reviewItems(left, r.design.screens[screenIndex].root)) : 0;
@@ -689,10 +709,11 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     if (typing) return;
     if (mod && e.key.toLowerCase() === "z") {
       e.preventDefault();
-      dispatch({ type: e.shiftKey ? "redo" : "undo" });
+      if (e.shiftKey) redo();
+      else undo();
     } else if (mod && e.key.toLowerCase() === "y") {
       e.preventDefault();
-      dispatch({ type: "redo" });
+      redo();
     } else if (!selected || rightTab === "compare" || rightTab === "history" || rightTab === "flow" || rightTab === "check" || rightTab === "review") {
       return;
     } else if (e.key === "Delete" || e.key === "Backspace") {
@@ -832,10 +853,10 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           {target?.name ?? design.target ?? "Choisir le langage"}
         </button>
         <div className="toolbar" role="toolbar" aria-label="Actions">
-          <button type="button" className="quiet square" onClick={() => dispatch({ type: "undo" })} disabled={!state.past.length} aria-label="Annuler (Ctrl+Z)" title="Annuler (Ctrl+Z)">
+          <button type="button" className="quiet square" onClick={undo} disabled={!state.past.length} aria-label="Annuler (Ctrl+Z)" title="Annuler (Ctrl+Z)">
             <UiIcon name="undo" />
           </button>
-          <button type="button" className="quiet square" onClick={() => dispatch({ type: "redo" })} disabled={!state.future.length} aria-label="Rétablir (Ctrl+Maj+Z)" title="Rétablir (Ctrl+Maj+Z)">
+          <button type="button" className="quiet square" onClick={redo} disabled={!state.future.length} aria-label="Rétablir (Ctrl+Maj+Z)" title="Rétablir (Ctrl+Maj+Z)">
             <UiIcon name="redo" />
           </button>
           <button type="button" onClick={() => setStarting({ first: false, step: "language", target: design.target })} title="Choisir un langage et un modèle">
@@ -1021,7 +1042,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           </div>
           {/* Toujours monté (caché sinon) : une demande en cours continue d'être suivie. */}
           <div hidden={rightTab !== "ai"}>
-            <AiPanel api={api} active={rightTab === "ai"} signedIn={!!session} link={link} design={design} screenIndex={screenIndex} selected={selected} place={place} ask={ask} onBusy={setAiBusy} pending={screen ? (review.counts.get(screen.id) ?? 0) : 0} onApply={applyAi} onPropose={proposeAi} onReview={() => setRightTab("review")} onUndo={undoAi} onOpenCloud={() => setCloudOpen(true)} />
+            <AiPanel api={api} active={rightTab === "ai"} signedIn={!!session} link={link} design={design} screenIndex={screenIndex} selected={selected} place={place} ask={ask} onBusy={setAiBusy} pending={screen ? (review.counts.get(screen.id) ?? 0) : 0} taste={taste} onApply={applyAi} onPropose={proposeAi} onReview={() => setRightTab("review")} onUndo={undoAi} onOpenCloud={() => setCloudOpen(true)} />
           </div>
           {rightTab === "flow" ? (
             <FlowPanel
@@ -1075,7 +1096,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             />
           ) : null}
           {rightTab === "review" ? (
-            <ReviewPanel state={review} design={design} screenIndex={screenIndex} onDecide={decideReview} onScreen={(index) => dispatch({ type: "screen", index })} onAskAi={() => setRightTab("ai")} />
+            <ReviewPanel state={review} design={design} screenIndex={screenIndex} taste={taste} onDecide={decideReview} onScreen={(index) => dispatch({ type: "screen", index })} onAskAi={() => setRightTab("ai")} />
           ) : null}
           {rightTab === "compare" ? (
             <ComparePanel state={comparison} signedIn={!!session} link={link} screen={screen} tokens={design.tokens} theme={theme} picked={picked} onPick={pick} />

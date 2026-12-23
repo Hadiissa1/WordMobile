@@ -129,6 +129,7 @@ Toutes les routes métier sont sous `/v1` et demandent un jeton dans `Authorizat
 | `POST /v1/captures` | lien d'envoi `wmu_...` | Étape 7 : envoi d'une capture PNG, une seule fois par lien |
 | `POST /v1/validate` | compte | Valide un design sans l'enregistrer (rapport du validateur) |
 | `POST /v1/projects/{id}/ai/jobs`, `GET /v1/ai/jobs/{id}`, `GET /v1/ai/usage` | éditeur / auteur / compte | Étape 4 : demandes à l'IA, voir [l'IA](20-ia.md#lapi) |
+| `GET`, `DELETE /v1/me/style`, `PUT`, `DELETE /v1/me/style/decisions/{id}`, `DELETE /v1/me/style/preferences/{famille}/{trait}` | compte | Étape 15 : sa mémoire du style, voir [la mémoire du style](35-memoire-du-style.md#api) |
 | `POST /v1/projects/{id}/phone-preview`, `GET`, `PUT`, `DELETE /v1/projects/{id}/phone-preview/{aperçu}` | éditeur (`DELETE` : lecteur, pour son propre lien) | Étape 11 : aperçu sur téléphone, voir [l'aperçu](27-apercu-telephone.md) |
 | `GET /v1/phone-preview` | lien d'aperçu `wmp_...` | Étape 11 : ce que lit le téléphone |
 | `POST /mcp` | lecteur | Serveur MCP pour Claude Code, lecture seule sauf l'envoi du profil de projet et des captures (étapes 3, 6 et 7, voir [le serveur MCP](18-serveur-mcp.md)) |
@@ -489,5 +490,6 @@ La CI (`.github/workflows/ci.yml`, job « Serveur Rust + PostgreSQL + Redis ») 
 | `src/ai/`, `src/routes/ai.rs`, `migrations/0005_ai_jobs.sql` | IA (étape 4) : appel à Claude, consignes et vérifications, workers, file `ai_jobs` (voir [l'IA](20-ia.md)) |
 | `src/screen_capture.rs`, `src/png.rs`, `src/routes/captures.rs`, `migrations/0007_screen_captures.sql` | Captures de l'écran réel (étape 7, voir [la comparaison](23-comparer-ecran-reel.md)) |
 | `src/routes/phone_previews.rs`, `migrations/0009_phone_previews.sql` | Aperçu sur téléphone (étape 11, voir [l'aperçu](27-apercu-telephone.md)) |
+| `src/style_memory.rs`, `src/routes/style_memory.rs`, `migrations/0011_style_memory.sql` | Mémoire du style (étape 15, voir [le document 35](35-memoire-du-style.md)) |
 | `src/routes/variants.rs`, `migrations/0008_history_variants.sql` | Versions nommées et variantes (étape 8, voir [l'historique](24-historique-et-variantes.md)) |
 | `migrations/` | Schéma SQL versionné ; `0002` : comptes, invitations, règles par ligne ; `0003` : journal d'audit |

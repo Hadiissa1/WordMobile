@@ -21,9 +21,12 @@ import { addTokens, applyProposal, teamFields } from "./ai";
 import { fieldText, flatFields, same, stable, type ChangeKind } from "./history";
 import { keepTeamFields } from "./notes";
 import { allIds, countElements, findById, findParent, insertElement, isInside, mapById, removeElement, walk } from "./tree";
+import { uuid } from "./uuid";
 import { isContainer, type Design, type Element, type Tokens } from "./types";
 
 export interface Review {
+  /** Nomme la proposition dans la mémoire du style (étape 15). */
+  id: string;
   screenId: string;
   before: Element;
   after: Element;
@@ -216,7 +219,7 @@ export function take(x: Element, y: Element, unit: Unit, known: Known = allIds(x
 export function startReview(design: Design, p: AiProposal): { ok: true; review: Review | null; screen: number } | { ok: false; reason: string } {
   const r = applyProposal(design, p);
   if (!r.ok) return r;
-  const review: Review = { screenId: design.screens[r.screen].id, before: design.screens[r.screen].root, after: r.design.screens[r.screen].root, tokens: p.tokens ?? {}, why: p.changes ?? [] };
+  const review: Review = { id: uuid(), screenId: design.screens[r.screen].id, before: design.screens[r.screen].root, after: r.design.screens[r.screen].root, tokens: p.tokens ?? {}, why: p.changes ?? [] };
   return { ok: true, review: unitsOf(review.before, review.after).length ? review : null, screen: r.screen };
 }
 

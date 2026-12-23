@@ -7,7 +7,7 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, Method, StatusCode};
 use common::{TestApp, User};
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -544,4 +544,46 @@ async fn edits_a_zone_then_inserts_at_a_place() {
         let r = ask(&t, &u, p, body).await;
         assert_eq!(r.status, StatusCode::BAD_REQUEST, "{kind} {extra}");
     }
+}
+
+/// Étape 15 : les goûts de la personne accompagnent sa demande, et elle seule.
+#[tokio::test]
+async fn the_style_memory_reaches_the_ai_unless_turned_off() {
+    let (url, claude) = fake_claude(vec![text_reply(GOOD_RESTYLE)], Duration::ZERO).await;
+    let t = app_with(&url, |_| {}).await;
+    let (ada, bob) = (t.user("ada").await, t.user("bob").await);
+    t.add_member(ada.org, bob.id, "editor").await;
+    let p = t.project(&ada, "Boutique").await;
+    for _ in 0..2 {
+        let r = t
+            .call(
+                Method::PUT,
+                &format!("/v1/me/style/decisions/{}", Uuid::new_v4()),
+                Some(&ada.token),
+                Some(json!({ "review_id": Uuid::new_v4(), "lessons": [
+                    { "family": "button", "trait": "radius-pill", "accepted": true },
+                    { "family": "card", "trait": "shadow-strong", "accepted": false }
+                ] })),
+            )
+            .await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.json);
+    }
+
+    let mut off = restyle_cta();
+    off["style_memory"] = json!(false);
+    for (user, body) in [(&ada, restyle_cta()), (&ada, off), (&bob, restyle_cta())] {
+        let r = ask(&t, user, p, body).await;
+        assert_eq!(r.status, StatusCode::ACCEPTED, "{}", r.json);
+        wait(&t, user, r.json["id"].as_str().unwrap()).await;
+    }
+    let seen = claude.requests();
+    let message = |i: usize| seen[i].1["messages"][0]["content"].as_str().unwrap();
+    assert!(message(0).contains("- aime : Boutons : coins en pilule"));
+    assert!(message(0).contains("- évite : Cartes : ombre marquée"));
+    assert!(!message(1).contains("<gouts>"), "mémoire coupée");
+    assert!(
+        !message(2).contains("<gouts>"),
+        "les goûts d'Ada restent à Ada"
+    );
+    t.cleanup().await;
 }

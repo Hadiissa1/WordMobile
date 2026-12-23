@@ -12,6 +12,7 @@ import { countUnits, itemAt, reviewItems, reviewViews, type Markup, type Review,
 import type { Theme } from "../model/tokens";
 import { DEVICES, type Design } from "../model/types";
 import { ScreenView } from "../render/Renderer";
+import { StyleMemoryBox, type StyleMemoryState } from "./StyleMemory";
 import { usePhoneScale } from "./usePhoneScale";
 
 const KIND_NAMES: Record<ChangeKind, string> = { added: "ajouté", removed: "retiré", changed: "modifié", moved: "déplacé" };
@@ -93,6 +94,7 @@ export function ReviewPanel({
   state,
   design,
   screenIndex,
+  taste,
   onDecide,
   onScreen,
   onAskAi,
@@ -100,6 +102,8 @@ export function ReviewPanel({
   state: ReviewState;
   design: Design;
   screenIndex: number;
+  /** Mémoire du style (étape 15). */
+  taste: StyleMemoryState;
   onDecide: (units: Unit[] | "all", accept: boolean) => void;
   onScreen: (index: number) => void;
   onAskAi: () => void;
@@ -224,6 +228,7 @@ export function ReviewPanel({
           </ul>
         </>
       ) : null}
+      <StyleMemoryBox state={taste} />
     </div>
   );
 }

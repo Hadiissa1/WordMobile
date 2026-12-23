@@ -45,6 +45,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 32 | [Relire les changements de l'IA](32-relire.md) | Étape 13 : ajouts surlignés, retraits barrés, accepter ou refuser un par un, retouches à la main gardées (✅) |
 | 33 | [L'interface du studio](33-interface-studio.md) | L'habillage repris de la maquette de Hadi (`design/`) : couleurs, colonnes, aperçu plein écran, export, scénario guidé (✅) |
 | 34 | [Les états d'un écran](34-etats.md) | Étape 14 : repérer et dessiner chargement, vide et erreur, champ `state`, pulsation et nombre qui défile, brief « Un état, pas une page » (✅) |
+| 35 | [La mémoire du style](35-memoire-du-style.md) | Étape 15 : ce que l'IA retient des changements acceptés et refusés, comment elle s'en sert, comment l'oublier (✅) |
 
 ## En une phrase
 

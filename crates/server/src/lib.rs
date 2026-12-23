@@ -24,6 +24,7 @@ pub mod project_profile;
 pub mod ratelimit;
 pub mod routes;
 pub mod screen_capture;
+pub mod style_memory;
 pub mod telemetry;
 pub mod validation;
 
