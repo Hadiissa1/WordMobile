@@ -3,13 +3,13 @@
  * en clair et en sombre ([`CheckView`]) ; à droite, ce qui est à corriger
  * ([`CheckPanel`]).
  */
-import { useEffect, useRef, useState } from "react";
 import { fixLabel } from "../check/fix";
 import { enlarged, SIZES, themesOf, visibleIn, type Finding, type Fix, type Setup } from "../check/rules";
 import type { Theme } from "../model/tokens";
 import type { Design, Screen, Tokens } from "../model/types";
 import { ScreenView } from "../render/Renderer";
 import type { CheckState } from "./useCheck";
+import { useRowScale } from "./useRowScale";
 
 export interface CheckLook {
   by: "sizes" | "themes";
@@ -35,18 +35,7 @@ export function CheckView({ state, screen, tokens, theme, look, onLook, selected
   const shown = look.by === "sizes" ? SIZES.map((size) => ({ size, theme: themes.includes(theme) ? theme : themes[0] })) : themes.map((t) => ({ size: SIZES.find((s) => s.id === screen.device) ?? SIZES[2], theme: t }));
   const width = shown.reduce((sum, s) => sum + s.size.width, 0);
   const height = Math.max(...shown.map((s) => s.size.height));
-  const box = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0.4);
-  const count = shown.length;
-  useEffect(() => {
-    const el = box.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const fit = () => setScale(Math.max(0.25, Math.min(1, (el.clientHeight - 76) / height, (el.clientWidth - 32 - count * 16) / width)));
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [width, height, count]);
+  const { box, scale } = useRowScale(width, height, shown.length);
 
   const findings = state.screens.get(screen) ?? [];
   const seen = look.large ? enlarged(tokens) : tokens;
@@ -92,7 +81,7 @@ function Swatch({ color }: { color: string }) {
   return <span className="swatch" style={{ background: color }} title={color} />;
 }
 
-function FindingItem({ f, picked, onPick, onFix, onEdit }: { f: Finding; picked: boolean; onPick: () => void; onFix: (fix: Fix) => void; onEdit: () => void }) {
+export function FindingItem({ f, picked, onPick, onFix, onEdit }: { f: Finding; picked: boolean; onPick: () => void; onFix: (fix: Fix) => void; onEdit: () => void }) {
   const { fix } = f;
   return (
     <li className={`check-item ${f.level}${picked ? " picked" : ""}`}>

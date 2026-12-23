@@ -73,7 +73,7 @@ Le bouton ne dit pas « orange #FF6B00 » : il dit `color.primary`. Claude Code 
 | 16 | Capture → écran : recréer une app photographiée avec ton thème | ✅ Existe | `apps/editor/src/model/capture.ts`, `apps/editor/src/ui/CapturePicker.tsx` (voir [capture vers écran](36-capture-vers-ecran.md)) |
 | 17 | Prompt importé d'une autre plateforme, généré avec ton thème | ✅ Existe | `apps/editor/src/ui/ImportedPrompt.tsx`, `crates/server/src/ai/task.rs` (voir [prompt importé](37-prompt-importe.md)) |
 | 18 | Dictée vocale depuis le téléphone | ✅ Existe | `apps/editor/src/ui/PhoneAsk.tsx`, `apps/editor/src/ui/Dictation.tsx` (voir [dictée vocale](38-dictee-vocale.md)) |
-| 19 | Données réelles du projet pour voir les cas limites | 🔜 Prévu | — |
+| 19 | Données réelles du projet pour voir les cas limites | ✅ Existe | `apps/editor/src/ui/DataPanel.tsx`, `crates/server/src/sample_data.rs` (voir [données réelles](39-donnees-reelles.md)) |
 | 20 | Contrat de design : tests de captures pour protéger les écrans validés | 🔜 Prévu | — |
 | 21 | Catalogue ouvert de profils de cible : ajouter d'autres technos | 🔜 Prévu | — |
 

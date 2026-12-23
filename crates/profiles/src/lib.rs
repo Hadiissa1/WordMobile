@@ -28,6 +28,10 @@ pub use project::{
     check_project, parse_project, parse_project_value, target_supported, ProjectComponent,
     ProjectProfile, ProjectTheme, MAX_PROJECT_PROFILE_BYTES, PROJECT_FORMAT,
 };
+pub mod sample;
+pub use sample::{
+    parse_sample, parse_sample_value, FieldKind, SampleData, MAX_SAMPLE_BYTES, SAMPLE_FORMAT,
+};
 
 use serde::{Deserialize, Serialize};
 use wordmobile_validator::{

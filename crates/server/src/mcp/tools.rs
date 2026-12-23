@@ -1,7 +1,8 @@
 //! Les outils MCP. Tous en **lecture seule**, sauf `push_project_profile`
-//! (étape 6), qui enregistre le profil du vrai projet, et
+//! (étape 6), qui enregistre le profil du vrai projet, `push_sample_data`
+//! (étape 19), qui enregistre des exemples de ses données, et
 //! `push_implementation_screenshot` (étape 7), qui prépare l'envoi d'une
-//! capture de l'écran réel. Les deux demandent le rôle d'éditeur.
+//! capture de l'écran réel. Les trois demandent le rôle d'éditeur.
 //!
 //! | Outil | Rôle |
 //! | --- | --- |
@@ -13,6 +14,7 @@
 //! | `get_target_profile` | Le profil d'une techno |
 //! | `get_project_profile` | Le profil du vrai projet (thème, composants maison), s'il a été envoyé |
 //! | `push_project_profile` | Envoie le profil du vrai projet (étape 6) |
+//! | `push_sample_data` | Envoie des exemples de données réelles (étape 19) |
 //! | `push_implementation_screenshot` | Donne un lien pour envoyer la capture de l'écran réel (étape 7) |
 //!
 //! Une erreur « métier » (projet introuvable, droits, argument faux) est
@@ -33,6 +35,7 @@ use crate::db::begin_as;
 use crate::error::ApiError;
 use crate::project_profile;
 use crate::routes::access::{project_role, Need};
+use crate::sample_data;
 use crate::screen_capture;
 use crate::AppState;
 
@@ -58,9 +61,9 @@ fn creates_upload_link() -> Value {
     })
 }
 
-/// `push_project_profile` remplace le profil précédent : même envoi, même
-/// résultat.
-fn writes_profile() -> Value {
+/// `push_project_profile` et `push_sample_data` remplacent l'envoi précédent :
+/// même envoi, même résultat.
+fn replaces_previous() -> Value {
     json!({
         "readOnlyHint": false,
         "destructiveHint": false,
@@ -183,7 +186,22 @@ pub(super) fn list(modern: bool) -> Value {
                 "required": ["project_id", "profile"],
                 "additionalProperties": false,
             },
-            "annotations": writes_profile(),
+            "annotations": replaces_previous(),
+        },
+        {
+            "name": "push_sample_data",
+            "title": "Envoyer des exemples de données réelles",
+            "description": SAMPLE_DESCRIPTION,
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project_id": project_id_schema(),
+                    "data": sample_data_schema(),
+                },
+                "required": ["project_id", "data"],
+                "additionalProperties": false,
+            },
+            "annotations": replaces_previous(),
         },
         {
             "name": "push_implementation_screenshot",
@@ -257,6 +275,7 @@ pub(super) async fn call(
         "get_target_profile" => get_target_profile(args),
         "get_project_profile" => get_project_profile(state, user, args),
         "push_project_profile" => push_project_profile(state, user, args),
+        "push_sample_data" => push_sample_data(state, user, args),
         "push_implementation_screenshot" => push_screenshot(state, user, args),
         _ => {
             return Err(RpcError::new(
@@ -506,6 +525,8 @@ fn get_screen<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -> B
         let mut profile = target(args, false)?;
         let p = load(state, user, project).await?;
         let project_profile = read_profile(state, user, project).await?;
+        // Seulement pour les mesurer : aucune valeur n'est rendue.
+        let samples = read_samples(state, user, project).await?;
         // Sans cible demandée : celle du vrai projet, sinon la techno choisie au
         // démarrage du design. WordMobile n'a pas toujours un profil pour elle.
         let declared = project_profile
@@ -531,6 +552,7 @@ fn get_screen<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -> B
             declared,
             design_notes: p.design.brief.as_deref(),
             project: project_profile.as_ref().map(|s| &s.profile),
+            samples: samples.as_ref().map(|s| &s.data),
         });
         let device = brief::device_size(screen);
         Ok(json!({
@@ -701,6 +723,97 @@ fn push_project_profile<'a>(
             } else {
                 "Profil enregistré, mais WordMobile n'a pas encore de profil de cible pour cette techno : get_screen donnera le design seul, à traduire sans profil de cible."
             },
+        }))
+    })
+}
+
+const SAMPLE_DESCRIPTION: &str = "Envoie à WordMobile quelques exemples de données du vrai projet (produits, articles, commandes...), pour voir les écrans avec de vrais contenus et repérer les cas limites. \
+Prenez-les dans les données de développement, les jeux de test ou les fichiers du projet ; n'interrogez pas une base de production sans l'accord de la personne. \
+Choisissez 5 à 20 exemples par jeu, vrais, dont les plus gênants : nom le plus long et le plus court, prix le plus élevé, champ vide, image absente (null). \
+Chaque valeur est un texte tel que l'application l'affiche (« 1 299,00 € », « il y a 3 jours »), ou null si la donnée manque ; ajoutez un champ pour un texte composé (« 128 avis »). \
+Jamais de donnée personnelle (nom, e-mail, téléphone, adresse d'un client) ni de secret : remplacez-les par des valeurs inventées de la même longueur. \
+Tout l'envoi remplace le précédent. Rôle d'éditeur nécessaire.";
+
+/// Schéma des données d'exemple, pour guider le modèle. Le serveur les
+/// revérifie entièrement (crates/profiles, module sample).
+fn sample_data_schema() -> Value {
+    use wordmobile_profiles::sample::{MAX_COLLECTIONS, MAX_FIELDS, MAX_ITEMS, MAX_VALUE_CHARS};
+    let name = json!({ "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" });
+    json!({
+        "type": "object",
+        "properties": {
+            "format": { "const": wordmobile_profiles::SAMPLE_FORMAT },
+            "collections": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": MAX_COLLECTIONS,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "name": name,
+                        "label": { "type": "string", "maxLength": 200, "description": "Nom lisible (« Produits »)." },
+                        "source": { "type": "string", "maxLength": 200, "description": "D'où l'application tire ces données : fichier, hook ou route. Sans secret ni jeton." },
+                        "fields": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": MAX_FIELDS,
+                            "items": {
+                                "type": "object",
+                                "properties": { "name": name, "kind": { "type": "string", "enum": ["text", "image"], "description": "text par défaut." } },
+                                "required": ["name"],
+                                "additionalProperties": false
+                            }
+                        },
+                        "items": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": MAX_ITEMS,
+                            "items": { "type": "object", "description": "Une valeur par champ de fields.", "additionalProperties": { "type": ["string", "null"], "maxLength": MAX_VALUE_CHARS } }
+                        }
+                    },
+                    "required": ["name", "fields", "items"],
+                    "additionalProperties": false
+                }
+            }
+        },
+        "required": ["format", "collections"],
+        "additionalProperties": false
+    })
+}
+
+/// Les données d'exemple, lues avec les droits de la personne.
+async fn read_samples(
+    state: &AppState,
+    user: &AuthUser,
+    project: Uuid,
+) -> Result<Option<sample_data::Stored>, ToolError> {
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    project_role(&mut tx, user.user_id, project, Need::Read).await?;
+    let stored = sample_data::load(&mut tx, project).await?;
+    tx.commit().await?;
+    Ok(stored)
+}
+
+fn push_sample_data<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -> BoxFut<'a> {
+    Box::pin(async move {
+        only(args, &["project_id", "data"])?;
+        let project = project_id(args)?;
+        let value = args
+            .get("data")
+            .filter(|v| v.is_object())
+            .cloned()
+            .ok_or_else(|| ToolError("data : objet attendu (voir le schéma de l'outil)".into()))?;
+        let mut tx = begin_as(&state.db, user.user_id).await?;
+        project_role(&mut tx, user.user_id, project, Need::Write).await?;
+        let data = sample_data::check(value)?;
+        let org = project_profile::project_org(&mut tx, project).await?;
+        let stored = sample_data::save(&mut tx, user, project, org, data, true).await?;
+        tx.commit().await?;
+        Ok(json!({
+            "project_id": stored.project_id,
+            "revision": stored.revision,
+            "collections": sample_data::counts(&stored.data),
+            "notes": "Données enregistrées. Dites à la personne d'ouvrir l'outil Données de l'éditeur WordMobile : il relie l'écran à ces données et montre les textes longs et les valeurs manquantes.",
         }))
     })
 }

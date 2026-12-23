@@ -50,8 +50,8 @@ export interface ReviewItem {
 
 /** Champs qui n'ont de sens qu'ensemble (une cellule par colonne, un onglet actif qui existe...). */
 const TOGETHER: Record<string, string> = { active: "tabs", rows: "columns", links: "nodes", view: "shapes" };
-/** Notes et liens appartiennent à la personne : l'IA ne les voit pas. */
-const TEAM = new Set(["type", "notes", "action"]);
+/** Notes, liens et données appartiennent à la personne : l'IA ne les voit pas. */
+const TEAM = new Set(["type", "notes", "action", "bind"]);
 
 const groupOf = (field: string) => TOGETHER[field] ?? field;
 
@@ -250,7 +250,7 @@ function describe(unit: Unit, root: Element, after: Element): string {
     case "element": {
       if (now) return `ajouté dans ${findParent(after, unit.id)?.parent.id}${inside}`;
       const lost = teamFields(el);
-      return `retiré${inside}${lost ? `, ${lost > 1 ? `${lost} notes ou liens compris` : "sa note ou son lien compris"}` : ""}`;
+      return `retiré${inside}${lost ? `, ${lost > 1 ? `${lost} notes, liens ou données compris` : "avec sa note, son lien ou sa donnée"}` : ""}`;
     }
     case "move": {
       const [from, to] = [findParent(root, unit.id)?.parent.id, findParent(after, unit.id)?.parent.id];

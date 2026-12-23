@@ -98,6 +98,14 @@ export function hasAction(type: string): boolean {
   return motionFields(type).includes("press");
 }
 
+/** Nom d'un jeu de données ou d'un champ (étape 19). */
+const BindName = z.string().max(64).regex(/^[A-Za-z0-9_-]+$/, "nom : lettres, chiffres, _ et - (64 au plus)");
+/** Texte ou image : le champ de l'exemple montré par le conteneur relié le plus proche. */
+export const FieldBind = z.strictObject({ field: BindName });
+/** Conteneur : montre un exemple du jeu de données, ou un par enfant (`each`). */
+export const CollectionBind = z.strictObject({ collection: BindName, each: z.boolean().optional() });
+export type CollectionBind = z.infer<typeof CollectionBind>;
+
 const Base = {
   id: Id,
   /** Intention lisible par Claude Code, ex. "bouton principal", "carte produit". */
@@ -111,10 +119,10 @@ const Pressable = { ...Base, motion: MotionPress.optional(), action: Action.opti
 /** Variante de texte : uniquement une référence font.<nom> (docs/07, problème 2). */
 const TextVariant = FontRef;
 
-export const TextEl = z.strictObject({ ...Base, type: z.literal("text"), content: z.string(), variant: TextVariant.optional() });
+export const TextEl = z.strictObject({ ...Base, type: z.literal("text"), content: z.string(), variant: TextVariant.optional(), bind: FieldBind.optional() });
 export const ButtonEl = z.strictObject({ ...Pressable, type: z.literal("button"), label: z.string(), variant: z.enum(["primary", "secondary", "ghost"]).optional(), icon: z.string().optional() });
 export const InputEl = z.strictObject({ ...Base, type: z.literal("input"), placeholder: z.string().optional(), label: z.string().optional(), kind: z.enum(["text", "email", "password", "number", "search"]).optional() });
-export const ImageEl = z.strictObject({ ...Pressable, type: z.literal("image"), src: z.string().optional(), alt: z.string(), fit: z.enum(["cover", "contain"]).optional() });
+export const ImageEl = z.strictObject({ ...Pressable, type: z.literal("image"), src: z.string().optional(), alt: z.string(), fit: z.enum(["cover", "contain"]).optional(), bind: FieldBind.optional() });
 export const IconEl = z.strictObject({ ...Pressable, type: z.literal("icon"), name: z.string().min(1), size: SizeValue.optional() });
 /** Icône d'une barre de titre : son nom, ou `{ icon, action }` si elle mène quelque part (format 0.2). */
 export const HeaderAction = z.union([z.string(), z.strictObject({ icon: z.string().min(1), action: Action })]);
@@ -239,6 +247,7 @@ export interface Container {
   notes?: Note[];
   /** Seulement sur `row` et `card`. */
   action?: Action;
+  bind?: CollectionBind;
   type: "column" | "row" | "card" | "list";
   gap?: z.infer<typeof SizeValue>;
   align?: "start" | "center" | "end" | "stretch";
@@ -257,6 +266,7 @@ export const ContainerEl = z.strictObject({
   motion: Motion.optional(),
   /** Seulement sur `row` et `card` : vérifié dans validateDesign. */
   action: Action.optional(),
+  bind: CollectionBind.optional(),
   ...Layout,
   type: z.enum(["column", "row", "card", "list"]),
   children: z.array(Element),

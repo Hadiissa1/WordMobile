@@ -33,7 +33,7 @@ use serde_json::Value;
 pub const SCHEMA_VERSION: &str = "0.2";
 
 /// Versions lues par ce validateur. Une `0.1` reste valide telle quelle ;
-/// seuls les ajouts de la `0.2` (animations, notes, liens, états, éléments visuels) lui
+/// seuls les ajouts de la `0.2` (animations, notes, liens, états, éléments visuels, données) lui
 /// sont refusés.
 pub const SUPPORTED_VERSIONS: &[&str] = &["0.1", "0.2"];
 
@@ -85,6 +85,26 @@ pub const TRANSITIONS: &[&str] = &["push", "modal", "fade", "none"];
 /// touche, comme `motion.press`. Une barre d'onglets relie chaque onglet.
 pub fn has_action(element_type: &str) -> bool {
     motion_fields(element_type).contains(&"press")
+}
+
+/// Longueur maximum d'un nom de jeu de données ou de champ (`bind`).
+pub const MAX_BIND_CHARS: usize = 64;
+
+/// Champs de `bind` (étape 19) permis pour un type d'élément : un conteneur
+/// montre un jeu de données (`each` : un exemple par enfant), un texte ou une
+/// image montre un champ de l'exemple. Vide : le type n'accepte pas `bind`.
+pub fn bind_fields(element_type: &str) -> &'static [&'static str] {
+    match element_type {
+        "column" | "row" | "card" | "list" => &["collection", "each"],
+        "text" | "image" => &["field"],
+        _ => &[],
+    }
+}
+
+/// Nom d'un jeu de données ou d'un champ : lettres, chiffres, `_` et `-`,
+/// [`MAX_BIND_CHARS`] au plus.
+pub fn is_bind_name(s: &str) -> bool {
+    s.len() <= MAX_BIND_CHARS && rules::is_name(s)
 }
 
 /// Passe un design `0.1` en `0.2` (seul le numéro change : la `0.2` ne fait

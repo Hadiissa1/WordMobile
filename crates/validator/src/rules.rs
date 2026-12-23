@@ -9,9 +9,10 @@ use std::collections::HashSet;
 use serde_json::{Map, Value};
 
 use crate::{
-    has_action, motion_fields, Code, Issue, Limits, COUNT_UP, DEVICES, EASINGS, ELEMENT_TYPES,
-    ENTER_EFFECTS, LOOP_EFFECTS, MAX_MOTION_MS, MAX_NOTES, MAX_NOTE_CHARS, MAX_STAGGER_MS,
-    PRESS_EFFECTS, SCHEMA_VERSION, STATE_KINDS, SUPPORTED_VERSIONS, TRANSITIONS, VISUAL_TYPES,
+    bind_fields, has_action, is_bind_name, motion_fields, Code, Issue, Limits, COUNT_UP, DEVICES,
+    EASINGS, ELEMENT_TYPES, ENTER_EFFECTS, LOOP_EFFECTS, MAX_BIND_CHARS, MAX_MOTION_MS, MAX_NOTES,
+    MAX_NOTE_CHARS, MAX_STAGGER_MS, PRESS_EFFECTS, SCHEMA_VERSION, STATE_KINDS, SUPPORTED_VERSIONS,
+    TRANSITIONS, VISUAL_TYPES,
 };
 
 pub(crate) const ROOT: &str = "(racine)";
@@ -809,6 +810,31 @@ impl Checker<'_> {
         }
     }
 
+    /// Donnée montrée par un élément (étape 19) : le premier champ est un nom
+    /// obligatoire, le second (`each`) un booléen.
+    fn bind(&mut self, v: &Value, path: &str, fields: &[&str]) {
+        let Some(map) = self.object(v, path, fields) else {
+            return;
+        };
+        if let Some(name) = self.required(map, fields[0], path) {
+            let p = join(path, fields[0]);
+            if let Some(s) = self.string(name, &p, true) {
+                if !is_bind_name(s) {
+                    self.push(
+                        p,
+                        Code::InvalidValue,
+                        format!(
+                            "nom attendu : lettres, chiffres, _ et - ({MAX_BIND_CHARS} au plus)"
+                        ),
+                    );
+                }
+            }
+        }
+        if let Some(each) = map.get("each").filter(|_| fields.contains(&"each")) {
+            self.boolean(each, &join(path, "each"));
+        }
+    }
+
     /// Notes posées sur un élément (étape 9) : un texte et, si elle est
     /// réglée, `done`.
     fn notes(&mut self, v: &Value, path: &str) {
@@ -946,6 +972,9 @@ impl Checker<'_> {
             if has_action(ty) {
                 allowed.push("action");
             }
+            if !bind_fields(ty).is_empty() {
+                allowed.push("bind");
+            }
         }
         allowed.extend_from_slice(specific);
         let Some(map) = self.object(v, path, &allowed) else {
@@ -980,6 +1009,9 @@ impl Checker<'_> {
             }
             if let Some(action) = map.get("action").filter(|_| has_action(ty)) {
                 self.action(action, &join(path, "action"), false);
+            }
+            if let Some(bind) = map.get("bind").filter(|_| !bind_fields(ty).is_empty()) {
+                self.bind(bind, &join(path, "bind"), bind_fields(ty));
             }
         }
 

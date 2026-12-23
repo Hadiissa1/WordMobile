@@ -23,6 +23,7 @@ pub mod png;
 pub mod project_profile;
 pub mod ratelimit;
 pub mod routes;
+pub mod sample_data;
 pub mod screen_capture;
 pub mod style_memory;
 pub mod telemetry;

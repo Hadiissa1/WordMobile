@@ -76,7 +76,7 @@ async fn claude_code_reads_a_screen_with_the_legacy_handshake() {
     assert!(r.json["result"]["instructions"]
         .as_str()
         .unwrap()
-        .contains("Deux écritures possibles"));
+        .contains("Trois écritures possibles"));
     // Aucune session n'est créée : chaque requête se suffit.
     assert!(r.headers.get("mcp-session-id").is_none());
     assert!(r.result_type_absent());
@@ -94,8 +94,8 @@ async fn claude_code_reads_a_screen_with_the_legacy_handshake() {
     let r = mcp(&t, Some(&a.token), &request(2, "ping", json!({})), &[]).await;
     assert_eq!(r.json["result"], json!({}));
 
-    // Neuf outils dans un ordre fixe : tous en lecture seule, sauf les deux
-    // envois (profil de projet, étape 6 ; capture de l'écran, étape 7).
+    // Dix outils dans un ordre fixe : tous en lecture seule, sauf les trois
+    // envois (profil de projet, étape 6 ; données, étape 19 ; capture, étape 7).
     let r = mcp(
         &t,
         Some(&a.token),
@@ -116,6 +116,7 @@ async fn claude_code_reads_a_screen_with_the_legacy_handshake() {
             "get_target_profile",
             "get_project_profile",
             "push_project_profile",
+            "push_sample_data",
             "push_implementation_screenshot"
         ]
     );
@@ -428,7 +429,7 @@ async fn modern_requests_carry_their_version_and_matching_headers() {
     )
     .await;
     assert_eq!(r.json["result"]["ttlMs"], 300_000);
-    assert_eq!(r.json["result"]["tools"].as_array().unwrap().len(), 9);
+    assert_eq!(r.json["result"]["tools"].as_array().unwrap().len(), 10);
 
     // Méthode inconnue en moderne : 404 avec -32601.
     let unknown = request(5, "subscriptions/listen", json!({ "_meta": meta }));

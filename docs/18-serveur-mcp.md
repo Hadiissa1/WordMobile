@@ -11,7 +11,7 @@ flowchart LR
         APP["Projet<br/>(React Native, Flutter...)"]
     end
     subgraph SRV["Serveur Rust (crates/server) ✅"]
-        MCP["POST /mcp ✅<br/>9 outils, deux écritures"]
+        MCP["POST /mcp ✅<br/>10 outils, trois écritures"]
         PRM["/.well-known/<br/>oauth-protected-resource ✅"]
         PROF["Profils de cible ✅<br/>crates/profiles"]
     end
@@ -80,7 +80,7 @@ La page de consentement montre **qui** demande (nom déclaré par l'application)
 
 ## Les outils
 
-Tous les outils sont en **lecture seule** (`readOnlyHint: true`), sauf `push_project_profile` (étape 6) et `push_implementation_screenshot` (étape 7), et vérifient les droits comme l'API : il faut être au moins « lecteur » de l'équipe du projet (« éditeur » pour ces deux-là). Un projet d'une autre équipe répond « introuvable », comme dans l'API.
+Tous les outils sont en **lecture seule** (`readOnlyHint: true`), sauf `push_project_profile` (étape 6), `push_implementation_screenshot` (étape 7) et `push_sample_data` (étape 19), et vérifient les droits comme l'API : il faut être au moins « lecteur » de l'équipe du projet (« éditeur » pour ces trois-là). Un projet d'une autre équipe répond « introuvable », comme dans l'API.
 
 | Outil | Arguments | Renvoie |
 | --- | --- | --- |
@@ -92,6 +92,7 @@ Tous les outils sont en **lecture seule** (`readOnlyHint: true`), sauf `push_pro
 | `get_target_profile` | `target` | Le profil complet d'une techno |
 | `get_project_profile` | `project_id` | Le profil du vrai projet envoyé par Claude Code, ou `null` ([document 22](22-import-projet.md)) |
 | `push_project_profile` | `project_id`, `profile` | Envoie le profil du vrai projet (techno, thème, composants maison), vérifié puis enregistré ; rôle « éditeur », journalisé ([document 22](22-import-projet.md)) |
+| `push_sample_data` | `project_id`, `data` | Envoie des exemples de données du projet, sans données personnelles ; remplace les précédents ; rôle « éditeur », journalisé ([document 39](39-donnees-reelles.md)) |
 | `push_implementation_screenshot` | `project_id`, `screen_id`, `theme` (facultatif) | Un lien à usage unique et la commande `curl` pour envoyer la capture de l'écran réel ; rôle « éditeur » ([document 23](23-comparer-ecran-reel.md)) |
 
 Chaque résultat est donné deux fois : en JSON structuré (`structuredContent`) et en texte (le même JSON), pour les clients qui ne lisent que le texte. Une erreur « métier » (projet sans design, écran inconnu, argument faux) revient comme résultat d'outil avec `isError: true` et un message qui dit quoi faire (par exemple la liste des écrans), pour que le modèle corrige son appel.
@@ -184,7 +185,7 @@ Chaque appel d'outil est écrit dans les journaux (outil, personne, application 
 | Fichier | Rôle |
 | --- | --- |
 | `crates/server/src/mcp/mod.rs` | Transport : origine, jeton, corps, JSON-RPC, époques et en-têtes, `initialize`, `server/discover`, métadonnées OAuth |
-| `crates/server/src/mcp/tools.rs` | Les neuf outils, leurs schémas et la lecture des designs avec les droits de la personne |
+| `crates/server/src/mcp/tools.rs` | Les dix outils, leurs schémas et la lecture des designs avec les droits de la personne |
 | `crates/server/src/mcp/brief.rs` | Le brief : structure, tokens utilisés, consignes |
 | `crates/server/src/auth.rs` | `authenticate` (tous jetons) et `AuthUser` (refuse les jetons d'application sur `/v1`) |
 | `crates/profiles/src/lib.rs` | Format des profils, vérification, profils fournis |

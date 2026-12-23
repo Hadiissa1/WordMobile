@@ -250,8 +250,8 @@ Réponds uniquement avec l'objet JSON demandé dans le message, sans balises Mar
 
 /// Ce que l'équipe pose sur un élément et que l'IA ne voit ni n'écrit : les
 /// notes, adressées à Claude Code, et les liens vers d'autres écrans, que la
-/// demande ne contient pas.
-const TEAM_FIELDS: &[&str] = &["notes", "action"];
+/// demande ne contient pas, et les données du projet (`bind`).
+const TEAM_FIELDS: &[&str] = &["notes", "action", "bind"];
 
 /// Retire notes et liens d'un sous-arbre.
 fn strip_team_fields(el: &mut Value) {
@@ -328,6 +328,10 @@ fn keep_team_fields(el: &mut Value, original: &Value) {
         // Le type a pu changer (`edit`) : tous n'acceptent pas de lien.
         if !wordmobile_validator::has_action(o["type"].as_str().unwrap_or_default()) {
             o.remove("action");
+        }
+        let binds = |t: &Value| wordmobile_validator::bind_fields(t.as_str().unwrap_or_default());
+        if binds(&o["type"]) != binds(&from["type"]) {
+            o.remove("bind");
         }
         relink_icons(o, &from);
         // Un restyle garde les onglets dans l'ordre ; une modification peut
@@ -1228,6 +1232,29 @@ mod tests {
                 { "label": "Profil", "icon": "user", "action": { "navigate": "profile" } }
             ])
         );
+    }
+
+    #[test]
+    fn project_data_stays_out_of_the_request_and_on_its_elements() {
+        let mut r = req(None);
+        let root = &mut r.design["screens"][0]["root"];
+        root["bind"] = json!({ "collection": "products" });
+        root["children"][0]["bind"] = json!({ "field": "secret_field" });
+        assert!(!user_message(Kind::Restyle, &r).contains("bind"));
+        let el = json!({ "id": "page", "type": "column", "children": [
+            { "id": "hello", "type": "button", "label": "Bonjour" },
+            { "id": "new", "type": "text", "content": "x", "bind": { "field": "invented" } }
+        ]});
+        let mut kept = el.clone();
+        keep_team_fields(&mut kept, &r.design["screens"][0]["root"]);
+        assert_eq!(kept["bind"]["collection"], "products");
+        // Un texte devenu bouton ne montre plus de donnée ; un nouveau n'en a pas.
+        assert!(kept["children"][0].get("bind").is_none());
+        assert!(kept["children"][1].get("bind").is_none());
+        let mut same = el;
+        same["children"][0] = json!({ "id": "hello", "type": "text", "content": "Salut" });
+        keep_team_fields(&mut same, &r.design["screens"][0]["root"]);
+        assert_eq!(same["children"][0]["bind"]["field"], "secret_field");
     }
 
     #[test]

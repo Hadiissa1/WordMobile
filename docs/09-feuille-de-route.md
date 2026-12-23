@@ -106,7 +106,7 @@ Validées le 11 décembre 2026. Comme le reste de ce document, rien n'est encore
 | 16 ✅ ([document 36](36-capture-vers-ecran.md)) | Capture → écran | Photo d'une app qui te plaît, recréée par l'IA avec tes couleurs et composants | 4, 6 | Aucun |
 | 17 ✅ ([document 37](37-prompt-importe.md)) | Prompt importé d'une autre plateforme | Coller un prompt de design trouvé ailleurs ; WordMobile le génère avec les tokens et composants du projet | 4, 6 | Aucun : le prompt d'origine n'est pas gardé avec l'écran |
 | 18 ✅ ([document 38](38-dictee-vocale.md)) | Dictée vocale | Décrire un écran à voix haute depuis le téléphone | 4, 11 | Aucun |
-| 19 | Données réelles | Remplir les écrans avec de vraies données du projet (noms longs, prix, images manquantes) pour voir les cas limites | 2, 6 | Jeu de données lié aux éléments |
+| 19 ✅ ([document 39](39-donnees-reelles.md)) | Données réelles | Remplir les écrans avec de vraies données du projet (noms longs, prix, images manquantes) pour voir les cas limites | 2, 6 | Jeu de données lié aux éléments |
 | 20 | Contrat de design | Des tests de captures comparées pour que Claude Code ne casse jamais un écran validé | 3, 7 | Capture de référence par écran validé |
 
 Les étapes 16 et 17 servent à s'inspirer, pas à copier : le résultat utilise toujours le thème et les composants du projet.
@@ -147,5 +147,5 @@ Ces questions n'ont pas encore de réponse. Elles seront décidées au début de
 - **Étape 16** ✅ : la disposition vient de la capture, le style vient du design ([document 36](36-capture-vers-ecran.md)).
 - **Étape 17** ✅ : le prompt d'origine ne va ni dans le design ni à Claude Code ([document 37](37-prompt-importe.md)).
 - **Étape 18** ✅ : le navigateur transcrit la voix, l'éditeur ouvert fait la demande à l'IA ([document 38](38-dictee-vocale.md)).
-- **Étape 19** : d'où viennent les données réelles (export du projet, API) ?
+- **Étape 19** ✅ : Claude Code les envoie, ou un fichier JSON ou CSV ; elles restent hors du design ([document 39](39-donnees-reelles.md)).
 - **Format** ✅ : `SCHEMA_VERSION` est passé à `0.2` avec les animations (13 décembre 2026, voir [les animations](19-animations.md)) ; une `0.1` reste lisible et `upgrade()` la passe en `0.2`. L'étape 9 y a ajouté `notes` ✅ et l'étape 10 `action` ✅. L'étape 13 n'a rien ajouté. Les étapes 19 et 20 ajouteront leurs champs de la même façon (champs facultatifs, nouvelle version si besoin).

@@ -46,7 +46,7 @@ async function exercise(client, projectId) {
     [
       "list_projects", "list_screens", "get_screen", "get_tokens",
       "list_targets", "get_target_profile", "get_project_profile", "push_project_profile",
-      "push_implementation_screenshot",
+      "push_sample_data", "push_implementation_screenshot",
     ],
   );
 
@@ -95,7 +95,7 @@ test("le client MCP officiel v1 (initialize) lit un écran", { timeout: 30_000 }
   await client.connect(new LegacyTransport(new URL(`${API}/mcp`), { requestInit: { headers: auth } }));
   try {
     assert.equal(client.getServerVersion()?.name, "wordmobile");
-    assert.match(client.getInstructions() ?? "", /Deux écritures possibles/);
+    assert.match(client.getInstructions() ?? "", /Trois écritures possibles/);
     await exercise(client, projectId);
   } finally {
     await client.close();
