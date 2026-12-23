@@ -6,7 +6,7 @@
  * reçoit les notes à faire ; une note réglée (`done`) reste ici.
  */
 import type { Note } from "@wordmobile/schema";
-import { actionOf, type Action } from "./links";
+import { actionOf, hasAction, type Action } from "./links";
 import { findById, updateElement, walk } from "./tree";
 import { isContainer, type Element } from "./types";
 
@@ -67,7 +67,8 @@ export function replaceNote(root: Element, id: string, note: Note, next: Note | 
 export function keepTeamFields(el: Element, current: Element): Element {
   const { notes: _n, action: _a, ...rest } = el as Element & { action?: Action };
   const now = findById(current, el.id);
-  const action = now ? actionOf(now) : undefined;
+  // Un élément remplacé par un type qui ne se touche pas perd son lien.
+  const action = now && hasAction(el.type) ? actionOf(now) : undefined;
   const next = { ...rest, ...(now?.notes ? { notes: now.notes } : {}), ...(action ? { action } : {}) } as Element;
   if (next.type === "tabbar") {
     const tabs = now?.type === "tabbar" ? now.tabs : [];

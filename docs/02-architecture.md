@@ -57,7 +57,7 @@ flowchart TB
     subgraph schema["packages/schema ✅"]
         direction TB
         TOK["tokens.ts<br/>TokenRef, ColorValue, SizeValue, Tokens"]
-        ELT["elements.ts<br/>Style, 11 types d'éléments, Element"]
+        ELT["elements.ts<br/>Style, 16 types d'éléments, Element"]
         DES["design.ts<br/>DEVICES, Screen, Design"]
         VAL["validate.ts<br/>validateDesign, walk"]
         IDX["index.ts<br/>exports + designJsonSchema"]

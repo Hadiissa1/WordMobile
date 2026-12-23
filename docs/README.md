@@ -38,6 +38,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 25 | [Notes sur les éléments](25-notes.md) | Étape 9 : consignes posées sur un élément ou sur l'écran, onglet Notes, section « Notes à appliquer » du brief, notes réglées, sécurité (✅) |
 | 26 | [Parcours entre écrans](26-parcours.md) | Étape 10 : relier un élément à un écran, onglet Parcours (navigation simulée), section « Navigation » du brief, profils de cible `/3` (✅) |
 | 27 | [Aperçu sur téléphone](27-apercu-telephone.md) | Étape 11 : QR code, page `/telephone` en taille réelle, suivi en direct, lien secret à durée courte, essai en Wi-Fi (✅) |
+| 28 | [Choisir une zone, visuels 2D et 3D](28-zone-et-visuels.md) | Désigner un élément ou une place vide, y ajouter dessin 2D, scène 3D, graphique, tableau ou diagramme, à la main ou avec l'IA (✅) |
 
 ## En une phrase
 

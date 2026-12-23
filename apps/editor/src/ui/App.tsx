@@ -25,7 +25,9 @@ import {
 import { DEVICES, type DeviceId, type Design, type Element, type Screen, type Tokens } from "../model/types";
 import { canOpen, loadValidator, validateDesign, validateText, type Issue, type Report } from "../validator";
 import { Canvas } from "./Canvas";
-import { AiPanel } from "./AiPanel";
+import { ZoneBar } from "./zone";
+import { fitTo, placeIndex, placeNear, type Place, type Zone } from "../model/zone";
+import { AiPanel, type AiMode } from "./AiPanel";
 import { ComparePanel, CompareView } from "./ComparePanel";
 import { useComparison } from "./useComparison";
 import { HistoryPanel, HistoryView } from "./HistoryPanel";
@@ -259,14 +261,40 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
 
   const setTokens = useCallback((tokens: Tokens, mergeKey?: string) => dispatch({ type: "edit", design: { ...design, tokens }, mergeKey }), [design]);
 
+  // Place vide choisie sur le téléphone. Elle ne vaut que pour l'écran et la
+  // sélection du moment : tout changement l'oublie.
+  const [chosen, setChosen] = useState<{ place: Place; root: Element; selected: string | null } | null>(null);
+  const [circling, setCircling] = useState(false);
+  const [ask, setAsk] = useState<{ mode: AiMode } | null>(null);
+  const place = chosen && screen && chosen.root === screen.root && chosen.selected === selected ? chosen.place : null;
+
+  const choose = useCallback(
+    (id: string | null, at?: Place) => {
+      dispatch({ type: "select", id });
+      setChosen(at && screen ? { place: at, root: screen.root, selected: id } : null);
+    },
+    [screen],
+  );
+  const chooseZone = (zone: Zone | null) => {
+    setCircling(false);
+    if (zone?.kind === "element") choose(zone.id);
+    else if (zone) choose(zone.place.parentId, zone.place);
+  };
+  const askAi = (mode: AiMode) => {
+    setRightTab("ai");
+    setAsk({ mode });
+  };
+
   const add = useCallback(
     (entry: CatalogEntry) => {
       if (!screen) return;
       const el = makeElement(entry, screen.root, design.tokens);
+      const index = place ? placeIndex(screen.root, place) : null;
+      if (place && index !== null) return setRoot(insertElement(screen.root, place.parentId, fitTo(el, place), index), undefined, el.id);
       const at = insertionPoint(screen.root, selected, el.type);
       setRoot(insertElement(screen.root, at.parentId, el, at.index), undefined, el.id);
     },
-    [screen, design.tokens, selected, setRoot],
+    [screen, design.tokens, selected, place, setRoot],
   );
 
   const dnd = useDragDrop(screen?.root ?? design.screens[0].root, (d, place) => {
@@ -436,6 +464,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
       if (link) void save();
       return;
     }
+    if (circling && e.key === "Escape") return setCircling(false);
     if (typing) return;
     if (mod && e.key.toLowerCase() === "z") {
       e.preventDefault();
@@ -610,7 +639,33 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           ) : rightTab === "history" ? (
             <HistoryView state={history} theme={theme} picked={selected} onPick={pickInHistory} />
           ) : (
-            <Canvas screen={screen} dnd={dnd} tokens={design.tokens} theme={theme} selected={selected} flagged={flagged} onSelect={(id) => dispatch({ type: "select", id })} onNotes={showNotes} />
+            <>
+              <Canvas screen={screen} dnd={dnd} tokens={design.tokens} theme={theme} selected={selected} flagged={flagged} onSelect={choose} onNotes={showNotes} place={place} circling={circling} onZone={chooseZone} />
+              <ZoneBar
+                root={screen.root}
+                selected={selectedEl}
+                place={place}
+                circling={circling}
+                onCircle={() => setCircling((on) => !on)}
+                onAdd={(key) => {
+                  add(CATALOG.find((e) => e.key === key)!);
+                  setRightTab("props");
+                }}
+                onMore={() => {
+                  setLeftTab("add");
+                  // La recherche décrit ce qu'on veut avec ses mots.
+                  setTimeout(() => document.querySelector<HTMLInputElement>(".palette-search")?.focus());
+                }}
+                onAskInsert={() => askAi("insert")}
+                onAskEdit={() => askAi("edit")}
+                onProps={() => setRightTab("props")}
+                onPlace={() => {
+                  const at = selected && placeNear(screen.root, selected);
+                  if (at) choose(selected, at);
+                }}
+                onClear={() => choose(null)}
+              />
+            </>
           )}
           <IssuesPanel
             issues={issues}
@@ -652,7 +707,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           </div>
           {/* Toujours monté (caché sinon) : une demande en cours continue d'être suivie. */}
           <div hidden={rightTab !== "ai"}>
-            <AiPanel api={api} active={rightTab === "ai"} signedIn={!!session} link={link} design={design} screenIndex={screenIndex} selected={selected} onApply={applyAi} onUndo={undoAi} onOpenCloud={() => setCloudOpen(true)} />
+            <AiPanel api={api} active={rightTab === "ai"} signedIn={!!session} link={link} design={design} screenIndex={screenIndex} selected={selected} place={place} ask={ask} onApply={applyAi} onUndo={undoAi} onOpenCloud={() => setCloudOpen(true)} />
           </div>
           {rightTab === "flow" ? (
             <FlowPanel

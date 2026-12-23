@@ -6,6 +6,7 @@ import { renameElement, updateElement, updateStyle, type Patch } from "../model/
 import { ICON_NAMES } from "../render/icons";
 import { actionOf, hasAction, TRANSITIONS, type Transition } from "../model/links";
 import { ENTER_EFFECTS, MAX_MOTION_MS, MAX_STAGGER_MS, motionFields, motionRefs, type EnterEffect } from "../model/motion";
+import { ChartEditor, DiagramEditor, DrawingEditor, SceneEditor, TableEditor } from "./VisualEditors";
 import { Checkbox, ColorInput, CommitInput, NumberInput, Select, SizeInput, TextInput } from "./fields";
 
 export interface InspectorProps {
@@ -38,6 +39,11 @@ const TYPE_NAMES: Record<Element["type"], string> = {
   icon: "Icône",
   header: "Barre de titre",
   tabbar: "Barre d'onglets",
+  drawing: "Dessin 2D",
+  scene: "Scène 3D",
+  chart: "Graphique",
+  table: "Tableau",
+  diagram: "Diagramme",
 };
 
 export function typeName(t: Element["type"]): string {
@@ -75,7 +81,7 @@ export function Inspector({ root, el, tokens, theme, commit, onAddMotion, screen
 
       <section>
         <h4>Contenu</h4>
-        <Specific el={el} root={root} tokens={tokens} set={set} commit={commit} />
+        <Specific key={el.id} el={el} root={root} tokens={tokens} theme={theme} set={set} commit={commit} />
       </section>
 
       <LinkSection el={el} screens={screens} set={set} />
@@ -160,7 +166,7 @@ function SpacingInput({ label, value, refs, onChange }: { label: string; value: 
   );
 }
 
-function Specific({ el, root, tokens, set, commit }: { el: Element; root: Element; tokens: Tokens; set: (p: Patch, field: string) => void; commit: InspectorProps["commit"] }) {
+function Specific({ el, root, tokens, theme, set, commit }: { el: Element; root: Element; tokens: Tokens; theme: Theme; set: (p: Patch, field: string) => void; commit: InspectorProps["commit"] }) {
   const sRefs = sizeRefs(tokens);
   if (isContainer(el)) {
     return (
@@ -288,6 +294,16 @@ function Specific({ el, root, tokens, set, commit }: { el: Element; root: Elemen
       );
     case "tabbar":
       return <TabsEditor el={el} set={set} />;
+    case "drawing":
+      return <DrawingEditor el={el} set={set} tokens={tokens} theme={theme} />;
+    case "scene":
+      return <SceneEditor el={el} set={set} tokens={tokens} theme={theme} />;
+    case "chart":
+      return <ChartEditor el={el} set={set} tokens={tokens} theme={theme} />;
+    case "table":
+      return <TableEditor el={el} set={set} />;
+    case "diagram":
+      return <DiagramEditor el={el} set={set} tokens={tokens} theme={theme} />;
   }
 }
 

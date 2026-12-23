@@ -97,6 +97,9 @@ function intersect(a: Rect, b: Rect): Rect {
   return { x, y, w: Math.max(0, Math.min(a.x + a.w, b.x + b.w) - x), h: Math.max(0, Math.min(a.y + a.h, b.y + b.h) - y) };
 }
 
+/** Photo du vrai projet, ou dessin que chaque techno rend à sa façon. */
+const NOT_COMPARED = new Set(["image", "drawing", "scene", "chart", "diagram"]);
+
 /** Position de chaque élément dans l'écran du design, en points. */
 export function measure(screen: HTMLElement): Box[] {
   const origin = screen.getBoundingClientRect();
@@ -125,7 +128,7 @@ export function measure(screen: HTMLElement): Box[] {
         hasBackground: !/^(transparent|rgba\(.*, 0\))$/.test(css.backgroundColor),
         singleInk: SINGLE_INK.has(type),
         text: type === "text",
-        ignored: type === "image",
+        ignored: NOT_COMPARED.has(type),
       });
       if (css.overflowX !== "visible" || css.overflowY !== "visible") inner = intersect(clip, full);
     } else if (el instanceof HTMLElement && el.dataset.wmPart !== undefined && parent) {

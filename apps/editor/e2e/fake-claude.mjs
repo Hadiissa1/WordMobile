@@ -42,6 +42,33 @@ function answer(message) {
       changes: [{ id: "ai-cta", why: "Bouton principal arrondi, en bas de l'écran" }],
     };
   }
+  const parent = message.match(/Ajoute UN élément dans le conteneur "([^"]+)"/)?.[1];
+  if (parent) {
+    return {
+      element: {
+        id: "ai-steps",
+        type: "diagram",
+        alt: "Étapes de la livraison",
+        nodes: [
+          { id: "paid", label: "Payée", shape: "pill" },
+          { id: "sent", label: "Expédiée" },
+          { id: "home", label: "Livrée", shape: "pill", color: "color.ai-done" },
+        ],
+        links: [
+          { from: "paid", to: "sent", label: "24 h" },
+          { from: "sent", to: "home" },
+        ],
+      },
+      tokens: { color: { "ai-done": "#15803D" } },
+      changes: [{ id: "ai-steps", why: "Trois étapes lisibles d'un coup d'œil" }],
+    };
+  }
+  const edited = message.match(/Modifie SEULEMENT l'élément "([^"]+)"/)?.[1];
+  if (edited) {
+    const el = structuredClone(find(screen.root, edited));
+    el.children = [...(el.children ?? []), { id: "ai-note", type: "text", content: "Livraison offerte" }];
+    return { element: el, tokens: {}, changes: [{ id: "ai-note", why: "Un argument de plus sous la promotion" }] };
+  }
   const target = message.match(/SEULEMENT l'élément "([^"]+)"/)?.[1] ?? screen.root.id;
   const el = structuredClone(find(screen.root, target));
   el.style = { ...(el.style ?? {}), radius: "radius.ai-pill" };
