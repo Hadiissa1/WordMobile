@@ -8,13 +8,14 @@
  * partagé ne peut pas pister la personne qui l'ouvre.
  */
 import type { CSSProperties, DragEvent, KeyboardEvent, MouseEvent, ReactNode } from "react";
-import { isContainer, type Element, type Style, type Tokens } from "../model/types";
+import { isContainer, type Element, type ElementOf, type Style, type Tokens } from "../model/types";
 import { resolveColor, resolveFont, resolveSize, type Theme } from "../model/tokens";
 import { cssEasing, resolveMotion } from "../model/motion";
 import { openNotes } from "../model/notes";
 import type { ChangeKind } from "../model/history";
 import { actionOf, iconOf, type Transition } from "../model/links";
 import { Icon } from "./icons";
+import { CountUp } from "./CountUp";
 import { Chart, Diagram, Drawing, Scene, Table, type Paint } from "./visuals";
 import type { DragHandlers } from "../ui/dnd";
 
@@ -52,13 +53,21 @@ function motionProps(el: Element, o: RenderOptions, start: number): { classes: s
   const css: Record<string, string> = {};
   const m = el.motion;
   if (!o.animate || !m) return { classes, css };
-  if (m.enter) {
+  if (m.enter && m.enter.effect !== "countUp") {
     const t = resolveMotion(o.tokens, m.enter.timing);
     if (t) {
       classes.push("wm-enter", `wm-enter-${m.enter.effect}`);
       css["--wm-enter-dur"] = `${t.duration}ms`;
       css["--wm-enter-delay"] = `${start + (m.enter.delay ?? 0)}ms`;
       css["--wm-enter-ease"] = cssEasing(t.easing);
+    }
+  }
+  if ("loop" in m && m.loop) {
+    const t = resolveMotion(o.tokens, m.loop.timing);
+    if (t) {
+      classes.push(`wm-loop-${m.loop.effect}`);
+      css["--wm-loop-dur"] = `${t.duration}ms`;
+      css["--wm-loop-ease"] = cssEasing(t.easing);
     }
   }
   if ("press" in m && m.press) {
@@ -153,6 +162,13 @@ function fontCss(o: RenderOptions, ref: string | undefined, fallback?: string): 
   return { fontSize: f.size, fontWeight: f.weight, lineHeight: f.lineHeight ? `${f.lineHeight}px` : 1.3 };
 }
 
+/** Le nombre d'un texte qui défile (`countUp`), pendant l'aperçu animé. */
+function count(el: ElementOf<"text">, o: RenderOptions, start: number): ReactNode {
+  const enter = o.animate ? el.motion?.enter : undefined;
+  const t = enter?.effect === "countUp" ? resolveMotion(o.tokens, enter.timing) : undefined;
+  return t ? <CountUp text={el.content} duration={t.duration} delay={start + (enter!.delay ?? 0)} /> : null;
+}
+
 const VISUAL: CSSProperties = { display: "flex", flexDirection: "column", minWidth: 0 };
 
 const painter =
@@ -186,7 +202,7 @@ function part(name: string, icon: ReactNode, key?: number): ReactNode {
   );
 }
 
-function content(el: Element, o: RenderOptions, dir: Dir | null): { css: CSSProperties; body: ReactNode } {
+function content(el: Element, o: RenderOptions, dir: Dir | null, start = 0): { css: CSSProperties; body: ReactNode } {
   const t = o.tokens;
   switch (el.type) {
     case "column":
@@ -206,10 +222,11 @@ function content(el: Element, o: RenderOptions, dir: Dir | null): { css: CSSProp
       // Dans une zone qui défile, un enfant garde sa taille au lieu de s'écraser (comme dans une ScrollView).
       const keep = (child: Element): CSSProperties => (el.scroll && child.style?.flex === undefined ? { flexShrink: 0 } : {});
       const kids = el.children.map((child, i) => renderElement(child, o, d, { ...(el.type === "list" && i > 0 ? sep : {}), ...keep(child) }, stagger * i));
-      return { css, body: el.children.length ? kids : <span className="wm-empty-container">Conteneur vide</span> };
+      return { css, // Un conteneur vide qui a une hauteur est un bloc de couleur (écran de chargement), pas un oubli.
+        body: el.children.length ? kids : resolveSize(t, el.style?.height) !== undefined ? null : <span className="wm-empty-container">Conteneur vide</span> };
     }
     case "text":
-      return { css: { ...fontCss(o, el.variant, "font.body"), whiteSpace: "pre-wrap", overflowWrap: "anywhere" }, body: el.content };
+      return { css: { ...fontCss(o, el.variant, "font.body"), whiteSpace: "pre-wrap", overflowWrap: "anywhere" }, body: count(el, o, start) ?? el.content };
     case "button": {
       const v = el.variant ?? "primary";
       const css: CSSProperties = {
@@ -345,7 +362,7 @@ function content(el: Element, o: RenderOptions, dir: Dir | null): { css: CSSProp
 }
 
 export function renderElement(el: Element, o: RenderOptions, parentDir: Dir | null = null, extra?: CSSProperties, start = 0): ReactNode {
-  const { css, body } = content(el, o, parentDir);
+  const { css, body } = content(el, o, parentDir, start);
   const motion = motionProps(el, o, start);
   const style = { ...css, ...extra, ...boxStyle(el, o, parentDir), ...motion.css } as CSSProperties;
   // Le texte prend la couleur du style ; sinon celle du thème.

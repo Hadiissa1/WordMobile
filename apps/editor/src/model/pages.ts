@@ -71,7 +71,7 @@ export function missingLinks(design: Design): Missing[] {
 
 /* ---------- Quelle page pour quel bouton ---------- */
 
-type Kind =
+export type Kind =
   | "home" | "login" | "signup" | "forgot" | "cart" | "checkout" | "paid" | "done" | "orders" | "favorites" | "notifications" | "messages" | "chat"
   | "settings" | "profile" | "filter" | "search" | "categories" | "plans" | "dashboard" | "share" | "menu" | "help"
   // Une page par titre, et non une seule pour toute l'application :
@@ -162,7 +162,7 @@ function slug(s: string): string {
 /** Au-delà, les boutons du même genre partagent une page. */
 export const MAX_TITLED = 60;
 
-const PRICE = /\d[\d\s.,]*\s?(€|\$|£|eur\b|usd\b|da\b|dh\b|mad\b|dzd\b|tnd\b|fcfa)|(€|\$|£)\s?\d/i;
+export const PRICE = /\d[\d\s.,]*\s?(€|\$|£|eur\b|usd\b|da\b|dh\b|mad\b|dzd\b|tnd\b|fcfa)|(€|\$|£)\s?\d/i;
 
 interface Item {
   title: string;
@@ -201,7 +201,8 @@ class Pages {
   constructor(readonly design: Design) {
     this.t = new TokenPicker(design.tokens);
     this.from = design.screens[0];
-    for (const s of design.screens) this.kinds.set(s.id, screenKind(s));
+    // Un état (panier vide) n'est jamais la page où mener : son écran, si.
+    for (const s of design.screens) this.kinds.set(s.id, s.state ? undefined : screenKind(s));
     this.items = design.screens.flatMap((s) => cardsOf(s.root)).filter((x, i, all) => all.findIndex((y) => y.title === x.title) === i).slice(0, 4);
     this.shop = this.items.length > 0 || [...this.kinds.values()].some((k) => k === "cart" || k === "product") || design.screens.some((s) => missingIn(s).some((m) => wanted(m) === "cart"));
     if (this.shop && !this.items.length) this.items = [1, 2, 3].map((n) => ({ title: `Produit ${n}`, price: `${n * 10 + 9},90 €` }));
@@ -279,7 +280,10 @@ function wanted(m: Missing): Kind | "next" | undefined {
 
 /** Où mène ce qu'on touche. */
 function resolve(p: Pages, m: Missing, originals: Screen[]): Action {
-  const { screen, el, label } = m;
+  const { el, label } = m;
+  // Un bouton d'un état mène au même endroit que s'il était dans son écran.
+  const screen = originals.find((s) => s.id === m.screen.state?.of) ?? m.screen;
+  if (m.screen.state && /^(reessayer|actualiser|recharger|retry|try again|reload|refresh)/.test(fold(label).trim())) return { navigate: screen.id, transition: "none" };
   const iconOnly = m.icon !== undefined || el.type === "icon";
   if (m.tab !== undefined) {
     // Un onglet mène à l'écran où il est l'onglet actif, sinon à celui qui porte son nom.
@@ -329,7 +333,7 @@ function resolve(p: Pages, m: Missing, originals: Screen[]): Action {
  */
 export function createPages(design: Design, only?: { screenId: string; elementId: string }): CreatedPages {
   const next = structuredClone(design);
-  const originals = [...next.screens];
+  const originals = next.screens.filter((s) => !s.state);
   const missing = missingLinks(next).filter((m) => !only || (m.screen.id === only.screenId && m.el.id === only.elementId));
   if (!missing.length) return { design, added: [], linked: 0 };
   const p = new Pages(next);
@@ -511,7 +515,7 @@ class Page {
       case "menu": {
         // Les sections déjà dessinées, puis ce qu'on attend toujours d'un menu.
         const seen = new Set<string>();
-        const first = p.design.screens.filter((s) => s !== this.screen && !p.added.includes(s)).slice(0, 6);
+        const first = p.design.screens.filter((s) => !s.state && s !== this.screen && !p.added.includes(s)).slice(0, 6);
         const rows = first.map((s) => (seen.add(s.id), this.nav("arrow-right", s.name, undefined, { navigate: s.id })));
         for (const [icon, k] of [["user", "profile"], ["settings", "settings"], ["mail", "help"]] as const) {
           const a = go(k);

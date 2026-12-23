@@ -7,18 +7,26 @@ export const DEVICES = {
   "pixel-8": { width: 412, height: 915 },
 } as const;
 
+const ScreenId = z.string().min(1).regex(/^[A-Za-z0-9_-]+$/);
+
+export const STATE_KINDS = ["loading", "empty", "error"] as const;
+/** L'écran est un état d'un autre (étape 14, format 0.2), pas une page de plus. */
+export const ScreenState = z.strictObject({ of: ScreenId, kind: z.enum(STATE_KINDS) });
+export type ScreenState = z.infer<typeof ScreenState>;
+
 export const Screen = z.strictObject({
-  id: z.string().min(1).regex(/^[A-Za-z0-9_-]+$/),
+  id: ScreenId,
   name: z.string().min(1),
   device: z.enum(Object.keys(DEVICES) as [keyof typeof DEVICES, ...(keyof typeof DEVICES)[]]),
   theme: z.enum(["light", "dark"]).optional(),
+  state: ScreenState.optional(),
   root: Element,
 });
 export type Screen = z.infer<typeof Screen>;
 
 /** Version actuelle, celle qu'écrivent l'éditeur et l'IA. */
 export const SCHEMA_VERSION = "0.2" as const;
-/** Versions lues : une 0.1 reste valide, sans les champs ajoutés par la 0.2 (animations, notes, liens). */
+/** Versions lues : une 0.1 reste valide, sans les champs ajoutés par la 0.2 (animations, notes, liens, états). */
 export const SUPPORTED_VERSIONS = ["0.1", "0.2"] as const;
 
 /** Passe un design 0.1 en 0.2 : seul le numéro change (la 0.2 n'ajoute que des champs facultatifs). */

@@ -9,9 +9,9 @@ use std::collections::HashSet;
 use serde_json::{Map, Value};
 
 use crate::{
-    has_action, motion_fields, Code, Issue, Limits, DEVICES, EASINGS, ELEMENT_TYPES, ENTER_EFFECTS,
-    MAX_MOTION_MS, MAX_NOTES, MAX_NOTE_CHARS, MAX_STAGGER_MS, PRESS_EFFECTS, SCHEMA_VERSION,
-    SUPPORTED_VERSIONS, TRANSITIONS, VISUAL_TYPES,
+    has_action, motion_fields, Code, Issue, Limits, COUNT_UP, DEVICES, EASINGS, ELEMENT_TYPES,
+    ENTER_EFFECTS, LOOP_EFFECTS, MAX_MOTION_MS, MAX_NOTES, MAX_NOTE_CHARS, MAX_STAGGER_MS,
+    PRESS_EFFECTS, SCHEMA_VERSION, STATE_KINDS, SUPPORTED_VERSIONS, TRANSITIONS, VISUAL_TYPES,
 };
 
 pub(crate) const ROOT: &str = "(racine)";
@@ -127,6 +127,16 @@ struct Checker<'l> {
     /// Liens vers des écrans (chemin, écran visé), vérifiés à la fin : un
     /// lien peut mener à un écran écrit plus loin.
     links: Vec<(String, String)>,
+    /// États d'écran, vérifiés à la fin eux aussi.
+    states: Vec<StateRef>,
+}
+
+/// Un écran qui est un état d'un autre.
+struct StateRef {
+    path: String,
+    screen: Option<String>,
+    of: String,
+    kind: Option<String>,
 }
 
 pub(crate) fn check(value: &Value, limits: &Limits) -> Vec<Issue> {
@@ -148,6 +158,7 @@ fn run(value: &Value, limits: &Limits, resolve_links: bool) -> Vec<Issue> {
         tokens: None,
         v2: true,
         links: Vec::new(),
+        states: Vec::new(),
     };
     c.design(value, resolve_links);
     c.issues
@@ -716,7 +727,17 @@ impl Checker<'_> {
             let p = join(path, "enter");
             if let Some(enter) = self.object(enter, &p, &["effect", "timing", "delay"]) {
                 if let Some(e) = self.required(enter, "effect", &p) {
-                    self.one_of(e, &join(&p, "effect"), ENTER_EFFECTS);
+                    let ep = join(&p, "effect");
+                    if self.one_of(e, &ep, ENTER_EFFECTS).is_some() && e == COUNT_UP && ty != "text"
+                    {
+                        self.push(
+                            ep,
+                            Code::InvalidValue,
+                            format!(
+                                "« {COUNT_UP} » fait défiler un nombre : seulement sur un texte"
+                            ),
+                        );
+                    }
                 }
                 self.timing(enter, &p);
                 if let Some(d) = enter.get("delay") {
@@ -735,6 +756,15 @@ impl Checker<'_> {
         }
         if let Some(st) = map.get("stagger") {
             self.millis(st, &join(path, "stagger"), MAX_STAGGER_MS);
+        }
+        if let Some(l) = map.get("loop") {
+            let p = join(path, "loop");
+            if let Some(l) = self.object(l, &p, &["effect", "timing"]) {
+                if let Some(e) = self.required(l, "effect", &p) {
+                    self.one_of(e, &join(&p, "effect"), LOOP_EFFECTS);
+                }
+                self.timing(l, &p);
+            }
         }
     }
 
@@ -1111,7 +1141,12 @@ impl Checker<'_> {
     // ---------- écrans et document ----------
 
     fn screen(&mut self, v: &Value, path: &str, screen_ids: &mut HashSet<String>) {
-        let Some(map) = self.object(v, path, &["id", "name", "device", "theme", "root"]) else {
+        let fields: &[&str] = if self.v2 {
+            &["id", "name", "device", "theme", "state", "root"]
+        } else {
+            &["id", "name", "device", "theme", "root"]
+        };
+        let Some(map) = self.object(v, path, fields) else {
             return;
         };
         if let Some(idv) = self.required(map, "id", path) {
@@ -1134,9 +1169,63 @@ impl Checker<'_> {
             self.one_of(device, &join(path, "device"), &names);
         }
         self.opt_one_of(map, "theme", path, &["light", "dark"]);
+        if let Some(state) = map.get("state").filter(|_| self.v2) {
+            let id = map.get("id").and_then(Value::as_str);
+            self.state(state, &join(path, "state"), id);
+        }
         if let Some(root) = self.required(map, "root", path) {
             let mut ids = HashSet::new();
             self.element(root, &join(path, "root"), 1, &mut ids);
+        }
+    }
+
+    /// État d'un autre écran (étape 14) : chargement, vide ou erreur.
+    fn state(&mut self, v: &Value, path: &str, screen: Option<&str>) {
+        let Some(map) = self.object(v, path, &["of", "kind"]) else {
+            return;
+        };
+        let mut kind = None;
+        if let Some(k) = self.required(map, "kind", path) {
+            if self.one_of(k, &join(path, "kind"), STATE_KINDS).is_some() {
+                kind = k.as_str().map(str::to_owned);
+            }
+        }
+        if let Some(of) = self.required(map, "of", path) {
+            let p = join(path, "of");
+            if let Some(of) = self.id(of, &p) {
+                self.links.push((p, of.clone()));
+                self.states.push(StateRef {
+                    path: path.to_owned(),
+                    screen: screen.map(str::to_owned),
+                    of,
+                    kind,
+                });
+            }
+        }
+    }
+
+    /// Un état appartient à un écran normal, qui n'en a qu'un de chaque sorte.
+    fn check_states(&mut self) {
+        let states = std::mem::take(&mut self.states);
+        let ids: HashSet<&str> = states.iter().filter_map(|s| s.screen.as_deref()).collect();
+        let mut seen = HashSet::new();
+        for s in &states {
+            if ids.contains(s.of.as_str()) {
+                self.push(
+                    join(&s.path, "of"),
+                    Code::InvalidValue,
+                    format!("« {} » est lui-même un état : viser l'écran normal", s.of),
+                );
+            }
+            if let Some(kind) = &s.kind {
+                if !seen.insert((s.of.as_str(), kind.as_str())) {
+                    self.push(
+                        join(&s.path, "kind"),
+                        Code::InvalidValue,
+                        format!("l'écran « {} » a déjà un état « {kind} »", s.of),
+                    );
+                }
+            }
         }
     }
 
@@ -1218,6 +1307,7 @@ impl Checker<'_> {
                                 );
                             }
                         }
+                        self.check_states();
                     }
                 }
             } else {

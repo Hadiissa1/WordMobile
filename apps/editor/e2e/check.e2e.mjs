@@ -111,6 +111,15 @@ test("les modèles de départ n'ont rien à corriger", { timeout: 120_000 }, asy
       await settled(p);
       assert.deepEqual(await items(p), [], id);
       assert.deepEqual(await p.locator(".check-panel .flow-links li").allInnerTexts(), [], id);
+      // Les états dessinés à partir de ces écrans non plus (étape 14).
+      await p.getByRole("tab", { name: "États" }).click();
+      const create = p.getByRole("button", { name: "＋ Créer tous les états manquants" });
+      assert.equal(await create.count(), id === ids[0] ? 0 : 1, `${id} : seul l'exemple blanc n'a pas besoin d'états`);
+      if (await create.count()) await create.click();
+      await p.getByText("Aucun état ne manque.").waitFor();
+      await p.getByRole("tab", { name: "Vérifier" }).click();
+      await settled(p);
+      assert.deepEqual(await p.locator(".check-panel .flow-links li").allInnerTexts(), [], `${id}, états`);
       assert.deepEqual(problems, [], id);
       await p.close();
     }

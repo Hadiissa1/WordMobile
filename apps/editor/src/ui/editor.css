@@ -279,10 +279,13 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 @keyframes wm-fade-up { from { opacity: 0; transform: translateY(16px); } }
 @keyframes wm-slide-up { from { transform: translateY(100vh); } }
 @keyframes wm-scale-in { from { opacity: 0; transform: scale(0.9); } }
+/* Chargement : un aller dure le rythme choisi, puis autant au retour. */
+.wm-loop-pulse { animation: wm-pulse var(--wm-loop-dur, 800ms) var(--wm-loop-ease, ease-in-out) infinite alternate; }
+@keyframes wm-pulse { to { opacity: 0.45; } }
 .wm-press { transition: transform var(--wm-press-dur, 150ms) var(--wm-press-ease, ease-out); }
 .wm-press:active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) {
-  .wm-enter { animation: none; }
+  .wm-enter, .wm-loop-pulse { animation: none; }
   .wm-press, .wm-press:active { transition: none; transform: none; }
 }
 
@@ -409,6 +412,8 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 .flow-path li[aria-current] { font-weight: 700; color: var(--accent); }
 .flow-links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .flow-links li { display: flex; justify-content: space-between; gap: 8px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.flow-links .state-missing { border-color: var(--warn); }
+.state-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
 .flow-links span { overflow-wrap: anywhere; }
 .flow-links button { flex-shrink: 0; }
 

@@ -33,25 +33,28 @@ const Layout = {
   scroll: z.boolean().optional(),
 };
 
-export const ENTER_EFFECTS = ["fade", "fadeUp", "slideUp", "scaleIn"] as const;
+export const ENTER_EFFECTS = ["fade", "fadeUp", "slideUp", "scaleIn", "countUp"] as const;
 export const PRESS_EFFECTS = ["pressScale"] as const;
+export const LOOP_EFFECTS = ["pulse"] as const;
 
 const Enter = z.strictObject({ effect: z.enum(ENTER_EFFECTS), timing: MotionRef, delay: Millis(2000).optional() });
 const Press = z.strictObject({ effect: z.enum(PRESS_EFFECTS), timing: MotionRef });
+const Loop = z.strictObject({ effect: z.enum(LOOP_EFFECTS), timing: MotionRef });
 
 /**
  * Animations d'un élément (format 0.2). Les champs permis dépendent du type :
- * `press` sur ce qu'on touche, `stagger` (écart en ms entre les enfants) sur les conteneurs.
+ * `press` sur ce qu'on touche, `stagger` (écart en ms entre les enfants) et
+ * `loop` (tant que l'élément est affiché) sur les conteneurs, `countUp` sur un texte.
  */
-export const Motion = z.strictObject({ enter: Enter.optional(), press: Press.optional(), stagger: Millis(500).optional() });
+export const Motion = z.strictObject({ enter: Enter.optional(), press: Press.optional(), stagger: Millis(500).optional(), loop: Loop.optional() });
 export type Motion = z.infer<typeof Motion>;
 const MotionEnter = Motion.pick({ enter: true });
 const MotionPress = Motion.pick({ enter: true, press: true });
 
 /** Mêmes règles que le validateur Rust (`motion_fields`). */
 export function motionFields(type: string): ReadonlyArray<keyof Motion> {
-  if (type === "row" || type === "card") return ["enter", "press", "stagger"];
-  if (type === "column" || type === "list") return ["enter", "stagger"];
+  if (type === "row" || type === "card") return ["enter", "press", "stagger", "loop"];
+  if (type === "column" || type === "list") return ["enter", "stagger", "loop"];
   if (type === "button" || type === "image" || type === "icon") return ["enter", "press"];
   return ["enter"];
 }

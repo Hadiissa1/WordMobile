@@ -5,7 +5,7 @@ import { colorRefs, fontRefs, resolveColor, sizeRefs, type Theme } from "../mode
 import { renameElement, updateElement, updateStyle, type Patch } from "../model/tree";
 import { ICON_NAMES } from "../render/icons";
 import { actionOf, hasAction, iconOf, TRANSITIONS, type HeaderAction, type Transition } from "../model/links";
-import { ENTER_EFFECTS, MAX_MOTION_MS, MAX_STAGGER_MS, motionFields, motionRefs, type EnterEffect } from "../model/motion";
+import { enterEffects, MAX_MOTION_MS, MAX_STAGGER_MS, motionFields, motionRefs, type EnterEffect } from "../model/motion";
 import { ChartEditor, DiagramEditor, DrawingEditor, SceneEditor, TableEditor } from "./VisualEditors";
 import { Checkbox, ColorInput, CommitInput, NumberInput, Select, SizeInput, TextInput } from "./fields";
 
@@ -481,7 +481,7 @@ function LinkSection({ el, screens, set }: { el: Element; screens: LinkTarget[];
   );
 }
 
-type MotionValue = NonNullable<Element["motion"]> & { press?: { effect: "pressScale"; timing: string }; stagger?: number };
+type MotionValue = NonNullable<Element["motion"]> & { press?: { effect: "pressScale"; timing: string }; stagger?: number; loop?: { effect: "pulse"; timing: string } };
 
 /** Animations de l'élément : apparition, toucher (ce qu'on touche), cascade (conteneurs). */
 function MotionSection({ el, tokens, set, onAddMotion }: { el: Element; tokens: Tokens; set: (p: Patch, field: string) => void; onAddMotion?: () => void }) {
@@ -517,7 +517,7 @@ function MotionSection({ el, tokens, set, onAddMotion }: { el: Element; tokens: 
       <Select<EnterEffect>
         label="Apparition"
         value={m.enter?.effect ?? ""}
-        options={[{ value: "", label: "aucune" }, ...ENTER_EFFECTS]}
+        options={[{ value: "", label: "aucune" }, ...enterEffects(el.type)]}
         onChange={(v) => write({ ...m, enter: v ? { effect: v, timing: m.enter?.timing ?? defaultRef, delay: m.enter?.delay } : undefined }, "enter")}
       />
       {m.enter ? (
@@ -552,6 +552,16 @@ function MotionSection({ el, tokens, set, onAddMotion }: { el: Element; tokens: 
           step={10}
           onChange={(v) => write({ ...m, stagger: v === undefined ? undefined : Math.round(Math.min(MAX_STAGGER_MS, Math.max(0, v))) }, "stagger")}
         />
+      ) : null}
+      {fields.includes("loop") ? (
+        <>
+          <Checkbox
+            label="Pulse sans arrêt (chargement)"
+            checked={m.loop !== undefined}
+            onChange={(on) => write({ ...m, loop: on ? { effect: "pulse", timing: refs.includes("motion.pulse") ? "motion.pulse" : refs.includes("motion.slow") ? "motion.slow" : refs[0] } : undefined }, "loop")}
+          />
+          {m.loop ? <Select label="Rythme de la pulsation" value={m.loop.timing} options={timingOptions} onChange={(v) => v && m.loop && write({ ...m, loop: { ...m.loop, timing: v } }, "loop.timing")} /> : null}
+        </>
       ) : null}
     </section>
   );

@@ -63,6 +63,7 @@ pub enum EnterEffect {
     FadeUp,
     SlideUp,
     ScaleIn,
+    CountUp,
 }
 
 /// Effet au toucher.
@@ -91,6 +92,21 @@ pub struct Press {
     pub timing: String,
 }
 
+/// Effet qui dure tant que l'élément est affiché.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LoopEffect {
+    Pulse,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Loop {
+    pub effect: LoopEffect,
+    /// Token `motion.<nom>` : la durée d'un aller, puis autant pour le retour.
+    pub timing: String,
+}
+
 /// Animations d'un élément (format 0.2). Quels champs sont permis dépend du
 /// type d'élément ; c'est le validateur qui le garantit.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -103,6 +119,8 @@ pub struct Motion {
     /// Écart entre l'apparition de deux enfants successifs, en millisecondes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stagger: Option<f64>,
+    #[serde(default, rename = "loop", skip_serializing_if = "Option::is_none")]
+    pub loop_: Option<Loop>,
 }
 
 /// Une note posée sur un élément : ce que la personne veut voir changer.
@@ -180,6 +198,24 @@ pub enum Theme {
     Dark,
 }
 
+/// Ce que montre un écran quand il n'a pas (encore) son contenu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StateKind {
+    Loading,
+    Empty,
+    Error,
+}
+
+/// L'écran est un état d'un autre (étape 14), pas une page de plus.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScreenState {
+    /// Id de l'écran dont c'est un état.
+    pub of: String,
+    pub kind: StateKind,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Screen {
@@ -188,6 +224,8 @@ pub struct Screen {
     pub device: Device,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub theme: Option<Theme>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<ScreenState>,
     pub root: Element,
 }
 

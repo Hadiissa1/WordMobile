@@ -37,8 +37,8 @@ describe("animations : modèle", () => {
   it("règles des champs : toucher sur ce qu'on touche, cascade sur les conteneurs", () => {
     expect(motionFields("text")).toEqual(["enter"]);
     expect(motionFields("button")).toEqual(["enter", "press"]);
-    expect(motionFields("list")).toEqual(["enter", "stagger"]);
-    expect(motionFields("card")).toEqual(["enter", "press", "stagger"]);
+    expect(motionFields("list")).toEqual(["enter", "stagger", "loop"]);
+    expect(motionFields("card")).toEqual(["enter", "press", "stagger", "loop"]);
   });
 
   it("ajouter les rythmes par défaut garde ceux qui existent ; un préréglage n'y touche pas", () => {
