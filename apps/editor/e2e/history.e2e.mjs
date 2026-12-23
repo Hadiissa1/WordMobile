@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { openBlank } from "./open.mjs";
 
 const EDITOR = process.env.WM_EDITOR_URL ?? "http://localhost:4173";
 const API = process.env.WM_API_URL ?? "http://127.0.0.1:8080";
@@ -53,8 +54,7 @@ test("comparer une ancienne version et une variante, puis les reprendre", { time
     const problems = [];
     p.on("pageerror", (e) => problems.push(e.message));
     p.on("console", (m) => m.type() === "error" && !m.text().startsWith("Failed to load resource") && problems.push(m.text()));
-    await p.goto(EDITOR);
-    await p.waitForSelector(".badge.ok");
+    await openBlank(p, EDITOR);
     await p.getByRole("button", { name: "Se connecter" }).click();
     await p.getByLabel("Jeton wm_…").fill(TOKEN);
     await p.getByRole("button", { name: "Utiliser ce jeton" }).click();

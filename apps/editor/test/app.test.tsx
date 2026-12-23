@@ -2,11 +2,14 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { describe, expect, it, vi } from "vitest";
 import { Auth, readAuthConfig } from "../src/auth/session";
 import { App } from "../src/ui/App";
+import { startBlank } from "./helpers";
 
 // jsdom n'a pas ResizeObserver : le canevas garde l'échelle 1.
 function setup(fetchImpl?: typeof fetch) {
   const auth = new Auth(readAuthConfig({}));
   const utils = render(<App apiUrl="http://api.test" auth={auth} fetchImpl={fetchImpl} />);
+  // Un brouillon gardé rouvre directement l'éditeur.
+  if (!localStorage.getItem("wordmobile.draft.v1")) startBlank();
   return { auth, ...utils };
 }
 

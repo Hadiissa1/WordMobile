@@ -140,6 +140,7 @@ export function validateDesign(input: unknown): ValidationResult {
   const screenIds = new Set<string>();
   const v01 = design.version === "0.1";
   if (v01 && design.tokens.motion) issues.push({ path: "tokens.motion", message: `champ inconnu : "motion" (les animations arrivent avec le format 0.2)` });
+  if (v01 && design.target !== undefined) issues.push({ path: "target", message: `champ inconnu : "target" (la techno arrive avec le format 0.2)` });
   if (design.tokens.dark)
     for (const k of Object.keys(design.tokens.dark.color))
       if (!Object.hasOwn(design.tokens.color, k))

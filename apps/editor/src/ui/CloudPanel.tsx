@@ -17,7 +17,7 @@ export interface CloudLink {
   revision: number | null;
 }
 
-export function CloudPanel({ auth, api, session, link, onOpen, onCreate, onClose }: { auth: Auth; api: ApiClient; session: SessionInfo | null; link: CloudLink | null; onOpen: (p: Project) => void; onCreate: (orgId: string, name: string) => Promise<void>; onClose: () => void }) {
+export function CloudPanel({ auth, api, session, link, onOpen, onCreate, onClose }: { auth: Auth; api: ApiClient; session: SessionInfo | null; link: CloudLink | null; onOpen: (p: Project) => void; onCreate?: (orgId: string, name: string) => Promise<void>; onClose: () => void }) {
   return (
     <div className="dialog-backdrop" role="presentation" onClick={onClose}>
       <div className="dialog" role="dialog" aria-modal="true" aria-label="Projets en ligne" onClick={(e) => e.stopPropagation()}>
@@ -106,7 +106,7 @@ function SignIn({ auth }: { auth: Auth }) {
   );
 }
 
-function Projects({ auth, api, session, link, onOpen, onCreate }: { auth: Auth; api: ApiClient; session: SessionInfo; link: CloudLink | null; onOpen: (p: Project) => void; onCreate: (orgId: string, name: string) => Promise<void> }) {
+function Projects({ auth, api, session, link, onOpen, onCreate }: { auth: Auth; api: ApiClient; session: SessionInfo; link: CloudLink | null; onOpen: (p: Project) => void; onCreate?: (orgId: string, name: string) => Promise<void> }) {
   const [me, setMe] = useState<Me | null>(null);
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [org, setOrg] = useState<string>(link?.orgId ?? "");
@@ -184,7 +184,7 @@ function Projects({ auth, api, session, link, onOpen, onCreate }: { auth: Auth; 
           ))}
         </ul>
       )}
-      {role && role !== "viewer" ? (
+      {onCreate && role && role !== "viewer" ? (
         <form
           className="row-fields"
           onSubmit={async (e) => {

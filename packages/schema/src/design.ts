@@ -33,5 +33,10 @@ export const Design = z.strictObject({
   screens: z.array(Screen).min(1),
   /** Résumé en langage naturel, régénéré à chaque sauvegarde pour Claude Code. */
   brief: z.string().optional(),
+  /** Techno du projet, choisie au démarrage (format 0.2), ex. "react-native". Même forme que l'id d'un profil de cible. */
+  target: z
+    .string()
+    .regex(/^[a-z][a-z0-9-]{1,39}$/, "techno : minuscules, chiffres et tirets (2 à 40), commence par une lettre")
+    .optional(),
 });
 export type Design = z.infer<typeof Design>;

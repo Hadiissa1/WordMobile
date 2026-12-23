@@ -261,6 +261,38 @@ impl ResultType for Res {
     }
 }
 
+/// La techno choisie au démarrage du design donne le profil de cible, sans
+/// que Claude Code ait à la préciser.
+#[tokio::test]
+async fn get_screen_follows_the_target_chosen_at_the_start() {
+    let t = TestApp::new().await;
+    let a = t.user("A").await;
+    for (chosen, asked, profile, brief) in [
+        ("flutter", None, json!("flutter"), "Cible : Flutter (profil"),
+        (
+            "flutter",
+            Some("react-native"),
+            json!("react-native"),
+            "Cible : React Native",
+        ),
+        ("swiftui", None, Value::Null, "Cible : swiftui. "),
+    ] {
+        let p = t.project(&a, "ShopyLine").await;
+        let mut design: Value = serde_json::from_str(&common::example()).unwrap();
+        design["target"] = json!(chosen);
+        let r = t.put_design(p, &a.token, &design.to_string(), None).await;
+        assert_eq!(r.status, StatusCode::CREATED, "{}", r.json);
+        let mut args = json!({ "project_id": p, "screen_id": "home" });
+        if let Some(asked) = asked {
+            args["target"] = json!(asked);
+        }
+        let r = call_tool(&t, &a.token, "get_screen", args).await;
+        let s = &r["structuredContent"];
+        assert_eq!(s["target"]["id"], profile, "{chosen}");
+        assert!(s["brief"].as_str().unwrap().contains(brief), "{chosen}");
+    }
+}
+
 #[tokio::test]
 async fn projects_of_other_teams_stay_invisible() {
     let t = TestApp::new().await;

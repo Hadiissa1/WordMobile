@@ -1,0 +1,65 @@
+// Démarrer un projet : langage, modèle, puis enregistrement en ligne.
+// Mêmes réglages que editor.e2e.mjs.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+
+const EDITOR = process.env.WM_EDITOR_URL ?? "http://localhost:4173";
+const API = process.env.WM_API_URL ?? "http://127.0.0.1:8080";
+const TOKEN = process.env.WM_TOKEN;
+const SHOTS = process.env.WM_SCREENSHOTS;
+
+test("choisir Flutter et le modèle e-commerce, le parcourir, l'enregistrer", { timeout: 60_000 }, async () => {
+  assert.ok(TOKEN, "WM_TOKEN manquant");
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+  try {
+    const p = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+    const problems = [];
+    p.on("pageerror", (e) => problems.push(e.message));
+    p.on("console", (m) => m.type() === "error" && problems.push(m.text()));
+
+    await p.goto(EDITOR);
+    const go = p.getByRole("button", { name: "Commencer", exact: true });
+    assert.equal(await go.isDisabled(), true);
+    // Au clavier : les cartes sont de vrais boutons radio.
+    await p.getByRole("radio", { name: /^React Native/ }).focus();
+    await p.keyboard.press("Space");
+    await p.keyboard.press("ArrowDown");
+    assert.equal(await p.getByRole("radio", { name: /^Flutter/ }).isChecked(), true);
+    await p.locator('[data-template="ecommerce"]').click();
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/demarrage.png` });
+    const name = `Boutique ${Date.now()}`;
+    await p.getByLabel("Nom du projet").fill(name);
+    await go.click();
+    await p.locator(".badge.ok").waitFor();
+
+    // Les filtres d'un long écran gardent leur hauteur.
+    await p.getByRole("navigation", { name: "Écrans" }).getByRole("button", { name: "Catalogue" }).click();
+    const chips = await p.locator('.phone [data-wm-id="filtres"]').evaluate((el) => el.offsetHeight);
+    assert.ok(chips >= 44, `filtres écrasés : ${chips}`);
+
+    // Les écrans sont déjà reliés.
+    await p.getByRole("tab", { name: "Parcours" }).click();
+    await p.locator('.flow-layer [data-wm-id="carte-produit"]').first().click();
+    await p.locator('.flow-layer [data-wm-id="ajouter-au-panier"]').waitFor();
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/demarrage-parcours.png` });
+
+    await p.getByRole("button", { name: "Se connecter" }).click();
+    await p.getByLabel("Jeton wm_…").fill(TOKEN);
+    await p.getByRole("button", { name: "Utiliser ce jeton" }).click();
+    await p.getByLabel("Nom du nouveau projet").fill(name);
+    await p.getByRole("button", { name: "Créer avec le design actuel" }).click();
+    await p.locator(".toast", { hasText: "révision 1" }).waitFor();
+
+    // Le serveur garde le langage : get_screen donnera le profil Flutter.
+    const get = async (path) => (await fetch(`${API}/v1${path}`, { headers: { authorization: `Bearer ${TOKEN}` } })).json();
+    const [org] = await get("/orgs");
+    const project = (await get(`/orgs/${org.id}/projects`)).items.find((x) => x.name === name);
+    const stored = await get(`/projects/${project.id}/design`);
+    assert.equal(stored.document.target, "flutter");
+    assert.equal(stored.document.project, name);
+    assert.deepEqual(problems, []);
+  } finally {
+    await browser.close();
+  }
+});

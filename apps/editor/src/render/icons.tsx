@@ -81,6 +81,63 @@ const P: Record<string, ReactElement> = {
       <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
     </>
   ),
+  calendar: (
+    <>
+      <rect x="4" y="5.5" width="16" height="15" rx="2" />
+      <path d="M4 10h16M8.5 3v4M15.5 3v4" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
+  pin: (
+    <>
+      <path d="M12 21s-7-6-7-11.5a7 7 0 0 1 14 0C19 15 12 21 12 21Z" />
+      <circle cx="12" cy="9.5" r="2.5" />
+    </>
+  ),
+  phone: <path d="M5 4h4l1.5 4.5L8 10.5a12 12 0 0 0 5.5 5.5l2-2.5L20 15v4a1.5 1.5 0 0 1-1.6 1.5C10.5 20 4 13.5 3.5 5.6A1.5 1.5 0 0 1 5 4Z" />,
+  chat: <path d="M4 5h16v11h-8.5L7 20v-4H4V5Z" />,
+  send: <path d="M20.5 3.5 3.5 10.5l6.5 3 3 6.5 7.5-16.5ZM10 13.5l4.5-4.5" />,
+  play: <path d="M8 5v14l11-7L8 5Z" />,
+  pause: <path d="M8.5 5v14M15.5 5v14" />,
+  "skip-forward": <path d="M6 5v14l10-7L6 5ZM18.5 5v14" />,
+  "skip-back": <path d="M18 5v14L8 12l10-7ZM5.5 5v14" />,
+  music: (
+    <>
+      <path d="M9 18V5.5l10-2V16" />
+      <circle cx="6.5" cy="18" r="2.5" />
+      <circle cx="16.5" cy="16" r="2.5" />
+    </>
+  ),
+  card: (
+    <>
+      <rect x="3" y="5.5" width="18" height="13" rx="2" />
+      <path d="M3 10h18M6.5 15h4" />
+    </>
+  ),
+  chart: <path d="M4 20h16M7 20v-7M12 20V6M17 20v-10" />,
+  book: <path d="M12 6.5C10 5 7 4.5 4 5v13.5c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5ZM12 6.5V20" />,
+  users: (
+    <>
+      <circle cx="9" cy="8.5" r="3.5" />
+      <path d="M2.5 20c.7-4 3.3-5.8 6.5-5.8s5.8 1.8 6.5 5.8M15.5 5.3a3.5 3.5 0 0 1 0 6.4M18 14.8c2 .8 3.2 2.5 3.6 5.2" />
+    </>
+  ),
+  truck: (
+    <>
+      <path d="M2.5 6h11v10.5h-11zM13.5 10h4l3.5 3.5v3h-7.5" />
+      <circle cx="7" cy="17.5" r="2" />
+      <circle cx="17" cy="17.5" r="2" />
+    </>
+  ),
+  food: <path d="M6 3v5a2.5 2.5 0 0 0 5 0V3M8.5 3v18M17 21v-7h-2.5V7.5C14.5 5 15.5 3.5 17 3v18" />,
+  sparkle: <path d="M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8L11 4ZM18.5 16v5M16 18.5h5" />,
+  "arrow-up": <path d="M12 20V5m-6 6 6-6 6 6" />,
+  refresh: <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L20 9.5M20 4.5v5h-5" />,
 };
 
 /** Alias usuels vers les dessins ci-dessus. */

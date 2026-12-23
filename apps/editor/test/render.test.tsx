@@ -1,6 +1,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { resolveColor, resolveFont, resolveSize } from "../src/model/tokens";
+import type { Element } from "../src/model/types";
 import { ScreenView } from "../src/render/Renderer";
 import { shopyline } from "./helpers";
 
@@ -53,5 +54,21 @@ describe("aperçu", () => {
     const { container } = render(<ScreenView root={root} tokens={d.tokens} theme="light" />);
     expect(container.querySelector("img")).toBeNull();
     expect(container.textContent).toContain("<img");
+  });
+
+  it("n'écrase pas les enfants d'une zone qui défile", () => {
+    const d = shopyline();
+    const root: Element = {
+      id: "zone", type: "column", scroll: true,
+      children: [
+        { id: "filtres", type: "row", scroll: true, children: [{ id: "puce", type: "button", label: "Tout" }] },
+        { id: "reste", type: "column", style: { flex: 1 }, children: [] },
+      ],
+    };
+    const { container } = render(<ScreenView root={root} tokens={d.tokens} theme="light" />);
+    const el = (id: string) => container.querySelector<HTMLElement>(`[data-wm-id="${id}"]`)!;
+    expect(el("filtres").style.flexShrink).toBe("0");
+    expect(el("puce").style.flexShrink).toBe("0");
+    expect(el("reste").style.flex).toContain("1 1 0");
   });
 });

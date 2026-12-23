@@ -22,11 +22,11 @@ export function blankScreen(id: string, name: string, device: DeviceId = "iphone
 }
 
 /** Un design neuf : un écran vide, les tokens du préréglage « Minimal clair » et les rythmes d'animation par défaut. */
-export function blankDesign(project = "Nouveau design"): Design {
+export function blankDesign(project = "Nouveau design", device: DeviceId = "iphone-15"): Design {
   return {
     version: SCHEMA_VERSION as Design["version"],
     project,
     tokens: { ...structuredClone(PRESETS[0].tokens), motion: structuredClone(DEFAULT_MOTION) },
-    screens: [blankScreen("screen-1", "Écran 1")],
+    screens: [blankScreen("screen-1", "Écran 1", device)],
   };
 }
