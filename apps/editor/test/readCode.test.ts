@@ -21,10 +21,10 @@ const named = (d: Design, target: CodeTarget, name: RegExp) => generateProject(d
 function type(design: Design, target: CodeTarget, base: CodeFile, change: (text: string) => string) {
   const text = change(base.content);
   expect(text, "le test doit changer le code").not.toBe(base.content);
-  return { text, ...readCode({ design, target, path: base.path, base, text, valid }) };
+  return readCode({ design, target, path: base.path, base, text, valid });
 }
 /** Lignes de la recherche (document 44) : elles répètent le texte des éléments, sans être leur texte. */
-const DERIVED = /^\s*('[\w-]+': |\w+\d: |\{ title: |(title|page|text): )|\]\[\w+\]/;
+const DERIVED = /^\s*(['"][\w-]+['"](:| to) |\w+\d: |\{ title: |(title|page|text): )|[\])]\[\w+\]/;
 const rootOf = (d: Design, i = 0) => d.screens[i].root;
 
 const DESIGN: Design = {
@@ -56,7 +56,13 @@ beforeAll(() => {
 });
 
 describe.each(CODE_TARGETS.map((t) => t.id))("du code %s à l'écran", (target) => {
-  const flutter = target === "flutter";
+  // Ce que chaque techno écrit à sa façon.
+  const own = {
+    "react-native": { button: '<Button label="Partager" />', theme: /tokens\.ts$/, primary: /(primary: '#)[0-9A-Fa-f]{6}/, first: "import { StyleSheet", extra: "import { x } from './x';", cut: ["Bonjour</Text>", "Salut</Text"] },
+    flutter: { button: "AppButton(label: 'Partager', onTap: () {}),", theme: /theme\.dart$/, primary: /(primary\b[^\n]*0xFF)[0-9A-F]{6}/, first: "import ", extra: "import 'dart:math';", cut: ["'Bonjour'", "'Salut"] },
+    swiftui: { button: 'AppButton(label: "Partager", action: { print("ok") })', theme: /Theme\.swift$/, primary: /(primary: Color\(rgba: 0x)[0-9A-F]{6}/, first: "import ", extra: "import Charts", cut: ['"Bonjour"', '"Salut'] },
+    "jetpack-compose": { button: 'AppButton(label = "Partager", onClick = { println("ok") })', theme: /Theme\.kt$/, primary: /(primary = Color\(0xFF)[0-9A-F]{6}/, first: "import ", extra: "import kotlin.math.PI", cut: ['"Bonjour"', '"Salut'] },
+  }[target];
   const file = () => screenFile(DESIGN, target);
 
   it("un texte changé dans le code change sur l'écran, et là seulement", () => {
@@ -74,7 +80,7 @@ describe.each(CODE_TARGETS.map((t) => t.id))("du code %s à l'écran", (target) 
   });
 
   it("un bouton tapé dans le code apparaît sur l'écran", () => {
-    const line = flutter ? "AppButton(label: 'Partager', onTap: () {})," : '<Button label="Partager" />';
+    const line = own.button;
     const at = file().owners!.indexOf("sous");
     const r = type(DESIGN, target, file(), (s) => {
       const lines = s.split("\n");
@@ -84,6 +90,14 @@ describe.each(CODE_TARGETS.map((t) => t.id))("du code %s à l'écran", (target) 
     expect(kids.map((c) => c.type)).toEqual(["text", "button", "text", "button", "image"]);
     expect(kids[1]).toMatchObject({ label: "Partager" });
     expect(new Set(kids.map((c) => c.id)).size).toBe(5);
+  });
+
+  it("un bouton tapé sans rien de plus se retrouve en entier sur l'écran", () => {
+    const line = own.button.replace(/, (action: |onClick = |onTap: )(\(\) )?\{.*\}\)/, ")");
+    const at = file().owners!.indexOf("sous");
+    const r = type(DESIGN, target, file(), (s) => s.split("\n").flatMap((l, i) => (i === at ? [line, l] : [l])).join("\n"));
+    expect((rootOf(r.design) as { children: Element[] }).children[1]).toMatchObject({ type: "button", label: "Partager" });
+    expect(r.complete).toBe(true);
   });
 
   it("les lignes d'un élément effacées l'enlèvent de l'écran", () => {
@@ -96,20 +110,20 @@ describe.each(CODE_TARGETS.map((t) => t.id))("du code %s à l'écran", (target) 
   });
 
   it("une couleur du thème changée dans le code change partout", () => {
-    const f = named(DESIGN, target, /tokens\.ts$|theme\.dart$/);
-    const r = type(DESIGN, target, f, (s) => s.replace(flutter ? /(primary\b[^\n]*0xFF)[0-9A-F]{6}/ : /(primary: '#)[0-9A-Fa-f]{6}/, "$1C2410C"));
+    const f = named(DESIGN, target, own.theme);
+    const r = type(DESIGN, target, f, (s) => s.replace(own.primary, "$1C2410C"));
     expect(r.complete).toBe(true);
     expect(r.design.tokens.color.primary).toBe("#C2410C");
   });
 
   it("ce que l'écran ne sait pas montrer est signalé, sans rien casser", () => {
-    const r = type(DESIGN, target, file(), (s) => s.replace(/\n(import [^\n]*;\n)\n/, "\n$1import 'dart:math';\n\n"));
+    const r = type(DESIGN, target, file(), (s) => s.replace(own.first, `${own.extra}\n${own.first}`));
     expect(r).toMatchObject({ complete: false, unfinished: false });
     expect(r.design).toEqual(DESIGN);
   });
 
   it("un code en cours de frappe ne touche pas l'écran", () => {
-    const r = type(DESIGN, target, file(), (s) => (flutter ? s.replace("'Bonjour'", "'Salut") : s.replace("Bonjour</Text>", "Salut</Text")));
+    const r = type(DESIGN, target, file(), (s) => s.replace(own.cut[0], own.cut[1]));
     expect(r).toMatchObject({ unfinished: true, complete: false });
     expect(r.design).toBe(DESIGN);
   });

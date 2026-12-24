@@ -1,6 +1,6 @@
 # Modifier le code, l'écran suit
 
-> État : ✅ construit pour React Native et Flutter. Demandé par Hadi le 24 décembre 2026 : « avec la possibilité de modifier le code, comme ça il est plus dynamique ». Suite du [code en direct](41-code-en-direct.md).
+> État : ✅ construit pour React Native, Flutter, Jetpack Compose et SwiftUI. Demandé par Hadi le 24 décembre 2026 : « avec la possibilité de modifier le code, comme ça il est plus dynamique ». Suite du [code en direct](41-code-en-direct.md).
 
 Le panneau Code s'écrit. On y change un texte, une couleur ou une taille, on y ajoute, copie, déplace ou efface un élément : l'écran du téléphone change en même temps.
 
@@ -58,7 +58,7 @@ Tout se passe dans le navigateur, sans IA et sans réseau. Le code tapé n'est j
 ## Vérifications
 
 - `test/readCode.test.ts` : dans chaque techno, chaque type de changement fait l'aller-retour (design, code tapé, design), et un texte est changé dans chaque modèle.
-- `e2e/code.e2e.mjs` : on tape dans l'éditeur, en Flutter et en React Native, et l'écran change.
+- `e2e/code.e2e.mjs` : on tape dans l'éditeur, dans les quatre technos, et l'écran change.
 
 ## Limites
 

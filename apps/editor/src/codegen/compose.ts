@@ -1,0 +1,726 @@
+/**
+ * Design → projet Android en Kotlin et Jetpack Compose. Voir docs/41-code-en-direct.md.
+ *
+ * Chaque élément devient un composable et une seule chaîne de `Modifier` : sa
+ * place chez son parent, son animation, son aspect, puis son espace intérieur.
+ */
+import type { Action } from "@wordmobile/schema";
+import { headerToggle, type Choice } from "../model/behavior";
+import { layoutDiagram } from "../model/diagram";
+import { iconOf } from "../model/links";
+import { resolveMotion } from "../model/motion";
+import { resolveColor, resolveFont, resolveSize } from "../model/tokens";
+import { isContainer, type Container, type Design, type Element, type Screen, type Tokens } from "../model/types";
+import { iconPath } from "../render/icons";
+import { block, KOTLIN, printer, type Arg, type Block, type Doc } from "./blocks";
+import {
+  appTitle, camel, comment, fromLines, fullTheme, googleFont, indent, kotlinString as str, liveOf, Names, pascal, projectSlug, remarks, setsTop, sides, splitScreens, STATE_WORD, webImage,
+  type CodeFile, type FullTheme, type GeneratedProject, type Line, type Live,
+} from "./common";
+import { inside, place, ROOT, scrolls, shares, type Ctx } from "./flex";
+import { composeKit as KIT } from "./kits";
+import { diagramMarks, marks, type Mark } from "./shapes";
+
+const print = printer(KOTLIN);
+const WORDS = new Set("fun object val typealias typeof when data companion internal open inner lateinit suspend tailrec vararg where native goto int long short byte char double float synchronized transient volatile throws strictfp".split(" "));
+const num = (n: number): string => String(Math.round(n * 100) / 100);
+const float = (n: number): string => `${num(n)}f`;
+const double = (n: number): string => (Number.isInteger(n) ? `${n}.0` : String(n));
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+
+/** Couleur hex du design (#RVB ou #RRVVBBAA) → `Color(0xAARRVVBB)`. */
+function hexColor(hex: string): string {
+  const h = hex.slice(1);
+  const full = h.length === 3 ? [...h].map((c) => c + c).join("") : h;
+  return `Color(0x${(full.slice(6) || "FF").toUpperCase()}${full.slice(0, 6).toUpperCase()})`;
+}
+
+/** Identifiants Kotlin des tokens, les mêmes dans le thème et dans les écrans. */
+class ThemeNames {
+  readonly color = new Names(camel, "color", ["light", "dark", "current"], WORDS);
+  readonly radius = new Names(camel, "radius", [], WORDS);
+  readonly font = new Names(camel, "text", ["button", "family"], WORDS);
+  readonly motion = new Names(camel, "motion", [], WORDS);
+  constructor(t: FullTheme) {
+    t.light.forEach(([k]) => this.color.of(k));
+    t.radius.forEach(([k]) => this.radius.of(k));
+    t.fonts.forEach(([k]) => this.font.of(k));
+    t.motion.forEach(([k]) => this.motion.of(k));
+  }
+}
+
+/** Icônes qui se remplissent une fois allumées. */
+const FILLED = ["heart", "bookmark"];
+
+/** Icônes du design, avec leur nom dans `AppIcons`. Un nom inconnu devient une pastille. */
+class Icons {
+  private names = new Names(pascal, "Icon", [], WORDS);
+  private paths = new Map<string, string>();
+  constructor() {
+    // Ceux que les composants dessinent eux-mêmes.
+    ["back", "search", "image", "chevron-right", ...FILLED, "play", "pause"].forEach((n) => this.of(n));
+  }
+  of(name: string): string {
+    const known = iconPath(name);
+    const id = this.names.of(known ? name : "unknown");
+    this.paths.set(id, known ?? iconPath("grid") ?? "M3 3h18v18h-18Z");
+    return `AppIcons.${id}`;
+  }
+  file(): string {
+    const list = [...this.paths].sort(([a], [b]) => (a < b ? -1 : 1));
+    return ["package com.example.app.components", "", "/** Les icônes que l'application utilise, dessinées comme dans WordMobile. */", "object AppIcons {", ...list.map(([id, path]) => `    val ${id} = lineIcon(${str(id)}, ${str(path)})`), ...FILLED.map((n) => `    val ${this.names.of(n)}Filled = lineIcon("${this.names.of(n)}Filled", ${str(iconPath(n)!)}, filled = true)`), "}", ""].join("\n");
+  }
+}
+
+/** Où chaque nom s'importe ; ce qui n'y est pas n'a pas besoin d'import. */
+const IMPORTS: Record<string, string[]> = {
+  "androidx.compose.foundation": ["BorderStroke", "background", "border", "horizontalScroll", "rememberScrollState", "verticalScroll"],
+  "androidx.compose.foundation.layout": ["Arrangement", "Box", "Column", "IntrinsicSize", "PaddingValues", "Row", "fillMaxHeight", "fillMaxSize", "fillMaxWidth", "height", "padding", "width"],
+  "androidx.compose.foundation.shape": ["RoundedCornerShape"],
+  "androidx.compose.material3": ["Text"],
+  "androidx.compose.runtime": ["Composable", "getValue", "mutableIntStateOf", "mutableStateOf", "setValue"],
+  "androidx.compose.runtime.saveable": ["rememberSaveable"],
+  "androidx.compose.ui": ["Alignment", "Modifier"],
+  "androidx.compose.ui.draw": ["alpha"],
+  "androidx.compose.ui.graphics": ["Color"],
+  "androidx.compose.ui.layout": ["ContentScale"],
+  "androidx.compose.ui.platform": ["testTag"],
+  "androidx.compose.ui.tooling.preview": ["Preview"],
+  "androidx.compose.ui.unit": ["dp"],
+  "com.example.app.components": [
+    "Anchor", "AppButton", "AppHeader", "AppIcon", "AppIcons", "AppInput", "AppPicture", "AppScreen", "AppShadow", "AppTab", "AppTabBar", "AppTable", "AppToggle", "BoxStyle", "ButtonVariant", "Chart", "ChartKind", "ChartPoint", "CountUp", "Drawing",
+    "EnterEffect", "HeaderAction", "InputKind", "OtherPage", "Scene", "SceneObject", "ScreenStatus", "SearchResults", "Sent", "Shape", "Solid", "ToggleKind", "Vec3", "appShadow", "enter", "pulse", "search", "spaceAround", "spaceBetween", "tap", "topLine",
+  ],
+  "com.example.app.navigation": ["LocalNavigator", "Route", "Transition"],
+  "com.example.app.theme": ["AppMotion", "AppRadius", "AppSpace", "AppText", "AppTheme"],
+};
+const HOME = new Map(Object.entries(IMPORTS).flatMap(([from, names]) => names.map((n): [string, string] => [n, `import ${from}.${n}`])));
+function importsOf(lines: Line[]): string[] {
+  const out = new Set<string>();
+  for (const { text } of lines) {
+    // Les mots d'un texte ou d'un commentaire ne sont pas du code.
+    const code = text.replace(/"(?:\\.|[^"\\])*"/g, '""').replace(/\/\/.*$/, "");
+    for (const m of code.matchAll(/(^|[^\w.]|\.)([A-Za-z]\w*)/g)) {
+      const from = HOME.get(m[2]);
+      // Derrière un point : seulement une extension (`.padding(`, `16.dp`), pas un membre (`Transition.Fade`).
+      if (from && (m[1] !== "." || /^[a-z]/.test(m[2]))) out.add(from);
+    }
+  }
+  // `by` les appelle sans les nommer.
+  if (lines.some((l) => / by rememberSaveable /.test(l.text))) ["getValue", "setValue"].forEach((n) => out.add(HOME.get(n)!));
+  return [...out].sort();
+}
+
+/** Noms qu'une variable d'écran cacherait. */
+const TAKEN = [...HOME.keys(), "c", "nav", "status", "query", "found", "draft", "messages", "send", "it"].map((n) => n.toLowerCase());
+
+/* ---------- Écrans ---------- */
+
+class ScreenWriter {
+  constructor(
+    private tokens: Tokens,
+    private names: ThemeNames,
+    private icons: Icons,
+    /** Écran → sa valeur dans `Route`. */
+    private routes: ReadonlyMap<string, string>,
+    private live: Live,
+  ) {}
+  private picks = new Names(camel, "choix", TAKEN, WORDS);
+
+  /* Ce qui vit dans l'écran */
+
+  private choice(id: string): { c: Choice; i: number; name: string } | null {
+    const c = this.live.choices.find((x) => x.buttons.includes(id));
+    return c ? { c, i: c.buttons.indexOf(id), name: this.picks.of(c.id) } : null;
+  }
+  private results(): Block {
+    const { finder, others, owner } = this.live;
+    const list = others.map((o): Doc => block("OtherPage", [["title", str(o.title)], ["page", str(o.screenName)], ["text", str(o.text)], ["onClick", `{ ${this.go({ navigate: o.to ?? o.screenId }) ?? this.go({ navigate: o.screenId }) ?? ""} }`]]));
+    return block("SearchResults", [["none", "found.none"], finder!.inputs.length > 0 && ["query", "query"], list.length > 0 && ["others", { items: list }]], { id: owner });
+  }
+  /** Ce que l'écran retient, et ce qu'il cherche. */
+  private state(): Line[] {
+    const { finder, choices, composer, owner } = this.live;
+    const out: Line[] = [];
+    const saved = (name: string, value: string, id: string) => out.push({ text: `var ${name} by rememberSaveable { ${value} }`, id });
+    if (finder?.inputs.length) saved("query", 'mutableStateOf("")', finder.inputs[0]);
+    for (const c of choices) saved(this.picks.of(c.id), `mutableIntStateOf(${c.initial})`, c.id);
+    if (finder) {
+      const asked: Doc[] = finder.inputs.length ? ["query"] : [];
+      for (const c of choices) {
+        if (!c.words) continue;
+        const name = this.picks.of(c.id);
+        asked.push(`${c.initial < 0 ? `if (${name} < 0) "" else ` : ""}listOf(${c.words.map(str).join(", ")})[${name}]`);
+      }
+      out.push({ text: "// Où chercher : les textes de chaque élément.", id: owner }, { text: "val found = search(", id: owner });
+      out.push(...indent(print({ items: asked }, owner, KOTLIN.width - 8, "", ","), 4));
+      for (const i of finder.items) out.push({ text: `    ${str(i.id)} to ${str(i.text)},`, id: i.id });
+      out.push({ text: ")", id: owner });
+    }
+    if (composer) {
+      saved("draft", 'mutableStateOf("")', composer.input);
+      saved("messages", "mutableStateOf(listOf<String>())", composer.input);
+      const send = ["fun send() {", "    if (draft.isBlank()) return", "    messages = messages + draft.trim()", '    draft = ""', "}"];
+      out.push(...send.map((text): Line => ({ text, id: composer.input })));
+    }
+    return out;
+  }
+
+  private color(ref: string | undefined): string | undefined {
+    if (ref === undefined || resolveColor(this.tokens, ref, "light") === undefined) return undefined;
+    return ref.startsWith("#") ? hexColor(ref) : `c.${this.names.color.of(ref.slice(6))}`;
+  }
+  private size(ref: string | number | undefined): string | undefined {
+    if (resolveSize(this.tokens, ref) === undefined) return undefined;
+    if (typeof ref === "number") return `${ref}.dp`;
+    const name = ref!.slice(ref!.indexOf(".") + 1);
+    return ref!.startsWith("space.") ? `AppSpace.s${name}` : `AppRadius.${this.names.radius.of(name)}`;
+  }
+  private font(ref: string | undefined): string {
+    return `AppText.${ref && resolveFont(this.tokens, ref) ? this.names.font.of(ref.slice(5)) : "body"}`;
+  }
+  private timing(ref: string | undefined): string | undefined {
+    return resolveMotion(this.tokens, ref) ? `AppMotion.${this.names.motion.of(ref!.slice(7))}` : undefined;
+  }
+  /** Arguments de `padding(...)` ou de `PaddingValues(...)`. */
+  private insets(s: Parameters<typeof sides>[0]): Arg[] | undefined {
+    const v = sides(s);
+    if (!v) return undefined;
+    const zero = (x: Parameters<typeof resolveSize>[1]) => (resolveSize(this.tokens, x) ? this.size(x) : undefined);
+    if ("all" in v) {
+      const all = zero(v.all);
+      return all ? [[null, all]] : undefined;
+    }
+    const [l, t, r, b] = [v.left, v.top, v.right, v.bottom].map(zero);
+    const list: [string, string | undefined][] = l === r && t === b ? [["horizontal", l], ["vertical", t]] : [["start", l], ["top", t], ["end", r], ["bottom", b]];
+    const out = list.flatMap(([k, x]): Arg[] => (x ? [[k, x]] : []));
+    return out.length ? out : undefined;
+  }
+  private border(el: Element): { width: string; color: string } | undefined {
+    const s = el.style;
+    return s?.borderWidth ? { width: `${s.borderWidth}.dp`, color: this.color(s.borderColor) ?? "c.border" } : undefined;
+  }
+  private shadow(el: Element): string | undefined {
+    const s = el.style?.shadow;
+    return s && s !== "none" ? `AppShadow.${cap(s)}` : undefined;
+  }
+
+  private go(a: Action | undefined): string | undefined {
+    if (!a) return undefined;
+    if (a.back) return "nav.back()";
+    const to = a.navigate === undefined ? undefined : this.routes.get(a.navigate);
+    return to && `nav.open(Route.${to}${a.transition && a.transition !== "push" ? `, Transition.${cap(a.transition)}` : ""})`;
+  }
+
+  /** La place d'un élément chez son parent, et ce qui l'anime. */
+  private outer(el: Element, ctx: Ctx): { chain: Doc[]; at: ReturnType<typeof place> } {
+    const s = el.style ?? {};
+    const m = el.motion;
+    const at = place(el, ctx, this.tokens);
+    const chain: Doc[] = [`.testTag(${str(el.id)})`];
+    const main = at.part > 0;
+    if (main) chain.push(ctx.dir === "row" && ctx.shrink ? `.weight(${float(at.part)}, fill = false)` : `.weight(${float(at.part)})`);
+    const wide = at.wide && !(main && ctx.dir === "row");
+    const high = at.high && !(main && ctx.dir === "column");
+    if (wide && high) chain.push(".fillMaxSize()");
+    else if (wide) chain.push(".fillMaxWidth()");
+    else if (high) chain.push(".fillMaxHeight()");
+    if (ctx.separator) {
+      if (s.borderWidth === undefined) chain.push(".topLine(c.border)");
+      if (!setsTop(s.padding)) chain.push(`.padding(top = ${ctx.separator})`);
+    }
+    const margin = this.insets(s.margin);
+    if (margin) chain.push(block(".padding", margin));
+    const enter = m?.enter && m.enter.effect !== "countUp" ? this.timing(m.enter.timing) : undefined;
+    if (enter) {
+      const delay = ctx.start + (m!.enter!.delay ?? 0);
+      chain.push(`.enter(EnterEffect.${cap(m!.enter!.effect)}, ${enter}${delay ? `, delay = ${delay}` : ""})`);
+    }
+    const loop = m && "loop" in m && m.loop ? this.timing(m.loop.timing) : undefined;
+    if (loop) chain.push(`.pulse(${loop})`);
+    if (s.opacity !== undefined && s.opacity < 1) chain.push(`.alpha(${float(s.opacity)})`);
+    const width = at.capped ? "240.dp" : s.width === "fill" || s.width === "hug" ? undefined : this.size(s.width);
+    const height = s.height === "fill" || s.height === "hug" ? undefined : this.size(s.height);
+    if (width) chain.push(`.width(${width})`);
+    if (height) chain.push(`.height(${height})`);
+    return { chain, at };
+  }
+  /** Ombre, fond et bordure d'une boîte simple. */
+  private look(el: Element, bg?: string): Doc[] {
+    const color = this.color(el.style?.bg) ?? bg;
+    const radius = resolveSize(this.tokens, el.style?.radius) ? this.size(el.style!.radius) : undefined;
+    const shape = radius ? `, RoundedCornerShape(${radius})` : "";
+    const [border, shadow] = [this.border(el), this.shadow(el)];
+    return [
+      ...(shadow ? [`.appShadow(${shadow}${radius ? `, ${radius}` : ""})`] : []),
+      ...(color ? [`.background(${color}${shape})`] : []),
+      ...(border ? [`.border(${border.width}, ${border.color}${shape})`] : []),
+    ];
+  }
+  private padding(el: Element): Doc[] {
+    const p = this.insets(el.style?.padding);
+    return p ? [block(".padding", p)] : [];
+  }
+  /** `BoxStyle(...)` d'un composant. */
+  private boxArg(el: Element): Arg | null {
+    const [border, padding] = [this.border(el), this.insets(el.style?.padding)];
+    const args = (
+      [
+        ["color", this.color(el.style?.bg)],
+        ["radius", this.size(el.style?.radius)],
+        ["border", border && `BorderStroke(${border.width}, ${border.color})`],
+        ["shadow", this.shadow(el)],
+        ["padding", padding && block("PaddingValues", padding)],
+      ] as [string | null, Doc | undefined][]
+    ).filter((a): a is Arg => a[1] !== undefined);
+    return args.length ? ["box", block("BoxStyle", args)] : null;
+  }
+
+  /** Un élément, prêt à être l'enfant de son parent. */
+  element(el: Element, ctx: Ctx): Block {
+    const { chain, at } = this.outer(el, ctx);
+    const own = isContainer(el) ? this.container(el, ctx, at, chain) : this.leaf(el, ctx, at, chain);
+    const names = this.live.hides.get(el.id);
+    return { ...own, id: el.id, notes: remarks(el), ...(names ? { when: block("found.shows", names.map((n) => [null, str(n)])) } : {}) };
+  }
+
+  private leaf(el: Exclude<Element, Container>, ctx: Ctx, at: ReturnType<typeof place>, outer: Doc[]): Block {
+    const mod = (...more: Doc[]): Arg => ["modifier", { call: "Modifier", bare: true, chain: [...outer, ...more] }];
+    const tall = at.tall || at.high || resolveSize(this.tokens, el.style?.height) !== undefined;
+    const ink = this.color(el.style?.color);
+    const inkArg: Arg | null = ink ? ["ink", ink] : null;
+    const press = el.motion && "press" in el.motion && el.motion.press ? this.timing(el.motion.press.timing) : undefined;
+    const go = "action" in el ? this.go(el.action) : undefined;
+    const touch: (Arg | null)[] = [press ? ["press", press] : null, go ? ["onClick", `{ ${go} }`] : null];
+    switch (el.type) {
+      case "text": {
+        const inner = [...this.look(el), ...this.padding(el)];
+        if (el.content === "") return block("Box", [[null, mod(...inner)[1]]]);
+        const font = this.font(el.variant);
+        const enter = el.motion?.enter;
+        const timing = enter?.effect === "countUp" ? this.timing(enter.timing) : undefined;
+        const delay = ctx.start + (enter?.delay ?? 0);
+        return block(timing ? "CountUp" : "Text", [
+          ["text", str(el.content)],
+          timing ? ["timing", timing] : null,
+          mod(...inner),
+          timing && delay ? ["delay", String(delay)] : null,
+          ink ? ["color", ink] : null,
+          font !== "AppText.body" && ["style", font],
+        ]);
+      }
+      case "button": {
+        const pick = this.choice(el.id);
+        const variant: Arg | null = pick ? ["variant", `if (${pick.name} == ${pick.i}) ButtonVariant.Primary else ButtonVariant.${cap(pick.c.off)}`] : el.variant && el.variant !== "primary" ? ["variant", `ButtonVariant.${cap(el.variant)}`] : null;
+        if (pick) touch[1] = ["onClick", `{ ${pick.name} = ${pick.c.initial < 0 ? `if (${pick.name} == ${pick.i}) -1 else ` : ""}${pick.i} }`];
+        else if (this.live.composer?.send === el.id) touch[1] = ["onClick", "{ send() }"];
+        return block("AppButton", [["label", str(el.label)], mod(), variant, !!el.icon && ["icon", this.icons.of(el.icon)], inkArg, this.boxArg(el), ...touch]);
+      }
+      case "input": {
+        const typed: Arg[] = this.live.finder?.inputs.includes(el.id)
+          ? [["value", "query"], ["onValueChange", "{ query = it }"]]
+          : this.live.composer?.input === el.id ? [["value", "draft"], ["onValueChange", "{ draft = it }"], ["onSubmit", "{ send() }"]] : [];
+        return block("AppInput", [mod(), el.kind && el.kind !== "text" && ["kind", `InputKind.${cap(el.kind)}`], !!el.label && ["label", str(el.label)], !!el.placeholder && ["placeholder", str(el.placeholder)], ...typed, this.boxArg(el)]);
+      }
+      case "image": {
+        const src = webImage(el.src);
+        const width = resolveSize(this.tokens, el.style?.width);
+        return block("AppPicture", [["alt", str(el.alt)], mod(), !!src && ["src", str(src)], el.fit === "contain" && ["fit", "ContentScale.Fit"], width !== undefined && width < 100 && ["small", "true"], inkArg, this.boxArg(el), ...touch]);
+      }
+      case "icon": {
+        const size = this.size(el.size);
+        const toggle = this.live.toggles.get(el.id);
+        if (toggle) return block("AppToggle", [["kind", `ToggleKind.${cap(toggle)}`], ["label", str(el.role ?? el.name)], mod(...this.look(el), ...this.padding(el)), size ? ["size", size] : null, ink || ctx.ink !== "c.text" ? ["color", ink ?? ctx.ink] : null, press ? ["press", press] : null]);
+        const send = this.live.composer?.send === el.id;
+        const tap = send || go || press ? [this.tap(press, send ? "send()" : go, send ? "Envoyer" : (el.role ?? el.name))] : [];
+        return block("AppIcon", [["icon", this.icons.of(el.name)], mod(...tap, ...this.look(el), ...this.padding(el)), size ? ["size", size] : null, ink || ctx.ink !== "c.text" ? ["color", ink ?? ctx.ink] : null]);
+      }
+      case "header": {
+        const actions = (el.actions ?? []).map((a, i): Doc => {
+          const toggle = headerToggle(el, i);
+          if (toggle) return block("HeaderAction", [[null, this.icons.of(iconOf(a))], [null, str(iconOf(a))], [null, `ToggleKind.${cap(toggle)}`]]);
+          const name = typeof a === "string" ? a : a.icon;
+          const run = typeof a === "string" ? undefined : this.go(a.action);
+          return block("HeaderAction", [[null, this.icons.of(name)], [null, str(name)], run ? ["onClick", `{ ${run} }`] : null]);
+        });
+        return block("AppHeader", [["title", str(el.title)], mod(), !!el.back && ["onBack", "{ nav.back() }"], actions.length > 0 && ["actions", { items: actions }], inkArg ?? (ctx.ink === "c.text" ? null : ["ink", ctx.ink]), this.boxArg(el)]);
+      }
+      case "tabbar": {
+        const tabs = el.tabs.map((t): Doc => {
+          const to = t.action && this.routes.get(t.action.navigate);
+          return block("AppTab", [[null, this.icons.of(t.icon)], [null, str(t.label)], to ? [null, `{ nav.openTab(Route.${to}) }`] : null]);
+        });
+        return block("AppTabBar", [["tabs", { items: tabs }], mod(), el.active ? ["active", String(el.active)] : null, this.boxArg(el)]);
+      }
+      case "chart":
+        return block("Chart", [
+          ["kind", `ChartKind.${cap(el.kind)}`],
+          ["data", { items: el.data.map((d) => block("ChartPoint", [[null, str(d.label)], [null, double(d.value)], this.color(d.color) ? [null, this.color(d.color)!] : null])) }],
+          ["alt", str(el.alt)],
+          mod(...(tall ? [] : [".height(190.dp)"]), ...this.look(el), ...this.padding(el)),
+          ink ? ["color", ink] : null,
+        ]);
+      case "table":
+        return block("AppTable", [["columns", { items: el.columns.map(str) }], ["rows", el.rows.length ? { items: el.rows.map((r) => ({ items: r.map(str) })) } : "emptyList()"], mod(...this.look(el), ...this.padding(el)), inkArg]);
+      case "scene": {
+        const vec = (v: readonly number[]) => `Vec3(${v.map((x) => `${x}f`).join(", ")})`;
+        const objects = el.objects.map((o) => block("SceneObject", [[null, `Solid.${cap(o.shape)}`], ["size", vec(o.size)], ["color", this.color(o.color) ?? "c.primary"], o.position ? ["position", vec(o.position)] : null, o.rotation ? ["rotation", vec(o.rotation)] : null]));
+        return block("Scene", [["objects", { items: objects }], ["alt", str(el.alt)], mod(...(tall ? [] : [".height(220.dp)"]), ...this.look(el), ...this.padding(el)), el.camera ? ["yaw", float(el.camera.yaw)] : null, el.camera ? ["pitch", float(el.camera.pitch)] : null, el.spin ? ["spin", "true"] : null]);
+      }
+      case "drawing":
+        return this.drawing(el.alt, el.view, marks(el.shapes), mod(...this.look(el), ...this.padding(el)));
+      case "diagram": {
+        const plan = layoutDiagram(el);
+        return this.drawing(el.alt, plan, diagramMarks(el, plan), mod(...this.look(el), ...this.padding(el)), tall ? undefined : `${num(plan.width * 1.15)}.dp`);
+      }
+    }
+  }
+
+  private tap(press: string | undefined, go: string | undefined, label?: string): Doc {
+    const args = [press, label && `label = ${str(label)}`].filter(Boolean).join(", ");
+    return `.tap${args || !go ? `(${args})` : ""}${go ? ` { ${go} }` : ""}`;
+  }
+  private drawing(alt: string, view: { width: number; height: number }, list: Mark[], modifier: Arg, maxWidth?: string): Block {
+    const shapes = list.map((m) => {
+      const [fill, stroke] = [this.color(m.fill), this.color(m.stroke)];
+      const paint: (Arg | null)[] = [fill ? ["fill", fill] : null, stroke ? ["stroke", stroke] : null, stroke && m.strokeWidth !== undefined && m.strokeWidth !== 2 ? ["strokeWidth", float(m.strokeWidth)] : null, m.opacity !== undefined && m.opacity < 1 ? ["opacity", float(m.opacity)] : null];
+      if ("path" in m) return block("Shape.Line", [[null, str(m.path)], ...paint]);
+      return block("Shape.Label", [[null, str(m.text)], ["x", float(m.x)], ["y", float(m.y)], ["size", float(m.size)], m.anchor && m.anchor !== "start" ? ["anchor", `Anchor.${cap(m.anchor)}`] : null, ...paint]);
+    });
+    return block("Drawing", [["alt", str(alt)], ["width", float(view.width)], ["height", float(view.height)], ["shapes", { items: shapes }], modifier, maxWidth ? ["maxWidth", maxWidth] : null]);
+  }
+
+  private container(el: Container, ctx: Ctx, at: ReturnType<typeof place>, outer: Doc[]): Block {
+    const row = el.type === "row";
+    const { own, measure, longest, even } = inside(el, { ...ctx, shrink: at.shrink, tall: at.tall }, this.tokens);
+    own.ink = this.color(el.style?.color) ?? ctx.ink;
+    const gap = resolveSize(this.tokens, el.gap) ? this.size(el.gap) : undefined;
+    const separator = el.type === "list" ? (this.size(el.gap) ?? "8.dp") : undefined;
+    const stagger = el.motion?.stagger ?? 0;
+    const body = el.children.map((k, i): Doc => {
+      const b = this.element(k, { ...own, start: stagger * i, ...(i && separator ? { separator } : {}) });
+      if (k !== longest || shares(k)) return b;
+      // Un texte long laisse leur place aux autres.
+      const modifier = b.args?.find((a) => a[0] === "modifier")?.[1];
+      if (typeof modifier === "object" && "chain" in modifier) modifier.chain!.splice(1, 0, ".weight(1f, fill = false)");
+      return b;
+    });
+    const { finder, composer } = this.live;
+    const at0 = el.children.findIndex((k) => k.id === (finder?.before ?? finder?.after));
+    if (finder && at0 >= 0) body.splice(finder.before === undefined ? at0 + 1 : at0, 0, this.results());
+    if (composer?.into === el.id) body.push(block("Sent", [[null, "messages"]], { id: composer.input }));
+
+    const justify = el.justify ?? "start";
+    const edge = row ? { start: "Alignment.Start", center: "Alignment.CenterHorizontally", end: "Alignment.End" } : { start: "Alignment.Top", center: "Alignment.CenterVertically", end: "Alignment.Bottom" };
+    const plain = row ? { start: "Arrangement.Start", center: "Arrangement.Center", end: "Arrangement.End" } : { start: "Arrangement.Top", center: "Arrangement.Center", end: "Arrangement.Bottom" };
+    const arrange =
+      justify === "between" || justify === "around"
+        ? gap ? `space${cap(justify)}(${gap})` : `Arrangement.Space${cap(justify)}`
+        : gap ? `Arrangement.spacedBy(${gap}${justify === "start" ? "" : `, ${edge[justify]}`})` : justify === "start" ? undefined : plain[justify];
+    const align = el.align === "center" || el.align === "end" ? (row ? { center: "Alignment.CenterVertically", end: "Alignment.Bottom" } : { center: "Alignment.CenterHorizontally", end: "Alignment.End" })[el.align] : undefined;
+
+    const press = el.motion?.press ? this.timing(el.motion.press.timing) : undefined;
+    const go = this.go(el.action);
+    const chain: Doc[] = [
+      ...outer,
+      ...(even ? [".height(IntrinsicSize.Min)"] : []),
+      ...(measure ? [".width(IntrinsicSize.Max)"] : []),
+      ...(go || press ? [this.tap(press, go)] : []),
+      ...this.look(el, el.type === "card" ? "c.surface" : undefined),
+      ...(el.scroll ? [row ? ".horizontalScroll(rememberScrollState())" : ".verticalScroll(rememberScrollState())"] : []),
+      ...this.padding(el),
+    ];
+    return block(
+      row ? "Row" : "Column",
+      [["modifier", { call: "Modifier", bare: true, chain }], arrange ? [row ? "horizontalArrangement" : "verticalArrangement", arrange] : null, align ? [row ? "verticalAlignment" : "horizontalAlignment", align] : null],
+      { body: body.length ? body : ["Unit"] },
+    );
+  }
+
+  file(name: string, screen: Screen, dark: boolean | undefined, states: { kind: keyof typeof STATE_WORD; name: string }[]): CodeFile {
+    const root = this.element(screen.root, ROOT);
+    const state = indent(this.state(), 4);
+    const content = indent([...(root.notes ?? []).map((n): Line => ({ text: `// ${n}`, id: screen.root.id })), ...print(root, screen.root.id, KOTLIN.width - 8)], 8);
+    const line = (text: string): Line => ({ text });
+    const frame = [dark === undefined ? "" : `dark = ${dark}`, scrolls(screen.root) ? "" : "fit = true"].filter(Boolean).join(", ");
+    const uses = (what: RegExp) => [...state, ...content].some((l) => what.test(l.text.replace(/"(?:\\.|[^"\\])*"/g, '""')));
+    const code: Line[] = [
+      line(`/** Écran « ${comment(screen.name).replace(/\/\*/g, "/ *")} », dessiné dans WordMobile. */`),
+      line("@Composable"),
+      line(states.length ? `fun ${name}(status: ScreenStatus = ScreenStatus.Ready) {` : `fun ${name}() {`),
+      ...(states.length ? [line("    when (status) {"), line("        ScreenStatus.Ready -> Unit"), ...states.map((s) => line(`        ScreenStatus.${STATE_WORD[s.kind]} -> return ${s.name}()`)), ...(states.length < 3 ? [line("        else -> Unit")] : []), line("    }")] : []),
+      ...(uses(/\bnav\./) ? [line("    val nav = LocalNavigator.current")] : []),
+      ...state,
+      line(`    AppScreen${frame ? `(${frame})` : ""} { ${uses(/\bc\.\w/) ? "c" : "_"} ->`),
+      ...content,
+      line("    }"),
+      line("}"),
+      line(""),
+      line("@Preview"),
+      line("@Composable"),
+      line(`private fun ${name}Preview() {`),
+      line("    AppTheme {"),
+      line(`        ${name}()`),
+      line("    }"),
+      line("}"),
+    ];
+    return fromLines(`screens/${name}.kt`, [line("package com.example.app.screens"), line(""), ...importsOf(code).map(line), line(""), ...code], screen.id);
+  }
+}
+
+/* ---------- Thème ---------- */
+
+const EASINGS = { linear: "LinearEasing", "ease-in": "EaseIn", "ease-out": "EaseOut", "ease-in-out": "EaseInOut", spring: "EaseOutBack" };
+
+function themeFile(tokens: Tokens, names: ThemeNames): string {
+  const t = fullTheme(tokens);
+  const dark = new Map(t.dark);
+  const google = googleFont(t.family);
+  const family = google?.family ?? t.family;
+  const colors = t.light.map(([k]) => names.color.of(k));
+  const scheme = (pick: (k: string, v: string) => string) => t.light.map(([k, v]) => `            ${names.color.of(k)} = ${hexColor(pick(k, v))},`);
+  const font = (name: string, f: { size: number; weight: number; lineHeight: number }) => `    val ${name} = style(${num(f.size)}, ${f.weight}, ${num(f.lineHeight)})`;
+  const used = [...new Set(t.motion.map(([, m]) => EASINGS[m.easing]))];
+  const imports = [
+    ...["Easing", ...used].map((e) => `androidx.compose.animation.core.${e}`),
+    "androidx.compose.foundation.isSystemInDarkTheme",
+    ...["LocalContentColor", "LocalTextStyle", "MaterialTheme", "darkColorScheme", "lightColorScheme"].map((n) => `androidx.compose.material3.${n}`),
+    ...["Composable", "CompositionLocalProvider", "Immutable", "ReadOnlyComposable", "staticCompositionLocalOf"].map((n) => `androidx.compose.runtime.${n}`),
+    "androidx.compose.ui.graphics.Color",
+    "androidx.compose.ui.text.TextStyle",
+    ...["FontFamily", "FontWeight"].map((n) => `androidx.compose.ui.text.font.${n}`),
+    "androidx.compose.ui.text.style.LineHeightStyle",
+    ...["dp", "sp"].map((n) => `androidx.compose.ui.unit.${n}`),
+  ];
+  return `package com.example.app.theme
+
+${imports.sort().map((i) => `import ${i}`).join("\n")}
+
+// Le thème du design : changez-le dans WordMobile, onglet Thème.
+
+@Immutable
+data class AppColors(
+${colors.map((n) => `    val ${n}: Color,`).join("\n")}
+) {
+    companion object {
+        val light = AppColors(
+${scheme((_, v) => v).join("\n")}
+        )
+
+        val dark = AppColors(
+${scheme((k, v) => dark.get(k) ?? v).join("\n")}
+        )
+
+        /** Les couleurs de l'écran où l'on est. */
+        val current: AppColors
+            @Composable @ReadOnlyComposable
+            get() = if (LocalDark.current) dark else light
+    }
+}
+
+val LocalDark = staticCompositionLocalOf { false }
+
+object AppSpace {
+${t.space.map((v, i) => `    val s${i} = ${v}.dp`).join("\n")}
+}
+
+object AppRadius {
+${t.radius.map(([k, v]) => `    val ${names.radius.of(k)} = ${v}.dp`).join("\n")}
+}
+
+object AppText {
+    /**
+     * Le design demande la police « ${comment(family).replace(/\/\*/g, "/ *")} ». Pour l'avoir, posez ses
+     * fichiers dans res/font et citez-les ici : FontFamily(Font(R.font.nom)).
+     */
+    private val family: FontFamily = FontFamily.Default
+
+${[...t.fonts.map(([n, f]) => font(names.font.of(n), f)), font("button", { ...t.fonts.find(([n]) => n === "body")![1], weight: 600 })].join("\n")}
+
+    private fun style(size: Number, weight: Int, lineHeight: Number) = TextStyle(
+        fontFamily = family,
+        fontSize = size.toFloat().sp,
+        fontWeight = FontWeight(weight),
+        lineHeight = lineHeight.toFloat().sp,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+    )
+}
+
+/** Un rythme ; [duration] est en millisecondes. */
+@Immutable
+data class MotionToken(val duration: Int, val easing: Easing)
+
+object AppMotion {
+${t.motion.map(([k, m]) => `    val ${names.motion.of(k)} = MotionToken(${m.duration}, ${EASINGS[m.easing]})`).join("\n")}
+}
+
+@Composable
+fun AppTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    val c = if (dark) AppColors.dark else AppColors.light
+    val scheme = if (dark) darkColorScheme() else lightColorScheme()
+    MaterialTheme(
+        colorScheme = scheme.copy(
+            primary = c.primary,
+            onPrimary = c.onPrimary,
+            surface = c.surface,
+            onSurface = c.text,
+            background = c.background,
+            onBackground = c.text,
+            outline = c.border,
+        ),
+    ) {
+        CompositionLocalProvider(
+            LocalDark provides dark,
+            LocalContentColor provides c.text,
+            LocalTextStyle provides AppText.body,
+            content = content,
+        )
+    }
+}
+`;
+}
+
+/* ---------- Projet ---------- */
+
+export function composeProject(design: Design): GeneratedProject {
+  const slug = projectSlug(design);
+  const names = new ThemeNames(fullTheme(design.tokens));
+  const icons = new Icons();
+  const { pages, statesOf } = splitScreens(design);
+  const classes = new Names((s) => pascal(s).replace(/Screen$/, ""), "Page", ["App"]);
+  const routes = new Map(pages.map((s) => [s.id, classes.of(s.id)]));
+  const taken = new Set<string>();
+  const screens = pages.flatMap((page): CodeFile[] => {
+    const name = `${routes.get(page.id)!}Screen`;
+    const seen = new Set<string>();
+    const states = statesOf(page.id).flatMap((screen) => {
+      const kind = screen.state!.kind;
+      if (seen.has(kind)) return [];
+      seen.add(kind);
+      return [{ kind, name: `${name}${STATE_WORD[kind]}`, screen }];
+    });
+    const write = (cls: string, screen: Screen, own: typeof states) => {
+      taken.add(cls);
+      return new ScreenWriter(design.tokens, names, icons, routes, liveOf(design, screen)).file(cls, screen, page.theme === undefined ? undefined : page.theme === "dark", own);
+    };
+    return [write(name, page, states), ...states.map((s) => write(s.name, s.screen, []))];
+  });
+
+  const code = screens.map((f) => f.content).join("\n");
+  const has = (word: string) => new RegExp(`\\b${word}\\(`).test(code.replace(/"(?:\\.|[^"\\])*"/g, '""'));
+  const optional: Record<string, string> = { AppButton: "AppButton", AppInput: "AppInput", AppPicture: "AppPicture", AppHeader: "AppHeader", AppTabBar: "AppTabBar", AppTable: "AppTable", AppToggle: "(?:AppToggle|AppHeader)", Search: "search", SearchResults: "SearchResults", Sent: "Sent", Chart: "Chart", CountUp: "CountUp", Drawing: "Drawing", Scene: "Scene" };
+  const components = Object.keys(KIT)
+    .filter((p) => p.startsWith("components/"))
+    .filter((p) => {
+      const word = optional[p.slice(11, -3)];
+      return !word || has(word);
+    });
+
+  // Un mot réservé de Java ne peut pas nommer un paquet.
+  const last = slug.replace(/-/g, "");
+  const pkg = `com.example.${new Names((s) => s.replace(" ", ""), "app", [], WORDS).of(last)}`;
+  const mine = (text: string) => text.replaceAll("com.example.app", pkg);
+  const src = `app/src/main/kotlin/${pkg.replace(/\./g, "/")}`;
+  const file = (path: string, content: string): CodeFile => ({ path, content: mine(content) });
+  const list = pages.map((p) => routes.get(p.id)!);
+  const routesFile = `package com.example.app.navigation
+
+import androidx.compose.runtime.Composable
+${list.map((r) => `import com.example.app.screens.${r}Screen`).sort().join("\n")}
+
+/** Un nom par écran. */
+enum class Route { ${list.join(", ")} }
+
+@Composable
+fun ScreenOf(route: Route) {
+    when (route) {
+${list.map((r) => `        Route.${r} -> ${r}Screen()`).join("\n")}
+    }
+}
+`;
+  const main = `package com.example.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import com.example.app.navigation.AppNavigation
+import com.example.app.navigation.Route
+import com.example.app.theme.AppTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            AppTheme {
+                AppNavigation(start = Route.${list[0]})
+            }
+        }
+    }
+}
+`;
+  const gradle = has("AppPicture") ? KIT["app/build.gradle.kts"] : KIT["app/build.gradle.kts"].replace(/^.*io\.coil-kt.*\n/gm, "");
+  const run = ["gradle wrapper", "./gradlew installDebug"];
+  return {
+    target: "jetpack-compose",
+    slug,
+    run,
+    files: [
+      ...screens.map((f) => ({ ...f, path: `${src}/${f.path}`, content: mine(f.content) })),
+      file(`${src}/theme/Theme.kt`, themeFile(design.tokens, names)),
+      ...components.map((p) => file(`${src}/${p}`, KIT[p])),
+      file(`${src}/components/AppIcons.kt`, icons.file()),
+      file(`${src}/navigation/Navigation.kt`, KIT["navigation/Navigation.kt"]),
+      file(`${src}/navigation/Routes.kt`, routesFile),
+      file(`${src}/MainActivity.kt`, main),
+      file("app/src/main/AndroidManifest.xml", KIT["app/AndroidManifest.xml"]),
+      file("app/src/main/res/values/strings.xml", `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="app_name">${appTitle(design.project)}</string>\n</resources>\n`),
+      file("app/build.gradle.kts", gradle),
+      file("build.gradle.kts", KIT["build.gradle.kts"]),
+      file("settings.gradle.kts", KIT["settings.gradle.kts"].replace("wordmobile-app", slug)),
+      file("gradle.properties", KIT["gradle.properties"]),
+      file("gradle/wrapper/gradle-wrapper.properties", KIT["gradle/gradle-wrapper.properties"]),
+      file(".gitignore", KIT["gitignore"]),
+      file("README.md", readme(design, run, src, googleFont(design.tokens.font.family)?.family ?? design.tokens.font.family)),
+    ],
+  };
+}
+
+function readme(design: Design, run: string[], src: string, family: string): string {
+  return `# ${comment(design.project)}
+
+Application Android en Kotlin et Jetpack Compose, écrite par WordMobile à partir
+du design.
+
+## La lancer
+
+Ouvrez ce dossier dans Android Studio, attendez la fin de la préparation, puis
+appuyez sur ▶. Chaque écran a aussi son aperçu (\`@Preview\`).
+
+Sans Android Studio, avec Gradle 9.6 ou plus et un téléphone branché :
+
+\`\`\`sh
+${run.join("\n")}
+\`\`\`
+
+## Où est quoi
+
+Dans \`${src}\` :
+
+- \`screens\` : un fichier par écran du design. Le \`testTag\` d'un élément est son
+  identifiant dans WordMobile.
+- \`theme/Theme.kt\` : couleurs, espaces, arrondis, polices, rythmes.
+- \`components\` : bouton, champ, barre d'onglets, graphique...
+- \`navigation\` : la liste des écrans et le passage de l'un à l'autre.
+
+Un écran qui a des états les montre avec \`status\`, par exemple
+\`AccueilScreen(ScreenStatus.Loading)\` pendant que les données arrivent.
+
+## La police
+
+Le design utilise « ${comment(family)} ». L'application prend celle du téléphone
+tant que ses fichiers ne sont pas dans \`app/src/main/res/font\` et cités dans
+\`theme/Theme.kt\`.
+`;
+}

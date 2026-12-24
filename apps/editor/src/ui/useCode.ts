@@ -3,7 +3,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { codeTargetOf, generateProject, type CodeTarget, type GeneratedProject } from "../codegen";
 import { FolderError, placeProject, syncFolder } from "../codegen/folder";
 import { zip } from "../codegen/zip";
-import { keepCode, mergeFile, mergeProject, type EditedCode, type MergedProject } from "../codegen/merge";
+import { keepCode, mergeProject, type EditedCode, type MergedProject } from "../codegen/merge";
 import { readCode } from "../codegen/read";
 import type { Design } from "../model/types";
 import { findTarget } from "../model/targets";
@@ -104,7 +104,7 @@ export function useCode({ design, valid, exporting, edits, onEdit }: { design: D
     if (r.unfinished && !asIs) return false;
     const now = r.design === design ? file : (generateProject(r.design, target).files.find((f) => (file.screenId ? f.screenId === file.screenId : f.path === path)) ?? file);
     // Seul ce que l'écran ne dit pas est gardé : le reste reprend la mise en forme de l'application.
-    const mine = r.complete ? now.content : mergeFile({ base: now.content, mine: text }, now).file.content;
+    const mine = r.complete ? now.content : r.text;
     onEdit(r.design, keepCode(edits, target, now, mine === now.content ? null : { base: now.content, mine }), `code ${path}`);
     return r.design;
   };

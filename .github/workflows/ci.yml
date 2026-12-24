@@ -378,3 +378,73 @@ jobs:
         run: |
           flutter pub get
           flutter test
+
+  code-compose:
+    name: Code généré, Jetpack Compose
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node apps/editor/scripts/generate.mjs jetpack-compose /tmp/projets
+      - run: node apps/editor/scripts/check-compose.mjs /tmp/projets
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.6.0
+      - name: Chaque écran dessiné sur deux téléphones
+        working-directory: /tmp/projets/_ensemble
+        run: gradle testDebugUnitTest --console=plain
+      - name: Place de chaque élément
+        if: always()
+        run: cd /tmp/projets/_ensemble/app/build/ecrans/GrandClair && grep -H . *.txt
+      - name: Le projet complet se compile tel qu'il est livré
+        working-directory: /tmp/projets/tout
+        run: gradle assembleDebug --console=plain
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecrans-compose
+          path: |
+            /tmp/projets/_ensemble/app/build/ecrans
+            /tmp/projets/_ensemble/app/build/reports/tests
+          retention-days: 7
+
+  # SwiftUI ne se compile que sur un Mac.
+  code-swiftui:
+    name: Code généré, SwiftUI
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node apps/editor/scripts/generate.mjs swiftui /tmp/projets
+      - name: Compile les 16 projets, puis dessine chaque écran
+        run: node apps/editor/scripts/check-swiftui.mjs /tmp/projets
+      - name: Place de chaque élément
+        if: always()
+        run: cd /tmp/projets/_ecrans && grep -H . */*-grand-clair.txt
+      - name: On y touche et on y tape, recherche comprise
+        run: node apps/editor/scripts/check-swiftui-live.mjs /tmp/projets
+      - name: Le projet Xcode se compile tel qu'il est livré
+        working-directory: /tmp/projets/tout
+        run: xcodebuild -project MobileApp.xcodeproj -scheme MobileApp -destination 'generic/platform=iOS Simulator' -quiet build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecrans-swiftui
+          path: |
+            /tmp/projets/_ecrans
+            /tmp/projets/_vivant/*.xcresult
+          retention-days: 7

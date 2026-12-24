@@ -10,6 +10,7 @@ import { generateProject } from ".";
 import type { CodeFile, CodeTarget } from "./common";
 import { diff } from "./diff";
 import { ICONS } from "./flutter";
+import { mergeFile } from "./merge";
 import { findParent, insertElement, mapById, removeElement, uniqueId, walk } from "../model/tree";
 import { isContainer, type Design, type Element, type Tokens } from "../model/types";
 import { bag, distance, idsIn, loose, minus, NOTHING, stringsIn, words } from "./words";
@@ -18,6 +19,8 @@ export interface Reading {
   design: Design;
   /** Tout ce qui est tapé se voit sur l'écran. */
   complete: boolean;
+  /** Le fichier : le code généré, et ce que la personne y a mis en plus. */
+  text: string;
   /** Il manque sans doute une parenthèse ou un guillemet. */
   unfinished: boolean;
 }
@@ -70,13 +73,15 @@ interface Typed {
 
 const ref = /^(color|space|radius|font|motion)\.(.+)$/;
 const numbersIn = (list: string[]) => list.flatMap((w) => (w[0] === '"' ? [...w.matchAll(/^"#?(\d+)$|_(\d{3})/g)].map((m) => m[1] ?? m[2]) : (w.match(/\d+(?:\.\d+)?/g) ?? []))).map(Number).filter(Number.isFinite);
-/** Couleurs écrites en clair : '#RRVVBB' ou 0xAARRVVBB. */
+/** Couleurs écrites en clair : '#RRVVBB', 0xAARRVVBB ou 0xRRVVBBAA. La bonne lecture est celle dont le code est le même. */
 function hexesIn(list: string[]): string[] {
   return list.flatMap((w) => {
     const css = /^"?#?([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(w);
     if (css && (w.startsWith('"#') || w.startsWith("#"))) return [`#${css[1].toUpperCase()}`];
-    const argb = /^0x([0-9a-f]{2})([0-9a-f]{6})$/i.exec(w);
-    if (argb) return [`#${argb[2].toUpperCase()}${argb[1].toUpperCase() === "FF" ? "" : argb[1].toUpperCase()}`];
+    if (/^0x[0-9a-f]{8}$/i.test(w)) {
+      const h = w.slice(2).toUpperCase();
+      return [h.slice(2) + h.slice(0, 2), h].map((c) => `#${c.replace(/FF$/, "")}`);
+    }
     const rgb = /^0x([0-9a-f]{6})$/i.exec(w);
     return rgb ? [`#${rgb[1].toUpperCase()}`] : [];
   });
@@ -168,13 +173,17 @@ function values(kind: Kind, t: Typed, design: Design): Json[] {
   }
 }
 
-type Change = (root: Element) => Element;
+type Change = ((root: Element) => Element) & {
+  /** Le texte tapé est repris tel quel : les réglages que le générateur met autour (un texte plus long passe à la ligne) comptent peu. */
+  fresh?: true;
+};
+const NEW_EXTRA = 0.1;
 
 /** Changements d'un élément qui peuvent expliquer ce qui est tapé. */
 function changesOf(el: Element, t: Typed, design: Design): Change[] {
   const out: Change[] = [];
   const json = el as unknown as Json;
-  const set = (path: Path, value: Json) => out.push((root) => mapById(root, el.id, () => setAt(json, path, value) as unknown as Element));
+  const set = (path: Path, value: Json, sure?: true) => out.push(Object.assign((root: Element) => mapById(root, el.id, () => setAt(json, path, value) as unknown as Element), sure && { fresh: sure }));
   for (const [path, old] of leaves(json)) {
     if (typeof old === "number") {
       if (t.goneNumbers.includes(old)) t.numbers.forEach((n) => set(path, n));
@@ -187,7 +196,7 @@ function changesOf(el: Element, t: Typed, design: Design): Change[] {
         if (group.length === 2) next.push(...t.numbers);
         next.filter((v) => v !== old).forEach((v) => set(path, v));
       } else if (old.startsWith("#")) [...t.hexes, ...refs(design.tokens, t, ["color"])].forEach((v) => set(path, v));
-      else if (t.goneStrings.includes(old)) t.strings.forEach((v) => set(path, v));
+      else if (t.goneStrings.includes(old)) t.strings.forEach((v) => set(path, v, true));
     }
   }
   const props: [Path, Kind][] = [...Object.entries(OWN[el.type] ?? {}).map(([k, v]): [Path, Kind] => [[k], v]), ...Object.entries(STYLE).map(([k, v]): [Path, Kind] => [["style", ...k.split(".")], v])];
@@ -236,7 +245,7 @@ function withFreshIds(root: Element, el: Element, wanted?: string): Element {
 }
 
 /** Ce que disent les id restés dans le code : éléments partis, collés une deuxième fois, ou dans un autre ordre. */
-function readIds(root: Element, text: string): { gone: string[]; twice: string[]; order: Change[] } {
+function readIds(root: Element, text: string, started: Set<string>): { gone: string[]; twice: string[]; order: Change[] } {
   const seen = idsIn(text);
   const count = bag(seen);
   const [gone, twice]: string[][] = [[], []];
@@ -244,7 +253,8 @@ function readIds(root: Element, text: string): { gone: string[]; twice: string[]
   // Seul l'élément le plus haut compte : ses enfants partent ou viennent avec lui.
   const visit = (el: Element) => {
     const n = count.get(el.id) ?? 0;
-    if (n !== 1 && el.id !== root.id) return void (n ? twice : gone).push(el.id);
+    // Un élément que cette lecture vient d'ajouter n'a pas encore son id dans le texte.
+    if (n !== 1 && el.id !== root.id && started.has(el.id)) return void (n ? twice : gone).push(el.id);
     if (!isContainer(el)) return;
     const next = [...el.children].sort((a, b) => seen.indexOf(a.id) - seen.indexOf(b.id));
     if (el.children.every((c) => count.has(c.id)) && next.some((c, i) => c !== el.children[i])) order.push((r) => mapById(r, el.id, (e) => ({ ...e, children: next }) as Element));
@@ -281,7 +291,7 @@ function movesAt(root: Element, near: Set<string>, gone: Set<string>, twice: str
   // Un id inconnu peut être celui d'une copie déjà renommée d'un voisin.
   const known = [...new Set([...twice, ...ids, ...(fresh ? near : [])])].flatMap((id) => (all.has(id) ? [all.get(id)!] : [])).slice(0, 5);
   for (const [parent, index] of spots.values()) {
-    for (const el of made) out.push((r) => insertElement(r, parent, el, index));
+    for (const el of made) out.push(Object.assign((r: Element) => insertElement(r, parent, el, index), t.strings.length && !isContainer(el) ? { fresh: true as const } : {}));
     for (const k of known) {
       out.push((r) => insertElement(r, parent, withFreshIds(r, k.el, fresh), index));
       if (k.el.id === root.id || contains(k.el, parent)) continue;
@@ -343,19 +353,24 @@ export function readCode({ design, target, path, base, text, valid, before }: {
   };
   const [from, mine] = [words(base.content), words(text)];
   const typed = diff(from, mine);
-  const cost = (f: CodeFile | undefined) => (f ? distance(from, typed, mine, words(f.content)) : Infinity);
+  const cost = (f: CodeFile | undefined, extra?: number) => (f ? distance(from, typed, mine, words(f.content), extra) : Infinity);
 
   let best: { design: Design; file: CodeFile; cost: number } = { design, file: base, cost: cost(base) };
-  const consider = (d: Design) => {
+  const consider = (d: Design, fresh = false) => {
     const file = code(d);
-    const c = cost(file);
+    const c = cost(file, fresh ? NEW_EXTRA : 1);
     return file && c <= best.cost - NOTHING && valid(d) ? { design: d, file, cost: c } : null;
   };
 
+  /** Ce que donne le texte tapé avec ce code : le même, si l'écran dit déjà tout. */
+  const merged = (file: CodeFile) => cost(file) < NOTHING ? file.content : mergeFile({ base: base.content, mine: text }, file).file.content;
+  const started = new Set<string>();
+  const first = design.screens.find((s) => s.id === id);
+  if (first) walk(first.root, (el) => started.add(el.id));
   const stop = Date.now() + BUDGET_MS;
   const lines = text.split("\n");
   const old = before === undefined ? null : new Set(before.split("\n").map((l) => l.trim()));
-  steps: for (let step = 0; step < MAX_STEPS && best.cost >= NOTHING; step++) {
+  steps: for (let step = 0; step < MAX_STEPS && merged(best.file) !== best.file.content; step++) {
     let next: typeof best | null = null;
     const now = best.file.content.split("\n");
     const owners = best.file.owners;
@@ -370,7 +385,7 @@ export function readCode({ design, target, path, base, text, valid, before }: {
       const changed = change(root!);
       return changed === root ? [] : [{ ...best.design, screens: best.design.screens.map((s, i) => (i === screenAt ? { ...s, root: changed } : s)) }];
     };
-    const told = root && readIds(root, text);
+    const told = root && readIds(root, text, started);
     // Une copie est le plus souvent collée juste après l'original.
     const copy = (x: string): Change => (r) => {
       const at = findParent(r, x);
@@ -386,7 +401,7 @@ export function readCode({ design, target, path, base, text, valid, before }: {
     }
     for (const h of places) {
       const t = typedAt(now.slice(h.a0, h.a1).join("\n"), lines.slice(h.b0, h.b1).join("\n"));
-      const tries: Design[] = [];
+      const tries: { design: Design; fresh?: boolean }[] = [];
       if (root && owners) {
         const near = new Set(owners.slice(Math.max(0, h.a0 - 1), h.a1 + 1).filter((o): o is string => !!o));
         const inside = bag(owners.slice(h.a0, h.a1).map((o) => o ?? ""));
@@ -396,10 +411,10 @@ export function readCode({ design, target, path, base, text, valid, before }: {
         const elements: Element[] = [];
         const said = words(lines.slice(h.b0, h.b1).join("\n")).map(plain);
         walk(root, (el) => (near.has(el.id) || touched.has(el.id) || said.includes(plain(el.id))) && elements.push(el));
-        for (const change of [...movesAt(root, near, gone, told!.twice, t), ...elements.flatMap((el) => changesOf(el, t, best.design))]) tries.push(...apply(change));
-      } else tries.push(...themeChanges(best.design, t));
-      for (const d of tries) {
-        const better = consider(d);
+        for (const change of [...movesAt(root, near, gone, told!.twice, t), ...elements.flatMap((el) => changesOf(el, t, best.design))]) tries.push(...apply(change).map((d) => ({ design: d, fresh: change.fresh })));
+      } else tries.push(...themeChanges(best.design, t).map((d) => ({ design: d })));
+      for (const { design: d, fresh } of tries) {
+        const better = consider(d, fresh);
         if (better && (!next || better.cost < next.cost)) next = better;
         if (next && next.cost < NOTHING) break;
         if (Date.now() > stop) {
@@ -411,9 +426,9 @@ export function readCode({ design, target, path, base, text, valid, before }: {
       if (next && (next.cost < NOTHING || places.length > 6)) break;
     }
     if (!next) break;
-    best = next;
+    best = { ...next, cost: cost(next.file) };
   }
   const unfinished = loose(text) !== loose(best.file.content);
-  const complete = !unfinished && best.cost < NOTHING;
-  return unfinished ? { design, complete: false, unfinished } : { design: best.design, complete, unfinished };
+  const kept = merged(best.file);
+  return unfinished ? { design, complete: false, text, unfinished } : { design: best.design, complete: kept === best.file.content, text: kept, unfinished };
 }

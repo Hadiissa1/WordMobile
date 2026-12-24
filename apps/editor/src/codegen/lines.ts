@@ -28,12 +28,12 @@ export function newLines(before: string[], after: string[]): Set<number> {
 
 export type Piece = { text: string; kind?: "word" | "string" | "comment" | "name" | "number" };
 
-const WORDS = /^(?:abstract|as|async|await|case|catch|class|const|default|else|enum|export|extends|false|final|finally|for|from|function|get|if|implements|import|in|is|let|new|null|override|required|return|static|super|switch|this|throw|true|try|type|typeof|undefined|var|void|while|with)$/;
+const WORDS = /^(?:abstract|as|async|await|case|catch|class|const|default|else|enum|export|extends|false|final|finally|for|from|function|get|if|implements|import|is|let|new|null|override|required|return|static|super|switch|this|throw|true|try|type|typeof|undefined|var|void|while|with|fun|val|object|when|package|data|private|internal|sealed|companion|by|in|struct|func|let|some|self|nil|guard|init|extension|protocol|mutating)$/;
 const TOKEN = /(\/\/.*|\/\*.*?(?:\*\/|$)|^\s*\*(?:\s.*|\/)?$)|('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`)|\b(\d[\w.]*)\b|([A-Za-z_$][\w$]*)/g;
 
-/** Découpe une ligne de TypeScript, de Dart ou de JSON. Les autres fichiers restent sans couleur. */
+/** Découpe une ligne de TypeScript, de Dart, de Kotlin, de Swift ou de JSON. Les autres fichiers restent sans couleur. */
 export function pieces(line: string, path: string): Piece[] {
-  if (!/\.(tsx?|dart|json)$/.test(path)) return [{ text: line }];
+  if (!/\.(tsx?|dart|json|kts?|swift)$/.test(path)) return [{ text: line }];
   const out: Piece[] = [];
   let at = 0;
   for (const m of line.matchAll(TOKEN)) {

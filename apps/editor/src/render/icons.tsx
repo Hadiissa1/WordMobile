@@ -28,6 +28,7 @@ const P: Record<string, ReactElement> = {
     </>
   ),
   heart: <path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10Z" />,
+  bookmark: <path d="M6.5 4h11v16L12 16l-5.5 4Z" />,
   bell: <path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15L6 17Zm4 3.5a2 2 0 0 0 4 0" />,
   settings: (
     <>
@@ -158,6 +159,21 @@ const ALIASES: Record<string, string> = {
 };
 
 export const ICON_NAMES = Object.keys(P);
+
+/** Le même dessin en un seul tracé SVG, pour le code écrit en Kotlin. */
+export function iconPath(name: string): string | undefined {
+  const key = Object.hasOwn(P, name) ? name : ALIASES[name];
+  if (!key) return undefined;
+  const read = (node: ReactElement): string[] => {
+    const p = node.props as { children?: ReactElement | ReactElement[]; d?: string; cx?: string; cy?: string; r?: string; rx?: string; x?: string; y?: string; width?: string; height?: string };
+    const [x, y, w, h, r] = [p.x, p.y, p.width, p.height, p.r ?? p.rx].map((v) => Number(v ?? 0));
+    if (node.type === "path") return [p.d!];
+    if (node.type === "circle") return [`M${Number(p.cx) - r} ${p.cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`];
+    if (node.type === "rect") return [`M${x + r} ${y}h${w - 2 * r}${r ? `a${r} ${r} 0 0 1 ${r} ${r}` : ""}v${h - 2 * r}${r ? `a${r} ${r} 0 0 1 ${-r} ${r}` : ""}h${2 * r - w}${r ? `a${r} ${r} 0 0 1 ${-r} ${-r}` : ""}v${2 * r - h}${r ? `a${r} ${r} 0 0 1 ${r} ${-r}` : ""}Z`];
+    return [p.children ?? []].flat().flatMap(read);
+  };
+  return read(P[key]).join("");
+}
 
 export function Icon({ name, size = 24, color = "currentColor", filled }: { name: string; size?: number; color?: string; filled?: boolean }) {
   const key = Object.hasOwn(P, name) ? name : ALIASES[name];

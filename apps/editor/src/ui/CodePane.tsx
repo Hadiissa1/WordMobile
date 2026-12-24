@@ -12,7 +12,7 @@ import { UiIcon } from "./Brand";
 
 /** Fichiers rangés comme on les cherche. */
 function groups(files: CodeFile[]): [string, CodeFile[]][] {
-  const kind = (f: CodeFile) => (f.owners ? "Écrans" : /theme/.test(f.path) ? "Thème" : /(components|widgets|navigation)/.test(f.path) ? "Composants" : "Projet");
+  const kind = (f: CodeFile) => (f.owners ? "Écrans" : /\btheme\b/i.test(f.path) ? "Thème" : /\b(components|widgets|navigation)\b/i.test(f.path) ? "Composants" : "Projet");
   return ["Écrans", "Thème", "Composants", "Projet"].map((name): [string, CodeFile[]] => [name, files.filter((f) => kind(f) === name)]).filter(([, list]) => list.length > 0);
 }
 
@@ -72,7 +72,7 @@ function useShown(project: GeneratedProject | null, screenId: string, selected: 
     const was = new Map(old.files.map((f) => [f.path, f.content]));
     const changed = project.files.filter((f) => was.get(f.path) !== f.content);
     if (!changed.length) return;
-    const shown = changed.find((f) => f.path === (path ?? ofScreen)) ?? changed.find((f) => f.path === ofScreen) ?? changed.find((f) => /theme/.test(f.path)) ?? changed[0];
+    const shown = changed.find((f) => f.path === (path ?? ofScreen)) ?? changed.find((f) => f.path === ofScreen) ?? changed.find((f) => /\btheme\b/i.test(f.path)) ?? changed[0];
     if (!chosen.current) setPath(shown.path === ofScreen ? null : shown.path);
     setFresh((f) => ({ path: shown.path, lines: newLines(signed(old.files.find((f) => f.path === shown.path)), signed(shown)), turn: (f?.turn ?? 0) + 1 }));
     // Seul un nouveau code fait changer de fichier.
