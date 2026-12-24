@@ -8,25 +8,27 @@
  * `IntrinsicWidth` là où il en faut un.
  */
 import type { Action, Shape } from "@wordmobile/schema";
+import { headerToggle, type Choice } from "../model/behavior";
 import { layoutDiagram, NODE_FONT } from "../model/diagram";
+import { iconOf } from "../model/links";
 import { resolveMotion } from "../model/motion";
 import { resolveColor, resolveFont, resolveSize } from "../model/tokens";
 import { isContainer, type Container, type Design, type Element, type ElementOf, type Screen, type Tokens } from "../model/types";
 import {
-  camel, comment, dartString, fromLines, fullTheme, googleFont, indent, Names, pascal, projectSlug, remarks, setsTop, sides, snake, splitScreens, STATE_WORD, webImage,
-  type CodeFile, type Dir, type FullTheme, type GeneratedProject, type Line,
+  camel, comment, dartString, fromLines, fullTheme, googleFont, indent, liveOf, Names, pascal, projectSlug, remarks, setsTop, sides, snake, splitScreens, STATE_WORD, webImage,
+  type CodeFile, type Dir, type FullTheme, type GeneratedProject, type Line, type Live,
 } from "./common";
 import { flutterKit as KIT } from "./kits";
 
 /* ---------- Écriture ---------- */
 
 /** Une expression Dart : un morceau simple, un appel, ou une liste. */
-type Doc = string | { call: string; args: Arg[]; id?: string; notes?: string[] } | { items: Doc[] };
+type Doc = string | { call: string; args: Arg[]; id?: string; notes?: string[]; when?: string } | { items: Doc[] };
 type Arg = [name: string | null, value: Doc];
 
 const WIDTH = 80;
 
-const owned = (d: Doc): d is Extract<Doc, { call: string }> => typeof d === "object" && "id" in d && d.id !== undefined;
+const owned = (d: Doc): d is Extract<Doc, { call: string }> => typeof d === "object" && (("id" in d && d.id !== undefined) || ("when" in d && d.when !== undefined));
 
 /** Chaque morceau est relu à tous les niveaux au-dessus de lui : il n'est écrit qu'une fois. */
 const flats = new WeakMap<object, string | null>();
@@ -46,6 +48,14 @@ function flat(d: Doc): string | null {
   return text;
 }
 
+/** `if (...)` devant un enfant ; une longue liste d'éléments prend une ligne chacun. */
+function condition(when: string, id: string | undefined, room: number): Line[] {
+  const line = (text: string): Line => ({ text: `  ${text}`, id });
+  const names = /^found\.shows\(const \[(.*)\]\)$/.exec(when);
+  if (!names || when.length + 5 <= room) return [line(`if (${when})`)];
+  return [line("if (found.shows(const ["), ...names[1].split(", ").map((n) => line(`  ${n},`)), line("]))")];
+}
+
 /** Met en lignes comme `dart format` : sur une ligne si ça tient, sinon un argument par ligne. */
 function print(d: Doc, id: string | undefined, room: number, before = "", after = ""): Line[] {
   const own = owned(d) ? d.id : id;
@@ -59,7 +69,9 @@ function print(d: Doc, id: string | undefined, room: number, before = "", after 
     { text: before + open, id: own },
     ...inner.flatMap(([name, v]) => [
       ...(typeof v === "object" && "notes" in v ? (v.notes ?? []).map((n): Line => ({ text: `  // ${n}`, id: v.id ?? own })) : []),
-      ...indent(print(v, own, room - 2, name ? `${name}: ` : "", ",")),
+      ...(typeof v === "object" && "when" in v && v.when
+        ? [...condition(v.when, v.id ?? own, room - 2), ...indent(print(v, own, room - 4, "", ","), 4)]
+        : indent(print(v, own, room - 2, name ? `${name}: ` : "", ","))),
     ]),
     { text: close + after, id: own },
   ];
@@ -152,6 +164,9 @@ interface Look {
   height?: string;
 }
 
+/** Noms déjà pris dans la classe d'un écran. */
+const TAKEN = "c context widget mounted query found others draft messages send dispose build status open openTab goBack matches search setState initState createState".split(" ").map((n) => n.toLowerCase());
+
 class ScreenWriter {
   private widgets = new Set<string>();
   private screens = new Set<string>();
@@ -162,7 +177,59 @@ class ScreenWriter {
     private names: ThemeNames,
     /** Écran → classe et fichier. */
     private routes: ReadonlyMap<string, { name: string; file: string }>,
+    private live: Live,
   ) {}
+  private picks = new Names(camel, "choix", TAKEN);
+
+  /* Ce qui vit dans l'écran */
+
+  private choice(id: string): { c: Choice; i: number; name: string } | null {
+    const c = this.live.choices.find((x) => x.buttons.includes(id));
+    return c ? { c, i: c.buttons.indexOf(id), name: this.picks.of(c.id) } : null;
+  }
+  private results(): Doc {
+    const { finder, others, owner } = this.live;
+    this.widgets.add("search_results");
+    const query = finder!.inputs.length > 0;
+    const list = others.map((o) => call("OtherPage", [["title", dartString(o.title)], ["page", dartString(o.screenName)], ["text", dartString(o.text)], ["onTap", `() => open(context, ${this.screen(o.to) ?? this.screen(o.screenId)})`]]));
+    // Rien à dire tant qu'on ne cherche pas : l'espace de la colonne ne change pas.
+    const speaks = list.length ? `found.none || (query.trim().isNotEmpty && others.any((o) => matches(o.text, query)))` : "found.none";
+    this.lists = list.length ? { items: list } : null;
+    return { call: "SearchResults", args: [...(query ? [["query", "query"] as Arg] : []), ["none", "found.none"], ...(list.length ? [["others", "others"] as Arg] : [])], id: owner, when: speaks };
+  }
+  /** Les éléments des autres pages, écrits en tête de l'écran. */
+  private lists: Doc | null = null;
+
+  /** Champs de l'état, puis ce que `build` calcule à chaque fois. */
+  private state(): { fields: Line[]; methods: Line[]; before: Line[] } {
+    const { finder, choices, composer, owner } = this.live;
+    const fields: Line[] = [];
+    const methods: Line[] = [];
+    const before: Line[] = [];
+    if (finder?.inputs.length) fields.push({ text: "String query = '';", id: finder.inputs[0] });
+    for (const c of choices) fields.push({ text: `int ${this.picks.of(c.id)} = ${c.initial};`, id: c.id });
+    if (finder) {
+      const asked: Doc[] = [
+        ...(finder.inputs.length ? ["query"] : []),
+        ...choices.flatMap((c) => {
+          if (!c.words) return [];
+          const name = this.picks.of(c.id);
+          return [`${c.initial < 0 ? `${name} < 0 ? '' : ` : ""}const [${c.words.map(dartString).join(", ")}][${name}]`];
+        }),
+      ];
+      before.push({ text: "// Où chercher : les textes de chaque élément.", id: owner });
+      before.push(...print({ items: asked }, owner, WIDTH - 4, "final found = Search(", ", const {"));
+      for (const i of finder.items) before.push({ text: `  ${dartString(i.id)}: ${dartString(i.text)},`, id: i.id });
+      before.push({ text: "});", id: owner });
+      if (this.lists) before.push(...print(this.lists, owner, WIDTH - 4, "final others = ", ";"));
+    }
+    if (composer) {
+      const mine = (list: Line[], ...texts: string[]) => list.push(...texts.map((text) => ({ text, id: text ? composer.input : undefined })));
+      mine(fields, "final draft = TextEditingController();", "final messages = <String>[];");
+      mine(methods, "void send() {", "  final text = draft.text.trim();", "  if (text.isEmpty) return;", "  setState(() => messages.add(text));", "  draft.clear();", "}", "", "@override", "void dispose() {", "  draft.dispose();", "  super.dispose();", "}");
+    }
+    return { fields, methods, before };
+  }
 
   private color(ref: string | undefined): string | undefined {
     if (ref === undefined || resolveColor(this.tokens, ref, "light") === undefined) return undefined;
@@ -319,22 +386,42 @@ class ScreenWriter {
           : call("Text", [[null, dartString(el.content)], keyArg, style]);
         return this.boxed(l, text);
       }
-      case "button":
-        return use("app_button", "AppButton", [["label", dartString(el.label)], el.variant && el.variant !== "primary" && ["variant", `ButtonVariant.${el.variant}`], !!el.icon && ["icon", icon(el.icon)], inkArg, this.boxArg(l), ...touch]);
-      case "input":
-        return use("app_input", "AppInput", [el.kind && el.kind !== "text" && ["kind", `InputKind.${el.kind}`], !!el.label && ["label", dartString(el.label)], !!el.placeholder && ["placeholder", dartString(el.placeholder)], this.boxArg(l)]);
+      case "button": {
+        const pick = this.choice(el.id);
+        const variant: Arg | null = pick ? ["variant", `${pick.name} == ${pick.i} ? ButtonVariant.primary : ButtonVariant.${pick.c.off}`] : el.variant && el.variant !== "primary" ? ["variant", `ButtonVariant.${el.variant}`] : null;
+        const next = pick && (pick.c.initial < 0 ? `${pick.name} == ${pick.i} ? -1 : ${pick.i}` : pick.i);
+        const acts: (Arg | null)[] = pick ? [touch[0], ["onTap", `() => setState(() => ${pick.name} = ${next})`]] : this.live.composer?.send === el.id ? [touch[0], ["onTap", "send"]] : touch;
+        return use("app_button", "AppButton", [["label", dartString(el.label)], variant, !!el.icon && ["icon", icon(el.icon)], inkArg, this.boxArg(l), ...acts]);
+      }
+      case "input": {
+        const typed: Arg[] = this.live.finder?.inputs.includes(el.id) ? [["onChanged", "(text) => setState(() => query = text)"]] : this.live.composer?.input === el.id ? [["controller", "draft"], ["onSubmitted", "(_) => send()"]] : [];
+        return use("app_input", "AppInput", [el.kind && el.kind !== "text" && ["kind", `InputKind.${el.kind}`], !!el.label && ["label", dartString(el.label)], !!el.placeholder && ["placeholder", dartString(el.placeholder)], ...typed, this.boxArg(l)]);
+      }
       case "image": {
         const src = webImage(el.src);
         return use("app_picture", "AppPicture", [!!src && ["src", dartString(src)], ["alt", dartString(el.alt)], el.fit === "contain" && ["fit", "BoxFit.contain"], inkArg, this.boxArg(l), ...touch]);
       }
       case "icon": {
         const size = resolveSize(this.tokens, el.size) ?? 24;
-        const drawn = this.boxed(l, call("Icon", [[null, icon(el.name)], keyArg, ["size", String(size)], ["color", ink ?? ctx.ink]]));
+        const toggle = this.live.toggles.get(el.id);
+        const send = this.live.composer?.send === el.id;
+        const drawn = this.boxed(
+          l,
+          toggle
+            ? use("app_toggle", "AppToggle", [[null, `ToggleKind.${toggle}`], ["label", dartString(el.role ?? el.name)], ["ink", ink ?? ctx.ink], size !== 24 && ["size", String(size)], press ? ["press", press] : null])
+            : call("Icon", [[null, icon(el.name)], keyArg, ["size", String(size)], ["color", ink ?? ctx.ink]]),
+        );
         // Étirée dans une colonne, une icône reste à gauche.
-        return this.touchable(ctx.dir === "column" && ctx.stretch && !ctx.shrink ? call("Align", [["alignment", "Alignment.centerLeft"], ["child", drawn]]) : drawn, onTap, press, el.role ?? el.name);
+        const placed = ctx.dir === "column" && ctx.stretch && !ctx.shrink ? call("Align", [["alignment", "Alignment.centerLeft"], ["child", drawn]]) : drawn;
+        return toggle ? placed : this.touchable(placed, send ? "send" : onTap, press, send ? "Envoyer" : (el.role ?? el.name));
       }
       case "header": {
-        const actions = (el.actions ?? []).map((a): Doc => {
+        const actions = (el.actions ?? []).map((a, i): Doc => {
+          const toggle = headerToggle(el, i);
+          if (toggle) {
+            this.widgets.add("app_toggle");
+            return call("HeaderAction.toggle", [[null, `ToggleKind.${toggle}`], [null, dartString(iconOf(a))]]);
+          }
           const name = typeof a === "string" ? a : a.icon;
           const tap = typeof a === "string" ? undefined : this.tap(a.action);
           return call("HeaderAction", [[null, icon(name)], [null, dartString(name)], tap ? [null, tap] : null]);
@@ -415,8 +502,17 @@ class ScreenWriter {
       const height = k.style?.height !== undefined && resolveSize(this.tokens, k.style.height) !== undefined;
       if (row && (even || (tightRow && wanted === "stretch")) && height && !shares(k)) d = wrap("Align", [["alignment", "Alignment.topCenter"], ["widthFactor", "1"]]);
       if (row && !scroll && !shares(k) && (hungry(k) || (k === longest && !kids.some(hungry)))) d = wrap("Flexible");
-      return d;
+      const names = this.live.hides.get(k.id);
+      if (!names) return d;
+      return { ...(d as Extract<Doc, { call: string }>), when: `found.shows(const [${names.map(dartString).join(", ")}])` };
     });
+    const { finder, composer } = this.live;
+    const at = kids.findIndex((k) => k.id === (finder?.before ?? finder?.after));
+    if (finder && at >= 0) children.splice(finder.before === undefined ? at + 1 : at, 0, this.results());
+    if (composer?.into === el.id) {
+      this.widgets.add("sent");
+      children.push({ call: "Sent", args: [[null, "messages"]], id: composer.input, when: "messages.isNotEmpty" });
+    }
     const cross = row
       ? wanted === "stretch" ? (even || tightRow ? "stretch" : "start") : wanted
       : stretch ? "stretch" : wanted === "stretch" ? "start" : wanted;
@@ -513,11 +609,14 @@ class ScreenWriter {
   file(path: string, name: string, screen: Screen, brightness: Screen["theme"], states: { kind: string; name: string; file: string }[]): CodeFile {
     const root = this.element(screen.root, { dir: null, stretch: true, shrink: false, tall: true, endless: false, ink: "c.text", start: 0 });
     const body = print(root, screen.root.id, WIDTH - 6, "builder: (context, c) => ", ",");
+    const { fields, methods, before } = this.state();
+    const lives = fields.length > 0;
     const notes = remarks(screen.root).map((n): Line => ({ text: `// ${n}`, id: screen.root.id }));
     const line = (text: string): Line => ({ text });
     const files = [
       ...(this.navigates ? ["../navigation.dart"] : []),
       ...(body.some((l) => /\bApp(Space|Radius|Text|Motion)\./.test(l.text)) ? ["../theme.dart"] : []),
+      ...(this.live.finder ? ["../search.dart"] : []),
       ...["app_screen", ...this.widgets].map((w) => `../widgets/${w}.dart`),
       ...[...this.screens].filter((f) => `lib/screens/${f}.dart` !== path).map((f) => `${f}.dart`),
       ...states.map((s) => `${s.file}.dart`),
@@ -530,13 +629,15 @@ class ScreenWriter {
         ...files.map((f) => line(`import '${f}';`)),
         line(""),
         line(`/// Écran « ${comment(screen.name)} », dessiné dans WordMobile.`),
-        line(`class ${name} extends StatelessWidget {`),
+        line(`class ${name} extends ${lives ? "StatefulWidget" : "StatelessWidget"} {`),
         line(states.length ? `  const ${name}({super.key, this.status = ScreenStatus.ready});` : `  const ${name}({super.key});`),
         line(""),
         ...(states.length ? [line("  final ScreenStatus status;"), line("")] : []),
+        ...(lives ? [line("  @override"), line(`  State<${name}> createState() => _${name}State();`), line("}"), line(""), line(`class _${name}State extends State<${name}> {`), ...indent(fields), line(""), ...(methods.length ? [...indent(methods), line("")] : [])] : []),
         line("  @override"),
         line("  Widget build(BuildContext context) {"),
-        ...states.map((s) => line(`    if (status == ScreenStatus.${s.kind}) return const ${s.name}();`)),
+        ...states.map((s) => line(`    if (${lives ? "widget." : ""}status == ScreenStatus.${s.kind}) return const ${s.name}();`)),
+        ...indent(before, 4),
         ...indent(notes, 4),
         line("    return AppScreen("),
         ...(brightness ? [line(`      brightness: Brightness.${brightness},`)] : []),
@@ -691,14 +792,15 @@ export function flutterProject(design: Design): GeneratedProject {
       return [{ kind, name: `${name}${STATE_WORD[kind]}`, file: `${file}_${kind}`, screen: s }];
     });
     const write = (path: string, cls: string, screen: Screen, own: typeof states) => {
-      const w = new ScreenWriter(design.tokens, names, routes);
+      const w = new ScreenWriter(design.tokens, names, routes, liveOf(design, screen));
       const out = w.file(`lib/screens/${path}.dart`, cls, screen, page.theme, own);
       w.used().forEach((u) => used.add(u));
       return out;
     };
     return [write(file, name, page, states), ...states.map((s) => write(s.file, s.name, s.screen, []))];
   });
-  if (["app_button", "app_picture"].some((w) => used.has(w))) used.add("motion");
+  if (used.has("app_header")) used.add("app_toggle");
+  if (["app_button", "app_picture", "app_toggle"].some((w) => used.has(w))) used.add("motion");
   if (["app_button", "app_input", "app_picture", "app_header", "app_tab_bar"].some((w) => used.has(w))) used.add("box_style");
 
   const first = routes.get(pages[0].id)!;
@@ -761,6 +863,7 @@ void main() {
       file("lib/main.dart", main),
       file("lib/theme.dart", themeFile(design.tokens, names)),
       file("lib/navigation.dart", KIT["lib/navigation.dart"]),
+      ...(used.has("search_results") ? [file("lib/search.dart", KIT["lib/search.dart"])] : []),
       ...[...used].sort().map((w) => file(`lib/widgets/${w}.dart`, KIT[`lib/widgets/${w}.dart`])),
       file("test/widget_test.dart", test),
       file("pubspec.yaml", pubspec),
@@ -792,6 +895,8 @@ au code ; elle ne sert qu'une fois.
 - \`lib/theme.dart\` : couleurs, espaces, arrondis, polices, rythmes.
 - \`lib/widgets\` : bouton, champ, barre d'onglets, graphique...
 - \`lib/navigation.dart\` : le passage d'un écran à l'autre.
+- \`lib/search.dart\` : ce que font les barres de recherche et les filtres. Chaque
+  écran leur donne ses textes ; remplacez-les par vos données.
 
 Un écran qui a des états les montre avec \`status\`, par exemple
 \`const AccueilScreen(status: ScreenStatus.loading)\` pendant que les données

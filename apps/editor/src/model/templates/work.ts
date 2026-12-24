@@ -93,7 +93,7 @@ export const saas = template({
       body: [
         k.search("Nom ou e-mail"),
         k.chips("Tous", "Payants", "Essais"),
-        k.list("clients", [k.item("Atelier Nova", "Équipe, 12 postes", { initials: "AN", to: "customer" }), k.item("Studio Lune", "Essai, 9 jours restants", { initials: "SL", to: "customer" }), k.item("Maison Verte", "Solo, 1 poste", { initials: "MV", to: "customer" }), k.item("Transport Rapide", "Équipe, 34 postes", { initials: "TR", to: "customer" })]),
+        k.list("clients", [k.item("Atelier Nova", "Payant, 12 postes", { initials: "AN", to: "customer" }), k.item("Studio Lune", "Essai, 9 jours restants", { initials: "SL", to: "customer" }), k.item("Maison Verte", "Payant, 1 poste", { initials: "MV", to: "customer" }), k.item("Transport Rapide", "Payant, 34 postes", { initials: "TR", to: "customer" })]),
       ],
     })],
     ["customer", "Fiche client", (k) => ({

@@ -1,8 +1,9 @@
 /** Modèles : boutique, livraison de repas, voyage, immobilier. */
 import { template, type Kit } from "./kit";
 
-const product = (k: Kit, name: string, price: string) =>
-  k.card("carte produit", [k.image(`Photo : ${name}`, 120), k.body(name), k.text(price, "subtitle", "primary")], { to: "product", gap: 2, style: { padding: "space.3" } });
+/** Le rayon se lit sur la carte : la recherche et les filtres s'en servent. */
+const product = (k: Kit, name: string, shelf: string, price: string) =>
+  k.card("carte produit", [k.image(`Photo : ${name}`, 120), k.body(name), k.cap(shelf), k.text(price, "subtitle", "primary")], { to: "product", gap: 2, style: { padding: "space.3" } });
 
 export const ecommerce = template({
   id: "ecommerce",
@@ -19,8 +20,8 @@ export const ecommerce = template({
         k.search("Chercher un article"),
         k.hero("bannière promotionnelle", [k.title("-30 % sur la rentrée", "onPrimary"), k.body("Jusqu'à dimanche, sur une sélection d'articles.", "onPrimary"), k.button("Voir les offres", { kind: "secondary", to: "catalog" })]),
         k.section("Nouveautés", "Tout voir", "catalog"),
-        k.split([product(k, "Sac en toile", "39,90 €"), product(k, "Baskets blanches", "74,00 €")], "produits"),
-        k.split([product(k, "Montre fine", "119,00 €"), product(k, "Pull en laine", "59,90 €")], "produits"),
+        k.split([product(k, "Sac en toile", "Mode", "39,90 €"), product(k, "Baskets blanches", "Mode", "74,00 €")], "produits"),
+        k.split([product(k, "Montre fine", "Mode", "119,00 €"), product(k, "Pull en laine", "Mode", "59,90 €")], "produits"),
       ],
     })],
     ["catalog", "Catalogue", (k) => ({
@@ -30,9 +31,9 @@ export const ecommerce = template({
         k.search("Chercher un article"),
         k.chips("Tout", "Mode", "Maison", "Sport"),
         k.cap("48 articles"),
-        k.split([product(k, "Lampe de bureau", "45,00 €"), product(k, "Coussin en lin", "24,90 €")], "produits"),
-        k.split([product(k, "Gourde isotherme", "19,90 €"), product(k, "Tapis de sport", "34,00 €")], "produits"),
-        k.split([product(k, "Veste légère", "89,00 €"), product(k, "Sac en toile", "39,90 €")], "produits"),
+        k.split([product(k, "Lampe de bureau", "Maison", "45,00 €"), product(k, "Coussin en lin", "Maison", "24,90 €")], "produits"),
+        k.split([product(k, "Gourde isotherme", "Sport", "19,90 €"), product(k, "Tapis de sport", "Sport", "34,00 €")], "produits"),
+        k.split([product(k, "Veste légère", "Mode", "89,00 €"), product(k, "Sac en toile", "Mode", "39,90 €")], "produits"),
       ],
     })],
     ["product", "Fiche produit", (k) => ({
@@ -112,6 +113,8 @@ export const food = template({
           k.section("Près de chez vous"),
           place("Le Four à Bois", "Pizza, 20 à 30 min, livraison 1,90 €"),
           place("Maki Maison", "Sushi, 25 à 35 min, livraison offerte"),
+          place("Le Comptoir", "Burger, 15 à 25 min, livraison 2,50 €"),
+          place("Côté Jardin", "Salade, 15 à 20 min, livraison offerte"),
         ],
       };
     }],

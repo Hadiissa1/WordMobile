@@ -21,7 +21,7 @@ export const fitness = template({
     })],
     ["workouts", "Séances", (k) => {
       const w = (name: string, detail: string) => k.card("carte séance", [k.image(`Photo : ${name}`, 130), k.sub(name), k.cap(detail)], { to: "session", gap: 1, style: { padding: "space.3" } });
-      return { header: { title: "Séances", actions: ["filter"] }, tab: 1, body: [k.chips("Toutes", "Force", "Cardio", "Yoga"), w("Haut du corps", "25 min, intermédiaire"), w("Cardio express", "12 min, tous niveaux"), w("Étirements du soir", "15 min, doux")] };
+      return { header: { title: "Séances", actions: ["filter"] }, tab: 1, body: [k.chips("Toutes", "Force", "Cardio", "Yoga"), w("Haut du corps", "Force, 25 min"), w("Cardio express", "Cardio, 12 min"), w("Étirements du soir", "Yoga, 15 min")] };
     }],
     ["session", "Exercice en cours", (k) => ({
       header: { title: "Haut du corps", back: true },
@@ -100,7 +100,7 @@ export const health = template({
         k.search("Spécialité, nom, ville"),
         k.card("prochain rendez-vous", [k.cap("Prochain rendez-vous", "primary"), k.sub("Dr Moreau, médecin généraliste"), k.body("Jeudi 12 juin à 9 h 15")], { to: "appointments", style: { bg: "color.tint" } }),
         k.sub("Spécialités"),
-        k.chips("Généraliste", "Dentiste", "Pédiatre"),
+        k.chips("Tous", "Généraliste", "Dentiste"),
         k.sub("Près de chez vous"),
         k.list("soignants", [k.item("Dr Inès Moreau", "Généraliste, à 400 m", { initials: "IM", to: "doctor" }), k.item("Dr Paul Girard", "Dentiste, à 1,2 km", { initials: "PG", to: "doctor" })]),
       ],

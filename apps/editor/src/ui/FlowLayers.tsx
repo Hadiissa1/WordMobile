@@ -2,7 +2,7 @@
 import type { Step } from "../model/links";
 import type { Theme } from "../model/tokens";
 import type { Design } from "../model/types";
-import { ScreenView } from "../render/Renderer";
+import { LiveScreen } from "./LiveScreen";
 import type { FlowState } from "./useFlow";
 
 /** Écrans gardés montés sous celui affiché : au retour, ils retrouvent leur défilement. */
@@ -23,7 +23,7 @@ export function FlowLayers({ state, design, theme, spot }: { state: FlowState; d
     const live = role.startsWith("top");
     return (
       <div key={step.key} className={`flow-layer ${role.split(" ").map((r) => `flow-${r}`).join(" ")}`} inert={!live} data-flow-screen={live ? screen.id : undefined}>
-        <ScreenView root={screen.root} tokens={design.tokens} theme={screen.theme ?? theme} onLink={state.follow} spot={live ? spot : null} animate />
+        <LiveScreen screen={screen} design={design} theme={theme} state={state} spot={spot} active={live} />
       </div>
     );
   });

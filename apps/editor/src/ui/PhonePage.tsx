@@ -146,6 +146,11 @@ function Stage({ api, shown }: { api: ApiClient; shown: Shown }) {
       >
         <FlowLayers state={flow} design={design} theme={theme} />
       </div>
+      {flow.message ? (
+        <p className="phone-lost" role="status">
+          {flow.message}
+        </p>
+      ) : null}
       <button type="button" className="phone-menu-button" aria-label="Menu de l'aperçu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
         ⋮
       </button>

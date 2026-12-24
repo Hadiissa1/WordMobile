@@ -172,7 +172,7 @@ export function iconPath(name: string): string | undefined {
   return read(P[key]).join("");
 }
 
-export function Icon({ name, size = 24, color = "currentColor" }: { name: string; size?: number; color?: string }) {
+export function Icon({ name, size = 24, color = "currentColor", filled }: { name: string; size?: number; color?: string; filled?: boolean }) {
   const key = Object.hasOwn(P, name) ? name : ALIASES[name];
   if (!key) {
     return (
@@ -185,7 +185,7 @@ export function Icon({ name, size = 24, color = "currentColor" }: { name: string
     );
   }
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-label={name} role="img" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-label={name} role="img" fill={filled ? color : "none"} stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
       {P[key]}
     </svg>
   );
