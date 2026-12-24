@@ -20,10 +20,10 @@ Les documents sont rangés du plus important au plus détaillé.
 | 6 | [Technologies](06-technologies.md) | Les choix techniques et leurs raisons |
 | 7 | [Qualité, tests et sécurité](07-qualite-tests-securite.md) | Tests, problèmes connus, sécurité, améliorations |
 | 8 | [Guide du nouveau développeur](08-guide-developpeur.md) | Installer, comprendre, modifier : un exemple complet |
-| 9 | [Feuille de route](09-feuille-de-route.md) | Les étapes 6 à 20 après le prototype (🔜 tout est prévu) |
+| 9 | [Feuille de route](09-feuille-de-route.md) | Les étapes 6 à 21 après le prototype (✅ toutes faites) |
 | 10 | [Architecture cible](10-architecture-cible.md) | Où vivra chaque fonction des 20 étapes : modules, outils MCP, stockage, flux, sécurité (🔜 proposition) |
 | 11 | [Architecture produit](11-architecture-produit.md) | **Version multi-utilisateurs** : stack Rust + TypeScript, PostgreSQL, sécurité en profondeur, stabilité sous charge (🔜 remplace le doc 10 pour le produit) |
-| 12 | [Un outil universel](12-universel-cibles-et-adaptateurs.md) | Tous les projets, toutes les technos : profils de cible (✅ React Native et Flutter) et de projet, import générique (🔜) |
+| 12 | [Un outil universel](12-universel-cibles-et-adaptateurs.md) | Tous les projets, toutes les technos : profils de cible (✅ sept technos) et de projet, import générique (🔜) |
 | 14 | [Le validateur Rust](14-validateur-rust.md) | Fondation F1 : règles, codes d'erreur, limites anti-fichiers piégés, WebAssembly, tests (✅) |
 | 15 | [Le serveur et l'API](15-serveur-api.md) | Fondations F2, F3 et F4 : lancer en local, routes, comptes OIDC, invitations, erreurs, révisions, base PostgreSQL et sécurité par ligne, limites partagées (Redis), journal d'audit, secrets, tests (✅) |
 | 16 | [Mise en ligne](16-mise-en-ligne.md) | Fondation F5 : mise en ligne pas à pas (Supabase, Render), contrôles au démarrage, journaux, traces et métriques, sauvegardes chiffrées et restauration, audits de sécurité (✅ prêt, 🔜 à brancher) |
@@ -52,6 +52,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 39 | [Données réelles](39-donnees-reelles.md) | Étape 19 : remplir ses écrans avec les données du projet et voir ce qui casse (✅) |
 | 40 | [Contrat de design](40-contrat-de-design.md) | Étape 20 : valider un écran et empêcher le code de le casser (✅) |
 | 41 | [Le code en direct](41-code-en-direct.md) | Le projet React Native ou Flutter s'écrit pendant qu'on dessine : panneau Code, téléchargement, dossier relié (✅) |
+| 42 | [Catalogue de technos](42-catalogue-de-technos.md) | Étape 21 : les sept guides et leur statut, ajouter le guide de sa techno, proposer un guide (✅) |
 
 ## En une phrase
 

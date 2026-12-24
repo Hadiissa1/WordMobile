@@ -16,6 +16,7 @@ use wordmobile_profiles::ProjectProfile;
 use crate::audit::{self, Action, Entry};
 use crate::auth::AuthUser;
 use crate::error::ApiError;
+use crate::team_targets;
 
 /// Problèmes rendus au plus dans un refus.
 const MAX_PROBLEMS: usize = 20;
@@ -26,7 +27,7 @@ pub struct Stored {
     pub project_id: Uuid,
     pub revision: i64,
     pub target: String,
-    /// La techno a-t-elle un profil de cible dans WordMobile ?
+    /// La techno a-t-elle un profil de cible, dans le catalogue ou dans l'équipe ?
     pub target_supported: bool,
     pub updated_by: Option<Uuid>,
     pub updated_at: DateTime<Utc>,
@@ -95,10 +96,12 @@ pub async fn load(db: &mut PgConnection, project: Uuid) -> Result<Option<Stored>
             "le profil de ce projet n'est plus lisible : renvoyez-le depuis Claude Code",
         )
     })?;
+    let org = project_org(db, project).await?;
+    let supported = team_targets::resolve(db, org, &target).await?.is_some();
     Ok(Some(Stored {
         project_id: project,
         revision,
-        target_supported: wordmobile_profiles::find(&target).is_some(),
+        target_supported: supported,
         target,
         updated_by,
         updated_at,
@@ -149,10 +152,13 @@ pub async fn save(
             })),
     )
     .await?;
+    let supported = team_targets::resolve(db, org, &profile.target)
+        .await?
+        .is_some();
     Ok(Stored {
         project_id: project,
         revision,
-        target_supported: wordmobile_profiles::find(&profile.target).is_some(),
+        target_supported: supported,
         target: profile.target.clone(),
         updated_by: Some(user.user_id),
         updated_at,

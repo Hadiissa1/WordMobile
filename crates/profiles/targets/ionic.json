@@ -1,0 +1,218 @@
+{
+ "format": "wordmobile-target-profile/3",
+ "id": "ionic",
+ "name": "Ionic / Capacitor",
+ "version": "1.0.0",
+ "language": "TypeScript, HTML et CSS (Angular, React ou Vue)",
+ "min_version": "Ionic 8 ou plus récent. Les noms ci-dessous sont ceux des balises : ion-button s'écrit IonButton en React et en Vue. En Angular avec Ionic 9, les composants s'importent de @ionic/angular.",
+ "detect": [
+  {
+   "file": "package.json",
+   "contains": "\"@ionic/"
+  },
+  {
+   "file": "ionic.config.json",
+   "contains": "\"type\""
+  }
+ ],
+ "units": {
+  "name": "pixels CSS (px)",
+  "per_point": 1,
+  "notes": "1 point du design = 1px CSS. Textes : rem (valeur / 16) si le projet le fait, pour suivre la taille de texte choisie par la personne."
+ },
+ "tokens": {
+  "suggested_file": "src/theme/variables.css (ou .scss), créé par Ionic",
+  "groups": {
+   "color": "Variables CSS. primary : les six variables --ion-color-primary, -rgb, -contrast, -contrast-rgb, -shade, -tint. Fond et texte : --ion-background-color, --ion-text-color. Le reste : --app-<nom>.",
+   "space": "--app-space-4: 16px. space.N du design = l'entrée N de la liste.",
+   "radius": "--app-radius-md: 12px.",
+   "font": "--ion-font-family, puis une classe par variante (font-size, font-weight, line-height).",
+   "dark": "Les mêmes variables redéfinies pour le mode sombre, comme le projet le fait déjà : @media (prefers-color-scheme: dark), ou la classe .ion-palette-dark. Seules les couleurs changent.",
+   "motion": "--app-motion-fast: 150ms ease-out."
+  }
+ },
+ "elements": {
+  "column": {
+   "use": "div en flex",
+   "notes": "display: flex; flex-direction: column. align-items vaut stretch par défaut."
+  },
+  "row": {
+   "use": "div en flex",
+   "notes": "display: flex. Un texte long : min-width: 0 sur son bloc, sinon débordement. ion-grid seulement si le projet l'utilise."
+  },
+  "card": {
+   "use": "ion-card, ou div",
+   "notes": "ion-card a ses propres marges, ombre et coins, différents sur iOS et Android : les régler (margin, box-shadow, border-radius, --background), ou un div pour suivre précisément le design."
+  },
+  "list": {
+   "use": "ion-list avec ion-item",
+   "notes": "ion-item apporte trait, flèche et marges : lines=\"none\", detail=\"false\", --padding-start. Liste très longue : la liste virtuelle du framework (Ionic n'en fournit plus)."
+  },
+  "text": {
+   "use": "p, h1 à h3, span",
+   "notes": "Le niveau de titre suit le rôle, pas la taille. ion-text sert seulement à appliquer une couleur Ionic."
+  },
+  "button": {
+   "use": "ion-button",
+   "notes": "Variables : --border-radius, --padding-start, --background, --box-shadow. text-transform: none et letter-spacing: 0 sur Android, sinon majuscules. Icône : ion-icon slot=\"start\".",
+   "variants": {
+    "primary": "fill=\"solid\" color=\"primary\"",
+    "secondary": "fill=\"outline\" color=\"primary\"",
+    "ghost": "fill=\"clear\" color=\"primary\""
+   }
+  },
+  "input": {
+   "use": "ion-input",
+   "notes": "label et labelPlacement=\"stacked\", placeholder, fill=\"outline\" (apparence Android seulement ; sur iOS, border sur l'élément). --background, --border-radius, --padding-start.",
+   "variants": {
+    "text": "type=\"text\"",
+    "email": "type=\"email\" inputmode=\"email\" autocomplete=\"email\"",
+    "password": "type=\"password\" autocomplete=\"current-password\", avec ion-input-password-toggle",
+    "number": "type=\"number\", ou inputmode=\"numeric\" pour un code",
+    "search": "ion-searchbar"
+   }
+  },
+  "image": {
+   "use": "img (ou ion-img pour un chargement différé)",
+   "notes": "alt obligatoire. width et height, ou aspect-ratio. Sans src dans le design : div coloré, à signaler.",
+   "variants": {
+    "cover": "object-fit: cover",
+    "contain": "object-fit: contain"
+   }
+  },
+  "icon": {
+   "use": "ion-icon",
+   "notes": "Ionicons : rapprocher le nom du design du plus proche (home-outline, cart-outline, person-outline). En React, Vue et Angular autonome, importer l'icône. Icône seule : aria-label sur le bouton."
+  },
+  "header": {
+   "use": "ion-header avec ion-toolbar et ion-title",
+   "notes": "ion-buttons slot=\"start\" avec ion-back-button, slot=\"end\" pour les actions. Sans trait ni ombre : ion-no-border. Titre à gauche sur Android, centré sur iOS."
+  },
+  "tabbar": {
+   "use": "ion-tabs avec ion-tab-bar slot=\"bottom\"",
+   "notes": "Un ion-tab-button (ion-icon, ion-label) par onglet, relié aux routes. active = l'onglet de la route courante. Dans la page des onglets, pas dans chaque écran."
+  },
+  "drawing": {
+   "use": "svg",
+   "notes": "viewBox = 0 0 view.width view.height. rect (rx), ellipse, polyline (fill=\"none\"), polygon, path, text (y = ligne de base, text-anchor). Garder l'ordre des formes. role=\"img\" et aria-label = alt."
+  },
+  "scene": {
+   "use": "three.js dans un canvas",
+   "notes": "box → BoxGeometry, sphere → SphereGeometry, cylinder, cone, torus. size = largeur, hauteur, profondeur ; rotation en degrés (x, puis y, puis z) ; y vers le haut ; camera : yaw et pitch en degrés autour du centre ; tore couché (axe vertical). Convertir les degrés en radians. spin → rotation lente, coupée par prefers-reduced-motion. Demander à la personne avant d'ajouter three.js ; une image du rendu suffit souvent. role=\"img\" et aria-label = alt."
+  },
+  "chart": {
+   "use": "La bibliothèque de graphiques du projet, sinon svg",
+   "notes": "bar, line, area, donut selon kind. Échelle qui part de zéro. Couleur : style.color, ou color de chaque valeur. La donnée du design est un exemple : prendre les vraies valeurs du projet si elles existent. role=\"img\" et aria-label = alt."
+  },
+  "table": {
+   "use": "table",
+   "notes": "thead avec th scope=\"col\", puis tbody. table-layout: fixed pour des colonnes de même largeur. La donnée du design est un exemple : prendre les vraies valeurs du projet si elles existent."
+  },
+  "diagram": {
+   "use": "svg",
+   "notes": "nodes placés par niveaux en suivant links, de haut en bas (down) ou de gauche à droite (right). box = rectangle arrondi, pill = pilule, diamond = losange (une décision). Une flèche par lien, son label au milieu. role=\"img\" et aria-label = alt."
+  }
+ },
+ "layout": {
+  "gap": "gap",
+  "align.start": "align-items: flex-start",
+  "align.center": "align-items: center",
+  "align.end": "align-items: flex-end",
+  "align.stretch": "align-items: stretch (valeur par défaut)",
+  "justify.start": "justify-content: flex-start",
+  "justify.center": "justify-content: center",
+  "justify.end": "justify-content: flex-end",
+  "justify.between": "justify-content: space-between",
+  "justify.around": "justify-content: space-around",
+  "scroll": "ion-content défile déjà : ne pas y remettre overflow: auto. Une zone plus petite : overflow-y: auto.",
+  "size.fill": "Dans l'axe du parent : flex: 1 et min-width: 0 (ou min-height: 0). Dans l'autre axe : align-self: stretch.",
+  "size.hug": "width: fit-content ; align-self: flex-start si le parent étire ses enfants.",
+  "flex": "flex: n"
+ },
+ "style": {
+  "bg": "background (--background sur les composants ion-*).",
+  "color": "color (--color sur ion-button, ion-item, ion-toolbar).",
+  "radius": "border-radius (--border-radius sur ion-button et ion-input).",
+  "padding": "padding (--padding-start, --padding-end, --padding-top, --padding-bottom sur les composants ion-*).",
+  "margin": "margin",
+  "border_width": "border-width avec border-style: solid (--border-width sur ion-button).",
+  "border_color": "border-color (--border-color sur ion-button).",
+  "width": "width: Npx. fill : voir layout size.fill.",
+  "height": "height: Npx (min-height pour un bloc de texte). fill : voir layout size.fill.",
+  "opacity": "opacity",
+  "shadow.sm": "box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08)",
+  "shadow.md": "box-shadow: 0 2px 8px rgba(0, 0, 0, 0.10)",
+  "shadow.lg": "box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12)"
+ },
+ "motion": {
+  "library": "Animations CSS (@keyframes, transition). Ionic Animations (createAnimation) si le projet l'utilise déjà.",
+  "effects": {
+   "fade": "@keyframes : opacity 0 → 1. animation: fade durée courbe delay both.",
+   "fadeUp": "@keyframes : opacity 0 et translateY(24px) → opacity 1 et translateY(0).",
+   "slideUp": "@keyframes : translateY(100%) → 0. Une vraie feuille : ion-modal avec breakpoints anime déjà l'entrée.",
+   "scaleIn": "@keyframes : opacity 0 et scale(0.9) → opacity 1 et scale(1).",
+   "countUp": "Texte seulement : le nombre défile de 0 à sa valeur, avec requestAnimationFrame et la courbe du token. Garder le format du texte ; font-variant-numeric: tabular-nums.",
+   "pulse": "@keyframes : opacity 1 → 0.45, animation-direction: alternate, animation-iteration-count: infinite. ion-skeleton-text animated convient pour un bloc de chargement.",
+   "pressScale": "transition: transform, et transform: scale(0.97) sur :active (ion-button reçoit aussi la classe ion-activated).",
+   "stagger": "animation-delay: calc(var(--i) * stagger), avec --i = l'index de l'enfant ; limiter aux premiers éléments visibles."
+  },
+  "easings": {
+   "linear": "linear",
+   "ease-in": "ease-in",
+   "ease-out": "ease-out",
+   "ease-in-out": "ease-in-out",
+   "spring": "cubic-bezier(0.34, 1.56, 0.64, 1) pour un léger rebond, ou linear() avec une courbe de ressort."
+  },
+  "reduce_motion": "@media (prefers-reduced-motion: reduce) : animation: none et transition: none sur ces éléments, contenu visible. En JavaScript : matchMedia pour countUp et les scènes 3D."
+ },
+ "navigation": {
+  "library": "Le routeur du framework avec ion-router-outlet : Angular Router, React Router (IonReactRouter) ou Vue Router. Garder celui du projet.",
+  "transitions": {
+   "push": "routerLink et routerDirection=\"forward\", ou router.push. La transition est celle de la plateforme.",
+   "modal": "ion-modal (isOpen, ou trigger) ; breakpoints et initialBreakpoint pour une feuille.",
+   "fade": "routerAnimation (ou animation du NavController) avec une animation createAnimation en opacité.",
+   "none": "routerDirection=\"none\" ou \"root\" ; animated: false avec le NavController d'Angular."
+  },
+  "back": "ion-back-button avec defaultHref, ou router.back() / goBack(). Garder le geste iOS et le bouton retour d'Android.",
+  "tabs": "Un onglet change de section, il n'empile pas d'écran : ion-tabs avec un ion-router-outlet, une pile par onglet. active de la barre = l'onglet de cet écran."
+ },
+ "screenshot": {
+  "tool": "Playwright, ou l'émulateur",
+  "how": "npx playwright screenshot --viewport-size=393,852 http://localhost:8100/ecran capture.png pendant ionic serve ; ?ionic:mode=ios ou ?ionic:mode=md choisit l'apparence. Sur un appareil : adb exec-out screencap -p > capture.png."
+ },
+ "visual_tests": {
+  "tool": "Playwright pour la capture, puis check.mjs pour la comparaison",
+  "how": "Un test par écran validé, viewport à la taille de l'appareil du design, polices chargées (document.fonts.ready) et animations coupées (reducedMotion) : page.screenshot vers wordmobile/captures/ sous le nom donné par get_design_contract, puis node wordmobile/contract/check.mjs la compare à la référence avec une petite tolérance. Prenez les captures toujours sur le même système, avec des données fixes."
+ },
+ "limits": [
+  {
+   "topic": "Apparence par plateforme",
+   "workaround": "Ionic change d'apparence entre iOS et Android (mode ios et md). Pour un design unique, fixer mode dans la configuration d'Ionic, après accord de la personne."
+  },
+  {
+   "topic": "Shadow DOM",
+   "workaround": "Les composants ion-* isolent leur style : passer par leurs variables CSS (--background...) ou ::part(native), pas par un sélecteur interne."
+  },
+  {
+   "topic": "Zone sûre",
+   "workaround": "ion-header, ion-footer et ion-tab-bar la respectent. Ailleurs : var(--ion-safe-area-top) et var(--ion-safe-area-bottom)."
+  },
+  {
+   "topic": "Clavier",
+   "workaround": "Sur Capacitor, le clavier peut cacher un champ en bas d'écran : garder les champs dans ion-content."
+  }
+ ],
+ "accessibility": [
+  "Image : alt ; image décorative : alt=\"\".",
+  "Bouton avec une icône seule : aria-label sur ion-button, aria-hidden=\"true\" sur ion-icon.",
+  "Zones tactiles d'au moins 44 x 44 px (48 sur Android).",
+  "Un seul h1 par écran, et des titres dans l'ordre."
+ ],
+ "docs": [
+  "https://ionicframework.com/docs/components",
+  "https://ionicframework.com/docs/theming/basics",
+  "https://ionicframework.com/docs/theming/dark-mode",
+  "https://ionicframework.com/docs/updating/9-0",
+  "https://capacitorjs.com/docs"
+ ]
+}

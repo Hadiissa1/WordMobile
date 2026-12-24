@@ -126,7 +126,7 @@ Jamais envoyé : jetons, corps de requête, contenu des designs, adresses e-mail
 
 Sans cette partie, Claude Code se branche déjà avec un jeton `wm_` (voir [le serveur MCP](18-serveur-mcp.md#1-avec-un-jeton-dapi-marche-dès-aujourdhui)). Elle permet la connexion sans jeton à copier : `/mcp` dans Claude Code ouvre le navigateur.
 
-- [ ] L'éditeur doit être en ligne (son adresse est la page de consentement). Son hébergeur doit servir `index.html` pour `/oauth/consent`, `/telephone`, `/langage`, `/modeles` et `/scenario` (réécriture « SPA »).
+- [ ] L'éditeur doit être en ligne (son adresse est la page de consentement). Son hébergeur doit servir `index.html` pour `/oauth/consent`, `/telephone`, `/langage`, `/modeles`, `/catalogue` et `/scenario` (réécriture « SPA »).
 - [ ] *Authentication → URL Configuration* : **Site URL** = l'adresse de l'éditeur ; dans **Redirect URLs**, ajouter `https://<éditeur>/**` (pour revenir sur la demande après la connexion par e-mail).
 - [ ] *Authentication → OAuth Server* : activer le serveur OAuth 2.1, **Authorization Path** = `/oauth/consent`, et activer l'**inscription automatique des clients** (Dynamic Client Registration) : Claude Code s'inscrit seul ([Supabase, MCP](https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication)).
 - [ ] Sur Render : `PUBLIC_URL` réglé (partie 2), `OIDC_ISSUER` déjà réglé.

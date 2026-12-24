@@ -27,6 +27,7 @@ pub mod routes;
 pub mod sample_data;
 pub mod screen_capture;
 pub mod style_memory;
+pub mod team_targets;
 pub mod telemetry;
 pub mod validation;
 

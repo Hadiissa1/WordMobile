@@ -1,13 +1,13 @@
 /**
- * L'adresse suit la page ouverte : le choix du langage, les modèles et le
- * scénario ont chacun la leur. On peut l'envoyer, et le bouton « Précédent »
+ * L'adresse suit la page ouverte : le choix du langage, les modèles, le
+ * scénario et le catalogue ont chacun la leur. On peut l'envoyer, et le bouton « Précédent »
  * du navigateur marche.
  */
 import { useEffect, useRef } from "react";
 
-export type Place = "studio" | "language" | "model" | "guide";
+export type Place = "studio" | "language" | "model" | "guide" | "catalog";
 
-const PATHS: Record<Place, string> = { studio: "/", language: "/langage", model: "/modeles", guide: "/scenario" };
+const PATHS: Record<Place, string> = { studio: "/", language: "/langage", model: "/modeles", guide: "/scenario", catalog: "/catalogue" };
 
 export function placeAt(pathname = window.location.pathname): Place {
   const path = pathname.replace(/\/+$/, "") || "/";

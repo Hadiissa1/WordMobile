@@ -1,0 +1,218 @@
+{
+ "format": "wordmobile-target-profile/3",
+ "id": "dotnet-maui",
+ "name": ".NET MAUI",
+ "version": "1.0.0",
+ "language": "C# et XAML",
+ "min_version": ".NET 9 ou plus récent. .NET 10 pour les animations en Async (FadeToAsync) et pour SafeAreaEdges ; avant, FadeTo.",
+ "detect": [
+  {
+   "file": "MauiProgram.cs",
+   "contains": "UseMauiApp"
+  }
+ ],
+ "units": {
+  "name": "unités indépendantes de l'appareil",
+  "per_point": 1,
+  "notes": "1 point du design = 1 unité MAUI (1 dp sur Android, 1 pt sur iOS). Ne jamais multiplier par la densité de l'écran."
+ },
+ "tokens": {
+  "suggested_file": "Resources/Styles/Colors.xaml et Resources/Styles/Styles.xaml (créés par le modèle de projet), ou le thème que le projet a déjà",
+  "groups": {
+   "color": "<Color x:Key=\"Primary\">#FF6B00</Color> dans Colors.xaml, lu avec StaticResource. Une couleur avec transparence s'écrit #AARRGGBB en MAUI : le design écrit #RRGGBBAA, à convertir.",
+   "space": "<x:Double x:Key=\"Space4\">16</x:Double>. space.N du design = l'entrée N de la liste.",
+   "radius": "<CornerRadius x:Key=\"RadiusMd\">12</CornerRadius>, utilisé par StrokeShape.",
+   "font": "Un Style de Label par variante (FontFamily, FontSize, FontAttributes, LineHeight). Une graisse précise = un fichier de police par graisse, déclaré avec AddFont dans MauiProgram.cs.",
+   "dark": "AppThemeBinding Light=..., Dark=... dans les styles. Seules les couleurs changent.",
+   "motion": "Une classe statique Motion : durées en uint (millisecondes) et Easing."
+  }
+ },
+ "elements": {
+  "column": {
+   "use": "VerticalStackLayout, ou Grid à lignes",
+   "notes": "VerticalStackLayout ne partage pas la place restante : dès qu'un enfant est en fill ou flex, utiliser Grid avec RowDefinitions."
+  },
+  "row": {
+   "use": "Grid à colonnes, ou HorizontalStackLayout",
+   "notes": "HorizontalStackLayout laisse un texte long sortir de l'écran : Grid ColumnDefinitions=\"*,Auto\" dès qu'un enfant doit s'étirer."
+  },
+  "card": {
+   "use": "Border",
+   "notes": "StrokeShape=\"RoundRectangle 12\", BackgroundColor, Padding, Shadow. StrokeThickness=\"0\" sans bordure. Frame est déprécié."
+  },
+  "list": {
+   "use": "CollectionView",
+   "notes": "ItemsSource et ItemTemplate (DataTemplate avec x:DataType). Pas dans un ScrollView. Quelques éléments : VerticalStackLayout avec BindableLayout. ListView est déprécié depuis .NET 10."
+  },
+  "text": {
+   "use": "Label",
+   "notes": "Style = la variante, puis TextColor. LineBreakMode et MaxLines si la place est comptée."
+  },
+  "button": {
+   "use": "Button",
+   "notes": "CornerRadius, Padding, BackgroundColor. Icône : ImageSource et ContentLayout. États : VisualStateManager (Normal, Pressed, Disabled).",
+   "variants": {
+    "primary": "BackgroundColor primary, TextColor onPrimary",
+    "secondary": "BackgroundColor Transparent, BorderColor primary, BorderWidth 1, TextColor primary",
+    "ghost": "BackgroundColor Transparent, BorderWidth 0, TextColor primary"
+   }
+  },
+  "input": {
+   "use": "Entry dans un Border",
+   "notes": "label du design : un Label au-dessus, et SemanticProperties.Description sur l'Entry. Placeholder et PlaceholderColor. Entry garde un trait natif sur Android : le retirer avec un EntryHandler si le design a sa propre bordure.",
+   "variants": {
+    "text": "Keyboard=\"Text\"",
+    "email": "Keyboard=\"Email\", IsSpellCheckEnabled et IsTextPredictionEnabled à False",
+    "password": "IsPassword=\"True\"",
+    "number": "Keyboard=\"Numeric\"",
+    "search": "SearchBar, ou Entry avec une loupe et ReturnType=\"Search\""
+   }
+  },
+  "image": {
+   "use": "Image",
+   "notes": "Source : fichier de Resources/Images ou adresse. SemanticProperties.Description = alt. Coins arrondis : dans un Border. Sans src dans le design : BoxView coloré, à signaler.",
+   "variants": {
+    "cover": "Aspect=\"AspectFill\"",
+    "contain": "Aspect=\"AspectFit\" (valeur par défaut)"
+   }
+  },
+  "icon": {
+   "use": "Image avec un SVG de Resources/Images, ou FontImageSource",
+   "notes": "Un SVG du projet devient un PNG à la compilation : le citer avec l'extension .png. Police d'icônes : FontImageSource (Glyph, FontFamily, Color, Size)."
+  },
+  "header": {
+   "use": "La barre de Shell",
+   "notes": "Title de la page, ToolbarItems pour les actions, Shell.BackButtonBehavior. Mise en page particulière : Shell.TitleView, ou Shell.NavBarIsVisible=\"False\" et un Grid."
+  },
+  "tabbar": {
+   "use": "TabBar de Shell",
+   "notes": "Dans AppShell.xaml : TabBar, puis un Tab ou ShellContent (Title, Icon) par onglet. Couleurs : Shell.TabBarForegroundColor, Shell.TabBarUnselectedColor. active = l'onglet courant."
+  },
+  "drawing": {
+   "use": "Microsoft.Maui.Controls.Shapes, ou GraphicsView",
+   "notes": "Formes dans un AbsoluteLayout de view.width sur view.height, mis à l'échelle avec Scale. rect → RoundRectangle, ellipse → Ellipse, line → Polyline, polygon → Polygon, path → Path (Data accepte un tracé SVG), text → Label (y du design = ligne de base). Garder l'ordre des formes. SemanticProperties.Description = alt."
+  },
+  "scene": {
+   "use": "Image du rendu",
+   "notes": "MAUI n'a pas de contrôle 3D : une image suffit souvent. Sinon HybridWebView avec three.js, après accord de la personne. size = largeur, hauteur, profondeur ; rotation en degrés (x, puis y, puis z) ; y vers le haut ; camera : yaw et pitch en degrés autour du centre ; tore couché (axe vertical). spin → rotation lente, coupée si les animations sont réduites. SemanticProperties.Description = alt."
+  },
+  "chart": {
+   "use": "La bibliothèque de graphiques du projet (LiveCharts2 par exemple), sinon GraphicsView",
+   "notes": "bar, line, area, donut selon kind. Échelle qui part de zéro. Couleur : style.color, ou color de chaque valeur. Avec GraphicsView : un IDrawable qui dessine sur ICanvas. La donnée du design est un exemple : prendre les vraies valeurs du projet si elles existent. SemanticProperties.Description = alt."
+  },
+  "table": {
+   "use": "Grid",
+   "notes": "RowDefinitions et ColumnDefinitions=\"*,*,*\". Première ligne = columns, en gras. Beaucoup de lignes : CollectionView avec un Grid par ligne et un Header. TableView est déprécié depuis .NET 10. La donnée du design est un exemple : prendre les vraies valeurs du projet si elles existent."
+  },
+  "diagram": {
+   "use": "GraphicsView avec un IDrawable",
+   "notes": "nodes placés par niveaux en suivant links, de haut en bas (down) ou de gauche à droite (right). box = rectangle arrondi, pill = pilule, diamond = losange (une décision). Une flèche par lien, son label au milieu. SemanticProperties.Description = alt."
+  }
+ },
+ "layout": {
+  "gap": "Spacing (VerticalStackLayout, HorizontalStackLayout), RowSpacing et ColumnSpacing (Grid), ItemSpacing (LinearItemsLayout de CollectionView).",
+  "align.start": "HorizontalOptions=\"Start\" sur les enfants d'une colonne ; VerticalOptions=\"Start\" dans une ligne.",
+  "align.center": "HorizontalOptions ou VerticalOptions=\"Center\" sur les enfants.",
+  "align.end": "HorizontalOptions ou VerticalOptions=\"End\" sur les enfants.",
+  "align.stretch": "HorizontalOptions ou VerticalOptions=\"Fill\" sur les enfants (valeur par défaut de la plupart des vues).",
+  "justify.start": "VerticalOptions=\"Start\" sur la pile (HorizontalOptions pour une ligne).",
+  "justify.center": "VerticalOptions=\"Center\" sur la pile (HorizontalOptions pour une ligne).",
+  "justify.end": "VerticalOptions=\"End\" sur la pile (HorizontalOptions pour une ligne).",
+  "justify.between": "FlexLayout JustifyContent=\"SpaceBetween\" (Direction Column ou Row), ou Grid avec des pistes * entre les enfants.",
+  "justify.around": "FlexLayout JustifyContent=\"SpaceAround\"",
+  "scroll": "ScrollView autour de la pile ; Padding sur la pile.",
+  "size.fill": "Dans l'axe du parent : une piste * dans un Grid. Dans l'autre axe : HorizontalOptions=\"Fill\" ou VerticalOptions=\"Fill\".",
+  "size.hug": "HorizontalOptions=\"Start\" (ou Center, End) sans WidthRequest ; piste Auto dans un Grid.",
+  "flex": "Piste n* dans un Grid (2*, *), ou FlexLayout.Grow=\"n\"."
+ },
+ "style": {
+  "bg": "BackgroundColor, ou Background pour un dégradé.",
+  "color": "TextColor (Label, Button, Entry), Color de FontImageSource.",
+  "radius": "StrokeShape=\"RoundRectangle r\" sur Border, CornerRadius sur Button. radius.full : la moitié de la hauteur.",
+  "padding": "Padding=\"gauche,haut,droite,bas\" ou \"x,y\". Label a aussi un Padding.",
+  "margin": "Margin, dans le même ordre.",
+  "border_width": "StrokeThickness (Border), BorderWidth (Button).",
+  "border_color": "Stroke (Border), BorderColor (Button).",
+  "width": "WidthRequest. fill : voir layout size.fill.",
+  "height": "HeightRequest. fill : voir layout size.fill.",
+  "opacity": "Opacity",
+  "shadow.sm": "<Shadow Brush=\"Black\" Opacity=\"0.08\" Radius=\"2\" Offset=\"0,1\" />",
+  "shadow.md": "<Shadow Brush=\"Black\" Opacity=\"0.10\" Radius=\"8\" Offset=\"0,2\" />",
+  "shadow.lg": "<Shadow Brush=\"Black\" Opacity=\"0.12\" Radius=\"16\" Offset=\"0,6\" />"
+ },
+ "motion": {
+  "library": "Animations de MAUI (ViewExtensions : FadeToAsync, TranslateToAsync, ScaleToAsync ; sans Async avant .NET 10). Garder CommunityToolkit.Maui si le projet l'utilise déjà.",
+  "effects": {
+   "fade": "Opacity=\"0\" au départ, puis await vue.FadeToAsync(1, durée, easing) dans OnAppearing, après Task.Delay(delay).",
+   "fadeUp": "Opacity 0 et TranslationY 24, puis Task.WhenAll(FadeToAsync(1, ...), TranslateToAsync(0, 0, ...)).",
+   "slideUp": "TranslationY = hauteur de la page, puis TranslateToAsync(0, 0, ...).",
+   "scaleIn": "Opacity 0 et Scale 0.9, puis FadeToAsync(1, ...) et ScaleToAsync(1, ...) ensemble.",
+   "countUp": "Texte seulement : le nombre défile de 0 à sa valeur. new Animation(v => label.Text = Format(v), 0, valeur, easing).Commit(this, \"compteur\", length: durée). Garder le format du texte (espaces, virgule, unité).",
+   "pulse": "Boucle tant que l'élément est affiché : Animation parente avec 1 → 0.45 puis 0.45 → 1, Commit avec repeat: () => true. AbortAnimation dans OnDisappearing.",
+   "pressScale": "Pressed → ScaleToAsync(0.97, ...), Released → ScaleToAsync(1, ...) sur Button ; VisualState Pressed avec un Setter Scale si la durée importe peu.",
+   "stagger": "Task.Delay(i * stagger) avant l'animation de l'enfant numéro i, limité aux premiers éléments visibles."
+  },
+  "easings": {
+   "linear": "Easing.Linear",
+   "ease-in": "Easing.CubicIn",
+   "ease-out": "Easing.CubicOut",
+   "ease-in-out": "Easing.CubicInOut",
+   "spring": "Easing.SpringOut"
+  },
+  "reduce_motion": "Aucune API commune : code par plateforme, UIAccessibility.IsReduceMotionEnabled sur iOS, Settings.Global.AnimatorDurationScale à 0 sur Android. Dans ce cas, afficher l'élément directement, sans pressScale, countUp ni pulse."
+ },
+ "navigation": {
+  "library": "Shell (routes et GoToAsync), ou NavigationPage si le projet l'utilise. Ne pas mélanger les deux.",
+  "transitions": {
+   "push": "Routing.RegisterRoute puis await Shell.Current.GoToAsync(\"ecran\").",
+   "modal": "Shell.PresentationMode=\"ModalAnimated\" sur la page, puis GoToAsync.",
+   "fade": "Pas de fondu fourni par Shell : Shell.PresentationMode=\"NotAnimated\", puis FadeToAsync du contenu dans OnAppearing.",
+   "none": "Shell.PresentationMode=\"NotAnimated\" sur la page (ModalNotAnimated pour une page modale)."
+  },
+  "back": "await Shell.Current.GoToAsync(\"..\"). Garder le bouton et le geste retour du système.",
+  "tabs": "Un onglet change de section, il n'empile pas d'écran : un ShellContent par onglet, GoToAsync(\"//onglet\") pour y aller. active de la barre = l'onglet de cet écran."
+ },
+ "screenshot": {
+  "tool": "adb (Android), xcrun simctl (iOS)",
+  "how": "Application lancée sur l'écran voulu : adb exec-out screencap -p > capture.png, ou xcrun simctl io booted screenshot capture.png. Depuis l'application : Screenshot.Default.CaptureAsync()."
+ },
+ "visual_tests": {
+  "tool": "Appium pour la capture, puis check.mjs pour la comparaison",
+  "how": "Un test d'interface par écran validé (Appium.WebDriver), sur un émulateur à la taille de l'appareil du design : driver.GetScreenshot() enregistré dans wordmobile/captures/ sous le nom donné par get_design_contract, puis node wordmobile/contract/check.mjs la compare à la référence avec une petite tolérance. Prenez les captures toujours sur le même système, avec des données fixes."
+ },
+ "limits": [
+  {
+   "topic": "Hauteur de ligne",
+   "workaround": "Label.LineHeight est un multiplicateur de la hauteur naturelle de la police, pas une valeur en points : lineHeight / hauteur naturelle, à ajuster à l'œil."
+  },
+  {
+   "topic": "Graisse de police",
+   "workaround": "FontAttributes ne connaît que Bold et Italic : une police déclarée par graisse (InterSemiBold...)."
+  },
+  {
+   "topic": "Ombres",
+   "workaround": "Une ombre demande un fond opaque, et ralentit une longue liste : l'éviter dans un ItemTemplate."
+  },
+  {
+   "topic": "Zone sûre",
+   "workaround": "Depuis .NET 10, SafeAreaEdges règle les bords d'une page ou d'une mise en page : le vérifier sur un téléphone à encoche."
+  },
+  {
+   "topic": "CollectionView et ScrollView",
+   "workaround": "Une CollectionView placée dans un ScrollView ne recycle plus ses lignes : mettre le reste de l'écran dans son Header."
+  }
+ ],
+ "accessibility": [
+  "Image : SemanticProperties.Description = alt. Image décorative : AutomationProperties.IsInAccessibleTree=\"False\".",
+  "Zones tactiles d'au moins 44 x 44 (iOS) et 48 x 48 (Android) : MinimumHeightRequest et MinimumWidthRequest.",
+  "Titre d'écran : SemanticProperties.HeadingLevel=\"Level1\".",
+  "Garder FontAutoScalingEnabled à True ; pas de hauteur fixe sur les textes."
+ ],
+ "docs": [
+  "https://learn.microsoft.com/dotnet/maui/user-interface/layouts/",
+  "https://learn.microsoft.com/dotnet/maui/fundamentals/shell/navigation",
+  "https://learn.microsoft.com/dotnet/maui/fundamentals/shell/pages",
+  "https://learn.microsoft.com/dotnet/maui/user-interface/animation/basic",
+  "https://learn.microsoft.com/dotnet/maui/whats-new/dotnet-10"
+ ]
+}

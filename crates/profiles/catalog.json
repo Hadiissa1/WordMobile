@@ -1,0 +1,9 @@
+[
+  { "id": "react-native", "tested_in": "demos/react-native" },
+  { "id": "flutter", "tested_in": "demos/flutter" },
+  { "id": "swiftui" },
+  { "id": "jetpack-compose" },
+  { "id": "kotlin-multiplatform" },
+  { "id": "dotnet-maui" },
+  { "id": "ionic" }
+]

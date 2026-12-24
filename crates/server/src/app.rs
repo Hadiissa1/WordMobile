@@ -99,6 +99,12 @@ pub fn router(state: AppState) -> Router {
             "/orgs/{org_id}/projects",
             get(routes::projects::list).post(routes::projects::create),
         )
+        // Étape 21 : guides de techno propres à l'équipe.
+        .route("/orgs/{org_id}/targets", get(routes::team_targets::list))
+        .route(
+            "/orgs/{org_id}/targets/{target}",
+            put(routes::team_targets::put).delete(routes::team_targets::delete),
+        )
         .route(
             "/projects/{project_id}",
             get(routes::projects::get)

@@ -213,5 +213,6 @@ Puis dans l'éditeur : onglet **Projet** → **Vérifier à nouveau** →
   à faire après le champ `component`.
 - **Plusieurs technos par projet** (`project.targets`) : un seul profil de
   projet par projet WordMobile pour l'instant.
-- **Profils de cible** pour d'autres technos (SwiftUI, Compose, web) : étape
-  21. Leur profil de projet est déjà accepté.
+- **Profils de cible** pour d'autres technos : ✅ étape 21
+  ([document 42](42-catalogue-de-technos.md)). Une techno sans guide garde son
+  profil de projet.

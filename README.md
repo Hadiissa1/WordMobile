@@ -37,7 +37,7 @@ Fondations F1 à F5 terminées, **prototype complet (étapes 1 à 5 sur 21)** : 
 | 18 | Dicter un changement depuis le téléphone, et le voir arriver (voir [dictée vocale](docs/38-dictee-vocale.md)) | ✅ |
 | 19 | Remplir ses écrans avec les données du projet, et voir ce qui casse (voir [données réelles](docs/39-donnees-reelles.md)) | ✅ |
 | 20 | Contrat de design : valider un écran, et savoir si le code l'a cassé (voir [contrat de design](docs/40-contrat-de-design.md)) | ✅ |
-| 21 | Catalogue ouvert de technos (voir [feuille de route](docs/09-feuille-de-route.md)) | à venir |
+| 21 | Catalogue de technos : sept guides pour Claude Code, et l'ajout du sien (voir [le catalogue](docs/42-catalogue-de-technos.md)) | ✅ |
 
 ## Le format
 

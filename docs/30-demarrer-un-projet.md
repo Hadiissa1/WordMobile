@@ -14,6 +14,7 @@ complet ou un exemple blanc.
 | `/langage` | Le choix du langage, et « Première visite ? » : l'exemple du prototype de Hadi (Atelier, Sac Horizon à 89 €), six étapes à jouer sur place (`src/ui/FirstExample.tsx`) |
 | `/modeles` | Les modèles. Sans langage choisi, elle renvoie à `/langage` |
 | `/scenario` | Le [scénario guidé](33-interface-studio.md#le-scénario-guidé), étape par étape |
+| `/catalogue` | Le [catalogue des technos](42-catalogue-de-technos.md) |
 | `/` | Le studio ; un nouveau visiteur arrive sur `/langage` |
 
 Le bouton « Précédent » du navigateur marche, et chaque adresse peut s'envoyer.
@@ -51,14 +52,15 @@ flowchart LR
 | --- | --- | --- |
 | TypeScript, React Native | `react-native` | ✅ profil de cible |
 | Dart, Flutter | `flutter` | ✅ profil de cible |
-| Swift, SwiftUI | `swiftui` | 🔜 |
-| Kotlin, Jetpack Compose | `jetpack-compose` | 🔜 |
-| Kotlin Multiplatform | `kotlin-multiplatform` | 🔜 |
-| .NET MAUI | `dotnet-maui` | 🔜 |
-| Ionic / Capacitor | `ionic` | 🔜 |
+| Swift, SwiftUI | `swiftui` | 🧪 profil de cible, à essayer |
+| Kotlin, Jetpack Compose | `jetpack-compose` | 🧪 profil de cible, à essayer |
+| Kotlin Multiplatform | `kotlin-multiplatform` | 🧪 profil de cible, à essayer |
+| .NET MAUI | `dotnet-maui` | 🧪 profil de cible, à essayer |
+| Ionic / Capacitor | `ionic` | 🧪 profil de cible, à essayer |
 | Pas encore décidé | absent | Claude Code reconnaît la techno lui-même |
 
-Sans guide, le brief nomme la techno et demande de suivre les conventions du
+Les guides se lisent, et une équipe ajoute le sien, dans
+[le catalogue](42-catalogue-de-technos.md). Sans guide, le brief nomme la techno et demande de suivre les conventions du
 projet. Le validateur accepte toute techno de la bonne forme (`^[a-z][a-z0-9-]{1,39}$`),
 et refuse `target` dans une `0.1`.
 
