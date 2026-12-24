@@ -28,7 +28,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 15 | [Le serveur et l'API](15-serveur-api.md) | Fondations F2, F3 et F4 : lancer en local, routes, comptes OIDC, invitations, erreurs, révisions, base PostgreSQL et sécurité par ligne, limites partagées (Redis), journal d'audit, secrets, tests (✅) |
 | 16 | [Mise en ligne](16-mise-en-ligne.md) | Fondation F5 : mise en ligne pas à pas (Supabase, Render), contrôles au démarrage, journaux, traces et métriques, sauvegardes chiffrées et restauration, audits de sécurité (✅ prêt, 🔜 à brancher) |
 | 17 | [L'éditeur web](17-editeur.md) | Étape 2 : ce qu'on peut faire, lancer en local, brancher Supabase Auth, organisation du code, palette et préréglages, sécurité (CSP, CORS, pas de cookie), tests de bout en bout (✅ première tranche) |
-| 18 | [Le serveur MCP](18-serveur-mcp.md) | Étape 3 : brancher Claude Code (jeton ou OAuth), les six outils, le brief, les profils React Native et Flutter, le protocole (2026-07-28 et versions 2025), sécurité, tests (✅, OAuth à brancher) |
+| 18 | [Le serveur MCP](18-serveur-mcp.md) | Étape 3 : brancher Claude Code (jeton ou OAuth), brancher Claude ou ChatGPT, les outils qui lisent et ceux qui dessinent, le brief, les profils React Native et Flutter, le protocole (2026-07-28 et versions 2025), sécurité, tests (✅, OAuth à brancher) |
 | 19 | [Les animations](19-animations.md) | Format 0.2 : tokens de mouvement, apparition, toucher, cascade, règles du validateur, passage 0.1 → 0.2, profils React Native et Flutter, brief, éditeur (✅) |
 | 20 | [L'IA](20-ia.md) | Étape 4 : générer un écran, restyler un écran ou une zone (IA ciblée), file de tâches dans PostgreSQL, vérifications de la réponse, quotas, réglages du modèle, sécurité, tests avec un faux Claude (✅, clé à régler en ligne) |
 | 22 | [Importer n'importe quel projet](22-import-projet.md) | Étape 6 : profil de projet (techno, thème, composants maison) envoyé par Claude Code avec `push_project_profile`, onglet Projet de l'éditeur, brief « Le vrai projet », sécurité (✅ première tranche) |
@@ -58,6 +58,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 45 | [Panier et mémoire de l'application](45-panier-et-memoire.md) | « Ajouter au panier » remplit le panier ; favoris, messages et panier restent enregistrés (✅) |
 | 46 | [La fiche de chaque article](46-fiche-de-chaque-article.md) | Chaque carte du catalogue ouvre la fiche de son article (✅) |
 | 47 | [Des modèles où tout répond](47-modeles-complets.md) | Les 14 modèles de départ, complétés et touchés bouton par bouton dans l'aperçu et dans l'application écrite (✅) |
+| 48 | [Relier Claude ou ChatGPT, WordMobile et GitHub](48-github.md) | Le code de l'application envoyé dans un dépôt, par une pull request ; règles, jeton, sécurité, limites (✅, à essayer sur un vrai dépôt) |
 
 ## En une phrase
 

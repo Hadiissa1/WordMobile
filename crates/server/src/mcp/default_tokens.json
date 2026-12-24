@@ -1,0 +1,77 @@
+{
+  "color": {
+    "primary": "#2563EB",
+    "onPrimary": "#FFFFFF",
+    "surface": "#FFFFFF",
+    "background": "#F8FAFC",
+    "text": "#0F172A",
+    "muted": "#64748B",
+    "border": "#E2E8F0"
+  },
+  "space": [
+    0,
+    4,
+    8,
+    12,
+    16,
+    24,
+    32,
+    48
+  ],
+  "radius": {
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "full": 999
+  },
+  "font": {
+    "family": "Inter",
+    "variants": {
+      "title": {
+        "size": 26,
+        "weight": 700,
+        "lineHeight": 33
+      },
+      "subtitle": {
+        "size": 17,
+        "weight": 600
+      },
+      "body": {
+        "size": 15,
+        "weight": 400,
+        "lineHeight": 22
+      },
+      "caption": {
+        "size": 12,
+        "weight": 500
+      }
+    }
+  },
+  "dark": {
+    "color": {
+      "surface": "#1E293B",
+      "background": "#0F172A",
+      "text": "#F1F5F9",
+      "muted": "#94A3B8",
+      "border": "#334155"
+    }
+  },
+  "motion": {
+    "fast": {
+      "duration": 150,
+      "easing": "ease-out"
+    },
+    "normal": {
+      "duration": 250,
+      "easing": "ease-out"
+    },
+    "slow": {
+      "duration": 400,
+      "easing": "ease-in-out"
+    },
+    "bouncy": {
+      "duration": 350,
+      "easing": "spring"
+    }
+  }
+}

@@ -1,4 +1,6 @@
-//! Les outils MCP. Tous en **lecture seule**, sauf `push_project_profile`
+//! Les outils MCP. Ceux qui dessinent (créer un projet, un écran, un élément,
+//! un lien) sont dans [`super::draw`]. Les autres, ici, sont en
+//! **lecture seule**, sauf `push_project_profile`
 //! (étape 6), qui enregistre le profil du vrai projet, `push_sample_data`
 //! (étape 19), qui enregistre des exemples de ses données, et
 //! `push_implementation_screenshot` (étape 7), qui prépare l'envoi d'une
@@ -31,6 +33,7 @@ use wordmobile_validator::model::{Screen, Theme};
 use wordmobile_validator::Design;
 
 use super::brief;
+use super::draw;
 use super::{RpcError, INVALID_PARAMS};
 use crate::auth::AuthUser;
 use crate::contract;
@@ -46,7 +49,7 @@ use crate::AppState;
 /// Projets renvoyés au plus par `list_projects`.
 const MAX_PROJECTS: i64 = 200;
 
-fn read_only() -> Value {
+pub(super) fn read_only() -> Value {
     json!({
         "readOnlyHint": true,
         "destructiveHint": false,
@@ -76,7 +79,7 @@ fn replaces_previous() -> Value {
     })
 }
 
-fn project_id_schema() -> Value {
+pub(super) fn project_id_schema() -> Value {
     json!({
         "type": "string",
         "format": "uuid",
@@ -84,7 +87,7 @@ fn project_id_schema() -> Value {
     })
 }
 
-fn target_schema() -> Value {
+pub(super) fn target_schema() -> Value {
     json!({
         "type": "string",
         "pattern": "^[a-z][a-z0-9-]{1,39}$",
@@ -97,7 +100,7 @@ fn target_schema() -> Value {
 
 /// La liste des outils, dans un ordre fixe.
 pub(super) fn list(modern: bool) -> Value {
-    let tools = json!([
+    let mut tools = json!([
         {
             "name": "list_projects",
             "title": "Lister les projets",
@@ -238,6 +241,9 @@ pub(super) fn list(modern: bool) -> Value {
             "annotations": creates_upload_link(),
         },
     ]);
+    if let Some(list) = tools.as_array_mut() {
+        list.extend(draw::tools());
+    }
     let mut result = json!({ "tools": tools });
     if modern {
         // La liste ne change qu'avec une nouvelle version du serveur.
@@ -248,7 +254,7 @@ pub(super) fn list(modern: bool) -> Value {
 }
 
 /// Erreur rendue au modèle (`isError: true`).
-struct ToolError(String);
+pub(super) struct ToolError(pub(super) String);
 
 impl From<ApiError> for ToolError {
     fn from(e: ApiError) -> Self {
@@ -263,7 +269,7 @@ impl From<sqlx::Error> for ToolError {
     }
 }
 
-type ToolResult = Result<Value, ToolError>;
+pub(super) type ToolResult = Result<Value, ToolError>;
 
 /// `tools/call`.
 pub(super) async fn call(
@@ -293,6 +299,12 @@ pub(super) async fn call(
         "push_sample_data" => push_sample_data(state, user, args),
         "get_design_contract" => get_contract(state, user, args),
         "push_implementation_screenshot" => push_screenshot(state, user, args),
+        "get_design_guide" => draw::get_design_guide(state, user, args),
+        "create_project" => draw::create_project(state, user, args),
+        "add_screen" => draw::add_screen(state, user, args),
+        "update_element" => draw::update_element(state, user, args),
+        "insert_element" => draw::insert_element(state, user, args),
+        "link_element" => draw::link_element(state, user, args),
         _ => {
             return Err(RpcError::new(
                 INVALID_PARAMS,
@@ -323,9 +335,10 @@ pub(super) async fn call(
 
 // Les outils renvoient tous un futur du même type, pour que `call` les
 // traite pareil.
-type BoxFut<'a> = std::pin::Pin<Box<dyn std::future::Future<Output = ToolResult> + Send + 'a>>;
+pub(super) type BoxFut<'a> =
+    std::pin::Pin<Box<dyn std::future::Future<Output = ToolResult> + Send + 'a>>;
 
-fn no_args(args: &Value) -> Result<(), ToolError> {
+pub(super) fn no_args(args: &Value) -> Result<(), ToolError> {
     match args.as_object() {
         Some(o) if o.is_empty() => Ok(()),
         _ => Err(ToolError("cet outil ne prend aucun argument".into())),
@@ -333,7 +346,7 @@ fn no_args(args: &Value) -> Result<(), ToolError> {
 }
 
 /// Vérifie que seuls les arguments attendus sont présents.
-fn only(args: &Value, allowed: &[&str]) -> Result<(), ToolError> {
+pub(super) fn only(args: &Value, allowed: &[&str]) -> Result<(), ToolError> {
     if let Some(o) = args.as_object() {
         if let Some(k) = o.keys().find(|k| !allowed.contains(&k.as_str())) {
             return Err(ToolError(format!(
@@ -345,14 +358,14 @@ fn only(args: &Value, allowed: &[&str]) -> Result<(), ToolError> {
     Ok(())
 }
 
-fn project_id(args: &Value) -> Result<Uuid, ToolError> {
+pub(super) fn project_id(args: &Value) -> Result<Uuid, ToolError> {
     args.get("project_id")
         .and_then(Value::as_str)
         .and_then(|s| Uuid::parse_str(s).ok())
         .ok_or_else(|| ToolError("project_id : id de projet attendu (voir list_projects)".into()))
 }
 
-fn screen_id(args: &Value) -> Result<&str, ToolError> {
+pub(super) fn screen_id(args: &Value) -> Result<&str, ToolError> {
     args.get("screen_id")
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty() && s.len() <= 64)

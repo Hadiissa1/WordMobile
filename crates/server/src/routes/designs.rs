@@ -13,6 +13,7 @@ use axum::Json as AxumJson;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sqlx::PgConnection;
 use uuid::Uuid;
 use wordmobile_validator::Report;
 
@@ -121,23 +122,54 @@ pub async fn put(
     let document = validation::validate(text)
         .await?
         .map_err(ApiError::invalid_design)?;
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    let (created, saved) = store(
+        &mut tx,
+        &user,
+        project_id,
+        &document,
+        size,
+        expected,
+        state.config.keep_versions,
+    )
+    .await?;
+    tx.commit().await?;
+
+    let status = if created {
+        StatusCode::CREATED
+    } else {
+        StatusCode::OK
+    };
+    let tag = etag(saved.revision);
+    Ok((status, [(header::ETAG, tag)], AxumJson(saved)).into_response())
+}
+
+/// Écrit un design **déjà validé** et sa version, si la révision attendue est
+/// toujours la bonne. Partagé par l'API et par les outils MCP. Rend vrai pour
+/// une première écriture.
+pub(crate) async fn store(
+    tx: &mut PgConnection,
+    user: &AuthUser,
+    project_id: Uuid,
+    document: &Value,
+    size: i32,
+    expected: Option<i64>,
+    keep_versions: i64,
+) -> ApiResult<(bool, Saved)> {
     let schema_version = document
         .get("version")
         .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_owned();
-
-    let mut tx = begin_as(&state.db, user.user_id).await?;
+        .unwrap_or_default();
     // Revérifié dans la transaction d'écriture : un rôle retiré entre-temps
     // ne laisse rien passer.
-    project_role(&mut tx, user.user_id, project_id, Need::Write).await?;
+    project_role(&mut *tx, user.user_id, project_id, Need::Write).await?;
     let current: Option<(Uuid, i64)> =
         sqlx::query_as("SELECT id, revision FROM designs WHERE project_id = $1 FOR UPDATE")
             .bind(project_id)
             .fetch_optional(&mut *tx)
             .await?;
 
-    let (status, saved) = match (current, expected) {
+    let (created, saved) = match (current, expected) {
         (None, Some(_)) => return Err(stale(None)),
         (Some((_, rev)), None) => {
             let mut e = ApiError::new(
@@ -156,14 +188,14 @@ pub async fn put(
                  RETURNING id, project_id, revision, schema_version, size_bytes, updated_at",
             )
             .bind(project_id)
-            .bind(&document)
-            .bind(&schema_version)
+            .bind(document)
+            .bind(schema_version)
             .bind(size)
             .bind(user.user_id)
             .fetch_one(&mut *tx)
             .await;
             match row {
-                Ok(saved) => (StatusCode::CREATED, saved),
+                Ok(saved) => (true, saved),
                 // Deux premières écritures simultanées : la seconde perd.
                 Err(sqlx::Error::Database(db)) if db.is_unique_violation() => {
                     return Err(stale(None))
@@ -180,14 +212,14 @@ pub async fn put(
                   RETURNING id, project_id, revision, schema_version, size_bytes, updated_at",
             )
             .bind(id)
-            .bind(&document)
-            .bind(&schema_version)
+            .bind(document)
+            .bind(schema_version)
             .bind(size)
             .bind(user.user_id)
             .bind(exp)
             .fetch_one(&mut *tx)
             .await?;
-            (StatusCode::OK, saved)
+            (false, saved)
         }
     };
 
@@ -197,8 +229,8 @@ pub async fn put(
     )
     .bind(saved.id)
     .bind(saved.revision)
-    .bind(&document)
-    .bind(&schema_version)
+    .bind(document)
+    .bind(schema_version)
     .bind(size)
     .bind(user.user_id)
     .execute(&mut *tx)
@@ -209,17 +241,14 @@ pub async fn put(
           WHERE design_id = $1 AND revision <= $2 AND label IS NULL",
     )
     .bind(saved.id)
-    .bind(saved.revision - state.config.keep_versions)
+    .bind(saved.revision - keep_versions)
     .execute(&mut *tx)
     .await?;
     sqlx::query("UPDATE projects SET updated_at = now() WHERE id = $1")
         .bind(project_id)
         .execute(&mut *tx)
         .await?;
-    tx.commit().await?;
-
-    let tag = etag(saved.revision);
-    Ok((status, [(header::ETAG, tag)], AxumJson(saved)).into_response())
+    Ok((created, saved))
 }
 
 #[derive(Deserialize)]
