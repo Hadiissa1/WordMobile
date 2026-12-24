@@ -22,6 +22,8 @@ import {
   type CodeFile, type Dir, type FullTheme, type GeneratedProject, type Line, type Live,
 } from "./common";
 import { flutterKit as KIT } from "./kits";
+import type { Catalog, More } from "./catalog";
+import { accountFields, laterOf, onlineOf, saidBy, type Online } from "./online";
 
 /* ---------- Écriture ---------- */
 
@@ -51,12 +53,13 @@ function flat(d: Doc): string | null {
   return text;
 }
 
-/** `if (...)` devant un enfant ; une longue liste d'éléments prend une ligne chacun. */
+/** `if (...)` ou `for (...)` devant un enfant ; une longue liste d'éléments prend une ligne chacun. */
 function condition(when: string, id: string | undefined, room: number): Line[] {
   const line = (text: string): Line => ({ text: `  ${text}`, id });
-  const names = /^found\.shows\(const \[(.*)\]\)$/.exec(when);
+  const names = /^(.*)found\.shows\(const \[(.*)\]\)$/.exec(when);
+  if (when.startsWith("for (")) return [line(when)];
   if (!names || when.length + 5 <= room) return [line(`if (${when})`)];
-  return [line("if (found.shows(const ["), ...names[1].split(", ").map((n) => line(`  ${n},`)), line("]))")];
+  return [line(`if (${names[1]}found.shows(const [`), ...names[2].split(", ").map((n) => line(`  ${n},`)), line("]))")];
 }
 
 /** Met en lignes comme `dart format` : sur une ligne si ça tient, sinon un argument par ligne. */
@@ -80,6 +83,8 @@ function print(d: Doc, id: string | undefined, room: number, before = "", after 
   ];
 }
 
+/** Le même appel, sans l'élément du design dont il vient. */
+const bare = (d: Exclude<Doc, string>): Extract<Doc, { call: string }> => ("items" in d ? { call: "", args: [] } : { call: d.call, args: d.args });
 const call = (name: string, args: (Arg | null | undefined | false)[]): Doc => ({ call: name, args: args.filter((a): a is Arg => !!a) });
 const num = (n: number): string => String(Math.round(n * 100) / 100);
 /** Couleur hex du design (#RVB ou #RRVVBBAA) → `Color(0xAARRGGBB)`. */
@@ -168,7 +173,7 @@ interface Look {
 }
 
 /** Noms déjà pris dans la classe d'un écran. */
-const TAKEN = "c context widget mounted query found others draft messages send cart saved answers article sheet dispose build status open openTab goBack matches search setState initState createState".split(" ").map((n) => n.toLowerCase());
+const TAKEN = "c context widget mounted query found others draft messages send cart saved answers article sheet account catalog item row added email password again name lastname placed online dispose build status open openTab goBack matches search setState initState createState".split(" ").map((n) => n.toLowerCase());
 
 class ScreenWriter {
   private widgets = new Set<string>();
@@ -182,7 +187,15 @@ class ScreenWriter {
     private routes: ReadonlyMap<string, { name: string; file: string }>,
     private live: Live,
     private page: Screen,
+    /** L'application a un serveur : ce que cet écran y prend. */
+    private online: Online | null,
   ) {}
+  /** Fichiers de l'application que l'écran lit : `catalog`, `account`, `orders`. */
+  private reads = new Set<string>();
+  /** On dessine la carte d'un article de la base (`item`), et non un élément du design. */
+  private item: Article | null = null;
+  /** La rangée d'une grille dont on dessine les cartes ajoutées, et combien elle en porte. */
+  private grid: More["row"];
   private picks = new Names(camel, "choix", TAKEN);
 
   /* Ce qui vit dans l'écran */
@@ -198,18 +211,70 @@ class ScreenWriter {
   }
   /** Un texte du design ; dans le panier, il suit les articles. */
   private words(id: string, text: string): string {
-    const { follows, totals, receipts } = this.live.cart ?? {};
-    const line = follows?.get(id);
-    if (line !== undefined) return `cart.line(${dartString(line)}, ${dartString(text)})`;
-    if (receipts?.has(id)) return `cart.paid(${dartString(text)})`;
-    if (totals?.has(id)) return `cart.total(${dartString(text)})`;
-    if (this.live.sheet?.follows.has(id)) return `sheet.show(${dartString(text)})`;
+    const said = saidBy(this.live, this.online, this.item, id, text);
+    const own = dartString(text);
+    switch (said.by) {
+      case "item":
+        return `item.${said.part}`;
+      case "line":
+        return `cart.line(${dartString(said.line)}, ${own})`;
+      case "paid":
+      case "total":
+        return `cart.${said.by}(${own})`;
+      case "account":
+        return `${this.read("account")}.${said.word}(${own})`;
+      case "placed":
+        this.read("orders");
+        return `placed(${own})`;
+      case "catalog":
+        return `${this.read("catalog")}.${said.part}(${dartString(said.id)}, ${own})`;
+      case "sheet":
+        return `sheet.show(${own})`;
+    }
     return (this.live.forms.quotes.get(id) ?? []).reduce((said, q) => `answers.say(${said}, ${dartString(q.name)}, ${dartString(q.drawn)})`, dartString(text));
   }
   /** Nom d'un favori ; dans une fiche, chaque article a le sien. */
   private kept(id: string): string {
     const name = dartString(savedName(this.page, id));
+    if (this.item) return `${name.slice(0, -1)}/\${item.id}'`;
     return this.live.sheet ? `sheet.saved(${name})` : name;
+  }
+  private read(file: string): string {
+    this.reads.add(file);
+    return file;
+  }
+  /** Dans une carte répétée, le nom d'un élément porte celui de l'article. */
+  private keyOf(id: string): Arg {
+    const name = dartString(id);
+    return ["key", this.item ? `Key(${name.slice(0, -1)}/\${${this.grid && !this.inRow ? "row.first" : "item"}.id}')` : `const Key(${name})`];
+  }
+  /** On est dans une des cartes de la rangée. */
+  private inRow = false;
+  /** La carte d'un article de la base : le même dessin que celle du design, une fois par article de `list`. */
+  private each(card: Element, ctx: Ctx, more: More, list: string): Doc {
+    [this.item, this.grid] = [more.article, more.row];
+    const doc = this.element(card, { ...ctx, start: 0 });
+    [this.item, this.grid] = [null, undefined];
+    const loop = more.row ? `for (final row in rowsOf(${list}, ${more.row.size}))` : `for (final item in ${list})`;
+    return typeof doc === "string" ? doc : { ...bare(doc), when: loop };
+  }
+  /** Connecter, inscrire, déconnecter ou effacer le compte, puis le lien. */
+  private enter(id: string, action: Action | undefined): string | undefined {
+    if (!this.online?.account) return undefined;
+    const { form, exits, removes } = this.online.account;
+    const next = this.tap(action, id) ?? "() {}";
+    if (form?.submit === id) {
+      this.read("account");
+      const names = [...accountFields(this.online.account).values()];
+      const args = names.filter((n) => n !== "lastName").map((n) => `${n}: ${n === "name" && names.includes("lastName") ? "'$name $lastName'" : n}`);
+      return `() => ${form.signUp ? "signUp" : "signIn"}(context, ${next}, ${args.join(", ")})`;
+    }
+    const run = exits.has(id) ? "signOut" : removes.has(id) ? "removeAccount" : undefined;
+    return run && (this.read("account"), `() => ${run}(context, ${next})`);
+  }
+  /** Le nom du champ de l'état qui garde ce qu'on tape. */
+  private entry(id: string): string {
+    return accountFields(this.online?.account).get(id) ?? this.picks.of(id);
   }
   /** Les lignes d'un formulaire. */
   private lines(form: string): string {
@@ -217,7 +282,7 @@ class ScreenWriter {
   }
   /** Ce que dit un champ, un choix ou la fiche. */
   private answer(from: Source): string {
-    if ("input" in from) return this.picks.of(from.input);
+    if ("input" in from) return this.entry(from.input);
     if ("article" in from) return `sheet.open.${from.article}`;
     return `const [${from.choice.labels.map(dartString).join(", ")}][${this.picks.of(from.choice.id)}]`;
   }
@@ -236,23 +301,33 @@ class ScreenWriter {
     const { adds, edits, pays } = this.live.cart ?? {};
     const article = adds?.get(id);
     const edit = edits?.get(id);
+    const enters = this.enter(id, action);
+    if (enters) return enters;
     if (edit) return `() => cart.change(${dartString(edit.line)}, ${edit.by})`;
     const next = this.tap(action, id)?.replace("() => ", "");
     const first = this.submit(id);
+    if (next && pays?.has(id) && this.online) {
+      this.read("orders");
+      const found = laterOf(this.live);
+      const later = found ? `, later: ${found.at.map((i) => `${this.choice(found.choice.buttons[0])!.name} == ${i}`).join(" || ")}` : "";
+      const send = `sendOrder(context, () { ${next}; cart.clear(); }${later})`;
+      return first ? `() { ${first}${send}; }` : `() => ${send}`;
+    }
     if (next && pays?.has(id)) return `() { ${first}${next}; cart.clear(); }`;
     if (!article) return first ? `() { ${first}${next ? `${next}; ` : ""}}` : undefined;
     const picked = this.live.cart!.options.map((c) => `[${c.labels.map(dartString).join(", ")}][${this.choice(c.buttons[0])!.name}]`);
     const option = picked.length ? `, ${picked.length > 1 ? `[${picked.join(", ")}].join(', ')` : picked[0]}` : "";
-    const add = article.title === this.live.sheet?.drawn.title ? `cart.add(sheet.open.title, sheet.open.price${option})` : `cart.add(${dartString(article.title)}, ${dartString(article.price)}${option})`;
+    const add = this.item && article.title === this.item.title ? `cart.add(item.title, item.price${option})` : article.title === this.live.sheet?.drawn.title ? `cart.add(sheet.open.title, sheet.open.price${option})` : `cart.add(${dartString(article.title)}, ${dartString(article.price)}${option})`;
     return next ? `() { ${add}; ${next}; }` : `() => ${add}`;
   }
   private results(): Doc {
     const { finder, others, owner } = this.live;
     this.widgets.add("search_results");
     const query = finder!.inputs.length > 0;
-    const list = others.map((o) => call("OtherPage", [["title", dartString(o.title)], ["page", dartString(o.screenName)], ["text", dartString(o.text)], ["onTap", `() => open(context, ${this.screen(o.to, o.article === undefined ? undefined : dartString(o.article)) ?? this.screen(o.screenId)})`]]));
+    const say = (o: (typeof others)[number], part: "title" | "text") => (o.article !== undefined && this.online?.sold.has(o.article) ? `${this.read("catalog")}.${part}(${dartString(o.article)}, ${dartString(o[part])})` : dartString(o[part]));
+    const list = others.map((o) => call("OtherPage", [["title", say(o, "title")], ["page", dartString(o.screenName)], ["text", say(o, "text")], ["onTap", `() => open(context, ${this.screen(o.to, o.article === undefined ? undefined : dartString(o.article)) ?? this.screen(o.screenId)})`]]));
     // Rien à dire tant qu'on ne cherche pas : l'espace de la colonne ne change pas.
-    const none = `found.none${this.live.forms.receivers.map((r) => ` && ${this.lines(r.form)}.lines.isEmpty`).join("")}`;
+    const none = `found.none${this.online?.catalog?.more ? " && added.isEmpty" : ""}${this.live.forms.receivers.map((r) => ` && ${this.lines(r.form)}.lines.isEmpty`).join("")}`;
     const speaks = list.length ? `${none === "found.none" ? none : `(${none})`} || (query.trim().isNotEmpty && others.any((o) => matches(o.text, query)))` : none;
     this.lists = list.length ? { items: list } : null;
     return { call: "SearchResults", args: [...(query ? [["query", "query"] as Arg] : []), ["none", none], ...(list.length ? [["others", "others"] as Arg] : [])], id: owner, when: speaks };
@@ -269,6 +344,8 @@ class ScreenWriter {
     const drawn = this.live.sheet && dartString(this.live.sheet.drawn.id);
     if (drawn && composer) fields.push({ text: `Sheet get sheet => Sheet(${drawn}, widget.article);` });
     else if (drawn) before.push({ text: `final sheet = Sheet(${drawn}, ${finder || choices.length ? "widget." : ""}article);` });
+    const signs = accountFields(this.online?.account);
+    for (const [id, name] of signs) fields.push({ text: `String ${name} = '';`, id });
     if (finder?.inputs.length) fields.push({ text: "String query = '';", id: finder.inputs[0] });
     for (const c of choices) fields.push({ text: `int ${this.picks.of(c.id)} = ${c.initial};`, id: c.id });
     if (finder) {
@@ -281,13 +358,19 @@ class ScreenWriter {
         }),
       ];
       before.push({ text: "// Où chercher : les textes de chaque élément.", id: owner });
-      before.push(...print({ items: asked }, owner, WIDTH - 4, "final found = Search(", ", const {"));
-      for (const i of finder.items) before.push({ text: `  ${dartString(i.id)}: ${dartString(i.text)},`, id: i.id });
+      before.push(...print({ items: asked }, owner, WIDTH - 4, "final found = Search(", finder.items.some((i) => this.online?.catalog?.cards.has(i.id)) ? ", {" : ", const {"));
+      for (const i of finder.items) {
+        const sold = this.online?.catalog?.cards.get(i.id);
+        before.push({ text: `  ${dartString(i.id)}: ${sold === undefined ? dartString(i.text) : `${this.read("catalog")}.text(${dartString(sold)}, ${dartString(i.text)})`},`, id: i.id });
+      }
       before.push({ text: "});", id: owner });
+    }
+    if (this.online?.catalog?.more) before.push({ text: "// Les articles mis dans la base après le dessin." }, { text: `final added = catalog.added(${finder ? "found.fits" : ""});` });
+    if (finder) {
       if (this.lists) before.push(...print(this.lists, owner, WIDTH - 4, "final others = ", ";"));
     }
     const { inputs, receivers } = this.live.forms;
-    for (const id of inputs) fields.push({ text: `String ${this.picks.of(id)} = '';`, id });
+    for (const id of inputs) if (!signs.has(id)) fields.push({ text: `String ${this.picks.of(id)} = '';`, id });
     for (const r of receivers) before.push({ text: `${finder ? "final" : "const"} ${this.lines(r.form)} = Added(${dartString(r.form)}${finder ? ", found.fits" : ""});`, id: r.into });
     if (composer) {
       const mine = (list: Line[], ...texts: string[]) => list.push(...texts.map((text) => ({ text, id: text ? composer.input : undefined })));
@@ -374,7 +457,7 @@ class ScreenWriter {
       return "() => goBack(context)";
     }
     const opens = id === undefined ? undefined : this.live.opens.get(id);
-    const to = this.screen(a.navigate, opens === undefined ? undefined : dartString(opens), id !== undefined && this.live.sheet?.carries.has(id));
+    const to = this.screen(a.navigate, opens === undefined ? undefined : this.item ? "item.id" : dartString(opens), id !== undefined && this.live.sheet?.carries.has(id));
     return to && `() => open(context, ${to}${a.transition && a.transition !== "push" ? `, Transition.${a.transition}` : ""})`;
   }
   private screen(id: string | undefined, article?: string, same = false): string | undefined {
@@ -384,7 +467,7 @@ class ScreenWriter {
     this.screens.add(to.file);
     // La même personne, dans une autre de ses pages.
     if (same) return `${to.name}(article: sheet.id)`;
-    return `const ${to.name}(${article === undefined ? "" : `article: ${article}`})`;
+    return `${article === "item.id" ? "" : "const "}${to.name}(${article === undefined ? "" : `article: ${article}`})`;
   }
 
   /** Un élément, avec tout ce qui l'entoure, prêt à être l'enfant de son parent. */
@@ -434,7 +517,7 @@ class ScreenWriter {
 
   private core(el: Element, ctx: Ctx): Doc {
     if (isContainer(el)) return this.container(el, ctx);
-    const keyArg: Arg = ["key", `const Key(${dartString(el.id)})`];
+    const keyArg = this.keyOf(el.id);
     const l = this.look(el);
     const use = (file: string, name: string, args: (Arg | null | undefined | false)[]) => (this.widgets.add(file), call(name, [keyArg, ...args]));
     const ink = this.color(el.style?.color);
@@ -463,12 +546,17 @@ class ScreenWriter {
         return use("app_button", "AppButton", [["label", this.words(el.id, el.label)], variant, !!el.icon && ["icon", icon(el.icon)], inkArg, this.boxArg(l), ...acts]);
       }
       case "input": {
-        const typed: Arg[] = this.live.finder?.inputs.includes(el.id) ? [["onChanged", "(text) => setState(() => query = text)"]] : this.live.composer?.input === el.id ? [["controller", "draft"], ["onSubmitted", "(_) => send()"]] : this.live.forms.inputs.has(el.id) ? [["onChanged", `(text) => ${this.picks.of(el.id)} = text`]] : [];
+        const typed: Arg[] = this.live.finder?.inputs.includes(el.id) ? [["onChanged", "(text) => setState(() => query = text)"]] : this.live.composer?.input === el.id ? [["controller", "draft"], ["onSubmitted", "(_) => send()"]] : this.live.forms.inputs.has(el.id) || accountFields(this.online?.account).has(el.id) ? [["onChanged", `(text) => ${this.entry(el.id)} = text`]] : [];
         return use("app_input", "AppInput", [el.kind && el.kind !== "text" && ["kind", `InputKind.${el.kind}`], !!el.label && ["label", dartString(el.label)], !!el.placeholder && ["placeholder", dartString(el.placeholder)], ...typed, this.boxArg(l)]);
       }
       case "image": {
         const src = webImage(el.src);
-        const follows = !!this.live.sheet?.follows.has(el.id);
+        const follows = !this.item && !!this.live.sheet?.follows.has(el.id);
+        const said = this.item ? undefined : this.online?.catalog?.parts.get(el.id);
+        if (this.item || said) {
+          const own = said ? `${this.read("catalog")}.src(${dartString(said.id)}${src ? `, ${dartString(src)}` : ""})` : "item.src";
+          return use("app_picture", "AppPicture", [["src", own], ["alt", said ? dartString(el.alt) : "item.title"], el.fit === "contain" && ["fit", "BoxFit.contain"], inkArg, this.boxArg(l), ...touch]);
+        }
         return use("app_picture", "AppPicture", [follows ? ["src", `sheet.src(${src ? dartString(src) : ""})`] : !!src && ["src", dartString(src)], ["alt", follows ? `sheet.alt(${dartString(el.alt)})` : dartString(el.alt)], el.fit === "contain" && ["fit", "BoxFit.contain"], inkArg, this.boxArg(l), ...touch]);
       }
       case "icon": {
@@ -562,7 +650,9 @@ class ScreenWriter {
     const longest = row && !scroll && !kids.some(shares) ? kids.reduce<Element | null>((a, k) => (reach(k) > Math.max(12, a ? reach(a) : 0) ? k : a), null) : null;
     const tightRow = row && (l.height !== undefined || filled);
     const even = row && wanted === "stretch" && !tightRow && kids.length > 1 && kids.some(boxy);
+    const cards = this.grid?.id === el.id;
     const children = kids.map((k, i): Doc => {
+      if (cards) this.inRow = true;
       let d = this.element(k, { ...inside, start: stagger * i, ...(i && separator ? { separator } : {}) });
       if (typeof d === "string" || !("args" in d)) return d;
       const wrap = (name: string, args: Arg[] = []): Doc => {
@@ -575,13 +665,41 @@ class ScreenWriter {
       const names = this.live.hides.get(k.id);
       const has = this.live.cart?.lines.has(k.id) ? `cart.has(${dartString(k.id)})` : undefined;
       const chosen = this.chosen(k.id);
-      if (!names && !has && !chosen) return d;
+      const sold = this.item ? undefined : this.online?.catalog?.cards.get(k.id);
+      const there = sold === undefined ? undefined : `${this.read("catalog")}.has(${dartString(sold)})`;
+      if (this.item || (!names && !has && !chosen && !there)) return d;
       // Une liste reste tant qu'une ligne ajoutée s'y montre.
       const more = this.live.keepsList(k.id).map((form) => ` || ${this.lines(form)}.lines.isNotEmpty`).join("");
       const found = names && `found.shows(const [${names.map(dartString).join(", ")}])`;
       const shown = found && more ? `(${found}${more})` : found;
-      return { ...(d as Extract<Doc, { call: string }>), when: [has, chosen, shown].filter(Boolean).join(" && ") };
+      return { ...(d as Extract<Doc, { call: string }>), when: [there, has, chosen, shown].filter(Boolean).join(" && ") };
     });
+    if (cards) {
+      this.inRow = false;
+      // La même carte, une fois par article de la rangée ; ce qui manque reste vide.
+      const { size } = this.grid!;
+      const [card] = children;
+      children.splice(0, children.length, typeof card === "string" ? card : { ...bare(card), when: "for (final item in row)" });
+      if (size > 1) children.push({ call: "Spacer", args: size > 2 ? [["flex", `${size} - row.length`]] : [], when: `row.length < ${size}` });
+    }
+    /** Pose des éléments de plus après celui-ci. */
+    const after = (id: string, ...more: Doc[]) => {
+      const last = children.findIndex((d) => (d as { id?: string }).id === id);
+      if (last >= 0) children.splice(last + 1, 0, ...more);
+    };
+    const { more, orders } = (!this.item && this.online?.catalog) || {};
+    const drawnLast = (id: string) => kids.some((k) => k.id === id);
+    const line = (id: string): Ctx => ({ ...inside, ...(kids[0].id !== id && separator ? { separator } : {}) });
+    if (more && drawnLast(more.row?.id ?? more.card)) {
+      const model = kids.find((k) => k.id === (more.row?.id ?? more.card))!;
+      const card = more.row && isContainer(model) ? { ...model, children: model.children.map(() => model.children.find((k) => k.id === more.card)!) } : model;
+      after(model.id, this.each(card, line(model.id), more, "added"));
+    }
+    if (orders && drawnLast(orders.last)) {
+      this.widgets.add("no_orders");
+      const model = kids.find((k) => k.id === orders.first.card) ?? kids.find((k) => k.id === orders.last)!;
+      after(orders.last, this.each(model, line(model.id), { ...orders.first, row: undefined }, `${this.read("account")}.orders`), { call: "NoOrders", args: [] });
+    }
     const { finder, composer } = this.live;
     const at = kids.findIndex((k) => k.id === (finder?.before ?? finder?.after));
     if (finder && at >= 0) children.splice(finder.before === undefined ? at + 1 : at, 0, this.results());
@@ -603,7 +721,7 @@ class ScreenWriter {
     const cross = row
       ? wanted === "stretch" ? (even || tightRow ? "stretch" : "start") : wanted
       : stretch ? "stretch" : wanted === "stretch" ? "start" : wanted;
-    const keyArg: Arg = ["key", `const Key(${dartString(el.id)})`];
+    const keyArg = this.keyOf(el.id);
     let doc = call(row ? "Row" : "Column", [
       keyArg,
       (row ? ctx.shrink || scroll : !filled) && ["mainAxisSize", "MainAxisSize.min"],
@@ -696,11 +814,16 @@ class ScreenWriter {
 
   file(path: string, name: string, screen: Screen, brightness: Screen["theme"], states: { kind: string; name: string; file: string }[]): CodeFile {
     const root = this.element(withMarks(screen.root, this.live.choices), { dir: null, stretch: true, shrink: false, tall: true, endless: false, ink: "c.text", start: 0 });
-    const body = print(root, screen.root.id, WIDTH - 6, "builder: (context, c) => ", ",");
     const { fields, methods, before } = this.state();
+    // Ce qui se calcule avec les articles de la base se recalcule quand ils arrivent.
+    const fresh = this.reads.has("catalog") || (!!this.live.sheet && !!this.online?.catalog);
+    const inner = fresh && before.length > 0;
+    const body: Line[] = inner
+      ? [{ text: "builder: (context, c) {" }, ...indent(before), ...indent(print(root, screen.root.id, WIDTH - 8, "return ", ";")), { text: "}," }]
+      : print(root, screen.root.id, WIDTH - 6, "builder: (context, c) => ", ",");
     const lives = fields.length > 0;
     const { adds, keeps, quotes, receivers } = this.live.forms;
-    const follows = !!this.live.cart || !!this.live.composer || quotes.size > 0 || receivers.length > 0;
+    const follows = !!this.live.cart || !!this.live.composer || quotes.size > 0 || receivers.length > 0 || this.reads.size > 0 || fresh;
     const notes = remarks(screen.root).map((n): Line => ({ text: `// ${n}`, id: screen.root.id }));
     const line = (text: string): Line => ({ text });
     const files = [
@@ -711,6 +834,7 @@ class ScreenWriter {
       ...(keeps.size || quotes.size ? ["../answers.dart"] : []),
       ...(this.live.sheet ? ["../article.dart"] : []),
       ...(this.live.cart ? ["../cart.dart"] : []),
+      ...[...this.reads].map((f) => `../${f}.dart`),
       ...(follows ? ["../saved.dart"] : []),
       ...["app_screen", ...this.widgets].map((w) => `../widgets/${w}.dart`),
       ...[...this.screens].filter((f) => `lib/screens/${f}.dart` !== path).map((f) => `${f}.dart`),
@@ -733,7 +857,7 @@ class ScreenWriter {
         line("  @override"),
         line("  Widget build(BuildContext context) {"),
         ...states.map((s) => line(`    if (${lives ? "widget." : ""}status == ScreenStatus.${s.kind}) return const ${s.name}();`)),
-        ...indent(before, 4),
+        ...(inner ? [] : indent(before, 4)),
         ...indent(notes, 4),
         line("    return AppScreen("),
         ...(brightness ? [line(`      brightness: Brightness.${brightness},`)] : []),
@@ -867,11 +991,11 @@ function themeFile(tokens: Tokens, names: ThemeNames): string {
 
 /* ---------- Articles et panier ---------- */
 
-const articlesFile = (list: Article[]): string =>
+const articlesFile = (list: Article[], catalog: Catalog | null = null): string =>
   [
     "import 'article.dart';",
     "",
-    "/// Les articles que les écrans montrent. Remplacez-les par vos données.",
+    ...(catalog ? ["/// Les articles dessinés, en attendant ceux de la base. `row` : leur identifiant", "/// dans la table `articles` ; `order` : une commande d'exemple."] : ["/// Les articles que les écrans montrent. Remplacez-les par vos données."]),
     "const articles = <String, Article>{",
     ...list.flatMap((a) => {
       const src = webImage(a.image?.src);
@@ -883,6 +1007,8 @@ const articlesFile = (list: Article[]): string =>
         ...(a.detail ? [`    detail: ${dartString(a.detail)},`] : []),
         ...(src ? [`    src: ${dartString(src)},`] : []),
         ...(a.image ? [`    alt: ${dartString(a.image.alt)},`] : []),
+        ...(catalog?.rows.has(a.id) ? [`    row: ${dartString(catalog.rows.get(a.id)!)},`] : []),
+        ...(catalog?.papers.has(a.id) ? ["    order: true,"] : []),
         "  ),",
       ];
     }),
@@ -890,7 +1016,7 @@ const articlesFile = (list: Article[]): string =>
     "",
   ].join("\n");
 
-const cartFile = (lines: CartLine[]): string =>
+const cartFile = (lines: CartLine[], fees?: number): string =>
   [
     "import 'cart.dart';",
     "",
@@ -899,8 +1025,19 @@ const cartFile = (lines: CartLine[]): string =>
     "const drawn = <CartLine>[",
     ...lines.map((l) => `  CartLine(${dartString(l.id)}, ${dartString(l.title)}, ${dartString(l.price)}, ${l.quantity}${l.option ? `, ${dartString(l.option)}` : ""}),`),
     "];",
+    ...(fees === undefined ? [] : ["", "/// Ce que le total compte en plus des articles (livraison, service). Le serveur", "/// a le même montant, table `fees`.", `const fees = ${Number.isInteger(fees) ? `${fees}.0` : fees};`]),
     "",
   ].join("\n");
+
+/** Les fiches, celles des commandes du client comprises. */
+const withOrders = (kit: string): string => kit.replace("import 'articles.dart';", "import 'account.dart';\n$&").replace("_find(String id) => catalog.article(id)", "_find(String id) =>\n      catalog.article(id, account.orders)");
+/** Le même panier, au nom et au prix de la base. */
+const onlineCart = (kit: string): string =>
+  kit
+    .replace("import 'cart_items.dart';", "$&\nimport 'catalog.dart';")
+    .replace("  CartLine times(int quantity)", "  /// Au nom et au prix du moment.\n  CartLine get now {\n    final (:title, :price) = catalog.line(this.title, this.price);\n    return CartLine(id, title, price, quantity, option);\n  }\n\n$&")
+    .replace("      l.times(switch", "      l.now.times(switch")
+    .replace("    ...added,\n  ];", "    for (final l in added) l.now,\n  ];");
 
 /* ---------- Projet ---------- */
 
@@ -915,6 +1052,7 @@ export function flutterProject(design: Design, only?: string): GeneratedProject 
       return [s.id, { name: `${name}Screen`, file: `${snake(name)}_screen` }];
     }),
   );
+  const online = onlineOf(design);
   const used = new Set<string>(["app_screen"]);
   const screens = pages.flatMap((page): CodeFile[] => {
     const { name, file } = routes.get(page.id)!;
@@ -927,7 +1065,7 @@ export function flutterProject(design: Design, only?: string): GeneratedProject 
     });
     const write = (path: string, cls: string, screen: Screen, own: typeof states): CodeFile => {
       if (only !== undefined && screen.id !== only) return { path: "", content: "" };
-      const w = new ScreenWriter(design.tokens, names, routes, liveOf(design, screen), screen);
+      const w = new ScreenWriter(design.tokens, names, routes, liveOf(design, screen), screen, online?.of(screen.id) ?? null);
       const out = w.file(`lib/screens/${path}.dart`, cls, screen, page.theme, own);
       w.used().forEach((u) => used.add(u));
       return out;
@@ -940,15 +1078,20 @@ export function flutterProject(design: Design, only?: string): GeneratedProject 
   const cart = cartIn(design);
   const { all, sheets } = articlesIn(design);
   const { adds, answers } = formUse(design);
-  const saves = !!cart || used.has("app_toggle") || used.has("sent") || adds || answers;
+  const saves = !!cart || used.has("app_toggle") || used.has("sent") || adds || answers || !!online?.catalog || !!online?.accounts;
+
+  const [catalog, accounts] = [online?.catalog ?? null, online?.accounts ?? null];
+  const orders = !!online && !!cart;
+  const server = orders || !!catalog || !!accounts;
+  const reads = [...(catalog ? ["refreshCatalog"] : []), ...(accounts ? ["refreshAccount"] : []), ...(orders ? ["checkPayment"] : [])];
 
   const first = routes.get(pages[0].id)!;
   const main = `import 'package:material_ui/material_ui.dart';
 
-${saves ? "import 'saved.dart';\n" : ""}import 'screens/${first.file}.dart';
-import 'theme.dart';
+${accounts ? "import 'account.dart';\n" : ""}${catalog ? "import 'catalog.dart';\n" : ""}${orders ? "import 'orders.dart';\n" : ""}${saves ? "import 'saved.dart';\n" : ""}import 'screens/${first.file}.dart';
+${server ? "import 'server.dart';\n" : ""}import 'theme.dart';
 
-${saves ? "Future<void> main() async {\n  WidgetsFlutterBinding.ensureInitialized();\n  await saved.restore();\n  runApp(const App());\n}" : "void main() => runApp(const App());"}
+${saves ? `Future<void> main() async {\n  WidgetsFlutterBinding.ensureInitialized();\n  await saved.restore();\n${accounts ? "  await restoreSession();\n" : ""}  runApp(const App());\n${server ? `  // Ce qui vient du serveur, à l'ouverture et à chaque retour dans l'application.\n  refreshers.addAll([${reads.join(", ")}]);\n  AppLifecycleListener(onResume: refresh);\n  refresh();\n` : ""}}` : "void main() => runApp(const App());"}
 
 class App extends StatelessWidget {
   const App({super.key});
@@ -958,7 +1101,7 @@ class App extends StatelessWidget {
     return MaterialApp(
       title: ${dartString(design.project)},
       debugShowCheckedModeBanner: false,
-      theme: appTheme(Brightness.light),
+${server ? "      navigatorKey: navigatorKey,\n" : ""}      theme: appTheme(Brightness.light),
       darkTheme: appTheme(Brightness.dark),
       home: const ${first.name}(),
     );
@@ -989,6 +1132,9 @@ void main() {
   const pubspec = KIT["pubspec.kit.yaml"]
     .replace(/^name: .*$/m, `name: ${slug}`)
     .replace(/^description: .*$/m, `description: ${JSON.stringify(`${comment(design.project)}, écrit par WordMobile.`)}`)
+    .replace(/^ {2}http: .*\n/m, server ? "$&" : "")
+    .replace(/^ {2}flutter_secure_storage: .*\n/m, accounts ? "$&" : "")
+    .replace(/^ {2}url_launcher: .*\n/m, orders ? "$&" : "")
     .replace(/^ {2}flutter_svg: .*\n/m, used.has("drawing") ? "$&" : "")
     .replace(/^ {2}shared_preferences: .*\n/m, saves ? "$&" : "")
     .replace(/^ {2}google_fonts: .*\n/m, googleFont(design.tokens.font.family) ? "$&" : "");
@@ -1006,9 +1152,13 @@ void main() {
       ...(saves ? [file("lib/saved.dart", KIT["lib/saved.dart"])] : []),
       ...(adds ? [file("lib/added.dart", KIT["lib/added.dart"])] : []),
       ...(answers ? [file("lib/answers.dart", KIT["lib/answers.dart"])] : []),
-      ...(cart || sheets.size || answers ? [file("lib/money.dart", KIT["lib/money.dart"])] : []),
-      ...(sheets.size ? [file("lib/article.dart", KIT["lib/article.dart"]), file("lib/articles.dart", articlesFile([...all.values()]))] : []),
-      ...(cart ? [file("lib/cart.dart", KIT["lib/cart.dart"]), file("lib/cart_items.dart", cartFile(cart.lines))] : []),
+      ...(cart || sheets.size || answers || accounts ? [file("lib/money.dart", KIT["lib/money.dart"])] : []),
+      ...(sheets.size ? [file("lib/article.dart", !catalog ? KIT["lib/article.dart"] : accounts ? withOrders(KIT["lib/article.online.dart"]) : KIT["lib/article.online.dart"]), file("lib/articles.dart", articlesFile([...all.values()], catalog))] : []),
+      ...(cart ? [file("lib/cart.dart", catalog ? onlineCart(KIT["lib/cart.dart"]) : KIT["lib/cart.dart"]), file("lib/cart_items.dart", cartFile(cart.lines, online ? cart.fees : undefined))] : []),
+      ...(server ? [file("lib/server.dart", KIT["lib/server.dart"])] : []),
+      ...(catalog ? [file("lib/catalog.dart", KIT["lib/catalog.dart"])] : []),
+      ...(accounts ? [file("lib/account.dart", KIT["lib/account.dart"])] : []),
+      ...(orders ? [file("lib/orders.dart", KIT["lib/orders.dart"])] : []),
       ...(used.has("search_results") ? [file("lib/search.dart", KIT["lib/search.dart"])] : []),
       ...[...used].sort().map((w) => file(`lib/widgets/${w}.dart`, KIT[`lib/widgets/${w}.dart`])),
       file("test/widget_test.dart", test),

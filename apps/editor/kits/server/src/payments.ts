@@ -22,6 +22,8 @@ export const toStripe = (cents: number, currency: string) => (WHOLE.has(currency
 
 /** Où revenir après la page de Stripe : l'application, ou sa version web. Jamais un autre site. */
 export function readBack(back: unknown): string {
+  // Une application qui n'a pas d'adresse à elle : le client ferme la page.
+  if (back === 'close') return back;
   if (typeof back === 'string' && back.length <= 500) {
     const web = process.env.ALLOWED_ORIGIN;
     if (web && (back === web || back.startsWith(`${web}/`))) return back;
@@ -112,4 +114,8 @@ export async function readNotice(db: ClientBase, body: string, signature: string
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** La page qui ramène dans l'application. */
-export const backPage = (back: string) => `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="0;url=${escape(back)}"><title>Retour à l'application</title><body style="font:18px system-ui;display:grid;place-items:center;min-height:90vh"><a href="${escape(back)}">Revenir à l'application</a></body></html>`;
+export const backPage = (back: string) => {
+  const say = back === 'close' ? "<p>Fermez cette page pour revenir à l'application." : `<a href="${escape(back)}">Revenir à l'application</a>`;
+  const go = back === 'close' ? '' : `<meta http-equiv="refresh" content="0;url=${escape(back)}">`;
+  return `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${go}<title>Retour à l'application</title><body style="font:18px system-ui;display:grid;place-items:center;min-height:90vh">${say}</body></html>`;
+};

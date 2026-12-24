@@ -29,7 +29,11 @@ for (const id of ids) {
   }
 }
 const base = join(dir, ids.includes("tout") ? "tout" : ids[0]);
-const pubspec = readFileSync(join(base, "pubspec.yaml"), "utf8").replace(/^name: .*$/m, "name: ensemble");
+// Les paquets de tous les projets : « tout » n'a pas tous ceux d'une boutique avec son serveur.
+const packages = new Set(ids.flatMap((id) => /^dependencies:\n([\s\S]*?)\n\n/m.exec(readFileSync(join(dir, id, "pubspec.yaml"), "utf8"))[1].split("\n").slice(2)));
+const pubspec = readFileSync(join(base, "pubspec.yaml"), "utf8")
+  .replace(/^name: .*$/m, "name: ensemble")
+  .replace(/(^dependencies:\n.*\n.*\n)[\s\S]*?\n\n/m, (_, head) => `${head}${[...packages].sort().join("\n")}\n\n`);
 writeFileSync(join(all, "pubspec.yaml"), pubspec);
 cpSync(join(base, "analysis_options.yaml"), join(all, "analysis_options.yaml"));
 // La police des essais de Flutter dessine des carrés : une vraie police donne de vraies largeurs.

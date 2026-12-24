@@ -17,6 +17,7 @@ import {
 import { accountsIn, type ScreenAccount } from "../model/account";
 import { catalogOf, partOf, type Catalog, type More, type ScreenCatalog } from "./catalog";
 import { reactNativeKit as KIT } from "./kits";
+import { accountFields, laterOf } from "./online";
 import { PAPER } from "./server";
 
 /* ---------- Références aux tokens ---------- */
@@ -204,11 +205,8 @@ class ScreenWriter {
   }
   /** Le choix « Paiement à la livraison » de l'écran, s'il en a un. */
   private later(): string | undefined {
-    for (const c of this.live.choices) {
-      const at = c.labels.flatMap((l, i) => (/livraison|esp[èe]ces|sur place|cash|on delivery/i.test(l) ? [i] : []));
-      if (at.length && at.length < c.labels.length) return at.map((i) => `${this.choice(c.buttons[0])!.name} === ${i}`).join(" || ");
-    }
-    return undefined;
+    const found = laterOf(this.live);
+    return found?.at.map((i) => `${this.choice(found.choice.buttons[0])!.name} === ${i}`).join(" || ");
   }
   /** Connecter, inscrire, déconnecter ou effacer le compte, puis le lien. */
   private enter(id: string, action: Action | undefined): string | undefined {
@@ -225,9 +223,7 @@ class ScreenWriter {
   }
   /** Le champ du formulaire de connexion que tient l'écran. */
   private formField(id: string): string | undefined {
-    const f = this.account?.form;
-    if (!f) return undefined;
-    return id === f.email ? "email" : id === f.password ? "password" : id === f.again ? "again" : f.signUp && id === f.names[0] ? "name" : f.signUp && id === f.names[1] ? "lastName" : undefined;
+    return accountFields(this.account).get(id);
   }
   /** Le texte d'un champ que l'écran retient. */
   private entry(id: string): { name: string; set: string } {
@@ -304,12 +300,7 @@ class ScreenWriter {
     if (this.live.cart) line("const cart = useCart();");
     if (this.accountUses.has("useAccount")) line("const account = useAccount();");
     if (this.placed) line("const placed = usePlaced();");
-    const form = this.account?.form;
-    if (form)
-      for (const id of [...form.names, form.email, form.password, form.again]) {
-        const name = id && this.formField(id);
-        if (name) line(`const [${name}, ${setter(name)}] = ${use("useState")}('');`, id);
-      }
+    for (const [id, name] of accountFields(this.account)) line(`const [${name}, ${setter(name)}] = ${use("useState")}('');`, id);
     if (finder?.inputs.length) line(`const [query, setQuery] = ${use("useState")}('');`, finder.inputs[0]);
     for (const c of choices) {
       const { name, set } = this.choice(c.buttons[0])!;

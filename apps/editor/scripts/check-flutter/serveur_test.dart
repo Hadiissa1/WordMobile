@@ -1,0 +1,197 @@
+// Un client dans l'application Flutter générée, avec le vrai serveur généré, sa
+// base et un faux Stripe : articles de la base, inscription, paiement, commandes.
+//   cp serveur_test.dart <projet>/test && node scripts/shop-server.mjs <projet> \
+//     flutter test test/serveur_test.dart --dart-define=API_URL=http://127.0.0.1:4390
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ma_boutique/cart.dart';
+import 'package:ma_boutique/main.dart' as app;
+import 'package:ma_boutique/navigation.dart';
+import 'package:ma_boutique/screens/account_screen.dart';
+import 'package:ma_boutique/screens/catalog_screen.dart';
+import 'package:ma_boutique/screens/checkout_screen.dart';
+import 'package:ma_boutique/screens/login_screen.dart';
+import 'package:ma_boutique/screens/orders_screen.dart';
+import 'package:ma_boutique/screens/settings_screen.dart';
+import 'package:ma_boutique/screens/signup_screen.dart';
+import 'package:ma_boutique/server.dart';
+import 'package:ma_boutique/theme.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  testWidgets('la boutique marche avec son serveur', (t) async {
+    HttpOverrides.global = null;
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    AppText.download = false;
+    t.view.physicalSize = const Size(393, 1600);
+    t.view.devicePixelRatio = 1;
+    t.platformDispatcher.textScaleFactorTestValue = 0.5;
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearAllTestValues);
+    // La page de paiement s'ouvre hors de l'application : on y paie, ou non.
+    final pages = <String>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/url_launcher'),
+      (call) async {
+        if (call.method == 'launch') {
+          pages.add((call.arguments as Map)['url'] as String);
+        }
+        return true;
+      },
+    );
+
+    /// Attend [what], le temps que le serveur réponde.
+    Future<void> see(Finder what) async {
+      for (var i = 0; i < 100 && what.evaluate().isEmpty; i++) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(what, findsWidgets);
+      await t.pump(const Duration(milliseconds: 500));
+    }
+
+    Future<void> go(Widget screen) async {
+      openTab(navigatorKey.currentContext!, screen);
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+    }
+
+    Future<void> press(Finder what) async {
+      await t.ensureVisible(what.last);
+      await t.tap(what.last);
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pump(const Duration(milliseconds: 500));
+    }
+
+    Future<void> type(String label, String text) async {
+      final column = find.ancestor(
+        of: find.text(label),
+        matching: find.byType(Column),
+      );
+      await t.enterText(
+        find
+            .descendant(of: column.first, matching: find.byType(TextField))
+            .first,
+        text,
+      );
+    }
+
+    await t.runAsync(app.main);
+    await t.pump();
+
+    // Les articles : un nom, un prix, un retrait, un ajout.
+    await go(const CatalogScreen());
+    await see(find.text('Bougie'));
+    expect(find.text('Veste en jean'), findsOneWidget);
+    expect(find.text('Veste légère'), findsNothing);
+    expect(find.text('Lampe de bureau'), findsNothing);
+    expect(find.textContaining('42,00'), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'bougie');
+    await t.pump();
+    expect(find.text('Coussin en lin'), findsNothing);
+    expect(find.textContaining('Aucun résultat'), findsNothing);
+    await press(find.text('Bougie'));
+    expect(find.textContaining(RegExp(r'^12\s€')), findsWidgets);
+    await press(find.textContaining('Ajouter au panier'));
+    expect(cart.added.single.title, 'Bougie');
+
+    // Personne n'est connecté : ni nom, ni commande d'exemple.
+    await go(const OrdersScreen());
+    await see(find.text('Connectez-vous pour voir vos commandes.'));
+    expect(find.textContaining('1041'), findsNothing);
+    await go(const AccountScreen());
+    await see(find.text('Non connecté'));
+
+    final email = 'flutter-${DateTime.now().millisecondsSinceEpoch}@exemple.com';
+    await go(const SignupScreen());
+    await type('Nom complet', 'Lina Haddad');
+    await type('E-mail', email);
+    await type('Mot de passe', 'court');
+    await press(find.text('Créer mon compte'));
+    await see(find.text('OK'));
+    expect(find.textContaining('8 caractères'), findsWidgets);
+    await press(find.text('OK'));
+    await type('Mot de passe', 'un bon mot de passe');
+    await press(find.text('Créer mon compte'));
+    await see(find.byKey(const Key('tabbar')));
+    await go(const AccountScreen());
+    await see(find.text('Lina Haddad'));
+    expect(find.text(email), findsOneWidget);
+    expect(find.text('0 commande'), findsOneWidget);
+
+    // Il ouvre la page de paiement deux fois : une seule commande, une seule page.
+    await go(const CheckoutScreen());
+    await press(find.textContaining('Payer'));
+    await see(find.textContaining('Payer'));
+    for (var i = 0; i < 100 && pages.isEmpty; i++) {
+      await see(find.textContaining('Payer'));
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+    }
+    expect(cart.empty, isFalse);
+    await press(find.textContaining('Payer'));
+    for (var i = 0; i < 100 && pages.length < 2; i++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await t.pump();
+    }
+    expect(pages.toSet(), hasLength(1));
+    // Il paie : l'application le voit seule.
+    await t.runAsync(() async {
+      final client = HttpClient();
+      final request = await client.getUrl(Uri.parse('${pages.first}?do=pay'));
+      final answer = await request.close();
+      await answer.drain<void>();
+      client.close();
+    });
+    await t.pump(const Duration(seconds: 3));
+    await see(find.textContaining('Merci'));
+    expect(cart.empty, isTrue);
+    expect(find.textContaining('1042'), findsNothing);
+
+    await go(const OrdersScreen());
+    await see(find.textContaining('Payée, passée le'));
+    expect(find.textContaining(RegExp(r'91,70\s€')), findsOneWidget);
+    await press(find.textContaining('Commande nº'));
+    expect(find.textContaining(RegExp(r'91,70\s€')), findsWidgets);
+
+    // À la livraison : pas de page de paiement.
+    cart.add('Coussin en lin', '24,90 €');
+    await go(const CheckoutScreen());
+    await press(find.text('Paiement à la livraison'));
+    await press(find.textContaining('Payer'));
+    await see(find.textContaining('Merci'));
+    expect(pages, hasLength(2));
+
+    await go(const AccountScreen());
+    await see(find.text('2 commandes'));
+    await press(find.text('Se déconnecter'));
+    await see(find.byType(LoginScreen));
+    await type('E-mail', email);
+    await type('Mot de passe', 'pas le bon mot');
+    await press(find.text('Se connecter'));
+    await see(find.textContaining('incorrect'));
+    await press(find.text('OK'));
+    await type('Mot de passe', 'un bon mot de passe');
+    await press(find.text('Se connecter'));
+    await see(find.byKey(const Key('tabbar')));
+
+    await go(const SettingsScreen());
+    await press(find.text('Supprimer mon compte'));
+    await see(find.textContaining('définitive'));
+    await press(find.text('Supprimer'));
+    await see(find.byType(LoginScreen));
+    await go(const AccountScreen());
+    await see(find.text('Non connecté'));
+    expect(t.takeException(), isNull);
+  });
+}
