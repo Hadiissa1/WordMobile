@@ -139,6 +139,6 @@ ${screens.join("\n")}
     )
 `,
 );
-// Les gestes ne se jouent que si les deux modèles qu'ils utilisent sont là.
-if (ids.includes("ecommerce") && ids.includes("messaging")) cpSync(fileURLToPath(new URL("check-compose/VivantTest.kt", import.meta.url)), join(test, "VivantTest.kt"));
+// Les gestes ne se jouent que si les modèles qu'ils utilisent sont là.
+if (["ecommerce", "messaging", "health", "banking"].every((id) => ids.includes(id))) cpSync(fileURLToPath(new URL("check-compose/VivantTest.kt", import.meta.url)), join(test, "VivantTest.kt"));
 console.log(`${ids.length} projets, ${screens.length} écrans`);

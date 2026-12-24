@@ -134,6 +134,46 @@ export async function tryMeals({ el, text, shot }) {
   await text("Votre panier est vide.").waitFor();
 }
 
+/** Modèle de santé, accueil affiché : le soignant, l'heure et le motif suivent jusqu'aux rendez-vous et à l'accueil. */
+export async function tryBooking({ el, text, shot }) {
+  await text("Dr Paul Girard").click();
+  await el("11-h-40").click();
+  await el("prendre-rendez-vous").click();
+  await text("Dernière étape").waitFor();
+  await text("Dr Paul Girard").waitFor();
+  await text("Jeudi 12 juin à 11 h 40").waitFor();
+  await el("champ-motif").locator("input").fill("Mal de dents");
+  await shot("rendez-vous-choisi");
+  await el("confirmer").click();
+  await el("voir-mes-rendez-vous").click();
+  await text("Jeudi 12 juin à 11 h 40").waitFor();
+  await text("Mal de dents").waitFor();
+  assert.equal(await text("Dr Inès Moreau").count(), 0);
+  await shot("rendez-vous-pris");
+  await tryKeptBooking({ el, text });
+}
+/** Le rendez-vous de `tryBooking`, rappelé à l'accueil. */
+export async function tryKeptBooking({ el, text }) {
+  await el("tabbar").getByText("Accueil").click();
+  await text("Jeudi 12 juin à 11 h 40").waitFor();
+  assert.equal(await text("Jeudi 12 juin à 9 h 15").count(), 0);
+}
+
+/** Modèle de banque, comptes affichés : bénéficiaire et montant suivent ; ce qu'on n'a pas tapé reste comme dessiné. */
+export async function tryTransfer({ el, text, shot }) {
+  await el("virement").click();
+  await text("Zoé Lambert").click();
+  await el("champ-montant").locator("input").fill("80");
+  await el("verifier-le-virement").click();
+  await text("Envoyer ce virement ?").waitFor();
+  await text("Zoé Lambert").waitFor();
+  await text("80,00 €").waitFor();
+  await text("Courses du week-end").waitFor();
+  await shot("virement");
+  await el("valider-avec-mon-code").click();
+  await text("Zoé Lambert recevra 80,00 € dans quelques instants.").waitFor();
+}
+
 /** Modèle de messagerie, liste des discussions affichée. */
 export async function tryChat({ el, text, shot }) {
   await el("recherche").locator("input").fill("zoe");
@@ -169,11 +209,40 @@ export async function tryChat({ el, text, shot }) {
   await shot("contact");
   await el("ecrire").click();
   await named("Paul Girard");
+  await back();
+  await back();
+
+  // Un formulaire ajoute sa ligne à la liste ; la recherche la trouve comme les autres.
+  await el("header").getByLabel("plus").first().click();
+  await el("champ-nom").locator("input").fill("Camille Durand");
+  await el("champ-telephone").locator("input").fill("06 12 34 56 78");
+  await el("enregistrer-le-contact").click();
+  await text("Camille Durand").waitFor();
+  await text("06 12 34 56 78").waitFor();
+  await shot("contact-ajoute");
+  await el("recherche").locator("input").fill("camille");
+  await gone(text("Paul Girard"));
+  await text("Camille Durand").waitFor();
+  assert.equal(await text("Aucun résultat ici pour « camille ».").count(), 0);
+  await el("recherche").locator("input").fill("paul");
+  await text("Paul Girard").waitFor();
+  await gone(text("Camille Durand"));
+  await el("recherche").locator("input").fill("");
+  // Sans nom, rien n'est ajouté.
+  await el("header").getByLabel("plus").first().click();
+  await el("enregistrer-le-contact").click();
+  await text("Camille Durand").waitFor();
+  assert.equal(await text("06 00 00 00 00").count(), 0);
 }
 
 /** Les messages de `tryChat`, après un départ et un retour. */
-export async function tryKeptChat({ text }) {
+export async function tryKeptChat({ el, text }) {
   await text("Zoé Lambert").first().click();
   await text("J'arrive !").waitFor();
   await text("Garde-moi une place.").waitFor();
+  await el("header").getByLabel("Retour").click();
+  await el("tabbar").getByText("Contacts").click();
+  await text("06 12 34 56 78").waitFor();
+  await el("contacts").getByLabel("Retirer Camille Durand").click();
+  await gone(text("Camille Durand"));
 }

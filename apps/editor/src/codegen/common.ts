@@ -11,6 +11,8 @@
 import { behaviorOf, drawnId, elsewhere, marksOf, type Behavior, type Elsewhere } from "../model/behavior";
 import { articlesIn, type Sheet } from "../model/article";
 import { cartIn, type ScreenCart } from "../model/cart";
+import { formsIn, NO_FORMS, type ScreenForms } from "../model/form";
+import { findById } from "../model/tree";
 import type { Design, Element, Screen, Style, Tokens } from "../model/types";
 
 /** Une ligne de code, et l'élément du design qui l'a écrite. */
@@ -161,6 +163,10 @@ export interface Live extends Behavior {
   sheet: Sheet | null;
   /** Carte ou ligne → article dont elle ouvre la fiche. */
   opens: ReadonlyMap<string, string>;
+  /** Ce que les formulaires ajoutent et retiennent. */
+  forms: ScreenForms;
+  /** Bloc que la recherche peut cacher → formulaires dont les lignes ajoutées le gardent affiché. */
+  keepsList: (id: string) => string[];
   /** Le « Choisi » de chaque ligne → son choix. */
   marks: ReturnType<typeof marksOf>;
 }
@@ -169,6 +175,7 @@ export function liveOf(design: Design, screen: Screen): Live {
   const f = b.finder;
   const cart = cartIn(design)?.screens.get(screen.id);
   const { sheets, links } = articlesIn(design);
+  const forms = formsIn(design).get(screen.id) ?? NO_FORMS;
   return {
     ...b,
     marks: marksOf(b.choices),
@@ -177,8 +184,16 @@ export function liveOf(design: Design, screen: Screen): Live {
     cart: cart && (cart.lines.size || cart.totals.size || cart.receipts.size || cart.adds.size) ? cart : null,
     others: f?.inputs.length ? elsewhere(design, screen).map((e) => ({ ...e, article: links.get(e.screenId)?.get(e.id) })) : [],
     hides: new Map([...(f?.items ?? []).map((i): [string, string[]] => [i.id, [i.id]]), ...(f?.zones ?? [])]),
+    forms,
+    keepsList: (id) => (f?.zones.has(id) ? forms.receivers.filter((r) => findById(findById(screen.root, id)!, r.into)).map((r) => r.form) : []),
     owner: f ? (f.inputs[0] ?? b.choices.find((c) => c.words)!.id) : undefined,
   };
+}
+
+/** Ce que les formulaires d'un projet demandent : des lignes ajoutées, des réponses gardées. */
+export function formUse(design: Design): { adds: boolean; answers: boolean } {
+  const all = [...formsIn(design).values()];
+  return { adds: all.some((f) => f.adds.size > 0), answers: all.some((f) => f.keeps.size > 0) };
 }
 
 /* ---------- Thème ---------- */

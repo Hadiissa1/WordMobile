@@ -59,6 +59,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 46 | [La fiche de chaque article](46-fiche-de-chaque-article.md) | Chaque carte du catalogue ouvre la fiche de son article (✅) |
 | 47 | [Des modèles où tout répond](47-modeles-complets.md) | Les 14 modèles de départ, complétés et touchés bouton par bouton dans l'aperçu et dans l'application écrite (✅) |
 | 48 | [Relier Claude ou ChatGPT, WordMobile et GitHub](48-github.md) | Le code de l'application envoyé dans un dépôt, par une pull request ; règles, jeton, sécurité, limites (✅, à essayer sur un vrai dépôt) |
+| 49 | [Des formulaires qui font vraiment quelque chose](49-formulaires.md) | Un formulaire ajoute sa ligne à la liste ; ce qu'on choisit ou tape suit sur les pages d'après (✅) |
 
 ## En une phrase
 

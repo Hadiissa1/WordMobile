@@ -1,6 +1,6 @@
 // Touche et tape dans les applications iPhone générées, dans le simulateur :
 // recherche, filtres, favori, navigation, message. Il faut un Mac avec Xcode.
-//   node scripts/generate.mjs swiftui <dossier> ecommerce messaging
+//   node scripts/generate.mjs swiftui <dossier> ecommerce messaging health
 //   node scripts/check-swiftui-live.mjs <dossier>
 // Les projets sont copiés, puis reçoivent une cible de test (check-swiftui/Vivant.swift).
 import { execFileSync, spawnSync } from "node:child_process";
@@ -59,7 +59,7 @@ const devices = JSON.parse(execFileSync("xcrun", ["simctl", "list", "devices", "
 const phone = Object.entries(devices).filter(([os]) => os.includes("iOS")).flatMap(([, d]) => d).findLast((d) => d.name.startsWith("iPhone"));
 
 let failed = false;
-for (const [id, only] of [["ecommerce", "Boutique"], ["messaging", "Messagerie"]]) {
+for (const [id, only] of [["ecommerce", "Boutique"], ["messaging", "Messagerie"], ["health", "Sante"]]) {
   const project = join(work, id);
   cpSync(join(dir, id), project, { recursive: true });
   const file = join(project, "MobileApp.xcodeproj/project.pbxproj");
@@ -74,6 +74,8 @@ for (const [id, only] of [["ecommerce", "Boutique"], ["messaging", "Messagerie"]
     { cwd: project, stdio: "inherit" },
   );
   console.log(`${id} : ${status === 0 ? "tout répond" : "ERREUR"}`);
+  // Avec -quiet, xcodebuild tait la raison de l'échec.
+  if (status !== 0) spawnSync("xcrun", ["xcresulttool", "get", "test-results", "tests", "--path", join(work, `${id}.xcresult`)], { stdio: "inherit" });
   failed ||= status !== 0;
 }
 process.exit(failed ? 1 : 0);

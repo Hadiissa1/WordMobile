@@ -3,7 +3,9 @@ import { useMemo, useState } from "react";
 import { behaviorOf, elsewhere, marksOf, matches, withMarks, type Behavior } from "../model/behavior";
 import { articlesIn, sheetFor } from "../model/article";
 import { addArticle, cartIn, cartText, changeLine, emptyCart, linesIn, NEW_CART, savedName, type CartState } from "../model/cart";
+import { formsIn, lineOf, NO_FORMS, sayAnswer, type Source } from "../model/form";
 import type { Theme } from "../model/tokens";
+import { findById, walk } from "../model/tree";
 import type { Design, Screen } from "../model/types";
 import type { Live } from "../render/live";
 import { ScreenView } from "../render/Renderer";
@@ -46,6 +48,8 @@ export function LiveScreen({ screen: page, article, design, theme, state, spot, 
   const cart = cartIn(design);
   const here = cart?.screens.get(screen.id);
 
+  const forms = formsIn(design).get(page.id) ?? NO_FORMS;
+
   const { finder, composer } = behavior;
   // Tous les champs de recherche d'un écran partagent leur texte.
   const field = (id: string) => (finder?.inputs.includes(id) ? finder.inputs[0] : id);
@@ -57,11 +61,30 @@ export function LiveScreen({ screen: page, article, design, theme, state, spot, 
   const now = (saved.cart as CartState | undefined) ?? NEW_CART;
   const lines = cart ? linesIn(cart, now) : [];
   const hidden = hiddenBy(behavior, [query, ...filters]);
+  // Les lignes ajoutées se cherchent et se filtrent comme les autres ; la liste reste tant qu'il en reste une.
+  const receivers = forms.receivers.map((r) => {
+    const all = ((saved[`added/${r.form}`] as string[] | undefined) ?? NONE).map((text, i) => ({ i, text }));
+    const asked = finder ? [query, ...filters].filter((q) => q.trim()) : NONE;
+    return { ...r, lines: all.filter((l) => asked.every((q) => matches(l.text, q))) };
+  });
+  for (const r of receivers)
+    if (r.lines.length) {
+      hidden.none = false;
+      walk(screen.root, (e) => void (finder?.zones.has(e.id) && findById(e, r.into) && hidden.hidden.delete(e.id)));
+    }
   for (const l of lines) if (!l.quantity && here?.lines.has(l.id)) hidden.hidden.add(l.id);
 
   for (const [id, { choice, i }] of marksOf(behavior.choices)) if (picked(choice) !== i) hidden.hidden.add(id);
   const root = useMemo(() => withMarks(screen.root, behavior.choices), [screen, behavior]);
   const links = articles.links.get(page.id) ?? NO_LINKS;
+
+  /** Ce que dit un choix, un champ ou la fiche au moment de valider. */
+  const answer = (from: Source): string => {
+    if ("input" in from) return read(from.input);
+    if ("article" in from) return open?.[from.article] ?? "";
+    return from.choice.labels[picked(from.choice)] ?? "";
+  };
+  const answers = (saved.answers as Record<string, string> | undefined) ?? {};
 
   const live: Live = {
     behavior,
@@ -98,6 +121,15 @@ export function LiveScreen({ screen: page, article, design, theme, state, spot, 
             clear: () => save<CartState>("cart", NEW_CART, (s) => emptyCart(cart, s)),
           }
         : null,
+    say: (id, text) => (forms.quotes.get(id) ?? []).reduce((t, q) => sayAnswer(t, q.drawn, answers[q.name]), text),
+    submit: (id) => {
+      const kept = forms.keeps.get(id);
+      if (kept) save<Record<string, string>>("answers", {}, (now) => ({ ...now, ...Object.fromEntries(kept.map((a) => [a.name, answer(a.source)])) }));
+      const line = lineOf((forms.adds.get(id) ?? []).map(answer));
+      if (line) save(`added/${page.id}`, NONE, (l) => [...l, line]);
+    },
+    receiver: (after) => receivers.find((r) => r.after === after),
+    removeLine: (form, i) => save(`added/${form}`, NONE, (l) => l.filter((_, n) => n !== i)),
     opens: sheet && open ? new Map([...links, ...[...sheet.carries].map((id): [string, string] => [id, open.id])]) : links,
     articleOf: (e) => articles.links.get(e.screenId)?.get(e.id),
     inert: state.inert,

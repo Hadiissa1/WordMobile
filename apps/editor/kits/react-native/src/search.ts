@@ -23,6 +23,8 @@ export function search<Name extends string>(queries: string[], texts: Record<Nam
   const asked = queries.filter((q) => q.trim());
   const shown = new Set((Object.keys(texts) as Name[]).filter((name) => asked.every((q) => matches(texts[name], q))));
   return {
+    /** Vrai pour un texte que les demandes laissent. */
+    fits: (text: string) => asked.every((q) => matches(text, q)),
     /** Vrai si l'un de ces éléments reste affiché. */
     shows: (...names: Name[]) => names.some((name) => shown.has(name)),
     /** On cherche, et rien ne reste. */

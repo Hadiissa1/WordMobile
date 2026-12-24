@@ -1,5 +1,5 @@
 /** Montants et quantités, tels qu'ils sont écrits dans un texte. */
-const PRICE = /[€$£]\s?\d(?:[\d.,]*\d)?|\d(?:[\d\s.,]*\d)?\s?(?:€|\$|£|(?:eur|usd|da|dh|mad|dzd|tnd|fcfa)\b)/i;
+export const PRICE = /[€$£]\s?\d(?:[\d.,]*\d)?|\d(?:[\d\s.,]*\d)?\s?(?:€|\$|£|(?:eur|usd|da|dh|mad|dzd|tnd|fcfa)\b)/i;
 const NUMBER = /\d(?:[\d\s.,]*\d)?/;
 export const QUANTITY = /((?:quantit[ée]|quantity|qt[ée]|qty)\s*:?\s*)\d+|^([x×]\s?)\d+$/i;
 

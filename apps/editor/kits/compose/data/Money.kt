@@ -17,6 +17,9 @@ private val quantity = Regex(
     RegexOption.IGNORE_CASE,
 )
 
+/** Vrai si le texte dit un prix. */
+fun isPriced(text: String): Boolean = price.containsMatchIn(text)
+
 /** « Payer 1 299,90 € » → 1299.9 */
 fun amountOf(text: String): Double {
     val written = price.find(text)?.let { number.find(it.value) }?.value ?: return 0.0

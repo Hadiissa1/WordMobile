@@ -8,16 +8,17 @@ import { swiftuiProject } from "./swiftui";
 
 export { CODE_TARGETS, type CodeFile, type CodeTarget, type GeneratedProject } from "./common";
 
-export function generateProject(design: Design, target: CodeTarget): GeneratedProject {
+/** `only` : le seul écran à écrire, quand le reste du projet ne sert pas (`read.ts`). */
+export function generateProject(design: Design, target: CodeTarget, only?: string): GeneratedProject {
   switch (target) {
     case "react-native":
-      return reactNativeProject(design);
+      return reactNativeProject(design, only);
     case "flutter":
-      return flutterProject(design);
+      return flutterProject(design, only);
     case "swiftui":
-      return swiftuiProject(design);
+      return swiftuiProject(design, only);
     case "jetpack-compose":
-      return composeProject(design);
+      return composeProject(design, only);
   }
 }
 /** La techno du projet, si WordMobile sait écrire son code. Sans choix : React Native. */

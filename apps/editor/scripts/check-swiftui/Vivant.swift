@@ -32,7 +32,18 @@ class Vivant: XCTestCase {
     func count(_ t: String, _ times: Int, line: UInt = #line) {
         let all = app.staticTexts.matching(NSPredicate(format: "label == %@", t))
         XCTAssertTrue(all.firstMatch.waitForExistence(timeout: 10), "absent : \(t)", line: line)
+        // Pendant qu'une page arrive, celle d'avant est encore là.
+        let end = Date.now.addingTimeInterval(10)
+        while all.count != times, Date.now < end { RunLoop.current.run(until: .now + 0.2) }
         XCTAssertEqual(all.count, times, t, line: line)
+    }
+    /// Les textes visibles seulement : sous une page montée du bas, celle qu'elle couvre compte encore.
+    func visible(_ t: String, _ times: Int, line: UInt = #line) {
+        let all = app.staticTexts.matching(NSPredicate(format: "label == %@", t))
+        let now = { all.allElementsBoundByIndex.filter(\.isHittable).count }
+        let end = Date.now.addingTimeInterval(10)
+        while now() != times, Date.now < end { RunLoop.current.run(until: .now + 0.2) }
+        XCTAssertEqual(now(), times, t, line: line)
     }
     /// Ferme l'application et la rouvre : ce qu'elle garde doit y être encore.
     func again() {
@@ -44,6 +55,13 @@ class Vivant: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + t + "\n")
+    }
+    /// Tape dans le champ qui porte ce nom.
+    func type(_ label: String, _ t: String) {
+        let one = app.textFields[label]
+        XCTAssertTrue(one.waitForExistence(timeout: 10), "champ absent : \(label)")
+        one.tap()
+        one.typeText(t + "\n")
     }
     func shot(_ name: String) {
         let image = XCTAttachment(screenshot: app.screenshot())
@@ -191,5 +209,50 @@ final class Messagerie: Vivant {
         press("ecrire")
         XCTAssertTrue(button("Envoyer").waitForExistence(timeout: 10))
         count("Paul Girard", 1)
+
+        // Un formulaire ajoute sa ligne à la liste ; la recherche la trouve comme les autres.
+        press("Retour")
+        press("Retour")
+        press("plus")
+        type("Nom", "Camille Durand")
+        type("Téléphone", "06 12 34 56 78")
+        press("enregistrer-le-contact")
+        count("Camille Durand", 1)
+        count("06 12 34 56 78", 1)
+        shot("contact-ajoute")
+        ask("camille")
+        gone("Paul Girard")
+        count("Camille Durand", 1)
+        gone("Aucun résultat")
+        ask("paul", old: "camille")
+        gone("Camille Durand")
+        again()
+        press("Contacts")
+        press("Retirer Camille Durand")
+        gone("Camille Durand")
+    }
+}
+
+final class Sante: Vivant {
+    func testRendezVous() {
+        // Le soignant, l'heure et le motif suivent jusqu'aux rendez-vous et à l'accueil.
+        seen("Dr Paul Girard")
+        text("Dr Paul Girard").tap()
+        press("11-h-40")
+        press("prendre-rendez-vous")
+        visible("Dernière étape", 1)
+        visible("Dr Paul Girard", 1)
+        visible("Jeudi 12 juin à 11 h 40", 1)
+        type("Motif", "Mal de dents")
+        press("confirmer")
+        press("voir-mes-rendez-vous")
+        visible("Jeudi 12 juin à 11 h 40", 1)
+        visible("Mal de dents", 1)
+        visible("Dr Paul Girard", 2)
+        gone("Dr Inès Moreau")
+        shot("rendez-vous-pris")
+        again()
+        seen("Jeudi 12 juin à 11 h 40")
+        gone("Jeudi 12 juin à 9 h 15")
     }
 }

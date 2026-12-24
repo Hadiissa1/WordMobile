@@ -245,7 +245,7 @@ export const banking = template({
     })],
     ["confirm", "Vérification", (k) => ({
       header: { title: "Vérification", back: true },
-      body: [k.badge("lock", { size: 56 }), k.title("Envoyer ce virement ?"), k.list("détail du virement", [k.item("Depuis", "Compte courant", { icon: "home", info: true }), k.item("Date", "Aujourd'hui, immédiat", { icon: "calendar", info: true })]), k.body("Un virement immédiat ne s'annule pas. Un doute ? Touchez Modifier.", "muted")],
+      body: [k.badge("lock", { size: 56 }), k.title("Envoyer ce virement ?"), k.list("détail du virement", [k.item("Vers", "Paul Girard", { icon: "user", right: "50,00 €", info: true }), k.item("Motif", "Courses du week-end", { icon: "chat", info: true }), k.item("Depuis", "Compte courant", { icon: "home", info: true }), k.item("Date", "Aujourd'hui, immédiat", { icon: "calendar", info: true })]), k.body("Un virement immédiat ne s'annule pas. Un doute ? Touchez Modifier.", "muted")],
       footer: [k.button("Valider avec mon code", { icon: "lock", to: "sent" }), k.button("Modifier", { kind: "secondary", back: true })],
     })],
     ["budget", "Budget", (k) => ({
@@ -263,7 +263,7 @@ export const banking = template({
       body: [k.hero("ma carte bancaire", [k.cap("Carte principale", "onPrimary"), k.title("•••• 4242", "onPrimary"), k.cap("Expire en 09/28", "onPrimary")], { gap: 3 }), k.list("réglages de la carte", [k.item("Bloquer la carte", "En cas de perte", { icon: "lock", to: "card-settings" }), k.item("Paiement sans contact", "Autoriser ou couper", { icon: "check", to: "card-settings" }), k.item("Plafond", "Par période de 30 jours", { icon: "chart", to: "card-settings" })]), k.button("Voir mes opérations", { kind: "secondary", to: "home" })],
     })],
     noticesPage(["Salaire reçu", "Hier", "arrow-up", "home"], ["Budget de juin", "Dépensé à 62 %", "chart", "budget"]),
-    donePage("sent", "Virement envoyé", "Virement envoyé", "Le bénéficiaire le recevra dans quelques instants.", ["Retour à mes comptes", "home"]),
+    donePage("sent", "Virement envoyé", "Virement envoyé", "Paul Girard recevra 50,00 € dans quelques instants.", ["Retour à mes comptes", "home"]),
     ["operation", "Opération", (k) => ({
       header: { title: "Supermarché", back: true },
       body: [k.card("opération", [k.cap("Montant"), k.title("42,10 €"), k.sub("Supermarché"), k.cap("Aujourd'hui")]), k.choice("Catégorie", ["Autre", "Courses", "Maison", "Sorties"]), k.button("Signaler un problème", { kind: "secondary", icon: "chat", to: "help" })],
