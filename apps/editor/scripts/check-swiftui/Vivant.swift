@@ -37,6 +37,14 @@ class Vivant: XCTestCase {
         while all.count != times, Date.now < end { RunLoop.current.run(until: .now + 0.2) }
         XCTAssertEqual(all.count, times, t, line: line)
     }
+    /// Les textes visibles seulement : sous une page montée du bas, celle qu'elle couvre compte encore.
+    func visible(_ t: String, _ times: Int, line: UInt = #line) {
+        let all = app.staticTexts.matching(NSPredicate(format: "label == %@", t))
+        let now = { all.allElementsBoundByIndex.filter(\.isHittable).count }
+        let end = Date.now.addingTimeInterval(10)
+        while now() != times, Date.now < end { RunLoop.current.run(until: .now + 0.2) }
+        XCTAssertEqual(now(), times, t, line: line)
+    }
     /// Ferme l'application et la rouvre : ce qu'elle garde doit y être encore.
     func again() {
         app.terminate()
@@ -232,15 +240,15 @@ final class Sante: Vivant {
         text("Dr Paul Girard").tap()
         press("11-h-40")
         press("prendre-rendez-vous")
-        count("Dernière étape", 1)
-        count("Dr Paul Girard", 1)
-        count("Jeudi 12 juin à 11 h 40", 1)
+        visible("Dernière étape", 1)
+        visible("Dr Paul Girard", 1)
+        visible("Jeudi 12 juin à 11 h 40", 1)
         type("Motif", "Mal de dents")
         press("confirmer")
         press("voir-mes-rendez-vous")
-        count("Jeudi 12 juin à 11 h 40", 1)
-        count("Mal de dents", 1)
-        count("Dr Paul Girard", 2)
+        visible("Jeudi 12 juin à 11 h 40", 1)
+        visible("Mal de dents", 1)
+        visible("Dr Paul Girard", 2)
         gone("Dr Inès Moreau")
         shot("rendez-vous-pris")
         again()
