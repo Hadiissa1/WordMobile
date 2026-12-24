@@ -1,0 +1,46 @@
+# Panier et mémoire de l'application
+
+> État : ✅ construit pour l'aperçu, React Native et Flutter, le 24 décembre 2026. Suite du [document 44](44-boutons-et-recherche.md).
+
+![Le panier dans l'aperçu et dans l'application React Native](captures/panier.png)
+
+## Le panier
+
+| Dans le design | Ce qui se passe |
+| --- | --- |
+| Bouton « Ajouter au panier » | L'article de la fiche (ou de la carte) va dans le panier, puis le lien du bouton s'ouvre. Déjà présent, sa quantité augmente |
+| « Quantité 1 », « Qté 1 », « x1 » et le prix d'une ligne | Suivent la quantité |
+| Total et sous-total, « Payer 79,70 € » dans la page de paiement | Suivent le panier ; les frais dessinés restent comptés |
+| Icône corbeille ou croix, « Retirer » dans une ligne | La ligne part |
+| Icônes ou boutons plus et moins dans une ligne | La quantité change |
+| Plus aucun article | « Votre panier est vide. » |
+
+`src/model/cart.ts` lit tout cela dans les écrans déjà dessinés ; le format ne change pas. Le panier est la page dont le nom ou le titre dit « panier » ou « cart » et qui a des lignes avec un prix. Sans cette page, rien ne change.
+
+À la première ouverture, le panier est celui du design. Pour partir d'un panier vide, videz `src/cartItems.ts` (React Native) ou `lib/cart_items.dart` (Flutter).
+
+## Ce qui reste enregistré
+
+Favoris (cœurs et signets), messages envoyés et panier. L'application les garde sur le téléphone et les retrouve après une fermeture : `src/saved.ts` avec AsyncStorage, `lib/saved.dart` avec shared_preferences. Dans l'aperçu, ils restent d'un écran à l'autre jusqu'à « Recommencer ».
+
+```tsx
+const cart = useCart();
+…
+<Text testID="total">{cart.total('79,70 €')}</Text>
+<Button label="Ajouter au panier" onPress={() => { cart.add({ title: 'Sac en toile', price: '39,90 €' }); nav.go('cart'); }} />
+```
+
+Le texte du design reste écrit dans le code : un changement dans WordMobile se retrouve au même endroit.
+
+## Vérifications
+
+`test/cart.test.tsx` pour les règles. `e2e/live.mjs` remplit et vide le panier dans l'aperçu et dans l'application React Native en version web, qui est ensuite rechargée pour vérifier que le panier et les messages sont restés. `vivant_test.dart` fait de même en Flutter.
+
+## Limites
+
+- Toutes les cartes d'un catalogue ouvrent la même fiche dessinée : c'est l'article de cette fiche qui est ajouté.
+- La couleur ou la taille choisie n'est pas reprise dans la ligne du panier.
+- Payer ne vide pas le panier, et aucun paiement n'a lieu.
+- La page « Mes favoris » n'affiche pas les cœurs allumés.
+- Tout reste sur ce téléphone : il n'y a ni compte ni serveur.
+- Pas encore essayé sur un vrai téléphone.

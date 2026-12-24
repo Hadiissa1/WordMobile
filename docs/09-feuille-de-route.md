@@ -110,7 +110,7 @@ Validées le 11 décembre 2026. Comme le reste de ce document, rien n'est encore
 | 19 ✅ ([document 39](39-donnees-reelles.md)) | Données réelles | Remplir les écrans avec de vraies données du projet (noms longs, prix, images manquantes) pour voir les cas limites | 2, 6 | Jeu de données lié aux éléments |
 | 20 ✅ ([document 40](40-contrat-de-design.md)) | Contrat de design | Des tests de captures comparées pour que Claude Code ne casse jamais un écran validé | 3, 7 | Capture de référence par écran validé |
 
-En plus des étapes, à la demande de Hadi : le projet mobile s'écrit pendant qu'on dessine ✅ ([document 41](41-code-en-direct.md)), et ce projet répond : recherche, filtres, favoris, messages ✅ ([document 44](44-boutons-et-recherche.md)).
+En plus des étapes, à la demande de Hadi : le projet mobile s'écrit pendant qu'on dessine ✅ ([document 41](41-code-en-direct.md)), et ce projet répond : recherche, filtres, favoris, messages ✅ ([document 44](44-boutons-et-recherche.md)), panier et données gardées sur le téléphone ✅ ([document 45](45-panier-et-memoire.md)).
 
 Les étapes 16 et 17 servent à s'inspirer, pas à copier : le résultat utilise toujours le thème et les composants du projet.
 

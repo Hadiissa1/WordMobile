@@ -17,7 +17,7 @@ import { headerToggle, type ToggleKind } from "../model/behavior";
 import { actionOf, iconOf, type Transition } from "../model/links";
 import { Icon } from "./icons";
 import { CountUp } from "./CountUp";
-import { SearchResults, Sent, type Live } from "./live";
+import { CartLines, SearchResults, Sent, type Live } from "./live";
 import { Chart, Diagram, Drawing, Scene, Table, type Paint } from "./visuals";
 import type { DragHandlers } from "../ui/dnd";
 
@@ -240,15 +240,16 @@ function content(el: Element, o: RenderOptions, dir: Dir | null, start = 0): { c
       const results = finder ? <SearchResults key="wm-results" live={live!} color={(ref, fallback) => c(o, ref, fallback)} font={(ref) => fontCss(o, ref)} onOpen={(to) => o.onLink?.(to, {})} /> : null;
       const kids = el.children.flatMap((child, i) => {
         const drawn = live?.hidden.has(child.id) ? null : renderElement(child, o, d, { ...(el.type === "list" && i > 0 ? sep : {}), ...keep(child) }, stagger * i);
-        if (finder?.before === child.id) return [results, drawn];
-        return finder?.after === child.id ? [drawn, results] : [drawn];
+        const more = live?.cart?.on.after === child.id ? [<CartLines key="wm-cart" cart={live.cart} color={(ref, fallback) => c(o, ref, fallback)} font={(ref) => fontCss(o, ref)} />] : [];
+        if (finder?.before === child.id) return [results, drawn, ...more];
+        return finder?.after === child.id ? [drawn, ...more, results] : [drawn, ...more];
       });
       if (live?.behavior.composer?.into === el.id) kids.push(<Sent key="wm-sent" messages={live.sent} color={(ref, fallback) => c(o, ref, fallback)} font={fontCss(o, "font.body")} />);
       return { css, // Un conteneur vide qui a une hauteur est un bloc de couleur (écran de chargement), pas un oubli.
         body: el.children.length ? kids : resolveSize(t, el.style?.height) !== undefined ? null : <span className="wm-empty-container">Conteneur vide</span> };
     }
     case "text":
-      return { css: { ...fontCss(o, el.variant, "font.body"), whiteSpace: "pre-wrap", overflowWrap: "anywhere" }, body: count(el, o, start) ?? el.content };
+      return { css: { ...fontCss(o, el.variant, "font.body"), whiteSpace: "pre-wrap", overflowWrap: "anywhere" }, body: count(el, o, start) ?? o.live?.cart?.text(el.id, el.content) ?? el.content };
     case "button": {
       const choice = o.live?.behavior.choices.find((x) => x.buttons.includes(el.id));
       const v = choice ? (o.live!.picked(choice) === choice.buttons.indexOf(el.id) ? "primary" : choice.off) : (el.variant ?? "primary");
@@ -272,7 +273,7 @@ function content(el: Element, o: RenderOptions, dir: Dir | null, start = 0): { c
         body: (
           <>
             {el.icon ? <Icon name={el.icon} size={18} /> : null}
-            <span>{el.label}</span>
+            <span>{o.live?.cart?.text(el.id, el.label) ?? el.label}</span>
           </>
         ),
       };
@@ -418,6 +419,9 @@ function content(el: Element, o: RenderOptions, dir: Dir | null, start = 0): { c
 /** Ce que fait un élément sans lien, pendant l'essai. */
 function actOf(el: Element, live: Live) {
   if (el.type === "icon" && live.behavior.toggles.has(el.id)) return { ...tapProps(() => live.toggle(el.id)), "aria-pressed": live.on.has(el.id), "aria-label": el.role ?? el.name };
+  const edit = live.cart?.on.edits.get(el.id);
+  if (edit) return { ...tapProps(() => live.cart!.change(edit.line, edit.by)), ...(edit.by === 0 ? { "aria-label": "Retirer" } : {}) };
+  if (live.cart?.on.adds.has(el.id)) return tapProps(() => live.cart!.add(el.id));
   if (live.behavior.composer?.send === el.id) return { ...tapProps(live.send), "aria-label": "Envoyer" };
   if (el.type !== "button") return undefined;
   const choice = live.behavior.choices.find((x) => x.buttons.includes(el.id));
@@ -467,7 +471,11 @@ export function renderElement(el: Element, o: RenderOptions, parentDir: Dir | nu
       }
     : undefined;
   const action = o.onLink ? actionOf(el) : undefined;
-  const link = action ? linkProps(() => o.onLink!(action.navigate ?? null, { transition: action.transition })) : {};
+  const follow = () => {
+    if (o.live?.cart?.on.adds.has(el.id)) o.live.cart.add(el.id);
+    o.onLink!(action!.navigate ?? null, { transition: action!.transition });
+  };
+  const link = action ? linkProps(follow) : {};
   const act = action || !o.live ? undefined : actOf(el, o.live);
   if (action) classes.push("wm-link");
   if (act) classes.push("wm-tap");
