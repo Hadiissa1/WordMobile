@@ -9,13 +9,14 @@ import { headerToggle, type Choice, withMarks } from "../model/behavior";
 import { layoutDiagram } from "../model/diagram";
 import { articlesIn, type Article } from "../model/article";
 import { cartIn, savedName, type CartLine } from "../model/cart";
+import type { Source } from "../model/form";
 import { iconOf } from "../model/links";
 import { resolveMotion } from "../model/motion";
 import { resolveColor, resolveFont, resolveSize } from "../model/tokens";
 import { isContainer, type Container, type Design, type Element, type Screen, type Tokens } from "../model/types";
 import { block, printer, SWIFT, type Arg, type Block, type Doc } from "./blocks";
 import {
-  appTitle, camel, comment, fromLines, fullTheme, googleFont, indent, liveOf, Names, pascal, projectSlug, remarks, setsTop, sides, splitScreens, STATE_WORD, swiftString as str, webImage,
+  appTitle, camel, comment, fromLines, fullTheme, googleFont, indent, formUse, liveOf, Names, pascal, projectSlug, remarks, setsTop, sides, splitScreens, STATE_WORD, swiftString as str, webImage,
   type CodeFile, type FullTheme, type GeneratedProject, type Line, type Live,
 } from "./common";
 import { inside, place, reach, ROOT, scrolls, touchable, type Ctx, type Place } from "./flex";
@@ -71,7 +72,7 @@ function corner(x: string, y: string): string {
 }
 
 /** Noms déjà pris dans un écran, ou qu'une variable cacherait. */
-const TAKEN = "c nav status body content query found draft messages send search matches sheet article cart saved".split(" ");
+const TAKEN = "c nav status body content query found draft messages send search matches sheet article cart saved answers".split(" ");
 
 class ScreenWriter {
   constructor(
@@ -102,12 +103,33 @@ class ScreenWriter {
     if (line !== undefined) return `cart.line(${str(line)}, ${str(text)})`;
     if (receipts?.has(id)) return `cart.paid(${str(text)})`;
     if (totals?.has(id)) return `cart.total(${str(text)})`;
-    return this.live.sheet?.follows.has(id) ? `sheet.show(${str(text)})` : str(text);
+    if (this.live.sheet?.follows.has(id)) return `sheet.show(${str(text)})`;
+    return (this.live.forms.quotes.get(id) ?? []).reduce((said, q) => `answers.say(${said}, ${str(q.name)}, ${str(q.drawn)})`, str(text));
   }
   /** Nom d'un favori ; dans une fiche, chaque article a le sien. */
   private kept(id: string): string {
     const name = str(savedName(this.page, id));
     return this.live.sheet ? `sheet.saved(${name})` : name;
+  }
+  /** Les lignes d'un formulaire. */
+  private lines(form: string): string {
+    return this.picks.of(`added-${form}`);
+  }
+  /** Ce que dit un champ, un choix ou la fiche. */
+  private answer(from: Source): string {
+    if ("input" in from) return this.picks.of(from.input);
+    if ("article" in from) return `sheet.open.${from.article}`;
+    return `[${from.choice.labels.map(str).join(", ")}][${this.picks.of(from.choice.id)}]`;
+  }
+  /** Ce qu'un bouton valide avant de suivre son lien. */
+  private submit(id: string): string[] {
+    const { keeps, adds } = this.live.forms;
+    const kept = keeps.get(id);
+    const line = adds.get(id);
+    return [
+      ...(kept ? [`answers.keep([${kept.map((a) => `${str(a.name)}: ${this.answer(a.source)}`).join(", ")}])`] : []),
+      ...(line ? [`Added(${str(this.page.id)}).add(${line.map((s) => this.answer(s)).join(", ")})`] : []),
+    ];
   }
   /** Ce qu'un élément fait au panier, puis son lien. */
   private run(id: string, action: Action | undefined): string | undefined {
@@ -119,8 +141,8 @@ class ScreenWriter {
     const opens = this.live.opens.get(id);
     const go = this.go(action, this.live.sheet?.carries.has(id) ? "sheet.id" : opens === undefined ? undefined : str(opens));
     const article = adds?.get(id);
-    if (go && pays?.has(id)) return `${go}; cart.clear()`;
-    if (!article) return go;
+    const steps = [...this.submit(id), ...(go ? [go] : []), ...(go && pays?.has(id) ? ["cart.clear()"] : [])];
+    if (!article) return steps.length ? steps.join("; ") : undefined;
     const picked = this.live.cart!.options.map((c) => `[${c.labels.map(str).join(", ")}][${this.choice(c.buttons[0])!.name}]`);
     const option = picked.length ? `, ${picked.length > 1 ? picked.join(' + ", " + ') : picked[0]}` : "";
     const add = article.title === this.live.sheet?.drawn.title ? `cart.add(sheet.open.title, sheet.open.price${option})` : `cart.add(${str(article.title)}, ${str(article.price)}${option})`;
@@ -129,7 +151,7 @@ class ScreenWriter {
   private results(): Block {
     const { finder, others, owner } = this.live;
     const list = others.map((o): Doc => block("OtherPage", [["title", str(o.title)], ["page", str(o.screenName)], ["text", str(o.text)], ["action", `{ ${this.go({ navigate: o.to ?? o.screenId }, o.article === undefined ? undefined : str(o.article)) ?? this.go({ navigate: o.screenId }) ?? ""} }`]]));
-    return block("SearchResults", [["none", "found.none"], finder!.inputs.length > 0 && ["query", "query"], list.length > 0 && ["others", { items: list }]], { id: owner });
+    return block("SearchResults", [["none", `found.none${this.live.forms.receivers.map((r) => ` && ${this.lines(r.form)}.lines.isEmpty`).join("")}`], finder!.inputs.length > 0 && ["query", "query"], list.length > 0 && ["others", { items: list }]], { id: owner });
   }
   /** Ce que l'écran retient, ce qu'il fait, et ce qu'il cherche à chaque dessin. */
   private state(): { fields: Line[]; methods: Line[]; before: Line[] } {
@@ -156,6 +178,9 @@ class ScreenWriter {
       if (!finder.items.length) before.push({ text: "    :", id: owner });
       before.push({ text: "])", id: owner });
     }
+    const { inputs, receivers } = this.live.forms;
+    for (const id of inputs) fields.push({ text: `@State private var ${this.picks.of(id)} = ""`, id });
+    for (const r of receivers) before.push({ text: `let ${this.lines(r.form)} = Added(${str(r.form)}${finder ? ", shows: found.fits" : ""})`, id: r.into });
     if (composer) {
       const mine = (list: Line[], ...texts: string[]) => list.push(...texts.map((text): Line => ({ text, id: composer.input })));
       const name = this.kept(composer.into);
@@ -287,7 +312,7 @@ class ScreenWriter {
     const own = isContainer(el) ? this.container(el, ctx, at) : this.leaf(el, ctx, at);
     const names = this.live.hides.get(el.id);
     const has = this.live.cart?.lines.has(el.id) ? `cart.has(${str(el.id)})` : undefined;
-    const when = names ? block(`${has ? `${has} && ` : ""}found.shows`, names.map((n) => [null, str(n)])) : (has ?? this.chosen(el.id));
+    const when = names ? block(`${has ? `${has} && ` : ""}found.shows`, names.map((n) => [null, str(n)]), { chain: this.live.keepsList(el.id).map((form) => ` || !${this.lines(form)}.lines.isEmpty`) }) : (has ?? this.chosen(el.id));
     return { ...own, chain: [...(own.chain ?? []), ...this.around(el, ctx)], id: el.id, notes: remarks(el), ...(when ? { when } : {}) };
   }
 
@@ -317,7 +342,7 @@ class ScreenWriter {
         return block("AppButton", [["label", this.words(el.id, el.label)], variant, !!el.icon && ["icon", icon(el.icon)], inkArg, this.boxArg(el, at, true), ...touch]);
       }
       case "input": {
-        const typed: Arg[] = this.live.finder?.inputs.includes(el.id) ? [["text", "$query"]] : this.live.composer?.input === el.id ? [["text", "$draft"], ["onSubmit", "send"]] : [];
+        const typed: Arg[] = this.live.finder?.inputs.includes(el.id) ? [["text", "$query"]] : this.live.composer?.input === el.id ? [["text", "$draft"], ["onSubmit", "send"]] : this.live.forms.inputs.has(el.id) ? [["text", `$${this.picks.of(el.id)}`]] : [];
         return block("AppInput", [el.kind && el.kind !== "text" && ["kind", `.${el.kind}`], !!el.label && ["label", str(el.label)], !!el.placeholder && ["placeholder", str(el.placeholder)], ...typed, this.boxArg(el, at)]);
       }
       case "image": {
@@ -403,6 +428,10 @@ class ScreenWriter {
     if (finder && at0 >= 0) kids.splice(finder.before === undefined ? at0 + 1 : at0, 0, this.results());
     const last = kids.findIndex((b) => typeof b === "object" && "id" in b && b.id !== undefined && b.id === this.live.cart?.after);
     if (last >= 0) kids.splice(last + 1, 0, block("CartLines", [], { id: this.live.cart!.after }));
+    for (const r of this.live.forms.receivers) {
+      const end = r.into === el.id ? kids.findIndex((b) => typeof b === "object" && "id" in b && b.id === r.after) : -1;
+      if (end >= 0) kids.splice(end + 1, 0, block("AddedLines", [[null, this.lines(r.form)]], { id: r.after }));
+    }
     const talks = composer?.into === el.id;
     if (talks) kids.push(block("Sent", [[null, "messages"]], { id: composer!.input }));
 
@@ -630,7 +659,7 @@ export function swiftuiProject(design: Design): GeneratedProject {
     return [write(name, page, states), ...states.map((s) => write(s.name, s.screen, []))];
   });
   const code = screens.map((f) => f.content.replace(/"(?:\\.|[^"\\])*"/g, '""')).join("\n");
-  const optional = ["AppButton", "AppInput", "AppPicture", "AppHeader", "AppTabBar", "AppTable", "AppToggle", "CartLines", "Chart", "CountUp", "Drawing", "Scene3D", "Search", "SearchResults", "Sent", "Shares"];
+  const optional = ["AddedLines", "AppButton", "AppInput", "AppPicture", "AppHeader", "AppTabBar", "AppTable", "AppToggle", "CartLines", "Chart", "CountUp", "Drawing", "Scene3D", "Search", "SearchResults", "Sent", "Shares"];
   const calls: Record<string, string> = { AppToggle: "(?:AppToggle|AppHeader)", Search: "search" };
   const components = Object.keys(KIT)
     .filter((p) => p.startsWith("App/Components/"))
@@ -640,8 +669,9 @@ export function swiftuiProject(design: Design): GeneratedProject {
     });
   const { all, sheets } = articlesIn(design);
   const cart = cartIn(design);
-  const saves = !!cart || /\bSent\(/.test(code) || components.includes("App/Components/AppToggle.swift");
-  const data = [saves && "Saved", (cart || sheets.size) && "Money", cart && "Cart", sheets.size && "ArticleSheet"].filter((n): n is string => !!n);
+  const { adds, answers } = formUse(design);
+  const saves = !!cart || adds || answers || /\bSent\(/.test(code) || components.includes("App/Components/AppToggle.swift");
+  const data = [saves && "Saved", adds && "Added", answers && "Answers", (cart || sheets.size || answers) && "Money", cart && "Cart", sheets.size && "ArticleSheet"].filter((n): n is string => !!n);
   const file = (path: string, content: string): CodeFile => ({ path, content });
   const run = ["open MobileApp.xcodeproj"];
   return {
@@ -718,8 +748,8 @@ Xcode suit le dossier \`App\` : un fichier ajouté y est pris tout seul.
   élément est son identifiant dans WordMobile.
 - \`App/Theme/Theme.swift\` : couleurs, espaces, arrondis, polices, rythmes.
 - \`App/Components\` : bouton, champ, barre d'onglets, graphique...
-- \`App/Data\` : ce qui reste sur le téléphone (favoris, messages, panier), et les
-  articles du design, à remplacer par les vôtres.
+- \`App/Data\` : ce qui reste sur le téléphone (favoris, messages, panier,
+  formulaires), et les articles du design, à remplacer par les vôtres.
 - \`App/Navigation\` : la liste des écrans et le passage de l'un à l'autre.
 
 Un écran qui a des états les montre avec \`status\`, par exemple

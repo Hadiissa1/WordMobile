@@ -45,6 +45,13 @@ class Vivant: XCTestCase {
         field.tap()
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + t + "\n")
     }
+    /// Tape dans le champ qui porte ce nom.
+    func type(_ label: String, _ t: String) {
+        let one = app.textFields[label]
+        XCTAssertTrue(one.waitForExistence(timeout: 10), "champ absent : \(label)")
+        one.tap()
+        one.typeText(t + "\n")
+    }
     func shot(_ name: String) {
         let image = XCTAttachment(screenshot: app.screenshot())
         image.name = name
@@ -191,5 +198,50 @@ final class Messagerie: Vivant {
         press("ecrire")
         XCTAssertTrue(button("Envoyer").waitForExistence(timeout: 10))
         count("Paul Girard", 1)
+
+        // Un formulaire ajoute sa ligne à la liste ; la recherche la trouve comme les autres.
+        press("Retour")
+        press("Retour")
+        press("plus")
+        type("Nom", "Camille Durand")
+        type("Téléphone", "06 12 34 56 78")
+        press("enregistrer-le-contact")
+        count("Camille Durand", 1)
+        count("06 12 34 56 78", 1)
+        shot("contact-ajoute")
+        ask("camille")
+        gone("Paul Girard")
+        count("Camille Durand", 1)
+        gone("Aucun résultat")
+        ask("paul", old: "camille")
+        gone("Camille Durand")
+        again()
+        press("Contacts")
+        press("Retirer Camille Durand")
+        gone("Camille Durand")
+    }
+}
+
+final class Sante: Vivant {
+    func testRendezVous() {
+        // Le soignant, l'heure et le motif suivent jusqu'aux rendez-vous et à l'accueil.
+        seen("Dr Paul Girard")
+        text("Dr Paul Girard").tap()
+        press("11-h-40")
+        press("prendre-rendez-vous")
+        count("Dernière étape", 1)
+        count("Dr Paul Girard", 1)
+        count("Jeudi 12 juin à 11 h 40", 1)
+        type("Motif", "Mal de dents")
+        press("confirmer")
+        press("voir-mes-rendez-vous")
+        count("Jeudi 12 juin à 11 h 40", 1)
+        count("Mal de dents", 1)
+        count("Dr Paul Girard", 2)
+        gone("Dr Inès Moreau")
+        shot("rendez-vous-pris")
+        again()
+        seen("Jeudi 12 juin à 11 h 40")
+        gone("Jeudi 12 juin à 9 h 15")
     }
 }

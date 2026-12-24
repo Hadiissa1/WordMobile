@@ -7,8 +7,14 @@ import 'package:ensemble/m_ecommerce/screens/catalog_screen.dart';
 import 'package:ensemble/m_ecommerce/screens/checkout_screen.dart';
 import 'package:ensemble/m_ecommerce/screens/product_screen.dart';
 import 'package:ensemble/m_ecommerce/theme.dart' as shop;
+import 'package:ensemble/m_health/saved.dart' as care;
+import 'package:ensemble/m_health/screens/appointments_screen.dart';
+import 'package:ensemble/m_health/screens/doctor_screen.dart';
+import 'package:ensemble/m_health/theme.dart' as health;
+import 'package:ensemble/m_messaging/saved.dart' as talk;
 import 'package:ensemble/m_messaging/screens/chat_screen.dart';
 import 'package:ensemble/m_messaging/screens/contact_screen.dart';
+import 'package:ensemble/m_messaging/screens/contacts_screen.dart';
 import 'package:ensemble/m_messaging/theme.dart' as chat;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +23,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 Future<void> show(WidgetTester t, ThemeData theme, Widget screen) async {
   shop.AppText.download = false;
   chat.AppText.download = false;
+  health.AppText.download = false;
   t.view.physicalSize = const Size(393, 852);
   t.view.devicePixelRatio = 1;
   // La police des tests est deux fois plus large qu'une vraie police.
@@ -158,5 +165,62 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Choisi'), findsOneWidget);
     expect(find.byKey(const Key('choisi')), findsNothing);
+  });
+
+  testWidgets('un formulaire ajoute sa ligne à la liste', (t) async {
+    await talk.saved.restore();
+    await show(t, chat.appTheme(Brightness.light), const ContactsScreen());
+    await t.tap(find.byIcon(Icons.add));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).first, 'Camille Durand');
+    await t.enterText(find.byType(TextField).last, '06 12 34 56 78');
+    await t.tap(find.text('Enregistrer le contact'));
+    await t.pumpAndSettle();
+    expect(find.text('Camille Durand'), findsOneWidget);
+    expect(find.text('06 12 34 56 78'), findsOneWidget);
+
+    // La recherche la trouve comme les autres.
+    await t.enterText(find.byType(TextField), 'camille');
+    await t.pumpAndSettle();
+    expect(find.text('Camille Durand'), findsOneWidget);
+    expect(find.text('Paul Girard'), findsNothing);
+    expect(find.textContaining('Aucun résultat'), findsNothing);
+    await t.enterText(find.byType(TextField), 'paul');
+    await t.pumpAndSettle();
+    expect(find.text('Camille Durand'), findsNothing);
+    await t.enterText(find.byType(TextField), '');
+    await t.pumpAndSettle();
+
+    // Fermée puis rouverte, l'application l'a gardée ; elle se retire.
+    await talk.saved.restore();
+    await t.pumpAndSettle();
+    expect(find.text('Camille Durand'), findsOneWidget);
+    await t.tap(find.byIcon(Icons.delete_outline));
+    await t.pumpAndSettle();
+    expect(find.text('Camille Durand'), findsNothing);
+  });
+
+  testWidgets("l'heure et le soignant choisis suivent", (t) async {
+    await care.saved.restore();
+    await show(
+      t,
+      health.appTheme(Brightness.light),
+      const DoctorScreen(article: 'dr-paul-girard'),
+    );
+    await t.tap(find.text('11 h 40'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Prendre rendez-vous'));
+    await t.pumpAndSettle();
+    expect(find.text('Dr Paul Girard'), findsOneWidget);
+    expect(find.text('Jeudi 12 juin à 11 h 40'), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'Mal de dents');
+    await t.tap(find.text('Confirmer'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Voir mes rendez-vous'));
+    await t.pumpAndSettle();
+    expect(find.byType(AppointmentsScreen), findsOneWidget);
+    expect(find.text('Jeudi 12 juin à 11 h 40'), findsOneWidget);
+    expect(find.text('Mal de dents'), findsOneWidget);
+    expect(find.text('Dr Inès Moreau'), findsNothing);
   });
 }

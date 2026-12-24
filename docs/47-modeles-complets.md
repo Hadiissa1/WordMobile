@@ -23,11 +23,10 @@ Les 14 modèles de départ ([document 30](30-demarrer-un-projet.md)) n'ont plus 
 | `test/templates.test.ts` | Aucun élément touchable sans effet |
 | `test/codegen.test.ts` | Tableau, graphique, diagramme, dessin et 3D ajoutés à chaque modèle : écrits dans les quatre langages |
 
-Flutter, SwiftUI et Compose sont compilés et chaque écran y est dessiné ; les touchers complets n'y sont joués que pour la boutique et la messagerie.
+Flutter, SwiftUI et Compose sont compilés et chaque écran y est dessiné ; les touchers complets n'y sont joués que pour la boutique, la messagerie et la santé.
 
 ## Limites
 
-- Ce qui est tapé dans un formulaire n'est pas ajouté à une liste : « Créer la tâche » referme la page.
-- Un choix ne suit pas sur la page suivante : l'heure d'un rendez-vous, le bénéficiaire d'un virement. Les pages de confirmation ne les répètent donc pas. La réservation d'un séjour garde le prix dessiné.
+- La réservation d'un séjour garde le prix dessiné. Les formulaires et les choix suivent depuis le [document 48](48-formulaires.md).
 - Les réglages choisis ne sont pas gardés après une fermeture.
 - Tous les restaurants ont le même menu.

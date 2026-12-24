@@ -100,7 +100,7 @@ export const learning = template({
       body: [k.image("Illustration du cours", 180), k.title("Python en douceur"), k.cap("Code, 18 leçons"), k.body("Des leçons courtes, un quiz à la fin de chacune, et votre progression gardée d'un jour à l'autre.")],
       footer: [k.button("M'inscrire à ce cours", { to: "enrolled" })],
     })],
-    donePage("enrolled", "Inscription", "C'est parti !", "Votre inscription est enregistrée. La première leçon arrive.", ["Retour à l'accueil", "home"]),
+    donePage("enrolled", "Inscription", "C'est parti !", "Votre inscription à Python en douceur est enregistrée. La première leçon arrive.", ["Retour à l'accueil", "home"]),
     noticesPage(["Votre leçon vous attend", "Il y a 1 h", "play", "lesson"], ["12 jours de suite", "Ce matin", "star", "profile"]),
     ["profile", "Ma progression", (k) => ({
       header: { title: "Ma progression" },
@@ -123,7 +123,7 @@ export const health = template({
       tab: 0,
       body: [
         k.search("Spécialité, nom, ville"),
-        k.card("prochain rendez-vous", [k.cap("Prochain rendez-vous", "primary"), k.sub("Dr Moreau, médecin généraliste"), k.body("Jeudi 12 juin à 9 h 15")], { to: "appointments", style: { bg: "color.tint" } }),
+        k.card("prochain rendez-vous", [k.cap("Prochain rendez-vous", "primary"), k.sub("Dr Inès Moreau"), k.body("Jeudi 12 juin à 9 h 15")], { to: "appointments", style: { bg: "color.tint" } }),
         k.sub("Spécialités"),
         k.chips("Tous", "Généraliste", "Dentiste"),
         k.sub("Près de chez vous"),
@@ -142,7 +142,7 @@ export const health = template({
     })],
     ["confirm", "Confirmation", (k) => ({
       header: { title: "Confirmation", back: true },
-      body: [k.badge("calendar", { size: 64 }), k.title("Dernière étape"), k.body("Dites au soignant pourquoi vous venez.", "muted"), k.field("Motif", "Visite de contrôle"), k.cap("Un rappel vous sera envoyé la veille.")],
+      body: [k.badge("calendar", { size: 64 }), k.title("Dernière étape"), k.body("Dites au soignant pourquoi vous venez.", "muted"), k.card("rendez-vous demandé", [k.sub("Dr Inès Moreau"), k.body("Jeudi 12 juin à 9 h 15")]), k.field("Motif", "Visite de contrôle"), k.cap("Un rappel vous sera envoyé la veille.")],
       footer: [k.button("Confirmer", { to: "booked" })],
     })],
     donePage("booked", "Rendez-vous pris", "C'est noté !", "Votre demande est envoyée au cabinet.", ["Voir mes rendez-vous", "appointments"]),
@@ -150,7 +150,7 @@ export const health = template({
     ["appointments", "Rendez-vous", (k) => ({
       header: { title: "Rendez-vous", actions: [["plus", "home"]] },
       tab: 1,
-      body: [k.sub("À venir"), k.card("rendez-vous à venir", [k.sub("Jeudi 12 juin à 9 h 15"), k.body("Dr Inès Moreau"), k.split([k.button("Déplacer", { kind: "secondary", to: "doctor" }), k.button("Itinéraire", { kind: "secondary", to: "route" })], "actions")]), k.sub("Passés"), k.list("rendez-vous passés", [k.item("Dr Paul Girard", "Dentiste, 4 mars", { icon: "check", info: true })])],
+      body: [k.sub("À venir"), k.card("rendez-vous à venir", [k.sub("Jeudi 12 juin à 9 h 15"), k.body("Dr Inès Moreau"), k.cap("Visite de contrôle"), k.split([k.button("Déplacer", { kind: "secondary", to: "doctor" }), k.button("Itinéraire", { kind: "secondary", to: "route" })], "actions")]), k.sub("Passés"), k.list("rendez-vous passés", [k.item("Dr Paul Girard", "Dentiste, 4 mars", { icon: "check", info: true })])],
     })],
     ["route", "Itinéraire", (k) => ({
       header: { title: "Itinéraire", back: true },

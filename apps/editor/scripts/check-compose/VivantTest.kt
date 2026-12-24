@@ -42,6 +42,7 @@ class VivantTest {
         field().performTextClearance()
         if (text.isNotEmpty()) field().performTextInput(text)
     }
+    private fun type(label: String, text: String) = rule.onNodeWithContentDescription(label).performScrollTo().performTextInput(text)
     private fun seen(text: String) = rule.onNodeWithText(text).assertExists()
     private fun seen(text: String, times: Int) = rule.onAllNodesWithText(text).assertCountEquals(times)
     private fun heart(on: Boolean) = rule.onNodeWithContentDescription("heart")
@@ -205,5 +206,67 @@ class VivantTest {
         tap("ecrire")
         seen("Paul Girard")
         gone("Zoé Lambert")
+    
+        // Un formulaire ajoute sa ligne à la liste ; la recherche la trouve comme les autres.
+        back()
+        back()
+        rule.onNodeWithContentDescription("plus").performClick()
+        type("Nom", "Camille Durand")
+        type("Téléphone", "06 12 34 56 78")
+        tap("enregistrer-le-contact")
+        seen("Camille Durand")
+        seen("06 12 34 56 78")
+        ask("camille")
+        seen("Camille Durand")
+        gone("Paul Girard")
+        gone("Aucun résultat ici pour « camille ».")
+        ask("paul")
+        gone("Camille Durand")
+        ask("")
+        com.example.allo.data.Saved.restore(phone)
+        rule.onNodeWithContentDescription("Retirer Camille Durand").performScrollTo().performClick()
+        gone("Camille Durand")
+    }
+
+    @Test
+    fun rendezVous() {
+        com.example.biensuivi.data.Saved.restore(RuntimeEnvironment.getApplication())
+        open {
+            com.example.biensuivi.theme.AppTheme {
+                com.example.biensuivi.navigation.AppNavigation(com.example.biensuivi.navigation.Route.Home)
+            }
+        }
+        // Le soignant, l'heure et le motif suivent jusqu'aux rendez-vous et à l'accueil.
+        card("Dr Paul Girard")
+        tap("11-h-40")
+        tap("prendre-rendez-vous")
+        seen("Dernière étape")
+        seen("Dr Paul Girard")
+        seen("Jeudi 12 juin à 11 h 40")
+        type("Motif", "Mal de dents")
+        tap("confirmer")
+        tap("voir-mes-rendez-vous")
+        seen("Jeudi 12 juin à 11 h 40")
+        seen("Mal de dents")
+        gone("Dr Inès Moreau")
+        rule.onNodeWithText("Accueil").performClick()
+        seen("Jeudi 12 juin à 11 h 40")
+        gone("Jeudi 12 juin à 9 h 15")
+    }
+
+    @Test
+    fun reponses() {
+        val answers = com.example.mabanque.data.Answers
+        com.example.mabanque.data.Saved.restore(RuntimeEnvironment.getApplication())
+        val text = "Paul recevra 50,00 €."
+        assertEquals(text, answers.say(text, "montant", "50,00 €"))
+        answers.keep("montant" to "1080,5")
+        assertEquals("Paul recevra 1\u00a0080,50 €.", answers.say(text, "montant", "50,00 €"))
+        answers.keep("montant" to "beaucoup")
+        assertEquals(text, answers.say(text, "montant", "50,00 €"))
+        val cards = com.example.mabanque.data.Added("carte")
+        cards.add("4242 4242 4242 1881", "", "09/28")
+        cards.add(" ", "rien")
+        assertEquals(listOf("•••• 1881" to "09/28"), cards.lines.map { it.title to it.detail })
     }
 }

@@ -21,8 +21,13 @@ func matches(_ text: String, _ query: String) -> Bool {
 
 /// Ce que la recherche laisse à l'écran.
 struct Found {
-    fileprivate let asked: Bool
+    fileprivate let asked: [String]
     fileprivate let shown: Set<String>
+
+    /// Vrai pour un texte que les demandes laissent.
+    func fits(_ text: String) -> Bool {
+        asked.allSatisfy { matches(text, $0) }
+    }
 
     /// Vrai si l'un de ces éléments reste affiché.
     func shows(_ names: String...) -> Bool {
@@ -30,7 +35,7 @@ struct Found {
     }
 
     /// On cherche, et rien ne reste.
-    var none: Bool { asked && shown.isEmpty }
+    var none: Bool { !asked.isEmpty && shown.isEmpty }
 }
 
 /// Cherche dans les éléments d'un écran (`texts` : nom, textes où chercher).
@@ -38,5 +43,5 @@ struct Found {
 func search(_ queries: [String], in texts: [String: String]) -> Found {
     let asked = queries.filter { !words($0).isEmpty }
     let shown = texts.filter { item in asked.allSatisfy { matches(item.value, $0) } }
-    return Found(asked: !asked.isEmpty, shown: Set(shown.keys))
+    return Found(asked: asked, shown: Set(shown.keys))
 }

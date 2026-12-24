@@ -6,12 +6,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { tryChat, tryMeals, tryShop } from "./live.mjs";
+import { tryBooking, tryChat, tryMeals, tryShop, tryTransfer } from "./live.mjs";
 
 const EDITOR = process.env.WM_EDITOR_URL ?? "http://localhost:4173";
 const SHOTS = process.env.WM_SCREENSHOTS;
 
-for (const [template, run] of [[/^E-commerce/, tryShop], [/^Messagerie/, tryChat], [/^Livraison de repas/, tryMeals]]) {
+for (const [template, run] of [[/^E-commerce/, tryShop], [/^Messagerie/, tryChat], [/^Livraison de repas/, tryMeals], [/^Santé/, tryBooking], [/^Banque/, tryTransfer]]) {
   test(`${template.source.slice(1)} : l'aperçu répond comme l'application`, { timeout: 60_000 }, async () => {
     const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
     try {
