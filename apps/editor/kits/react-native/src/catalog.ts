@@ -7,6 +7,8 @@ import { useSaved } from './saved';
 
 /** Un article, tel que le serveur le donne (`GET /articles`). */
 type Row = { id: string; title: string; detail: string | null; price: string | null; price_cents: number | null; currency: string | null; image_url: string | null };
+/** Une commande du client connecté (src/account.ts) : elle a aussi sa fiche. */
+type Order = { id: string; title: string; price: string; detail: string };
 /** Un article mis dans la base après le dessin. `text` : où chercher. */
 export type Added = { id: string; title: string; price: string; detail: string; src?: string; text: string };
 
@@ -15,7 +17,8 @@ const URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
 const drawn: Record<string, Article> = articles;
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 /** Le prix écrit dans la base, avec le montant que le serveur fera payer. */
-const priceOf = (row: Row) => (row.price_cents === null ? '' : withAmount(row.price && amountOf(row.price) ? row.price : `1,00 ${row.currency}`, row.price_cents / 100));
+const priceOf = ({ price, price_cents, currency }: Row) =>
+  price_cents === null ? '' : price && amountOf(price) ? withAmount(price, price_cents / 100) : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: currency ?? 'EUR' }).format(price_cents / 100);
 
 /** Relit les articles à l'ouverture, puis chaque fois que l'application revient à l'écran. */
 export function useRefresh(ready: boolean) {
@@ -45,16 +48,17 @@ export function useRefresh(ready: boolean) {
   }, [ready, keep]);
 }
 
-function read(rows: Row[]) {
+function read(rows: Row[], orders: Order[]) {
   const byId = new Map(rows.map((r) => [r.id, r]));
   const rowOf = (id: string) => byId.get(drawn[id]?.row ?? id);
   const ours = new Set(Object.values(drawn).map((a) => a.row));
-  const has = (id: string) => !rows.length || (Object.hasOwn(drawn, id) && !drawn[id].row) || !!rowOf(id);
+  // Les commandes dessinées sont des exemples : le serveur donne les vraies.
+  const has = (id: string) => (drawn[id]?.order ? !URL : !rows.length || (Object.hasOwn(drawn, id) && !drawn[id].row) || !!rowOf(id));
   /** L'article du moment ; sans la base, celui du dessin. */
   const article = (id: string): Article | undefined => {
     const row = rowOf(id);
     const old = Object.hasOwn(drawn, id) ? drawn[id] : undefined;
-    if (!row) return old;
+    if (!row) return orders.find((o) => o.id === id) ?? old;
     const src = row.image_url ?? old?.image?.src;
     return { ...old, title: row.title, price: priceOf(row), detail: row.detail ?? old?.detail, image: { ...(src ? { src } : {}), alt: old?.image && old.title === row.title ? old.image.alt : row.title } };
   };
@@ -103,7 +107,8 @@ function read(rows: Row[]) {
 /** Les articles de la base, les mêmes dans tous les écrans. */
 export function useCatalog() {
   const [rows] = useSaved<Row[] | null>('catalog', null);
-  return useMemo(() => read((URL && rows) || []), [rows]);
+  const [orders] = useSaved<Order[] | null>('orders', null);
+  return useMemo(() => read((URL && rows) || [], (URL && orders) || []), [rows, orders]);
 }
 
 /** Coupe une liste en rangées de `size`. */

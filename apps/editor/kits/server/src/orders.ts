@@ -4,7 +4,7 @@ import type { ClientBase } from 'pg';
 export type OrderLine = { title: string; quantity: number; option?: string };
 /** `key` : la même pour un nouvel essai, pour ne pas commander deux fois. */
 export type Order = { key: string; lines: OrderLine[] };
-export type PlacedOrder = { id: string; status: string; total_cents: number; currency: string };
+export type PlacedOrder = { id: string; number: string; status: string; total_cents: number; currency: string };
 
 const refuse = (message: string) => new HTTPException(400, { message });
 const isText = (v: unknown, max: number): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
@@ -46,7 +46,7 @@ export async function placeOrder(db: ClientBase, { key, lines }: Order, customer
 
     const placed = await db.query<PlacedOrder>(
       `insert into orders (request_key, total_cents, currency, customer_id) values ($1, $2, $3, $4)
-       on conflict (request_key) do nothing returning id, status, total_cents, currency`,
+       on conflict (request_key) do nothing returning id, number, status, total_cents, currency`,
       [key, total, currency, customer ?? null],
     );
     let order = placed.rows[0];
@@ -58,7 +58,7 @@ export async function placeOrder(db: ClientBase, { key, lines }: Order, customer
       );
     } else {
       // Déjà reçue : le téléphone n'avait pas eu la réponse.
-      order = (await db.query<PlacedOrder>('select id, status, total_cents, currency from orders where request_key = $1', [key])).rows[0];
+      order = (await db.query<PlacedOrder>('select id, number, status, total_cents, currency from orders where request_key = $1', [key])).rows[0];
     }
     await db.query('commit');
     return order;

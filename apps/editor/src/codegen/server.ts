@@ -35,7 +35,7 @@ const CURRENCIES: [RegExp, string][] = [
 ];
 
 /** Une commande passée, une facture : un prix, mais rien à vendre. */
-const PAPER = /^(commande|order|facture|invoice|re[çc]u|receipt|r[ée]servation|booking|course|trajet)\b.*\d/i;
+export const PAPER = /^(commande|order|facture|invoice|re[çc]u|receipt|r[ée]servation|booking|course|trajet)\b.*\d/i;
 
 /** Tout ce que l'application vend ou présente : fiches, panier et boutons « Ajouter ». */
 export function articleRows(design: Design): Row[] {

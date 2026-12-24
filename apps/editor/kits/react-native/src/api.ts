@@ -1,6 +1,7 @@
 import { Alert, Platform } from 'react-native';
 
 import type { CartLine } from './cart';
+import { save, useSaved } from './saved';
 
 /** Adresse du serveur (dossier server/). Sans elle, l'application marche seule. */
 const URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
@@ -26,7 +27,9 @@ export async function sendOrder(cart: CartLine[], done: () => void) {
       const { error } = (await answer.json().catch(() => ({}))) as { error?: string };
       return say(error ?? 'Le serveur a refusé la commande.');
     }
+    const { number } = (await answer.json().catch(() => ({}))) as { number?: string };
     last = undefined;
+    save('placed', number);
     done();
   } catch {
     say('Vérifiez la connexion, puis réessayez.');
@@ -34,4 +37,10 @@ export async function sendOrder(cart: CartLine[], done: () => void) {
     clearTimeout(timer);
     sending = false;
   }
+}
+
+/** « Commande nº 1042 » dessiné, au numéro de la commande qui vient de partir. */
+export function usePlaced() {
+  const [number] = useSaved<string | undefined>('placed', undefined);
+  return (text: string) => (number ? text.replace(/\d+/, String(number)) : text);
 }

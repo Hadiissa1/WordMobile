@@ -64,14 +64,38 @@ describe("le serveur écrit avec l'application", () => {
     expect(catalog).toMatch(/\{catalog\.price\('sac-en-toile', '39,90\s€'\)\}/);
     expect(catalog).toContain("{rowsOf(added, 2).map((row) => (");
     // Une seule liste montre les nouveaux, et une commande passée n'est pas un article.
-    expect([...files].filter(([p, t]) => p.startsWith("src/screens/") && t.includes("item.title")).length).toBe(1);
-    expect(files.get("src/screens/OrdersScreen.tsx")).not.toContain("catalog.");
+    expect([...files].filter(([p, t]) => p.startsWith("src/screens/") && t.includes("rowsOf(added")).length).toBe(1);
+    expect(files.get("server/db/seed.sql")).not.toContain("Commande nº");
     expect(files.get("src/cart.ts")).toContain("changes.added.map(line)");
     expect(files.get("src/cart.ts")).toContain("drawn.map((l) => line(");
     expect(files.get("App.tsx")).toContain("useRefresh(restored);");
     const alone = filesOf(shop());
     expect(alone.has("src/catalog.ts")).toBe(false);
     expect([...alone].filter(([p, t]) => p !== "src/search.ts" && /useCatalog|useRefresh|catalog\.has/.test(t)).map(([p]) => p)).toEqual([]);
+  });
+
+  it("donne de vrais comptes quand le design a une page de connexion", () => {
+    const services: Services = { database: "supabase", hosting: "vercel" };
+    const files = filesOf(shop(services));
+    const has = (screen: string, text: string) => expect(files.get(`src/screens/${screen}Screen.tsx`), screen).toContain(text);
+    has("Login", "void signIn({ email, password }, () => nav.go('home'))");
+    has("Signup", "void signUp({ email, password, name }, () => nav.go('home'))");
+    has("Account", "void signOut(() => nav.go('login'))");
+    has("Account", "{account.name('Camille Martin')}");
+    has("Settings", "void removeAccount(() => nav.go('login'))");
+    has("Orders", "{account.orders.map((item) => (");
+    has("Orders", "{catalog.has('commande-nº-1041') && (");
+    has("Confirmation", "{placed('Commande nº 1042')}");
+    expect(files.get("src/api.ts")).toMatch(/signedHeaders\(\)\)[\s\S]*401\) await forget\(\)[\s\S]*void refreshAccount\(\)/);
+    expect(files.get("package.json")).toContain("expo-secure-store");
+
+    // Sans page de connexion, ou sans base, rien de tout cela.
+    const food = filesOf({ ...TEMPLATES.find((t) => t.id === "food")!.make(), services });
+    for (const none of [food, filesOf(shop())]) {
+      expect(none.has("src/account.ts")).toBe(false);
+      expect(none.get("package.json")).not.toContain("expo-secure-store");
+      expect([...none].filter(([p, t]) => p.endsWith(".tsx") && /signIn|useAccount/.test(t))).toEqual([]);
+    }
   });
 
   it("garde le code modifiable : un prix tapé change le dessin", () => {

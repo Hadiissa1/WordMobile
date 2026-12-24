@@ -57,7 +57,7 @@ try {
   rows = [...drawn, row("theiere", "Théière", "Maison", null, 3150), row("bougie", "Bougie", "Maison", "12 €", 1200), row("ballon", "Ballon", "Sport", "15,00 €", 1500)];
   await open("Catalogue");
   await see("Théière").waitFor();
-  await see("31,50 EUR").waitFor();
+  await see(/^31,50\s€$/).waitFor();
   await see("42,00 €").waitFor();
   await see("Veste en jean").waitFor();
   await gone("Veste légère");
