@@ -138,6 +138,11 @@ pub fn router(state: AppState) -> Router {
                 .put(routes::project_profiles::put)
                 .delete(routes::project_profiles::delete),
         )
+        // Code écrit à la main dans l'éditeur, à côté du design.
+        .route(
+            "/projects/{project_id}/code",
+            get(routes::project_code::get).put(routes::project_code::put),
+        )
         // Étape 19 : exemples de données réelles, à côté du design.
         .route(
             "/projects/{project_id}/sample-data",

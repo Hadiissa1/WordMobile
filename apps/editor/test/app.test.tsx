@@ -107,6 +107,7 @@ describe("éditeur", () => {
       { status: 201, body: { project_id: "p", revision: 1, updated_at: "" } },
       { status: 412, body: { error: { code: "revision_conflict", message: "changé", current_revision: 2 } } },
       { status: 200, body: { project_id: "p", revision: 3, updated_at: "" } },
+      { status: 200, body: {} },
     ];
     const calls: Array<{ url: string; init: RequestInit }> = [];
     const f = vi.fn(async (url: string, init: RequestInit) => {
@@ -134,5 +135,8 @@ describe("éditeur", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: /Garder la mienne/ })));
     await screen.findByText(/révision 3/);
     expect((calls[6].init.headers as Record<string, string>)["If-Match"]).toBe('"2"');
+    // Garder la mienne vaut aussi pour le code écrit à la main.
+    expect(calls[7].url).toMatch(/\/v1\/projects\/p\/code$/);
+    expect((calls[7].init.headers as Record<string, string>)["If-Match"]).toBe('"3"');
   });
 });

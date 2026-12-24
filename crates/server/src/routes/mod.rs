@@ -12,6 +12,7 @@ pub mod me;
 pub mod members;
 pub mod orgs;
 pub mod phone_previews;
+pub mod project_code;
 pub mod project_profiles;
 pub mod projects;
 pub mod sample_data;

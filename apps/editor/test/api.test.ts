@@ -43,6 +43,17 @@ describe("client de l'API", () => {
     expect(calls[1].init.method).toBe("PUT");
   });
 
+  it("enregistre le code écrit à la main avec la révision du design, et relit ce qui a la bonne forme", async () => {
+    const code = { flutter: { "lib/a.dart": { base: "a", mine: "b", screenId: "home" } } };
+    const { f, calls } = fakeFetch([{ status: 204 }, { status: 200, body: { code: { flutter: { ...code.flutter, "lib/b.dart": { base: 3 } } } } }]);
+    const api = new ApiClient("http://api.test", async () => "t", f);
+    await api.saveCode("p", code, 4);
+    expect(calls[0].url).toBe("http://api.test/v1/projects/p/code");
+    expect(header(calls[0], "If-Match")).toBe('"4"');
+    expect(JSON.parse(String(calls[0].init.body))).toEqual(code);
+    expect(await api.getCode("p")).toEqual(code);
+  });
+
   it("rend le conflit de révision avec la révision actuelle", async () => {
     const { f } = fakeFetch([{ status: 412, body: { error: { code: "revision_conflict", message: "changé", current_revision: 7 } } }]);
     const api = new ApiClient("http://api.test", async () => "t", f);

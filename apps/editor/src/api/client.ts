@@ -10,6 +10,7 @@ import type { Decision } from "../model/taste";
 import type { Design } from "../model/types";
 import type { TargetProfile } from "../model/targetCatalog";
 import type { StoredProjectProfile } from "../model/project";
+import { editedCode, type EditedCode } from "../codegen/merge";
 import type { SampleData, StoredSampleData } from "../model/samples";
 import type { Issue } from "../validator";
 
@@ -326,6 +327,14 @@ export class ApiClient {
       ifMatch: revision ?? undefined,
     }).then((r) => r.data);
   }
+  /** Le code écrit à la main dans ce projet (docs/43) ; vide s'il n'y en a pas. */
+  getCode(projectId: string): Promise<EditedCode> {
+    return this.request<{ code: unknown }>("GET", codePath(projectId)).then((r) => editedCode(r.data?.code));
+  }
+  /** `revision` : celle du design avec lequel ce code va. Un autre enregistrement entre-temps : 412, rien n'est écrasé. */
+  saveCode(projectId: string, code: EditedCode, revision: number) {
+    return this.request<unknown>("PUT", codePath(projectId), { body: code, ifMatch: revision }).then(() => undefined);
+  }
   /** Révisions enregistrées, de la plus récente à la plus ancienne, sans les documents. */
   versions(projectId: string, opts: { limit: number; before?: number; named?: boolean }) {
     const q = new URLSearchParams({ limit: String(opts.limit) });
@@ -469,6 +478,7 @@ function versionsPath(projectId: string): string {
   return `/v1/projects/${encodeURIComponent(projectId)}/design/versions`;
 }
 
+const codePath = (projectId: string) => `/v1/projects/${encodeURIComponent(projectId)}/code`;
 const samplePath = (projectId: string) => `/v1/projects/${encodeURIComponent(projectId)}/sample-data`;
 function variantsPath(projectId: string): string {
   return `/v1/projects/${encodeURIComponent(projectId)}/variants`;
