@@ -21,13 +21,8 @@ concurrency:
 
 jobs:
   iphone:
-    name: Expo Go, iPhone simulé (${{ matrix.mac }})
-    # Deux sortes de Mac : l'une est souvent libre quand l'autre ne l'est pas.
-    strategy:
-      fail-fast: false
-      matrix:
-        mac: [macos-26, macos-15-intel]
-    runs-on: ${{ matrix.mac }}
+    name: Expo Go, iPhone simulé
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -57,6 +52,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ecrans-expo-${{ matrix.mac }}
+          name: ecrans-expo-iphone
           path: /tmp/projets/_iphone/*.png
           retention-days: 7

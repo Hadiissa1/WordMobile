@@ -5,16 +5,23 @@ appId: host.exp.Exponent
     visible: { id: "produits" }
     timeout: 60000
 - takeScreenshot: ecommerce-1-accueil
-- tapOn: { id: "recherche" }
+- waitForAnimationToEnd
+# Juste après l'ouverture, un simulateur lent perd parfois le premier toucher.
+# Clavier ouvert, la barre d'onglets doit s'être effacée.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: { id: "recherche" }
+      - extendedWaitUntil: { notVisible: "Catalogue", timeout: 8000 }
+- takeScreenshot: ecommerce-2-clavier
 - inputText: "basket"
 - assertNotVisible: { id: "carte-produit" }
 - takeScreenshot: ecommerce-2-recherche
 # Le clavier cache les résultats : on fait défiler, il doit se fermer.
-- assertNotVisible: "Catalogue"
 - swipe: { start: "50%, 48%", end: "50%, 28%" }
 - waitForAnimationToEnd
 - assertVisible: "Catalogue"
-- takeScreenshot: ecommerce-2-resultats
+- takeScreenshot: ecommerce-2-voir
 - tapOn: { id: "carte-produit-2" }
 - extendedWaitUntil: { visible: { id: "ajouter-au-panier" }, timeout: 10000 }
 - assertVisible: "Baskets blanches"
