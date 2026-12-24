@@ -1,5 +1,6 @@
 package com.example.app.navigation
 
+import android.net.Uri
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
@@ -24,9 +25,9 @@ enum class Transition { Push, Modal, Fade, None }
 
 /** Passe d'un écran à l'autre. Sans `host` (aperçu, test), il ne fait rien. */
 class Navigator(private val host: NavHostController? = null) {
-    /** Ouvre un écran par-dessus celui-ci. */
-    fun open(route: Route, transition: Transition = Transition.Push) {
-        host?.navigate("${route.name}?with=${transition.name}")
+    /** Ouvre un écran par-dessus celui-ci. [article] : celui que montre une fiche. */
+    fun open(route: Route, transition: Transition = Transition.Push, article: String = "") {
+        host?.navigate("${route.name}?with=${transition.name}&article=${Uri.encode(article)}")
     }
 
     /** Un onglet change de section : il remplace la pile d'écrans. */
@@ -51,7 +52,7 @@ fun AppNavigation(start: Route) {
     CompositionLocalProvider(LocalNavigator provides navigator) {
         NavHost(
             navController = host,
-            startDestination = "${start.name}?with={with}",
+            startDestination = start.path,
             enterTransition = {
                 when (targetState.transition) {
                     Transition.Push -> slideInHorizontally { it }
@@ -77,15 +78,20 @@ fun AppNavigation(start: Route) {
         ) {
             for (route in Route.entries) {
                 composable(
-                    route = "${route.name}?with={with}",
-                    arguments = listOf(navArgument("with") { defaultValue = Transition.None.name }),
-                ) {
-                    ScreenOf(route)
+                    route = route.path,
+                    arguments = listOf(
+                        navArgument("with") { defaultValue = Transition.None.name },
+                        navArgument("article") { defaultValue = "" },
+                    ),
+                ) { page ->
+                    ScreenOf(route, page.arguments?.getString("article").orEmpty())
                 }
             }
         }
     }
 }
+
+private val Route.path: String get() = "$name?with={with}&article={article}"
 
 private val NavBackStackEntry.transition: Transition
     get() = Transition.entries.find { it.name == arguments?.getString("with") } ?: Transition.None

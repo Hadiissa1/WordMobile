@@ -36,14 +36,16 @@ describe("articlesOf", () => {
 });
 
 describe("code écrit", () => {
-  it.each(["react-native", "flutter"] as const)("garde un titre hostile dans une chaîne (%s)", (target) => {
-    const evil = "'; boum(); //${x} $y";
+  it.each(["react-native", "flutter", "swiftui", "jetpack-compose"] as const)("garde un titre hostile dans une chaîne (%s)", (target) => {
+    const evil = "'; boum(); //${x} $y \\\\(x)";
     const d = JSON.parse(JSON.stringify(make("ecommerce")).replaceAll("Veste légère", evil).replaceAll("Sac en toile", `${evil} sac`)) as Design;
     const files = generateProject(d, target).files;
-    expect(files.some((f) => /articles\./.test(f.path))).toBe(true);
-    for (const f of files.filter((x) => /articles?\./.test(x.path) || x.screenId)) {
+    expect(files.some((f) => /articles\./i.test(f.path))).toBe(true);
+    for (const f of files.filter((x) => /articles?\./i.test(x.path) || x.screenId)) {
       const code = f.content.replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|\/\/.*/g, "''");
       expect(code).not.toContain("boum");
+      if (target === "swiftui") expect(f.content.replaceAll("\\\\", "")).not.toContain("\\(x");
+      if (target === "jetpack-compose") expect(f.content.replaceAll("\\$", "")).not.toMatch(/\$(y|\{x)/);
     }
   });
 });

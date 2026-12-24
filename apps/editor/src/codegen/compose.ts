@@ -7,6 +7,8 @@
 import type { Action } from "@wordmobile/schema";
 import { headerToggle, type Choice } from "../model/behavior";
 import { layoutDiagram } from "../model/diagram";
+import { articlesIn, type Article } from "../model/article";
+import { cartIn, savedName, type CartLine } from "../model/cart";
 import { iconOf } from "../model/links";
 import { resolveMotion } from "../model/motion";
 import { resolveColor, resolveFont, resolveSize } from "../model/tokens";
@@ -88,9 +90,10 @@ const IMPORTS: Record<string, string[]> = {
   "androidx.compose.ui.tooling.preview": ["Preview"],
   "androidx.compose.ui.unit": ["dp"],
   "com.example.app.components": [
-    "Anchor", "AppButton", "AppHeader", "AppIcon", "AppIcons", "AppInput", "AppPicture", "AppScreen", "AppShadow", "AppTab", "AppTabBar", "AppTable", "AppToggle", "BoxStyle", "ButtonVariant", "Chart", "ChartKind", "ChartPoint", "CountUp", "Drawing",
+    "Anchor", "AppButton", "AppHeader", "AppIcon", "AppIcons", "AppInput", "AppPicture", "AppScreen", "AppShadow", "AppTab", "AppTabBar", "AppTable", "AppToggle", "BoxStyle", "ButtonVariant", "CartLines", "Chart", "ChartKind", "ChartPoint", "CountUp", "Drawing",
     "EnterEffect", "HeaderAction", "InputKind", "OtherPage", "Scene", "SceneObject", "ScreenStatus", "SearchResults", "Sent", "Shape", "Solid", "ToggleKind", "Vec3", "appShadow", "enter", "pulse", "search", "spaceAround", "spaceBetween", "tap", "topLine",
   ],
+  "com.example.app.data": ["ArticleSheet", "Cart", "Saved"],
   "com.example.app.navigation": ["LocalNavigator", "Route", "Transition"],
   "com.example.app.theme": ["AppMotion", "AppRadius", "AppSpace", "AppText", "AppTheme"],
 };
@@ -112,7 +115,7 @@ function importsOf(lines: Line[]): string[] {
 }
 
 /** Noms qu'une variable d'écran cacherait. */
-const TAKEN = [...HOME.keys(), "c", "nav", "status", "query", "found", "draft", "messages", "send", "it"].map((n) => n.toLowerCase());
+const TAKEN = [...HOME.keys(), "c", "nav", "status", "query", "found", "draft", "messages", "send", "sheet", "article", "it"].map((n) => n.toLowerCase());
 
 /* ---------- Écrans ---------- */
 
@@ -124,6 +127,7 @@ class ScreenWriter {
     /** Écran → sa valeur dans `Route`. */
     private routes: ReadonlyMap<string, string>,
     private live: Live,
+    private page: Screen,
   ) {}
   private picks = new Names(camel, "choix", TAKEN, WORDS);
 
@@ -133,15 +137,40 @@ class ScreenWriter {
     const c = this.live.choices.find((x) => x.buttons.includes(id));
     return c ? { c, i: c.buttons.indexOf(id), name: this.picks.of(c.id) } : null;
   }
+  /** Un texte du design ; dans le panier ou une fiche, il suit les articles. */
+  private words(id: string, text: string): string {
+    const { follows, totals } = this.live.cart ?? {};
+    const line = follows?.get(id);
+    if (line !== undefined) return `Cart.line(${str(line)}, ${str(text)})`;
+    if (totals?.has(id)) return `Cart.total(${str(text)})`;
+    return this.live.sheet?.follows.has(id) ? `sheet.show(${str(text)})` : str(text);
+  }
+  /** Nom d'un favori ; dans une fiche, chaque article a le sien. */
+  private kept(id: string): string {
+    const name = str(savedName(this.page, id));
+    return this.live.sheet ? `sheet.saved(${name})` : name;
+  }
+  /** Ce qu'un élément fait au panier, puis son lien. */
+  private run(id: string, action: Action | undefined): string | undefined {
+    const { adds, edits } = this.live.cart ?? {};
+    const edit = edits?.get(id);
+    if (edit) return `Cart.change(${str(edit.line)}, ${edit.by})`;
+    const go = this.go(action, this.live.opens.get(id));
+    const article = adds?.get(id);
+    if (!article) return go;
+    const add = article.title === this.live.sheet?.drawn.title ? "Cart.add(sheet.open.title, sheet.open.price)" : `Cart.add(${str(article.title)}, ${str(article.price)})`;
+    return go ? `${add}; ${go}` : add;
+  }
   private results(): Block {
     const { finder, others, owner } = this.live;
-    const list = others.map((o): Doc => block("OtherPage", [["title", str(o.title)], ["page", str(o.screenName)], ["text", str(o.text)], ["onClick", `{ ${this.go({ navigate: o.to ?? o.screenId }) ?? this.go({ navigate: o.screenId }) ?? ""} }`]]));
+    const list = others.map((o): Doc => block("OtherPage", [["title", str(o.title)], ["page", str(o.screenName)], ["text", str(o.text)], ["onClick", `{ ${this.go({ navigate: o.to ?? o.screenId }, o.article) ?? this.go({ navigate: o.screenId }) ?? ""} }`]]));
     return block("SearchResults", [["none", "found.none"], finder!.inputs.length > 0 && ["query", "query"], list.length > 0 && ["others", { items: list }]], { id: owner });
   }
   /** Ce que l'écran retient, et ce qu'il cherche. */
   private state(): Line[] {
     const { finder, choices, composer, owner } = this.live;
     const out: Line[] = [];
+    if (this.live.sheet) out.push({ text: `val sheet = ArticleSheet(${str(this.live.sheet.drawn.id)}, article)` });
     const saved = (name: string, value: string, id: string) => out.push({ text: `var ${name} by rememberSaveable { ${value} }`, id });
     if (finder?.inputs.length) saved("query", 'mutableStateOf("")', finder.inputs[0]);
     for (const c of choices) saved(this.picks.of(c.id), `mutableIntStateOf(${c.initial})`, c.id);
@@ -159,8 +188,8 @@ class ScreenWriter {
     }
     if (composer) {
       saved("draft", 'mutableStateOf("")', composer.input);
-      saved("messages", "mutableStateOf(listOf<String>())", composer.input);
-      const send = ["fun send() {", "    if (draft.isBlank()) return", "    messages = messages + draft.trim()", '    draft = ""', "}"];
+      const name = str(savedName(this.page, composer.into));
+      const send = [`val messages = Saved.texts(${name})`, "fun send() {", "    if (draft.isBlank()) return", `    Saved.add(${name}, draft.trim())`, '    draft = ""', "}"];
       out.push(...send.map((text): Line => ({ text, id: composer.input })));
     }
     return out;
@@ -205,11 +234,11 @@ class ScreenWriter {
     return s && s !== "none" ? `AppShadow.${cap(s)}` : undefined;
   }
 
-  private go(a: Action | undefined): string | undefined {
+  private go(a: Action | undefined, article?: string): string | undefined {
     if (!a) return undefined;
     if (a.back) return "nav.back()";
     const to = a.navigate === undefined ? undefined : this.routes.get(a.navigate);
-    return to && `nav.open(Route.${to}${a.transition && a.transition !== "push" ? `, Transition.${cap(a.transition)}` : ""})`;
+    return to && `nav.open(Route.${to}${a.transition && a.transition !== "push" ? `, Transition.${cap(a.transition)}` : ""}${article === undefined ? "" : `, article = ${str(article)}`})`;
   }
 
   /** La place d'un élément chez son parent, et ce qui l'anime. */
@@ -281,7 +310,9 @@ class ScreenWriter {
     const { chain, at } = this.outer(el, ctx);
     const own = isContainer(el) ? this.container(el, ctx, at, chain) : this.leaf(el, ctx, at, chain);
     const names = this.live.hides.get(el.id);
-    return { ...own, id: el.id, notes: remarks(el), ...(names ? { when: block("found.shows", names.map((n) => [null, str(n)])) } : {}) };
+    const has = this.live.cart?.lines.has(el.id) ? `Cart.has(${str(el.id)})` : undefined;
+    const when = names ? block(`${has ? `${has} && ` : ""}found.shows`, names.map((n) => [null, str(n)])) : has;
+    return { ...own, id: el.id, notes: remarks(el), ...(when ? { when } : {}) };
   }
 
   private leaf(el: Exclude<Element, Container>, ctx: Ctx, at: ReturnType<typeof place>, outer: Doc[]): Block {
@@ -290,7 +321,7 @@ class ScreenWriter {
     const ink = this.color(el.style?.color);
     const inkArg: Arg | null = ink ? ["ink", ink] : null;
     const press = el.motion && "press" in el.motion && el.motion.press ? this.timing(el.motion.press.timing) : undefined;
-    const go = "action" in el ? this.go(el.action) : undefined;
+    const go = this.run(el.id, "action" in el ? el.action : undefined);
     const touch: (Arg | null)[] = [press ? ["press", press] : null, go ? ["onClick", `{ ${go} }`] : null];
     switch (el.type) {
       case "text": {
@@ -301,7 +332,7 @@ class ScreenWriter {
         const timing = enter?.effect === "countUp" ? this.timing(enter.timing) : undefined;
         const delay = ctx.start + (enter?.delay ?? 0);
         return block(timing ? "CountUp" : "Text", [
-          ["text", str(el.content)],
+          ["text", this.words(el.id, el.content)],
           timing ? ["timing", timing] : null,
           mod(...inner),
           timing && delay ? ["delay", String(delay)] : null,
@@ -314,7 +345,7 @@ class ScreenWriter {
         const variant: Arg | null = pick ? ["variant", `if (${pick.name} == ${pick.i}) ButtonVariant.Primary else ButtonVariant.${cap(pick.c.off)}`] : el.variant && el.variant !== "primary" ? ["variant", `ButtonVariant.${cap(el.variant)}`] : null;
         if (pick) touch[1] = ["onClick", `{ ${pick.name} = ${pick.c.initial < 0 ? `if (${pick.name} == ${pick.i}) -1 else ` : ""}${pick.i} }`];
         else if (this.live.composer?.send === el.id) touch[1] = ["onClick", "{ send() }"];
-        return block("AppButton", [["label", str(el.label)], mod(), variant, !!el.icon && ["icon", this.icons.of(el.icon)], inkArg, this.boxArg(el), ...touch]);
+        return block("AppButton", [["label", this.words(el.id, el.label)], mod(), variant, !!el.icon && ["icon", this.icons.of(el.icon)], inkArg, this.boxArg(el), ...touch]);
       }
       case "input": {
         const typed: Arg[] = this.live.finder?.inputs.includes(el.id)
@@ -325,25 +356,26 @@ class ScreenWriter {
       case "image": {
         const src = webImage(el.src);
         const width = resolveSize(this.tokens, el.style?.width);
-        return block("AppPicture", [["alt", str(el.alt)], mod(), !!src && ["src", str(src)], el.fit === "contain" && ["fit", "ContentScale.Fit"], width !== undefined && width < 100 && ["small", "true"], inkArg, this.boxArg(el), ...touch]);
+        const follows = !!this.live.sheet?.follows.has(el.id);
+        return block("AppPicture", [["alt", follows ? `sheet.alt(${str(el.alt)})` : str(el.alt)], mod(), follows ? ["src", `sheet.src(${src ? str(src) : ""})`] : !!src && ["src", str(src)], el.fit === "contain" && ["fit", "ContentScale.Fit"], width !== undefined && width < 100 && ["small", "true"], inkArg, this.boxArg(el), ...touch]);
       }
       case "icon": {
         const size = this.size(el.size);
         const toggle = this.live.toggles.get(el.id);
-        if (toggle) return block("AppToggle", [["kind", `ToggleKind.${cap(toggle)}`], ["label", str(el.role ?? el.name)], mod(...this.look(el), ...this.padding(el)), size ? ["size", size] : null, ink || ctx.ink !== "c.text" ? ["color", ink ?? ctx.ink] : null, press ? ["press", press] : null]);
+        if (toggle) return block("AppToggle", [["kind", `ToggleKind.${cap(toggle)}`], ["label", str(el.role ?? el.name)], mod(...this.look(el), ...this.padding(el)), size ? ["size", size] : null, ink || ctx.ink !== "c.text" ? ["color", ink ?? ctx.ink] : null, press ? ["press", press] : null, (toggle === "heart" || toggle === "bookmark") && ["name", this.kept(el.id)]]);
         const send = this.live.composer?.send === el.id;
-        const tap = send || go || press ? [this.tap(press, send ? "send()" : go, send ? "Envoyer" : (el.role ?? el.name))] : [];
+        const tap = send || go || press ? [this.tap(press, send ? "send()" : go, send ? "Envoyer" : this.live.cart?.edits.get(el.id)?.by === 0 ? "Retirer" : (el.role ?? el.name))] : [];
         return block("AppIcon", [["icon", this.icons.of(el.name)], mod(...tap, ...this.look(el), ...this.padding(el)), size ? ["size", size] : null, ink || ctx.ink !== "c.text" ? ["color", ink ?? ctx.ink] : null]);
       }
       case "header": {
         const actions = (el.actions ?? []).map((a, i): Doc => {
           const toggle = headerToggle(el, i);
-          if (toggle) return block("HeaderAction", [[null, this.icons.of(iconOf(a))], [null, str(iconOf(a))], [null, `ToggleKind.${cap(toggle)}`]]);
+          if (toggle) return block("HeaderAction", [[null, this.icons.of(iconOf(a))], [null, str(iconOf(a))], [null, `ToggleKind.${cap(toggle)}`], [null, this.kept(`${el.id}-${i}`)]]);
           const name = typeof a === "string" ? a : a.icon;
           const run = typeof a === "string" ? undefined : this.go(a.action);
           return block("HeaderAction", [[null, this.icons.of(name)], [null, str(name)], run ? ["onClick", `{ ${run} }`] : null]);
         });
-        return block("AppHeader", [["title", str(el.title)], mod(), !!el.back && ["onBack", "{ nav.back() }"], actions.length > 0 && ["actions", { items: actions }], inkArg ?? (ctx.ink === "c.text" ? null : ["ink", ctx.ink]), this.boxArg(el)]);
+        return block("AppHeader", [["title", this.words(el.id, el.title)], mod(), !!el.back && ["onBack", "{ nav.back() }"], actions.length > 0 && ["actions", { items: actions }], inkArg ?? (ctx.ink === "c.text" ? null : ["ink", ctx.ink]), this.boxArg(el)]);
       }
       case "tabbar": {
         const tabs = el.tabs.map((t): Doc => {
@@ -408,6 +440,8 @@ class ScreenWriter {
     const { finder, composer } = this.live;
     const at0 = el.children.findIndex((k) => k.id === (finder?.before ?? finder?.after));
     if (finder && at0 >= 0) body.splice(finder.before === undefined ? at0 + 1 : at0, 0, this.results());
+    const last = body.findIndex((b) => typeof b === "object" && "id" in b && b.id !== undefined && b.id === this.live.cart?.after);
+    if (last >= 0) body.splice(last + 1, 0, block("CartLines", [], { id: this.live.cart!.after }));
     if (composer?.into === el.id) body.push(block("Sent", [[null, "messages"]], { id: composer.input }));
 
     const justify = el.justify ?? "start";
@@ -420,7 +454,7 @@ class ScreenWriter {
     const align = el.align === "center" || el.align === "end" ? (row ? { center: "Alignment.CenterVertically", end: "Alignment.Bottom" } : { center: "Alignment.CenterHorizontally", end: "Alignment.End" })[el.align] : undefined;
 
     const press = el.motion?.press ? this.timing(el.motion.press.timing) : undefined;
-    const go = this.go(el.action);
+    const go = this.run(el.id, el.action);
     const chain: Doc[] = [
       ...outer,
       ...(even ? [".height(IntrinsicSize.Min)"] : []),
@@ -447,7 +481,7 @@ class ScreenWriter {
     const code: Line[] = [
       line(`/** Écran « ${comment(screen.name).replace(/\/\*/g, "/ *")} », dessiné dans WordMobile. */`),
       line("@Composable"),
-      line(states.length ? `fun ${name}(status: ScreenStatus = ScreenStatus.Ready) {` : `fun ${name}() {`),
+      line(`fun ${name}(${[states.length && "status: ScreenStatus = ScreenStatus.Ready", this.live.sheet && 'article: String = ""'].filter(Boolean).join(", ")}) {`),
       ...(states.length ? [line("    when (status) {"), line("        ScreenStatus.Ready -> Unit"), ...states.map((s) => line(`        ScreenStatus.${STATE_WORD[s.kind]} -> return ${s.name}()`)), ...(states.length < 3 ? [line("        else -> Unit")] : []), line("    }")] : []),
       ...(uses(/\bnav\./) ? [line("    val nav = LocalNavigator.current")] : []),
       ...state,
@@ -580,12 +614,26 @@ fun AppTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> U
 `;
 }
 
+/* ---------- Articles et panier ---------- */
+
+const articlesFile = (list: Article[]): string => {
+  const one = ({ title, price, detail, image }: Article) => {
+    const src = webImage(image?.src);
+    return block("Article", [[null, str(title)], [null, str(price)], !!detail && ["detail", str(detail)], !!src && ["src", str(src)], !!image && ["alt", str(image.alt)]]);
+  };
+  return ["package com.example.app.data", "", "/** Les articles que les écrans montrent. Remplacez-les par vos données. */", "val articles = mapOf(", ...list.flatMap((a) => indent(print(one(a), undefined, KOTLIN.width - 4, `${str(a.id)} to `, ","), 4).map((l) => l.text)), ")", ""].join("\n");
+};
+
+const cartFile = (lines: CartLine[]): string =>
+  ["package com.example.app.data", "", "/** Les lignes du panier telles que dessinées. Remplacez-les par vos données. */", "val drawn = listOf(", ...lines.map((l) => `    CartLine(${str(l.id)}, ${str(l.title)}, ${str(l.price)}, ${l.quantity}),`), ")", ""].join("\n");
+
 /* ---------- Projet ---------- */
 
 export function composeProject(design: Design): GeneratedProject {
   const slug = projectSlug(design);
   const names = new ThemeNames(fullTheme(design.tokens));
   const icons = new Icons();
+  if (cartIn(design)) icons.of("trash");
   const { pages, statesOf } = splitScreens(design);
   const classes = new Names((s) => pascal(s).replace(/Screen$/, ""), "Page", ["App"]);
   const routes = new Map(pages.map((s) => [s.id, classes.of(s.id)]));
@@ -601,20 +649,25 @@ export function composeProject(design: Design): GeneratedProject {
     });
     const write = (cls: string, screen: Screen, own: typeof states) => {
       taken.add(cls);
-      return new ScreenWriter(design.tokens, names, icons, routes, liveOf(design, screen)).file(cls, screen, page.theme === undefined ? undefined : page.theme === "dark", own);
+      return new ScreenWriter(design.tokens, names, icons, routes, liveOf(design, screen), page).file(cls, screen, page.theme === undefined ? undefined : page.theme === "dark", own);
     };
     return [write(name, page, states), ...states.map((s) => write(s.name, s.screen, []))];
   });
 
   const code = screens.map((f) => f.content).join("\n");
   const has = (word: string) => new RegExp(`\\b${word}\\(`).test(code.replace(/"(?:\\.|[^"\\])*"/g, '""'));
-  const optional: Record<string, string> = { AppButton: "AppButton", AppInput: "AppInput", AppPicture: "AppPicture", AppHeader: "AppHeader", AppTabBar: "AppTabBar", AppTable: "AppTable", AppToggle: "(?:AppToggle|AppHeader)", Search: "search", SearchResults: "SearchResults", Sent: "Sent", Chart: "Chart", CountUp: "CountUp", Drawing: "Drawing", Scene: "Scene" };
+  const optional: Record<string, string> = { AppButton: "AppButton", AppInput: "AppInput", AppPicture: "AppPicture", AppHeader: "AppHeader", AppTabBar: "AppTabBar", AppTable: "AppTable", AppToggle: "(?:AppToggle|AppHeader)", CartLines: "CartLines", Search: "search", SearchResults: "SearchResults", Sent: "Sent", Chart: "Chart", CountUp: "CountUp", Drawing: "Drawing", Scene: "Scene" };
   const components = Object.keys(KIT)
     .filter((p) => p.startsWith("components/"))
     .filter((p) => {
       const word = optional[p.slice(11, -3)];
       return !word || has(word);
     });
+
+  const { all, sheets } = articlesIn(design);
+  const cart = cartIn(design);
+  const saves = !!cart || has("Sent") || components.includes("components/AppToggle.kt");
+  const data = [saves && "Saved", (cart || sheets.size) && "Money", cart && "Cart", sheets.size && "ArticleSheet"].filter((n): n is string => !!n);
 
   // Un mot réservé de Java ne peut pas nommer un paquet.
   const last = slug.replace(/-/g, "");
@@ -632,9 +685,9 @@ ${list.map((r) => `import com.example.app.screens.${r}Screen`).sort().join("\n")
 enum class Route { ${list.join(", ")} }
 
 @Composable
-fun ScreenOf(route: Route) {
+fun ScreenOf(route: Route, article: String) {
     when (route) {
-${list.map((r) => `        Route.${r} -> ${r}Screen()`).join("\n")}
+${list.map((r, i) => `        Route.${r} -> ${r}Screen(${sheets.has(pages[i].id) ? "article = article" : ""})`).join("\n")}
     }
 }
 `;
@@ -644,14 +697,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.example.app.navigation.AppNavigation
+${saves ? "import com.example.app.data.Saved\n" : ""}import com.example.app.navigation.AppNavigation
 import com.example.app.navigation.Route
 import com.example.app.theme.AppTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+${saves ? "        Saved.restore(this)\n" : ""}        enableEdgeToEdge()
         setContent {
             AppTheme {
                 AppNavigation(start = Route.${list[0]})
@@ -670,6 +723,9 @@ class MainActivity : ComponentActivity() {
       ...screens.map((f) => ({ ...f, path: `${src}/${f.path}`, content: mine(f.content) })),
       file(`${src}/theme/Theme.kt`, themeFile(design.tokens, names)),
       ...components.map((p) => file(`${src}/${p}`, KIT[p])),
+      ...data.map((n) => file(`${src}/data/${n}.kt`, KIT[`data/${n}.kt`])),
+      ...(cart ? [file(`${src}/data/CartItems.kt`, cartFile(cart.lines))] : []),
+      ...(sheets.size ? [file(`${src}/data/Articles.kt`, articlesFile([...all.values()]))] : []),
       file(`${src}/components/AppIcons.kt`, icons.file()),
       file(`${src}/navigation/Navigation.kt`, KIT["navigation/Navigation.kt"]),
       file(`${src}/navigation/Routes.kt`, routesFile),
@@ -712,6 +768,8 @@ Dans \`${src}\` :
   identifiant dans WordMobile.
 - \`theme/Theme.kt\` : couleurs, espaces, arrondis, polices, rythmes.
 - \`components\` : bouton, champ, barre d'onglets, graphique...
+- \`data\` : ce qui reste sur le téléphone (favoris, messages, panier), et les
+  articles du design, à remplacer par les vôtres.
 - \`navigation\` : la liste des écrans et le passage de l'un à l'autre.
 
 Un écran qui a des états les montre avec \`status\`, par exemple

@@ -1,6 +1,6 @@
 # Panier et mémoire de l'application
 
-> État : ✅ construit pour l'aperçu, React Native et Flutter, le 24 décembre 2026. Suite du [document 44](44-boutons-et-recherche.md).
+> État : ✅ construit pour l'aperçu, React Native, Flutter, Jetpack Compose et SwiftUI, le 24 décembre 2026. Suite du [document 44](44-boutons-et-recherche.md).
 
 ![Le panier dans l'aperçu et dans l'application React Native](captures/panier.png)
 
@@ -17,11 +17,11 @@
 
 `src/model/cart.ts` lit tout cela dans les écrans déjà dessinés ; le format ne change pas. Le panier est la page dont le nom ou le titre dit « panier » ou « cart » et qui a des lignes avec un prix. Sans cette page, rien ne change.
 
-À la première ouverture, le panier est celui du design. Pour partir d'un panier vide, videz `src/cartItems.ts` (React Native) ou `lib/cart_items.dart` (Flutter).
+À la première ouverture, le panier est celui du design. Pour partir d'un panier vide, videz `src/cartItems.ts` (React Native), `lib/cart_items.dart` (Flutter), `data/CartItems.kt` (Compose) ou `App/Data/CartItems.swift` (SwiftUI).
 
 ## Ce qui reste enregistré
 
-Favoris (cœurs et signets), messages envoyés et panier. L'application les garde sur le téléphone et les retrouve après une fermeture : `src/saved.ts` avec AsyncStorage, `lib/saved.dart` avec shared_preferences. Dans l'aperçu, ils restent d'un écran à l'autre jusqu'à « Recommencer ».
+Favoris (cœurs et signets), messages envoyés et panier. L'application les garde sur le téléphone et les retrouve après une fermeture : `src/saved.ts` avec AsyncStorage, `lib/saved.dart` avec shared_preferences, `data/Saved.kt` avec SharedPreferences, `App/Data/Saved.swift` avec UserDefaults. Dans l'aperçu, ils restent d'un écran à l'autre jusqu'à « Recommencer ».
 
 ```tsx
 const cart = useCart();
@@ -34,7 +34,7 @@ Le texte du design reste écrit dans le code : un changement dans WordMobile se 
 
 ## Vérifications
 
-`test/cart.test.tsx` pour les règles. `e2e/live.mjs` remplit et vide le panier dans l'aperçu et dans l'application React Native en version web, qui est ensuite rechargée pour vérifier que le panier et les messages sont restés. `vivant_test.dart` fait de même en Flutter.
+`test/cart.test.tsx` pour les règles. `e2e/live.mjs` remplit et vide le panier dans l'aperçu et dans l'application React Native en version web, qui est ensuite rechargée pour vérifier que le panier et les messages sont restés. `vivant_test.dart` fait de même en Flutter, `VivantTest.kt` en Compose, et `Vivant.swift` dans le simulateur d'iPhone, où l'application est fermée puis rouverte.
 
 ## Limites
 
