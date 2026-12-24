@@ -32,7 +32,18 @@ class Vivant: XCTestCase {
     }
     func press(_ id: String, line: UInt = #line) {
         XCTAssertTrue(button(id).waitForExistence(timeout: 10), "bouton absent : \(id)\(shown)", line: line)
+        still(button(id))
         button(id).tap()
+    }
+    /// Attend la fin de l'arrivée d'une page : un doigt ne touche pas un bouton qui glisse encore.
+    private func still(_ one: XCUIElement) {
+        let end = Date.now.addingTimeInterval(5)
+        var before = CGRect.null
+        while Date.now < end {
+            if one.exists, one.isHittable, one.frame == before { return }
+            before = one.exists ? one.frame : .null
+            RunLoop.current.run(until: .now + 0.2)
+        }
     }
     func count(_ t: String, _ times: Int, line: UInt = #line) {
         let all = app.staticTexts.matching(NSPredicate(format: "label == %@", t))

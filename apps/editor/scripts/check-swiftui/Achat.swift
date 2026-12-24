@@ -27,12 +27,20 @@ final class Achat: Vivant {
         alert.buttons[word].tap()
         XCTAssertTrue(alert.waitForNonExistence(timeout: 10), line: line)
     }
-    /// iOS propose parfois de garder le mot de passe.
-    private func notNow() {
-        for owner in [app, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
-            let later = owner.buttons.matching(NSPredicate(format: "label IN %@", ["Not Now", "Plus tard"])).firstMatch
-            if later.waitForExistence(timeout: 2) { later.tap() }
+    /// Connecté, il arrive à l'accueil, où iOS propose de garder le mot de passe ;
+    /// cette question peut venir tard et prendre pour elle l'appui sur « Compte ».
+    private func intoAccount(line: UInt = #line) {
+        seen("Nouveautés", line: line)
+        for _ in 1...3 {
+            for owner in [app, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
+                let later = owner.buttons.matching(NSPredicate(format: "label IN %@", ["Not Now", "Plus tard"])).firstMatch
+                if later.waitForExistence(timeout: 2) { later.tap() }
+            }
+            press("Compte", line: line)
+            if text("Mes commandes").waitForExistence(timeout: 5) { return }
+            shot("pas-encore-le-compte")
         }
+        XCTFail("le compte ne s'ouvre pas\(shown)", line: line)
     }
     /// Touche un lien de la page de paiement.
     private func onPage(_ link: String, line: UInt = #line) {
@@ -86,8 +94,7 @@ final class Achat: Vivant {
         answer("Le mot de passe a au moins 8", "OK")
         fill("Mot de passe", "un bon mot de passe", over: "court")
         press("creer-mon-compte")
-        notNow()
-        press("Compte")
+        intoAccount()
         seen("Lina Haddad")
         seen(email)
         seen("0 commande")
@@ -139,9 +146,7 @@ final class Achat: Vivant {
         answer("incorrect", "OK")
         fill("Mot de passe", "un bon mot de passe", over: "pas le bon mot")
         press("se-connecter")
-        notNow()
-
-        press("Compte")
+        intoAccount()
         seen("Lina Haddad")
         press("settings")
         press("supprimer-mon-compte")
