@@ -55,6 +55,7 @@ final class Achat: Vivant {
         seen("Bougie")
         seen("Veste en jean")
         seen("42,00")
+        seen("Photo : Veste en jean")
         gone("Veste légère")
         gone("Lampe de bureau")
         shot("catalogue")

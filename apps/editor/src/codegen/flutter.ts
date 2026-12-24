@@ -555,7 +555,7 @@ class ScreenWriter {
         const said = this.item ? undefined : this.online?.catalog?.parts.get(el.id);
         if (this.item || said) {
           const own = said ? `${this.read("catalog")}.src(${dartString(said.id)}${src ? `, ${dartString(src)}` : ""})` : "item.src";
-          return use("app_picture", "AppPicture", [["src", own], ["alt", said ? dartString(el.alt) : "item.title"], el.fit === "contain" && ["fit", "BoxFit.contain"], inkArg, this.boxArg(l), ...touch]);
+          return use("app_picture", "AppPicture", [["src", own], ["alt", said ? `${this.read("catalog")}.alt(${dartString(said.id)}, ${dartString(el.alt)})` : "item.title"], el.fit === "contain" && ["fit", "BoxFit.contain"], inkArg, this.boxArg(l), ...touch]);
         }
         return use("app_picture", "AppPicture", [follows ? ["src", `sheet.src(${src ? dartString(src) : ""})`] : !!src && ["src", dartString(src)], ["alt", follows ? `sheet.alt(${dartString(el.alt)})` : dartString(el.alt)], el.fit === "contain" && ["fit", "BoxFit.contain"], inkArg, this.boxArg(l), ...touch]);
       }

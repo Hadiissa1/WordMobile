@@ -556,7 +556,7 @@ class ScreenWriter {
         const src = webImage(el.src);
         const said = this.catalog?.parts.get(el.id);
         if (this.item || said)
-          return this.tag(el.id, use("Picture"), [testID, this.item ? "src={item.src}" : `src={${this.read()}.src(${tsString(said!.id)}${src ? `, ${tsString(src)}` : ""})}`, this.item ? "alt={item.title}" : this.attr("alt", tsString(el.alt)), el.fit === "contain" ? 'fit="contain"' : undefined, this.attr("color", ink()), onPress, m.press, m.entering, this.style(el, props)]);
+          return this.tag(el.id, use("Picture"), [testID, this.item ? "src={item.src}" : `src={${this.read()}.src(${tsString(said!.id)}${src ? `, ${tsString(src)}` : ""})}`, this.item ? "alt={item.title}" : `alt={${this.read()}.alt(${tsString(said!.id)}, ${tsString(el.alt)})}`, el.fit === "contain" ? 'fit="contain"' : undefined, this.attr("color", ink()), onPress, m.press, m.entering, this.style(el, props)]);
         return this.tag(el.id, use("Picture"), [testID, this.live.sheet?.follows.has(el.id) ? `src={article.src(${src ? tsString(src) : ""})}` : src ? this.attr("src", tsString(src)) : undefined, this.live.sheet?.follows.has(el.id) ? `alt={article.alt(${tsString(el.alt)})}` : this.attr("alt", tsString(el.alt)), el.fit === "contain" ? 'fit="contain"' : undefined, this.attr("color", ink()), onPress, m.press, m.entering, this.style(el, props)]);
       }
       case "icon": {

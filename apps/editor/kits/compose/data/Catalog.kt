@@ -84,6 +84,13 @@ object Catalog {
         return if (text.trim() == articles[id]?.price) row.price else withAmount(text, cents / 100.0)
     }
 
+    /** La description d'une photo suit le nom de l'article, s'il a changé dans la base. */
+    fun alt(id: String, text: String): String {
+        val now = row(id)?.title ?: return text
+        val old = articles[id]?.title ?: return text
+        return if (now == old) text else if (old in text) text.replace(old, now) else now
+    }
+
     fun src(id: String, src: String? = null): String? = row(id)?.image ?: src
 
     /** Le texte où chercher cet article ; rien s'il n'est plus là. */

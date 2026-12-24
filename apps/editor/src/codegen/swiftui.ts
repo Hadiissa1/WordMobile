@@ -421,7 +421,7 @@ class ScreenWriter {
         const src = webImage(el.src);
         const follows = !this.item && !!this.live.sheet?.follows.has(el.id);
         const said = this.item ? undefined : this.online?.catalog?.parts.get(el.id);
-        return block("AppPicture", [["alt", this.item ? "item.title" : follows ? `sheet.alt(${str(el.alt)})` : str(el.alt)], this.item ? ["src", "item.src"] : said ? ["src", `catalog.src(${str(said.id)}${src ? `, ${str(src)}` : ""})`] : follows ? ["src", `sheet.src(${src ? str(src) : ""})`] : !!src && ["src", str(src)], el.fit === "contain" && ["fit", ".fit"], inkArg, this.boxArg(el, at, true), ...touch]);
+        return block("AppPicture", [["alt", this.item ? "item.title" : said ? `catalog.alt(${str(said.id)}, ${str(el.alt)})` : follows ? `sheet.alt(${str(el.alt)})` : str(el.alt)], this.item ? ["src", "item.src"] : said ? ["src", `catalog.src(${str(said.id)}${src ? `, ${str(src)}` : ""})`] : follows ? ["src", `sheet.src(${src ? str(src) : ""})`] : !!src && ["src", str(src)], el.fit === "contain" && ["fit", ".fit"], inkArg, this.boxArg(el, at, true), ...touch]);
       }
       case "icon": {
         const size = this.size(el.size);

@@ -467,7 +467,7 @@ class ScreenWriter {
         const width = resolveSize(this.tokens, el.style?.width);
         const follows = !this.item && !!this.live.sheet?.follows.has(el.id);
         const said = this.item ? undefined : this.online?.catalog?.parts.get(el.id);
-        return block("AppPicture", [["alt", this.item ? "item.title" : follows ? `sheet.alt(${str(el.alt)})` : str(el.alt)], mod(), this.item ? ["src", "item.src"] : said ? ["src", `Catalog.src(${str(said.id)}${src ? `, ${str(src)}` : ""})`] : follows ? ["src", `sheet.src(${src ? str(src) : ""})`] : !!src && ["src", str(src)], el.fit === "contain" && ["fit", "ContentScale.Fit"], width !== undefined && width < 100 && ["small", "true"], inkArg, this.boxArg(el), ...touch]);
+        return block("AppPicture", [["alt", this.item ? "item.title" : said ? `Catalog.alt(${str(said.id)}, ${str(el.alt)})` : follows ? `sheet.alt(${str(el.alt)})` : str(el.alt)], mod(), this.item ? ["src", "item.src"] : said ? ["src", `Catalog.src(${str(said.id)}${src ? `, ${str(src)}` : ""})`] : follows ? ["src", `sheet.src(${src ? str(src) : ""})`] : !!src && ["src", str(src)], el.fit === "contain" && ["fit", "ContentScale.Fit"], width !== undefined && width < 100 && ["small", "true"], inkArg, this.boxArg(el), ...touch]);
       }
       case "icon": {
         const size = this.size(el.size);

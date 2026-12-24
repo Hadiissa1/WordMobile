@@ -111,6 +111,14 @@ class Catalog {
         : withAmount(text, row.cents! / 100);
   }
 
+  /// La description d'une photo suit le nom de l'article, s'il a changé dans la base.
+  String alt(String id, String text) {
+    final now = _row(id)?.title;
+    final old = articles[id]?.title;
+    if (now == null || old == null || now == old) return text;
+    return text.contains(old) ? text.replaceAll(old, now) : now;
+  }
+
   String? src(String id, [String? src]) => _row(id)?.image ?? src;
 
   /// Le texte où chercher cet article ; rien s'il n'est plus là.

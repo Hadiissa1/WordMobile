@@ -90,7 +90,8 @@ void main() {
     await go(const CatalogScreen());
     await see(find.text('Bougie'));
     expect(find.text('Veste en jean'), findsOneWidget);
-    expect(find.text('Veste légère'), findsNothing);
+    expect(find.textContaining('Veste légère'), findsNothing);
+    expect(find.text('Photo : Veste en jean'), findsOneWidget);
     expect(find.text('Lampe de bureau'), findsNothing);
     expect(find.textContaining('42,00'), findsOneWidget);
     await t.enterText(find.byType(TextField), 'bougie');

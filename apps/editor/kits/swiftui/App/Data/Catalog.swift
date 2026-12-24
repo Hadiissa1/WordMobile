@@ -88,6 +88,12 @@ final class Catalog {
         return text == articles[id]?.price ? row.said : withAmount(text, Double(cents) / 100)
     }
 
+    /// La description d'une photo suit le nom de l'article, s'il a changé dans la base.
+    func alt(_ id: String, _ text: String) -> String {
+        guard let now = row(id)?.title, let old = articles[id]?.title, now != old else { return text }
+        return text.contains(old) ? text.replacingOccurrences(of: old, with: now) : now
+    }
+
     func src(_ id: String, _ src: String? = nil) -> String? { row(id)?.image_url ?? src }
 
     /// Le texte où chercher cet article ; rien s'il n'est plus là.

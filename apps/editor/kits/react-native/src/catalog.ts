@@ -68,6 +68,12 @@ function read(rows: Row[], orders: Order[]) {
     const now = rowOf(id)?.detail;
     return now && now !== drawn[id]?.detail ? now : text;
   };
+  /** La description d'une photo suit le nom de l'article, s'il a changé dans la base. */
+  const alt = (id: string, text: string) => {
+    const [old, now] = [drawn[id]?.title, rowOf(id)?.title];
+    if (!old || !now || now === old) return text;
+    return text.includes(old) ? text.replaceAll(old, now) : now;
+  };
   const price = (id: string, text: string) => {
     const row = rowOf(id);
     if (!row || row.price_cents === null) return text;
@@ -85,6 +91,7 @@ function read(rows: Row[], orders: Order[]) {
     article,
     title,
     detail,
+    alt,
     price,
     src: (id: string, src?: string) => rowOf(id)?.image_url ?? src,
     /** Le texte où chercher cet article ; rien s'il n'est plus là. */

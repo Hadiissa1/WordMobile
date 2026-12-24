@@ -19,14 +19,19 @@ class Vivant: XCTestCase {
     func button(_ id: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", id, id)).firstMatch
     }
+    /// Ce que l'écran montre, pour comprendre un échec sans ouvrir ses images.
+    var shown: String {
+        let labels = (app.staticTexts.allElementsBoundByIndex + app.buttons.allElementsBoundByIndex).map(\.label)
+        return "\nà l'écran : " + labels.filter { !$0.isEmpty }.joined(separator: " | ")
+    }
     func seen(_ t: String, line: UInt = #line) {
-        XCTAssertTrue(text(t).waitForExistence(timeout: 10), "absent : \(t)", line: line)
+        XCTAssertTrue(text(t).waitForExistence(timeout: 10), "absent : \(t)\(shown)", line: line)
     }
     func gone(_ t: String, line: UInt = #line) {
         XCTAssertTrue(text(t).waitForNonExistence(timeout: 10), "encore là : \(t)", line: line)
     }
     func press(_ id: String, line: UInt = #line) {
-        XCTAssertTrue(button(id).waitForExistence(timeout: 10), "bouton absent : \(id)", line: line)
+        XCTAssertTrue(button(id).waitForExistence(timeout: 10), "bouton absent : \(id)\(shown)", line: line)
         button(id).tap()
     }
     func count(_ t: String, _ times: Int, line: UInt = #line) {
