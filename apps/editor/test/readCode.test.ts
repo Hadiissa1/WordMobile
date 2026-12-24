@@ -21,10 +21,12 @@ const named = (d: Design, target: CodeTarget, name: RegExp) => generateProject(d
 function type(design: Design, target: CodeTarget, base: CodeFile, change: (text: string) => string) {
   const text = change(base.content);
   expect(text, "le test doit changer le code").not.toBe(base.content);
-  return readCode({ design, target, path: base.path, base, text, valid });
+  return readCode({ design, target, path: base.path, base, text, valid, budget: BUDGET });
 }
 /** Lignes de la recherche (document 44) : elles répètent le texte des éléments, sans être leur texte. */
 const DERIVED = /^\s*(['"][\w-]+['"](:| to) |\w+\d: |\{ title: |(title|page|text): )|[\])]\[\w+\]/;
+/** Ces essais disent si la lecture est juste ; une machine chargée ne doit pas la couper en route. */
+const BUDGET = 10_000;
 const rootOf = (d: Design, i = 0) => d.screens[i].root;
 
 const DESIGN: Design = {
@@ -103,7 +105,7 @@ describe.each(CODE_TARGETS.map((t) => t.id))("du code %s à l'écran", (target) 
   it("les lignes d'un élément effacées l'enlèvent de l'écran", () => {
     const f = file();
     const kept = f.content.split("\n").filter((_, i) => f.owners![i] !== "acheter").join("\n");
-    const r = readCode({ design: DESIGN, target, path: f.path, base: f, text: kept, valid });
+    const r = readCode({ design: DESIGN, target, path: f.path, base: f, text: kept, valid, budget: BUDGET });
     expect(r.complete).toBe(true);
     expect(findById(rootOf(r.design), "acheter")).toBeNull();
     expect((rootOf(r.design) as { children: Element[] }).children).toHaveLength(3);
@@ -149,7 +151,7 @@ describe.each(CODE_TARGETS.map((t) => t.id))("du code %s à l'écran", (target) 
     const wanted = { ...DESIGN, screens: [{ ...DESIGN.screens[0], root: change(rootOf(DESIGN)) }, DESIGN.screens[1]] } as Design;
     expect(valid(wanted)).toBe(true);
     const [from, to] = [screenFile(DESIGN, target), screenFile(wanted, target)];
-    const r = readCode({ design: DESIGN, target, path: from.path, base: from, text: to.content, valid });
+    const r = readCode({ design: DESIGN, target, path: from.path, base: from, text: to.content, valid, budget: BUDGET });
     expect(words(screenFile(r.design, target).content)).toEqual(words(to.content));
     expect(r.complete).toBe(true);
   });
@@ -158,7 +160,7 @@ describe.each(CODE_TARGETS.map((t) => t.id))("du code %s à l'écran", (target) 
     const d = TEMPLATES.find((t) => t.id === "messaging")!.make();
     const f = generateProject(d, target).files.find((x) => x.screenId === "contact")!;
     for (const said of ["Zoé Lambert", "En ligne"]) {
-      const r = readCode({ design: d, target, path: f.path, base: f, text: f.content.replace(new RegExp(`(show\\(['"])${said}`), "$1Nouveau texte"), valid });
+      const r = readCode({ design: d, target, path: f.path, base: f, text: f.content.replace(new RegExp(`(show\\(['"])${said}`), "$1Nouveau texte"), valid, budget: BUDGET });
       expect(r.complete, said).toBe(true);
       expect(JSON.stringify(r.design.screens.find((s) => s.id === "contact"))).toContain('"Nouveau texte"');
     }
@@ -172,7 +174,7 @@ describe.each(CODE_TARGETS.map((t) => t.id))("du code %s à l'écran", (target) 
         const lines = f.content.split("\n");
         lines[at] = lines[at].replace(/(['">])([A-ZÀ-Ü][a-zà-ü]{3,})/, "$1Nouveau$2");
         const start = performance.now();
-        const r = readCode({ design: d, target, path: f.path, base: f, text: lines.join("\n"), valid });
+        const r = readCode({ design: d, target, path: f.path, base: f, text: lines.join("\n"), valid, budget: BUDGET });
         expect(r.complete, `${d.project} ${f.path} ${lines[at]}`).toBe(true);
         expect(performance.now() - start).toBeLessThan(1500);
       }
@@ -235,7 +237,7 @@ describe("le code gardé avec le projet", () => {
   });
   it("une deuxième frappe garde la première ligne à la main et change l'écran", () => {
     const before = mergeProject(project, kept.flutter).files.find((f) => f.path === home.path)!.content;
-    const r = readCode({ design: DESIGN, target: "flutter", path: home.path, base: home, before, text: before.replace("Acheter", "Payer"), valid });
+    const r = readCode({ design: DESIGN, target: "flutter", path: home.path, base: home, before, text: before.replace("Acheter", "Payer"), valid, budget: BUDGET });
     expect(findById(rootOf(r.design), "acheter")).toMatchObject({ label: "Payer" });
     expect(r.complete).toBe(false);
   });

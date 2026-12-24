@@ -329,7 +329,7 @@ function alone(design: Design, screenId: string): Design {
   return light;
 }
 
-export function readCode({ design, target, path, base, text, valid, before }: {
+export function readCode({ design, target, path, base, text, valid, before, budget = BUDGET_MS }: {
   design: Design;
   target: CodeTarget;
   path: string;
@@ -339,6 +339,8 @@ export function readCode({ design, target, path, base, text, valid, before }: {
   valid: (d: Design) => boolean;
   /** Le fichier d'avant cette frappe : ce qui y était déjà écrit à la main n'est pas cherché une nouvelle fois. */
   before?: string;
+  /** Temps donné, en millisecondes. */
+  budget?: number;
 }): Reading {
   const write = (d: Design): CodeFile | undefined => generateProject(d, target).files.find((f) => f.path === path);
   const id = base.screenId;
@@ -367,7 +369,7 @@ export function readCode({ design, target, path, base, text, valid, before }: {
   const started = new Set<string>();
   const first = design.screens.find((s) => s.id === id);
   if (first) walk(first.root, (el) => started.add(el.id));
-  const stop = Date.now() + BUDGET_MS;
+  const stop = Date.now() + budget;
   const lines = text.split("\n");
   const old = before === undefined ? null : new Set(before.split("\n").map((l) => l.trim()));
   steps: for (let step = 0; step < MAX_STEPS && merged(best.file) !== best.file.content; step++) {
