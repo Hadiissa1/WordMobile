@@ -9,6 +9,7 @@
  * `swiftString`, `appTitle`, `comment` ou `Names` : un texte ne peut pas devenir du code.
  */
 import { behaviorOf, elsewhere, type Behavior, type Elsewhere } from "../model/behavior";
+import { articlesIn, type Sheet } from "../model/article";
 import { cartIn, type ScreenCart } from "../model/cart";
 import type { Design, Element, Screen, Style, Tokens } from "../model/types";
 
@@ -149,22 +150,29 @@ export class Names {
 /** Ce qu'un écran sait faire (model/behavior.ts), prêt à être écrit. */
 export interface Live extends Behavior {
   /** Ce que la recherche trouve dans les autres pages. */
-  others: Elsewhere[];
+  others: (Elsewhere & { article?: string })[];
   /** Éléments que la recherche cache → éléments qui les gardent affichés. */
   hides: Map<string, string[]>;
   /** Champ ou filtre à qui appartiennent les lignes de la recherche. */
   owner?: string;
   /** Ce que le panier change ici, ou `null` : l'écran n'en parle pas. */
   cart: ScreenCart | null;
+  /** L'écran est la fiche de plusieurs articles : ce qui y change. */
+  sheet: Sheet | null;
+  /** Carte ou ligne → article dont elle ouvre la fiche. */
+  opens: ReadonlyMap<string, string>;
 }
 export function liveOf(design: Design, screen: Screen): Live {
   const b = behaviorOf(screen);
   const f = b.finder;
   const cart = cartIn(design)?.screens.get(screen.id);
+  const { sheets, links } = articlesIn(design);
   return {
     ...b,
+    sheet: sheets.get(screen.id) ?? null,
+    opens: links.get(screen.id) ?? new Map(),
     cart: cart && (cart.lines.size || cart.totals.size || cart.adds.size) ? cart : null,
-    others: f?.inputs.length ? elsewhere(design, screen) : [],
+    others: f?.inputs.length ? elsewhere(design, screen).map((e) => ({ ...e, article: links.get(e.screenId)?.get(e.id) })) : [],
     hides: new Map([...(f?.items ?? []).map((i): [string, string[]] => [i.id, [i.id]]), ...(f?.zones ?? [])]),
     owner: f ? (f.inputs[0] ?? b.choices.find((c) => c.words)!.id) : undefined,
   };

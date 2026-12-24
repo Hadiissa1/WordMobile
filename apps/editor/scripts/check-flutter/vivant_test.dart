@@ -21,6 +21,8 @@ Future<void> show(WidgetTester t, ThemeData theme, Widget screen) async {
   t.platformDispatcher.textScaleFactorTestValue = 0.5;
   addTearDown(t.view.reset);
   addTearDown(t.platformDispatcher.clearAllTestValues);
+  // Une application neuve : les écrans ouverts avant sont oubliés.
+  await t.pumpWidget(const SizedBox());
   await t.pumpWidget(MaterialApp(theme: theme, home: screen));
   await t.pumpAndSettle();
 }
@@ -43,6 +45,8 @@ void main() {
     await t.tap(find.text('Baskets blanches'));
     await t.pumpAndSettle();
     expect(find.byType(ProductScreen), findsOneWidget);
+    expect(find.text('Baskets blanches'), findsOneWidget);
+    expect(find.text('74,00\u00a0€'), findsOneWidget);
     await t.tap(find.byIcon(Icons.favorite_border));
     await t.pumpAndSettle();
     expect(find.byIcon(Icons.favorite), findsOneWidget);
@@ -67,6 +71,18 @@ void main() {
     expect(find.text('Sable, quantité 2'), findsOneWidget);
     expect(find.text('79,80\u00a0€'), findsOneWidget);
     expect(find.text('119,60\u00a0€'), findsNWidgets(2));
+
+    // La fiche ouverte pour un autre article ajoute celui-là.
+    await show(
+      t,
+      shop.appTheme(Brightness.light),
+      const ProductScreen(article: 'tapis-de-sport'),
+    );
+    await t.tap(find.text('Ajouter au panier'));
+    await t.pumpAndSettle();
+    expect(find.text('Tapis de sport'), findsOneWidget);
+    expect(find.text('153,60\u00a0€'), findsNWidgets(2));
+    cart.change('+Tapis de sport', 0);
 
     // Un article qui n'est pas dans le design.
     cart.add('Veste légère', '1 089,00 €');

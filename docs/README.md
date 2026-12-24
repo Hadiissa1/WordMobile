@@ -56,6 +56,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 43 | [Modifier le code](43-modifier-le-code.md) | Le panneau Code s'écrit, et l'écran suit ; ce que l'écran ne montre pas est gardé (✅) |
 | 44 | [Boutons et recherche qui marchent](44-boutons-et-recherche.md) | Recherche, filtres, favoris, messages : le même comportement dans l'aperçu et dans le code écrit (✅) |
 | 45 | [Panier et mémoire de l'application](45-panier-et-memoire.md) | « Ajouter au panier » remplit le panier ; favoris, messages et panier restent enregistrés (✅) |
+| 46 | [La fiche de chaque article](46-fiche-de-chaque-article.md) | Chaque carte du catalogue ouvre la fiche de son article (✅) |
 
 ## En une phrase
 
