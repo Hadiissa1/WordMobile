@@ -99,6 +99,8 @@ node scripts/check-flutter.mjs /tmp/projets
 cd /tmp/projets/_ensemble && flutter pub get && flutter analyze && flutter test
 ```
 
+SwiftUI se vérifie sur un Mac de GitHub, une ressource rare. L'intégration continue n'en demande un que si le code Swift écrit, ou sa vérification, a changé depuis le dernier essai réussi ; `relance-mac.yml` remet dans la file un essai annulé faute de Mac.
+
 `e2e/code.e2e.mjs` ajoute un bouton dans l'éditeur et vérifie que ses lignes, et elles seules, arrivent dans le code et dans le dossier.
 
 ## Limites

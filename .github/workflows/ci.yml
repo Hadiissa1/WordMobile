@@ -417,9 +417,41 @@ jobs:
             /tmp/projets/_ensemble/app/build/reports/tests
           retention-days: 7
 
+  # Les Mac de GitHub sont rares. On n'en demande un que si le code Swift écrit,
+  # ou sa vérification, diffère de ce qui a déjà réussi.
+  swiftui-nouveau:
+    name: Code SwiftUI à vérifier ?
+    runs-on: ubuntu-latest
+    outputs:
+      cle: ${{ steps.empreinte.outputs.cle }}
+      connu: ${{ steps.connu.outputs.cache-hit }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node apps/editor/scripts/generate.mjs swiftui /tmp/projets
+      - id: empreinte
+        run: |
+          cp -r apps/editor/scripts/check-swiftui* .github/workflows/ci.yml /tmp/projets/
+          cd /tmp/projets
+          cle=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+          echo "cle=swiftui-$cle" >> "$GITHUB_OUTPUT"
+      - id: connu
+        uses: actions/cache/restore@v4
+        with:
+          path: swiftui-verifie
+          key: ${{ steps.empreinte.outputs.cle }}
+          lookup-only: true
+
   # SwiftUI ne se compile que sur un Mac.
   code-swiftui:
     name: Code généré, SwiftUI
+    needs: swiftui-nouveau
+    if: needs.swiftui-nouveau.outputs.connu != 'true'
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
@@ -448,3 +480,14 @@ jobs:
             /tmp/projets/_ecrans
             /tmp/projets/_vivant/*.xcresult
           retention-days: 7
+
+  swiftui-verifie:
+    name: Retenir que ce code SwiftUI marche
+    needs: [swiftui-nouveau, code-swiftui]
+    runs-on: ubuntu-latest
+    steps:
+      - run: date > swiftui-verifie
+      - uses: actions/cache/save@v4
+        with:
+          path: swiftui-verifie
+          key: ${{ needs.swiftui-nouveau.outputs.cle }}
