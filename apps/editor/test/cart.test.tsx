@@ -1,0 +1,97 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
+import { Auth, readAuthConfig } from "../src/auth/session";
+import { generateProject } from "../src/codegen";
+import { addArticle, amountOf, cartOf, cartText, changeLine, linesIn, NEW_CART, withAmount, withQuantity } from "../src/model/cart";
+import { createPages } from "../src/model/pages";
+import { TEMPLATES } from "../src/model/templates";
+import type { Design } from "../src/model/types";
+import { App } from "../src/ui/App";
+import { shopyline } from "./helpers";
+
+const shop = () => TEMPLATES.find((t) => t.id === "ecommerce")!.make();
+
+describe("montants", () => {
+  it.each([
+    ["Payer 1 299,90 €", 1299.9, 2599.8, "Payer 2 599,80 €"],
+    ["$1,299.90", 1299.9, 12.5, "$12.50"],
+    ["2.500 DA", 2500, 12500, "12.500 DA"],
+    ["12 €", 12, 18.5, "18,50 €"],
+    ["12 €", 12, 1200, "1\u00a0200 €"],
+  ])("%s", (text, amount, other, written) => {
+    expect(amountOf(text)).toBe(amount);
+    expect(withAmount(text, other)).toBe(written);
+  });
+  it("change une quantité sans toucher au reste", () => {
+    expect(withQuantity("Taille 42, quantité 1", 3)).toBe("Taille 42, quantité 3");
+    expect(withQuantity("x2", 3)).toBe("x3");
+  });
+});
+
+describe("cartOf", () => {
+  it("lit les articles, les totaux et le bouton d'ajout", () => {
+    const cart = cartOf(shop())!;
+    expect(cart.lines.map((l) => [l.title, l.price, l.quantity])).toEqual([["Sac en toile", "39,90\u00a0€", 1], ["Gourde isotherme", "19,90\u00a0€", 2]]);
+    expect([...cart.screens.get("cart")!.totals]).toEqual(["79-70", "79-70-2"]);
+    expect([...cart.screens.get("checkout")!.totals]).toEqual(["payer-79-70"]);
+    expect([...cart.screens.get("product")!.adds.values()]).toEqual([{ title: "Sac en toile", price: "39,90\u00a0€" }]);
+  });
+
+  it("n'invente pas de panier, et suit celui des pages créées", () => {
+    expect(TEMPLATES.filter((t) => cartOf(t.make())).map((t) => t.id)).toEqual(["ecommerce"]);
+    const cart = cartOf(createPages(shopyline()).design);
+    expect(cart?.lines.length).toBeGreaterThan(0);
+    expect([...cart!.screens.values()].some((s) => s.adds.size)).toBe(true);
+  });
+
+  it("ajoute, compte, retire, et garde les frais dans le total", () => {
+    const cart = cartOf(shop())!;
+    const total = (s: typeof NEW_CART) => cartText(cart, s, cart.screens.get("cart")!, "79-70", "79,70 €");
+    let s = addArticle(cart, NEW_CART, { title: "sac en TOILE", price: "39,90 €" });
+    expect(linesIn(cart, s)[0].quantity).toBe(2);
+    s = addArticle(cart, s, { title: "Veste", price: "89,00 €" });
+    s = addArticle(cart, s, { title: "Veste", price: "89,00 €" });
+    expect(s.added).toHaveLength(1);
+    expect(total(s)).toBe("297,60 €");
+    s = changeLine(cart, s, s.added[0].id, 0);
+    for (const l of cart.lines) s = changeLine(cart, s, l.id, 0);
+    expect(total(s)).toBe("0,00 €");
+    expect(changeLine(cart, s, cart.lines[0].id, -1).quantities[cart.lines[0].id]).toBe(0);
+  });
+});
+
+describe("code écrit", () => {
+  it.each(["react-native", "flutter"] as const)("garde un titre hostile dans une chaîne (%s)", (target) => {
+    const evil = "'; boum(); //${x} $y";
+    const d = JSON.parse(JSON.stringify(shop()).replaceAll("Sac en toile", evil)) as Design;
+    for (const f of generateProject(d, target).files.filter((x) => /cart/i.test(x.path) || x.screenId)) {
+      const code = f.content.replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|\/\/.*/g, "''");
+      expect(code).not.toContain("boum");
+    }
+  });
+  it("n'écrit le panier que dans une boutique", () => {
+    const paths = (d: Design) => generateProject(d, "react-native").files.map((f) => f.path);
+    expect(paths(shop())).toContain("src/cartItems.ts");
+    expect(paths(shopyline())).not.toContain("src/cart.ts");
+  });
+});
+
+describe("éditeur", () => {
+  beforeEach(() => localStorage.clear());
+  it("met l'article dans le panier, et l'oublie quand on recommence", async () => {
+    localStorage.setItem("wordmobile.draft.v1", JSON.stringify({ design: shop(), link: null }));
+    const { container } = render(<App apiUrl="http://api.test" auth={new Auth(readAuthConfig({}))} />);
+    await screen.findByText(/Design valide/);
+    fireEvent.click(screen.getByRole("tab", { name: "Parcours" }));
+    const view = () => within(container.querySelector<HTMLElement>("[data-flow-screen]")!);
+    fireEvent.click(view().getByText("Baskets blanches"));
+    fireEvent.click(view().getByText("Ajouter au panier"));
+    expect(view().getByText("Sable, quantité 2")).toBeTruthy();
+    expect(view().getAllByText("119,60 €")).toHaveLength(2);
+    for (const b of view().getAllByRole("button", { name: "Retirer" })) fireEvent.click(b);
+    expect(view().getByText("Votre panier est vide.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Recommencer/ }));
+    fireEvent.click(view().getByText("Panier"));
+    expect(view().getByText("Sable, quantité 1")).toBeTruthy();
+  });
+});

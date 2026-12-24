@@ -9,6 +9,7 @@
  * `swiftString`, `appTitle`, `comment` ou `Names` : un texte ne peut pas devenir du code.
  */
 import { behaviorOf, elsewhere, type Behavior, type Elsewhere } from "../model/behavior";
+import { cartIn, type ScreenCart } from "../model/cart";
 import type { Design, Element, Screen, Style, Tokens } from "../model/types";
 
 /** Une ligne de code, et l'élément du design qui l'a écrite. */
@@ -153,12 +154,16 @@ export interface Live extends Behavior {
   hides: Map<string, string[]>;
   /** Champ ou filtre à qui appartiennent les lignes de la recherche. */
   owner?: string;
+  /** Ce que le panier change ici, ou `null` : l'écran n'en parle pas. */
+  cart: ScreenCart | null;
 }
 export function liveOf(design: Design, screen: Screen): Live {
   const b = behaviorOf(screen);
   const f = b.finder;
+  const cart = cartIn(design)?.screens.get(screen.id);
   return {
     ...b,
+    cart: cart && (cart.lines.size || cart.totals.size || cart.adds.size) ? cart : null,
     others: f?.inputs.length ? elsewhere(design, screen) : [],
     hides: new Map([...(f?.items ?? []).map((i): [string, string[]] => [i.id, [i.id]]), ...(f?.zones ?? [])]),
     owner: f ? (f.inputs[0] ?? b.choices.find((c) => c.words)!.id) : undefined,

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../saved.dart';
 import '../theme.dart';
 import 'motion.dart';
 
@@ -18,7 +19,8 @@ enum ToggleKind {
   bool get fills => this == heart || this == bookmark;
 }
 
-/// Icône qui bascule au toucher. Sans [on], elle garde elle-même son état.
+/// Icône qui bascule au toucher. Avec [name], son état reste sur le
+/// téléphone ; sans lui, il s'oublie avec l'écran.
 class AppToggle extends StatefulWidget {
   const AppToggle(
     this.kind, {
@@ -27,8 +29,7 @@ class AppToggle extends StatefulWidget {
     required this.ink,
     this.size = 24,
     this.press,
-    this.on,
-    this.onChanged,
+    this.name,
   });
 
   final ToggleKind kind;
@@ -37,9 +38,8 @@ class AppToggle extends StatefulWidget {
   final double size;
   final MotionToken? press;
 
-  /// Pour garder le choix : [on] dit s'il est allumé, [onChanged] quand il change.
-  final bool? on;
-  final ValueChanged<bool>? onChanged;
+  /// Nom sous lequel le choix est gardé.
+  final String? name;
 
   @override
   State<AppToggle> createState() => _AppToggleState();
@@ -50,16 +50,17 @@ class _AppToggleState extends State<AppToggle> {
 
   @override
   Widget build(BuildContext context) {
-    final on = widget.on ?? _own;
+    final name = widget.name;
+    final on = name == null ? _own : saved.isOn(name);
     return Semantics(
       toggled: on,
       child: Press(
         label: widget.label,
         press: widget.press,
-        onTap: () {
-          setState(() => _own = !on);
-          widget.onChanged?.call(!on);
-        },
+        onTap: () => setState(() {
+          _own = !on;
+          if (name != null) saved[name] = !on;
+        }),
         child: Icon(
           on ? widget.kind.on : widget.kind.off,
           size: widget.size,

@@ -19,6 +19,8 @@ L'application affichée par WordMobile s'utilise, et celle qu'il écrit se compo
 | Bouton, carte ou onglet relié | Ouvre sa page ([document 26](26-parcours.md)) |
 | Bouton sans lien | L'aperçu le dit, et propose de créer les pages manquantes ([document 28](28-pages-et-scenario.md)) |
 
+Le panier qui se remplit et ce qui reste enregistré : [document 45](45-panier-et-memoire.md).
+
 ## Une seule règle pour tous
 
 ```mermaid
@@ -54,8 +56,7 @@ Les mêmes gestes (`e2e/live.mjs`) sont joués dans l'aperçu (`e2e/live.e2e.mjs
 ## Limites
 
 - La recherche porte sur les textes dessinés, pas sur une API.
-- Un cœur allumé ou un message envoyé s'oublie quand on quitte l'écran : rien n'est enregistré, et personne ne répond au message.
-- « Ajouter au panier » ouvre le panier dessiné ; il n'y ajoute pas l'article.
+- Personne ne répond à un message envoyé.
 - Des puces dont la couleur est posée à la main restent des boutons ordinaires.
 - Dans l'application écrite, un bouton sans lien ne fait rien : créez sa page avant d'exporter.
 - Pas encore essayé sur un vrai téléphone.
