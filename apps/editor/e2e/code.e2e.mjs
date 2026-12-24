@@ -140,11 +140,30 @@ test("le projet se télécharge et s'écrit dans un dossier à chaque changement
   }
 });
 
-test("sans générateur pour la techno, l'éditeur le dit et montre les deux autres", { timeout: 60_000 }, async () => {
+for (const [language, home] of [
+  ["SwiftUI", "App/Screens/HomeScreen.swift"],
+  ["Jetpack Compose", "app/src/main/kotlin/com/example/"],
+]) {
+  test(`le bouton arrive aussi dans le code ${language}`, { timeout: 60_000 }, async () => {
+    const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+    try {
+      const { p, problems, pane } = await openShop(browser, language);
+      assert.ok((await file(pane)).startsWith(home), await file(pane));
+      await addButton(p);
+      await pane.locator(".code-line.picked", { hasText: '"Continuer"' }).first().waitFor();
+      if (SHOTS) await p.screenshot({ path: `${SHOTS}/code-${language.toLowerCase().replace(" ", "-")}.png` });
+      assert.deepEqual(problems, []);
+    } finally {
+      await browser.close();
+    }
+  });
+}
+
+test("sans générateur pour la techno, l'éditeur le dit et montre les autres", { timeout: 60_000 }, async () => {
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   try {
-    const { p, problems, pane } = await openShop(browser, "SwiftUI");
-    await pane.getByText(/n'écrit pas encore le code SwiftUI/).waitFor();
+    const { p, problems, pane } = await openShop(browser, "Ionic / Capacitor");
+    await pane.getByText(/n'écrit pas encore le code Ionic/).waitFor();
     await pane.getByRole("button", { name: "Flutter" }).click();
     assert.equal(await file(pane), "lib/screens/home_screen.dart");
     assert.deepEqual(problems, []);

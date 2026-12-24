@@ -115,20 +115,31 @@ describe("ce qui vit dans un écran", () => {
 });
 
 describe("code écrit", () => {
-  const evil = "'; boum(); //${x} $y </Text>{boum()}";
-  it.each(["react-native", "flutter"] as const)("garde un texte hostile dans une chaîne de recherche (%s)", (target) => {
+  const evil = "'; \"; boum(); \\(boum()) //${x} $y </Text>{boum()}";
+  it.each(["react-native", "flutter", "swiftui", "jetpack-compose"] as const)("garde un texte hostile dans une chaîne de recherche (%s)", (target) => {
     const d = shopyline();
     const s = { ...page(find, { id: "r", type: "row", children: [button("1", "Tout", "primary"), button("2", evil), button("3", "B")] }, { id: "l", type: "list", children: [text("a", evil), text("b", "B")] }), id: d.screens[0].id };
     const code = generateProject({ ...d, screens: [s, { ...s, id: "autre", name: evil }] }, target).files.find((f) => f.screenId === s.id)!.content;
     const strings = code.replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, "''");
     expect(strings).not.toContain("boum");
+    // Une chaîne Swift n'exécute que `\\(...)` : la barre doit y être doublée.
+    if (target === "swiftui") expect(code.replaceAll("\\\\", "")).not.toContain("\\(");
+    if (target === "jetpack-compose") expect(code.replaceAll("\\$", "")).not.toContain("$");
     if (target === "flutter") expect(code.replaceAll("\\$", "")).not.toContain("$");
   });
 
-  it("n'écrit la recherche que dans un projet qui cherche", () => {
-    const paths = (d: Design) => generateProject(d, "react-native").files.map((f) => f.path);
-    expect(paths(make("ecommerce"))).toContain("src/search.ts");
-    expect(paths(make("banking"))).not.toContain("src/search.ts");
+  it.each([["react-native", /src\/search\.ts$/], ["swiftui", /\/Search\.swift$/], ["jetpack-compose", /\/Search\.kt$/]] as const)("n'écrit la recherche que dans un projet qui cherche (%s)", (target, file) => {
+    const has = (d: Design) => generateProject(d, target).files.some((f) => file.test(f.path));
+    expect(has(make("ecommerce"))).toBe(true);
+    expect(has(make("banking"))).toBe(false);
+  });
+
+  it.each([["swiftui", "HomeScreen.swift", "if found.shows(\"carte-produit\") {"], ["jetpack-compose", "HomeScreen.kt", "if (found.shows(\"carte-produit\")) {"]] as const)("cherche, filtre, aime et envoie (%s)", (target, name, shows) => {
+    const code = (id: string, file: string) => generateProject(make(id), target).files.find((f) => f.path.endsWith(`/${file}`))!.content;
+    expect(code("ecommerce", name)).toContain(shows);
+    expect(code("ecommerce", name.replace("Home", "Catalog"))).toContain("filtres = 3");
+    expect(code("social", name)).toContain("AppToggle(");
+    expect(code("messaging", name.replace("Home", "Chat"))).toContain("Sent(messages)");
   });
 });
 
