@@ -6,20 +6,28 @@ import { zip } from "../codegen/zip";
 import type { Design } from "../model/types";
 import { findTarget } from "../model/targets";
 
-const OPEN_KEY = "wordmobile.code.open";
-/** En dessous, le téléphone et le code ne tiennent pas côte à côte. */
+const VIEW_KEY = "wordmobile.view";
+/** En dessous, le téléphone et le code sont à l'étroit côte à côte. */
 const WIDE = 1360;
 /** Attente après le dernier changement avant d'écrire sur le disque. */
 const QUIET_MS = 300;
 
-function startsOpen(): boolean {
+/** Ce que montre le milieu du studio. */
+export type StudioView = "phone" | "both" | "code";
+export const VIEWS: { id: StudioView; label: string; title: string }[] = [
+  { id: "phone", label: "Téléphone", title: "Voir seulement l'écran du téléphone" },
+  { id: "both", label: "Les deux", title: "Voir l'écran et son code en même temps" },
+  { id: "code", label: "Code", title: "Voir seulement le code de l'application" },
+];
+
+function firstView(): StudioView {
   try {
-    const kept = localStorage.getItem(OPEN_KEY);
-    if (kept) return kept === "1";
+    const kept = VIEWS.find((v) => v.id === localStorage.getItem(VIEW_KEY));
+    if (kept) return kept.id;
   } catch {
     // Stockage refusé : on décide selon la place.
   }
-  return window.innerWidth >= WIDE;
+  return window.innerWidth >= WIDE ? "both" : "phone";
 }
 
 export interface FolderState {
@@ -30,14 +38,14 @@ export interface FolderState {
 }
 
 export interface CodeState {
-  open: boolean;
-  setOpen: (open: boolean) => void;
+  view: StudioView;
+  setView: (view: StudioView) => void;
   project: GeneratedProject | null;
   /** Le design a un problème : le code montré est celui d'avant. */
   stale: boolean;
   /** Techno choisie, si WordMobile n'écrit pas encore son code. */
   unwritten: string | null;
-  view: (target: CodeTarget) => void;
+  showAs: (target: CodeTarget) => void;
   download: () => void;
   /** Faux si le navigateur ne sait pas écrire dans un dossier. */
   canLink: boolean;
@@ -66,7 +74,7 @@ function useProject(design: Design, valid: boolean, target: CodeTarget | null, n
 }
 
 export function useCode({ design, valid, exporting }: { design: Design; valid: boolean; exporting: boolean }): CodeState {
-  const [open, show] = useState(startsOpen);
+  const [view, show] = useState(firstView);
   const [other, setOther] = useState<CodeTarget | null>(null);
   const [folder, setFolder] = useState<FolderState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -75,12 +83,12 @@ export function useCode({ design, valid, exporting }: { design: Design; valid: b
   const target = own ?? other;
   // Le téléphone se redessine d'abord ; le code suit dès que le navigateur respire.
   const later = useDeferredValue(useMemo(() => ({ design, valid }), [design, valid]));
-  const { project, stale } = useProject(later.design, later.valid, target, open || exporting || !!folder);
+  const { project, stale } = useProject(later.design, later.valid, target, view !== "phone" || exporting || !!folder);
 
-  const setOpen = (next: boolean) => {
+  const setView = (next: StudioView) => {
     show(next);
     try {
-      localStorage.setItem(OPEN_KEY, next ? "1" : "0");
+      localStorage.setItem(VIEW_KEY, next);
     } catch {
       // Sans stockage, le choix vaut jusqu'à la fermeture de la page.
     }
@@ -165,9 +173,9 @@ export function useCode({ design, valid, exporting }: { design: Design; valid: b
   };
 
   return {
-    open, setOpen, project, stale, download, folder, link, unlink, error,
+    view, setView, project, stale, download, folder, link, unlink, error,
     unwritten: own ? null : (findTarget(design.target)?.name ?? design.target ?? null),
-    view: setOther,
+    showAs: setOther,
     canLink: !!pick,
   };
 }
