@@ -1,0 +1,7 @@
+# Le serveur ; sa base est chez votre hébergeur (DATABASE_URL dans .env).
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    ports: ["3000:3000"]
+    env_file: .env

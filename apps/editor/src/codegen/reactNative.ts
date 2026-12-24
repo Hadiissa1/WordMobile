@@ -73,6 +73,8 @@ class ScreenWriter {
     private routes: ReadonlySet<string>,
     private live: Live,
     private screen: Screen,
+    /** L'application a un serveur : payer lui envoie la commande. */
+    private online: boolean,
   ) {}
   private picks = new Names(camel, "choix", TAKEN);
   private react = new Set<string>();
@@ -134,6 +136,12 @@ class ScreenWriter {
     const edit = edits?.get(id);
     if (edit) return `onPress={() => cart.change(${tsString(edit.line)}, ${edit.by})}`;
     const next = this.press(action, id)?.replace("() => ", "");
+    if (next && pays?.has(id) && this.online) return `onPress={() =>
+  void sendOrder(cart.lines, () => {
+    ${next};
+    cart.clear();
+  })
+}`;
     if (next && pays?.has(id)) return `onPress={() => {\n  ${next};\n  cart.clear();\n}}`;
     if (!article) return undefined;
     const picked = this.live.cart!.options.map((c) => `[${c.labels.map(tsString).join(", ")}][${this.choice(c.buttons[0])!.name}]`);
@@ -643,7 +651,9 @@ class ScreenWriter {
       this.animated ? "import Animated from 'react-native-reanimated';" : "",
       this.svg.size ? `import Svg${svg.length ? `, { ${svg.join(", ")} }` : ""} from 'react-native-svg';` : "",
     ].filter(Boolean);
+    const pays = this.online && this.live.cart?.pays.size;
     const local = [
+      pays ? "import { sendOrder } from '../api';" : "",
       ...[...this.components].sort().map((c) => `import { ${c} } from '../components/${c}';`),
       this.motion.size ? `import { ${list(this.motion)} } from '../components/motion';` : "",
       this.nav ? "import { useNav } from '../navigation/useNav';" : "",
@@ -810,7 +820,7 @@ export function reactNativeProject(design: Design): GeneratedProject {
       return [{ kind, name: `${name}${STATE_WORD[kind]}`, file: `${name}.${kind}`, screen: s }];
     });
     const write = (file: string, fn: string, screen: Screen, own: typeof states) => {
-      const w = new ScreenWriter(design.tokens, routes, liveOf(design, screen), screen);
+      const w = new ScreenWriter(design.tokens, routes, liveOf(design, screen), screen, !!design.services);
       const out = w.file(`src/screens/${file}.tsx`, fn, screen, own);
       w.uses().forEach((u) => used.add(u));
       return out;
@@ -903,12 +913,12 @@ export function reactNativeProject(design: Design): GeneratedProject {
       ...(saves ? [file("src/saved.ts", KIT["src/saved.ts"])] : []),
       ...(cart || sheets.size ? [file("src/money.ts", KIT["src/money.ts"])] : []),
       ...(sheets.size ? [file("src/article.ts", KIT["src/article.ts"]), file("src/articles.ts", articlesFile([...all.values()]))] : []),
-      ...(cart ? [file("src/cart.ts", KIT["src/cart.ts"]), file("src/cartItems.ts", cartFile(cart.lines))] : []),
+      ...(cart ? [file("src/cart.ts", KIT["src/cart.ts"]), file("src/cartItems.ts", cartFile(cart.lines)), ...(design.services ? [file("src/api.ts", KIT["src/api.ts"])] : [])] : []),
       ...(used.has("SearchResults") ? [file("src/search.ts", KIT["src/search.ts"])] : []),
       file("index.ts", KIT["index.ts"]),
       file("package.json", `${JSON.stringify(pkg, null, 2)}\n`),
       file("app.json", `${JSON.stringify(appJson, null, 2)}\n`),
-      file("tsconfig.json", KIT["tsconfig.kit.json"]),
+      file("tsconfig.json", design.services ? KIT["tsconfig.kit.json"].replace(/\n}\s*$/, ',\n  "exclude": ["node_modules", "server"]\n}\n') : KIT["tsconfig.kit.json"]),
       file(".gitignore", KIT["gitignore"]),
       file("README.md", readme(design, run)),
     ],

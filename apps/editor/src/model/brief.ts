@@ -6,6 +6,7 @@
 import { screenLinks } from "./links";
 import { countOpen } from "./notes";
 import { STATE_NAMES } from "./states";
+import { databaseOf, hostingOf } from "./services";
 import { findTarget } from "./targets";
 import type { Design } from "./types";
 
@@ -35,6 +36,7 @@ export function briefText(design: Design, online: { projectName: string } | null
     source,
     "",
     target ? `Techno : ${target.name} (${target.language}).` : design.target ? `Techno : ${line(design.target)}.` : "Techno : celle de ce projet.",
+    ...(design.services ? [`Base de données : ${databaseOf(design.services.database).name}. Hébergement du serveur : ${hostingOf(design.services.hosting).name}.`] : []),
     "",
     "## Écrans",
     ...screens,

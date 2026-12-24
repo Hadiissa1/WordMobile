@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "__SLUG__-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // Adresse de la version web de l'application, s'il y en a une.
+  "vars": { "ALLOWED_ORIGIN": "" },
+  "hyperdrive": [
+    // Remplacez l'id par celui que donne « wrangler hyperdrive create ». Ce n'est pas un secret.
+    { "binding": "HYPERDRIVE", "id": "ID_HYPERDRIVE" }
+  ]
+}

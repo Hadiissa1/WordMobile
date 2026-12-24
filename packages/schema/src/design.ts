@@ -34,6 +34,14 @@ export function upgradeDesign<T extends { version: string }>(design: T): T {
   return design.version === "0.1" ? { ...design, version: SCHEMA_VERSION } : design;
 }
 
+/** Base de données et hébergement du serveur écrit avec l'application (format 0.2). */
+export const Services = z.strictObject({
+  /** Toutes parlent PostgreSQL : « postgresql » est la vôtre, où qu'elle soit. */
+  database: z.enum(["postgresql", "supabase", "neon"]),
+  hosting: z.enum(["docker", "vercel", "cloudflare", "render"]),
+});
+export type Services = z.infer<typeof Services>;
+
 export const Design = z.strictObject({
   version: z.enum(SUPPORTED_VERSIONS),
   project: z.string().min(1),
@@ -46,5 +54,6 @@ export const Design = z.strictObject({
     .string()
     .regex(/^[a-z][a-z0-9-]{1,39}$/, "techno : minuscules, chiffres et tirets (2 à 40), commence par une lettre")
     .optional(),
+  services: Services.optional(),
 });
 export type Design = z.infer<typeof Design>;

@@ -25,6 +25,7 @@ export function useCart() {
     else keep({ ...changes, added: added.map((l) => (l.id === id ? { ...l, quantity: next } : l)).filter((l) => l.quantity > 0) });
   };
   return {
+    lines,
     /** Articles ajoutés depuis l'application. */
     added,
     empty: lines.every((l) => l.quantity === 0),

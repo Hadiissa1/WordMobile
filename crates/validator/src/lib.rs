@@ -79,6 +79,10 @@ pub fn motion_fields(element_type: &str) -> &'static [&'static str] {
 }
 
 /// Transitions permises quand un lien ouvre un écran (`action.transition`).
+/// Bases de données que le serveur écrit avec l'application sait utiliser.
+pub const DATABASES: &[&str] = &["postgresql", "supabase", "neon"];
+/// Hébergements pour lesquels ce serveur est prêt.
+pub const HOSTINGS: &[&str] = &["docker", "vercel", "cloudflare", "render"];
 pub const TRANSITIONS: &[&str] = &["push", "modal", "fade", "none"];
 
 /// Types d'éléments qui peuvent porter `action` (étape 10) : ceux qu'on

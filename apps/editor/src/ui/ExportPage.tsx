@@ -1,6 +1,7 @@
 /** Exporter : le fichier du design, le brief pour Claude Code et l'accès au serveur MCP. */
 import { useEffect, useRef, useState } from "react";
 import { briefText, fileName } from "../model/brief";
+import { databaseOf, hostingOf } from "../model/services";
 import { findTarget } from "../model/targets";
 import { CODE_TARGETS } from "../codegen";
 import type { Design, Screen } from "../model/types";
@@ -37,6 +38,7 @@ export function ExportPage({ design, screen, link, dirty, problems, apiUrl, code
       () => setCopied("failed"),
     );
   const target = findTarget(design.target)?.name ?? design.target ?? "techno pas encore choisie";
+  const server = design.services ? ` · ${databaseOf(design.services.database).name} et ${hostingOf(design.services.hosting).name}` : "";
 
   return (
     <div className="page" role="region" aria-label="Exporter le design">
@@ -53,7 +55,8 @@ export function ExportPage({ design, screen, link, dirty, problems, apiUrl, code
           Exporter {design.project}
         </h1>
         <p className="page-lead">
-          {problems ? `${problems} problème${problems > 1 ? "s" : ""} à corriger` : "Format validé"} · {target} · JSON {design.version} · {design.screens.length} écran{design.screens.length > 1 ? "s" : ""}
+          {problems ? `${problems} problème${problems > 1 ? "s" : ""} à corriger` : "Format validé"} · {target}
+          {server} · JSON {design.version} · {design.screens.length} écran{design.screens.length > 1 ? "s" : ""}
         </p>
         <div className="page-split">
           <div className="page-card">

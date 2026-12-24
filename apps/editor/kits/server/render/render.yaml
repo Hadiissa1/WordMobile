@@ -1,0 +1,18 @@
+# Render lit ce fichier : New > Blueprint, puis ce dépôt.
+services:
+  - type: web
+    name: __SLUG__-api
+    runtime: node
+    plan: free
+    rootDir: server
+    # Les outils de compilation sont des dépendances de développement.
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Demandée à la création, jamais écrite ici.
+      - key: DATABASE_URL
+        sync: false
+__CA__

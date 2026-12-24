@@ -2840,6 +2840,96 @@
    ]
   },
   {
+   "name": "services : PostgreSQL chez soi, serveur sur Vercel",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/services",
+     "value": {
+      "database": "postgresql",
+      "hosting": "vercel"
+     }
+    }
+   ],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "services : Neon et Cloudflare",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/services",
+     "value": {
+      "database": "neon",
+      "hosting": "cloudflare"
+     }
+    }
+   ],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "services : base inconnue",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/services",
+     "value": {
+      "database": "oracle",
+      "hosting": "docker"
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "services.database",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "services : l'hébergement manque",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/services",
+     "value": {
+      "database": "supabase"
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "services.hosting",
+     "code": "missing_field"
+    }
+   ]
+  },
+  {
+   "name": "services : aucun secret dans le design",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/services",
+     "value": {
+      "database": "neon",
+      "hosting": "render",
+      "url": "postgres://x"
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "services.url",
+     "code": "unknown_field"
+    }
+   ]
+  },
+  {
    "name": "état : chargement, vide et erreur du même écran",
    "patch": [
     {

@@ -75,9 +75,11 @@ import { useCode, VIEWS } from "./useCode";
 import { Coach, GuidePage } from "./Guide";
 import { GUIDE_SCREEN, guideDesign, guideStep, styleForGuide } from "../model/guide";
 import { fileName } from "../model/brief";
+import type { Services } from "../model/services";
 import { findTarget } from "../model/targets";
 import { StartPage, type StartStep } from "./StartPage";
 import { placeAt, usePlace, type Place as PagePlace } from "./usePlace";
+import { ServicesField } from "./ServicesField";
 import { TargetField } from "./TargetField";
 import { CatalogPage } from "./CatalogPage";
 import { useTeamGuides } from "./useTeamGuides";
@@ -462,6 +464,12 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     const { target: _, ...rest } = design;
     setServerIssues(null);
     dispatch({ type: "edit", design: target ? { ...rest, target } : rest });
+  };
+
+  const setServices = (services: Services | undefined) => {
+    const { services: _, ...rest } = design;
+    setServerIssues(null);
+    dispatch({ type: "edit", design: services ? { ...rest, services } : rest });
   };
 
   const setTokens = useCallback((tokens: Tokens, mergeKey?: string) => dispatch({ type: "edit", design: { ...design, tokens }, mergeKey }), [design]);
@@ -1246,6 +1254,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
                 onChange={setTarget}
                 onCatalog={() => setPage("catalog")}
               />
+              <ServicesField services={design.services} onChange={setServices} />
               <ProjectPanel api={api} active signedIn={!!session} link={link} design={design} onAdopt={adoptProject} onUndo={undoAdopt} onOpenCloud={() => setCloudOpen(true)} />
             </>
           ) : null}

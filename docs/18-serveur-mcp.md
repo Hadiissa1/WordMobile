@@ -116,7 +116,7 @@ Les outils `get_` et `list_` sont en **lecture seule** (`readOnlyHint: true`). L
 | `get_design_contract` | `project_id` | Écrans validés, et la commande `curl` qui télécharge leurs références et le vérificateur ([document 40](40-contrat-de-design.md)) |
 | `push_implementation_screenshot` | `project_id`, `screen_id`, `theme` (facultatif) | Un lien à usage unique et la commande `curl` pour envoyer la capture de l'écran réel ; rôle « éditeur » ([document 23](23-comparer-ecran-reel.md)) |
 | `get_design_guide` | aucun | Le format des écrans, les règles de design (celles de [l'IA de l'éditeur](20-ia.md)) et les tokens de départ |
-| `create_project` | `name`, `screens`, `tokens`, `target`, `org_id` (les trois derniers facultatifs) | Crée une application avec ses écrans reliés |
+| `create_project` | `name`, `screens`, `tokens`, `target`, `services`, `org_id` (les quatre derniers facultatifs) | Crée une application avec ses écrans reliés |
 | `add_screen` | `project_id`, `screen`, `tokens` (facultatif) | Ajoute un écran |
 | `insert_element` | `project_id`, `screen_id`, `parent_id`, `after_id` (facultatif), `element`, `tokens` (facultatif) | Ajoute un élément à une place ; renvoie son id final |
 | `update_element` | `project_id`, `screen_id`, `element`, `tokens` (facultatif) | Remplace un élément et son contenu |
