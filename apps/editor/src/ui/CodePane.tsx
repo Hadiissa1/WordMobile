@@ -73,11 +73,12 @@ export function CodePane({ code, screenId, rootId, selected, onSelect }: { code:
     const near = top >= box.scrollTop + 20 && top <= box.scrollTop + box.clientHeight * 0.6;
     // Un élément profond commence loin à droite : on y va aussi. Chasse fixe de 12 px, soit 7,2 px par caractère.
     const spaces = line.textContent?.search(/\S/) ?? 0;
-    box.scrollTo?.({ top: near ? box.scrollTop : Math.max(0, top - box.clientHeight / 3), left: Math.max(0, (spaces - 2) * 7.2) });
+    box.scrollTo?.({ top: near ? box.scrollTop : Math.max(0, top - box.clientHeight / 3), left: (spaces + 45) * 7.2 > box.clientWidth ? Math.max(0, (spaces - 2) * 7.2) : 0 });
   };
   useEffect(() => {
     if (mine) goTo(".picked");
-  }, [mine, file?.path]);
+    // Une autre vue change la largeur du code : l'élément choisi y reste visible.
+  }, [mine, file?.path, code.view]);
   useEffect(() => {
     if (fresh) goTo(mine ? ".picked" : ".fresh");
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -112,7 +113,7 @@ export function CodePane({ code, screenId, rootId, selected, onSelect }: { code:
             </button>
           </>
         ) : null}
-        <button type="button" className="quiet square code-close" aria-label="Masquer le code" title="Masquer le code" onClick={() => code.setOpen(false)}>
+        <button type="button" className="quiet square code-close" aria-label="Masquer le code" title="Masquer le code" onClick={() => code.setView("phone")}>
           ×
         </button>
       </header>
@@ -123,7 +124,7 @@ export function CodePane({ code, screenId, rootId, selected, onSelect }: { code:
           </p>
           <div className="row-fields">
             {CODE_TARGETS.map((t) => (
-              <button key={t.id} type="button" aria-pressed={project?.target === t.id} onClick={() => code.view(t.id)}>
+              <button key={t.id} type="button" aria-pressed={project?.target === t.id} onClick={() => code.showAs(t.id)}>
                 {t.name}
               </button>
             ))}

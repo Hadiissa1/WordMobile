@@ -71,8 +71,31 @@ test("un bouton ajouté à l'écran est ajouté au code", { timeout: 90_000 }, a
     await p.reload();
     await p.waitForSelector(".badge.ok");
     assert.equal(await pane.count(), 0, "le choix est gardé");
-    await p.getByRole("button", { name: "Code", exact: true }).click();
+    // Trois vues : le téléphone, le code, les deux.
+    const see = (name) => p.getByRole("group", { name: "Vue" }).getByRole("button", { name }).click();
+    const phone = p.locator('.canvas [data-wm-id="page"]');
+    await see("Code");
     await pane.waitFor();
+    assert.equal(await phone.count(), 0);
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/vue-code.png` });
+    // Le code seul se modifie aussi : une ligne choisie, un réglage changé.
+    await pane.locator(".code-line", { hasText: "'Voir les offres'" }).click();
+    await p.getByLabel("Libellé").fill("Tout voir ici");
+    await pane.locator(".code-line", { hasText: "'Tout voir ici'" }).waitFor();
+    await see("Les deux");
+    await phone.waitFor();
+    await pane.waitFor();
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/vue-deux.png` });
+    // Petite fenêtre : l'un sous l'autre, tous les deux visibles.
+    await p.setViewportSize({ width: 1100, height: 800 });
+    const [top, bottom] = [await p.locator(".stage-main").boundingBox(), await pane.boundingBox()];
+    assert.ok(top.height > 200 && bottom.y >= top.y + top.height - 1 && bottom.height > 200);
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/vue-petite.png` });
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await see("Téléphone");
+    await phone.waitFor();
+    assert.equal(await pane.count(), 0);
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/vue-telephone.png` });
     assert.deepEqual(problems, []);
   } finally {
     await browser.close();
@@ -93,8 +116,8 @@ test("le projet se télécharge et s'écrit dans un dossier à chaque changement
     await p.evaluate(() => {
       window.showDirectoryPicker = () => navigator.storage.getDirectory();
     });
-    await p.getByRole("button", { name: "Code", exact: true }).click();
-    await p.getByRole("button", { name: "Code", exact: true }).click();
+    await p.getByRole("group", { name: "Vue" }).getByRole("button", { name: "Téléphone" }).click();
+    await p.getByRole("group", { name: "Vue" }).getByRole("button", { name: "Les deux" }).click();
     await pane.getByRole("button", { name: "Relier un dossier" }).click();
     await pane.getByText("● À jour").waitFor();
     const read = (path) =>

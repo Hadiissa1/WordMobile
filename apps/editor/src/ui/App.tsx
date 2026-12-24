@@ -70,7 +70,7 @@ import { PromptBar } from "./PromptBar";
 import { PreviewPage } from "./PreviewPage";
 import { ExportPage } from "./ExportPage";
 import { CodePane } from "./CodePane";
-import { useCode } from "./useCode";
+import { useCode, VIEWS } from "./useCode";
 import { Coach, GuidePage } from "./Guide";
 import { GUIDE_SCREEN, guideDesign, guideStep, styleForGuide } from "../model/guide";
 import { fileName } from "../model/brief";
@@ -928,6 +928,9 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     // La recherche décrit ce qu'on veut avec ses mots.
     setTimeout(() => document.querySelector<HTMLInputElement>(".palette-search")?.focus());
   };
+  // Le scénario guidé se joue sur le téléphone.
+  const view = guide ? "phone" : code.view;
+  const promptBar = <PromptBar target={place ? "un ajout à la place choisie" : selectedEl && selectedEl.id !== screen.root.id ? `« ${selectedEl.id} »` : `l'écran « ${screen.name} »`} busy={aiBusy} onAsk={promptAi} />;
   const zoomBy = (d: number) => setZoom((z) => Math.min(2, Math.max(0.3, Math.round(((z ?? fit) + d) * 10) / 10)));
 
   return (
@@ -1053,9 +1056,13 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
               </button>
             ) : null}
             {onCanvas && rightTab !== "contract" && !guide ? (
-              <button type="button" className="quiet" aria-pressed={code.open} onClick={() => code.setOpen(!code.open)} title="Le code de l'application, écrit en même temps que l'écran">
-                <UiIcon name="code" size={16} /> Code
-              </button>
+              <div className="view-choice" role="group" aria-label="Vue">
+                {VIEWS.map((v) => (
+                  <button key={v.id} type="button" aria-pressed={view === v.id} title={v.title} onClick={() => code.setView(v.id)}>
+                    {v.label}
+                  </button>
+                ))}
+              </div>
             ) : null}
             <button type="button" className="quiet" onClick={() => setPhoneOpen(true)} title="Voir le design en direct sur un vrai téléphone">
               {phone.live ? (phone.live.watching ? "● Téléphone connecté" : "○ Téléphone attendu") : "Sur téléphone"}
@@ -1077,46 +1084,47 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           ) : rightTab === "history" ? (
             <HistoryView state={history} theme={theme} picked={selected} onPick={pickInHistory} />
           ) : (
-            <div className="stage-split">
-              <div className="stage-main">
-                <Canvas screen={screen} dnd={dnd} tokens={design.tokens} theme={theme} selected={selected} flagged={flagged} onSelect={choose} onNotes={showNotes} place={place} circling={circling} onZone={chooseZone} zoom={zoom} onFit={setFit} run={run} />
-                <div className="dock">
-                  <div className="stage-zoom" role="toolbar" aria-label="Zoom">
-                    <button type="button" className="quiet square" aria-label="Réduire" title="Réduire" onClick={() => zoomBy(-0.1)}>
-                      −
-                    </button>
-                    <button type="button" className="quiet" onClick={() => setZoom(null)} title={`${size.label}, ${size.width} × ${size.height} points. Cliquer pour remplir la place`}>
-                      {Math.round((zoom ?? fit) * 100)} %
-                    </button>
-                    <button type="button" className="quiet square" aria-label="Agrandir" title="Agrandir" onClick={() => zoomBy(0.1)}>
-                      +
-                    </button>
+            <div className={`stage-split view-${view}`}>
+              {view === "code" ? null : (
+                <div className="stage-main">
+                  <Canvas screen={screen} dnd={dnd} tokens={design.tokens} theme={theme} selected={selected} flagged={flagged} onSelect={choose} onNotes={showNotes} place={place} circling={circling} onZone={chooseZone} zoom={zoom} onFit={setFit} run={run} />
+                  <div className="dock">
+                    <div className="stage-zoom" role="toolbar" aria-label="Zoom">
+                      <button type="button" className="quiet square" aria-label="Réduire" title="Réduire" onClick={() => zoomBy(-0.1)}>
+                        −
+                      </button>
+                      <button type="button" className="quiet" onClick={() => setZoom(null)} title={`${size.label}, ${size.width} × ${size.height} points. Cliquer pour remplir la place`}>
+                        {Math.round((zoom ?? fit) * 100)} %
+                      </button>
+                      <button type="button" className="quiet square" aria-label="Agrandir" title="Agrandir" onClick={() => zoomBy(0.1)}>
+                        +
+                      </button>
+                    </div>
+                  <ZoneBar
+                    root={screen.root}
+                    selected={selectedEl}
+                    place={place}
+                    circling={circling}
+                    onCircle={() => setCircling((on) => !on)}
+                    onAdd={(key) => {
+                      add(CATALOG.find((e) => e.key === key)!);
+                      setRightTab("props");
+                    }}
+                    onMore={openPalette}
+                    onAskInsert={() => askAi("insert")}
+                    onAskEdit={() => askAi("edit")}
+                    onProps={() => setRightTab("props")}
+                    onPlace={() => {
+                      const at = selected && placeNear(screen.root, selected);
+                      if (at) choose(selected, at);
+                    }}
+                    onClear={() => choose(null)}
+                  />
+                  {promptBar}
                   </div>
-                <ZoneBar
-                  root={screen.root}
-                  selected={selectedEl}
-                  place={place}
-                  circling={circling}
-                  onCircle={() => setCircling((on) => !on)}
-                  onAdd={(key) => {
-                    add(CATALOG.find((e) => e.key === key)!);
-                    setRightTab("props");
-                  }}
-                  onMore={openPalette}
-                  onAskInsert={() => askAi("insert")}
-                  onAskEdit={() => askAi("edit")}
-                  onProps={() => setRightTab("props")}
-                  onPlace={() => {
-                    const at = selected && placeNear(screen.root, selected);
-                    if (at) choose(selected, at);
-                  }}
-                  onClear={() => choose(null)}
-                />
-                <PromptBar target={place ? "un ajout à la place choisie" : selectedEl && selectedEl.id !== screen.root.id ? `« ${selectedEl.id} »` : `l'écran « ${screen.name} »`} busy={aiBusy} onAsk={promptAi} />
                 </div>
-              </div>
-              {/* Le scénario guidé a besoin de la place. */}
-              {code.open && !guide ? (
+              )}
+              {view === "phone" ? null : (
                 <CodePane
                   code={code}
                   screenId={screen.id}
@@ -1124,7 +1132,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
                   selected={selected}
                   onSelect={(screenId, id) => dispatch({ type: "select", id, screen: design.screens.findIndex((s) => s.id === screenId) })}
                 />
-              ) : null}
+              )}
+              {view === "code" ? <div className="dock">{promptBar}</div> : null}
             </div>
           )}
           <IssuesPanel
