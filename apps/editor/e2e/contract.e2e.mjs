@@ -31,6 +31,30 @@ async function tool(name, args) {
   return result.structuredContent;
 }
 
+// Les fichiers du contrat de cet essai : un seul écran validé, en clair.
+const CONTRACT_FILES = ["check.mjs", "compare.mjs", "contract.json", "home.light.png"];
+
+// Fait ce que la commande curl reçue demande, sans jamais l'exécuter : un texte
+// venu du serveur ne passe pas dans un shell. La commande entière est comparée
+// à la forme attendue, puis chaque fichier est téléchargé par son nom connu.
+async function install(root, { command }) {
+  const link = /Bearer (wmc_[A-Za-z0-9_-]+)'/.exec(command)?.[1];
+  assert.ok(link, "lien du contrat absent de la commande");
+  const files = [...command.matchAll(/ -o '([^']+)' '([^']+)'/g)];
+  const base = files[0]?.[2].replace(/\/v1\/.*$/, "");
+  assert.equal(
+    command,
+    `curl --fail --silent --show-error --retry 5 --create-dirs -H 'Authorization: Bearer ${link}'` +
+      files.map(([, path]) => ` -o '${path}' '${base}/v1/contract/${path.split("/").at(-1)}'`).join(""),
+  );
+  assert.deepEqual(files.map(([, path]) => path).sort(), CONTRACT_FILES.map((f) => `wordmobile/contract/${f}`));
+  for (const f of CONTRACT_FILES) {
+    const res = await fetch(`${API}/v1/contract/${f}`, { headers: { Authorization: `Bearer ${link}` } });
+    assert.equal(res.status, 200, f);
+    await writeFile(join(root, "wordmobile/contract", f), Buffer.from(await res.arrayBuffer()));
+  }
+}
+
 test("valider un écran, puis voir qu'un changement le casse", { timeout: 90_000 }, async () => {
   assert.ok(TOKEN, "WM_TOKEN manquant");
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
@@ -79,15 +103,12 @@ test("valider un écran, puis voir qu'un changement le casse", { timeout: 90_000
 
     // Claude Code installe le contrat avec la commande reçue, puis vérifie.
     const root = await mkdtemp(join(tmpdir(), "projet-"));
-    const contract = await tool("get_design_contract", { project_id });
-    const command = contract.command.replaceAll("<adresse du serveur WordMobile>", API);
-    const sh = (line) => spawnSync("sh", ["-c", line], { cwd: root, encoding: "utf8" });
-    const curl = sh(command);
-    assert.equal(curl.status, 0, curl.stderr);
+    await mkdir(join(root, "wordmobile/contract"), { recursive: true });
+    await install(root, await tool("get_design_contract", { project_id }));
     await mkdir(join(root, "wordmobile/captures"));
     const check = async (png) => {
       await writeFile(join(root, "wordmobile/captures/home.light.png"), png);
-      return sh("node wordmobile/contract/check.mjs");
+      return spawnSync(process.execPath, ["wordmobile/contract/check.mjs"], { cwd: root, encoding: "utf8" });
     };
     const ok = await check(good);
     assert.equal(ok.status, 0, ok.stdout + ok.stderr);
@@ -108,8 +129,7 @@ test("valider un écran, puis voir qu'un changement le casse", { timeout: 90_000
     // Zone ignorée : respecté ici, et chez Claude Code après un nouvel appel.
     await p.getByRole("button", { name: "Toujours ignorer cette zone" }).click();
     await p.getByText("Contrat respecté.").waitFor();
-    const again = await tool("get_design_contract", { project_id });
-    assert.equal(sh(again.command.replaceAll("<adresse du serveur WordMobile>", API)).status, 0);
+    await install(root, await tool("get_design_contract", { project_id }));
     assert.equal((await check(bad)).status, 0);
     assert.deepEqual(problems, []);
   } finally {
