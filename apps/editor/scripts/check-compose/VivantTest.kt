@@ -264,7 +264,12 @@ class VivantTest {
         assertEquals("Paul recevra 1\u00a0080,50 €.", answers.say(text, "montant", "50,00 €"))
         answers.keep("montant" to "beaucoup")
         assertEquals(text, answers.say(text, "montant", "50,00 €"))
-        val cards = com.example.mabanque.data.Added("carte")
+    }
+
+    @Test
+    fun lignes() {
+        com.example.maboutique.data.Saved.restore(RuntimeEnvironment.getApplication())
+        val cards = com.example.maboutique.data.Added("carte")
         cards.add("4242 4242 4242 1881", "", "09/28")
         cards.add(" ", "rien")
         assertEquals(listOf("•••• 1881" to "09/28"), cards.lines.map { it.title to it.detail })
