@@ -52,7 +52,7 @@ export const ecommerce = template({
       header: { title: "Panier" },
       tab: 2,
       body: [
-        k.list("articles du panier", [k.item("Sac en toile", "Sable, quantité 1", { icon: "bag", right: "39,90 €" }), k.item("Gourde isotherme", "Bleu, quantité 2", { icon: "bag", right: "39,80 €" })]),
+        k.list("articles du panier", [k.item("Sac en toile", "Sable, quantité 1", { icon: "bag", right: "39,90 €", remove: true }), k.item("Gourde isotherme", "Bleu, quantité 2", { icon: "bag", right: "39,80 €", remove: true })]),
         k.card("récapitulatif", [
           k.row([k.body("Sous-total", "muted"), k.body("79,70 €")], { role: "sous-total", justify: "between" }),
           k.row([k.body("Livraison", "muted"), k.body("Offerte", "success")], { role: "livraison", justify: "between" }),

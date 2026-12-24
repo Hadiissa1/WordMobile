@@ -1,5 +1,8 @@
 // Les mêmes gestes que e2e/live.mjs, joués dans l'aperçu et en React Native.
 // Copié par check-flutter.mjs dans l'application qui réunit les projets.
+import 'package:ensemble/m_ecommerce/cart.dart';
+import 'package:ensemble/m_ecommerce/saved.dart';
+import 'package:ensemble/m_ecommerce/screens/cart_screen.dart';
 import 'package:ensemble/m_ecommerce/screens/catalog_screen.dart';
 import 'package:ensemble/m_ecommerce/screens/product_screen.dart';
 import 'package:ensemble/m_ecommerce/theme.dart' as shop;
@@ -7,6 +10,7 @@ import 'package:ensemble/m_messaging/screens/chat_screen.dart';
 import 'package:ensemble/m_messaging/theme.dart' as chat;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> show(WidgetTester t, ThemeData theme, Widget screen) async {
   shop.AppText.download = false;
@@ -22,6 +26,8 @@ Future<void> show(WidgetTester t, ThemeData theme, Widget screen) async {
 }
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   testWidgets('on cherche, on filtre, on met en favori', (t) async {
     await show(t, shop.appTheme(Brightness.light), const CatalogScreen());
     final field = find.byType(TextField);
@@ -50,6 +56,38 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Tapis de sport'), findsOneWidget);
     expect(find.text('Lampe de bureau'), findsNothing);
+  });
+
+  testWidgets('le panier se remplit, se vide et reste', (t) async {
+    await saved.restore();
+    await show(t, shop.appTheme(Brightness.light), const ProductScreen());
+    await t.tap(find.text('Ajouter au panier'));
+    await t.pumpAndSettle();
+    expect(find.byType(CartScreen), findsOneWidget);
+    expect(find.text('Sable, quantité 2'), findsOneWidget);
+    expect(find.text('79,80\u00a0€'), findsOneWidget);
+    expect(find.text('119,60\u00a0€'), findsNWidgets(2));
+
+    // Un article qui n'est pas dans le design.
+    cart.add('Veste légère', '1 089,00 €');
+    cart.add('veste légère', '1 089,00 €');
+    await t.pumpAndSettle();
+    expect(find.text('2 178,00 €'), findsOneWidget);
+    expect(find.text('2\u00a0297,60\u00a0€'), findsNWidgets(2));
+
+    // Fermée puis rouverte, l'application a gardé le panier.
+    await saved.restore();
+    await t.pumpAndSettle();
+    expect(find.text('Quantité 2'), findsOneWidget);
+
+    await t.tap(find.byIcon(Icons.delete_outline).last);
+    await t.pumpAndSettle();
+    expect(find.text('Veste légère'), findsNothing);
+    cart.change('sac-en-toile-2', 0);
+    cart.change('gourde-isotherme-2', 0);
+    await t.pumpAndSettle();
+    expect(find.text('Votre panier est vide.'), findsOneWidget);
+    expect(find.text('0,00\u00a0€'), findsNWidgets(2));
   });
 
   testWidgets('un message part et le champ se vide', (t) async {

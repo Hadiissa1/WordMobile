@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from "react";
 import { matches, type Behavior, type Choice, type Elsewhere } from "../model/behavior";
+import { amountOf, withAmount, type CartLine, type ScreenCart } from "../model/cart";
 import { Icon } from "./icons";
 
 export interface Live {
@@ -25,6 +26,17 @@ export interface Live {
   elsewhere: Elsewhere[];
   sent: string[];
   send: () => void;
+  /** Le panier, dans un écran qui en parle. */
+  cart: {
+    on: ScreenCart;
+    added: CartLine[];
+    empty: boolean;
+    text: (id: string, text: string) => string;
+    /** Ajoute l'article de ce bouton. */
+    add: (id: string) => void;
+    /** Un de plus, un de moins, ou 0 pour retirer. */
+    change: (line: string, by: number) => void;
+  } | null;
   /** Bouton touché qui n'a ni lien ni effet. */
   inert: (label: string) => void;
 }
@@ -74,6 +86,33 @@ export function SearchResults({ live, color, font, onOpen }: { live: Live; color
       })}
     </div>
   );
+}
+
+/** Les articles ajoutés pendant l'essai, sous ceux du design. */
+export function CartLines({ cart, color, font }: { cart: NonNullable<Live["cart"]>; color: Color; font: (ref: string) => CSSProperties }) {
+  const muted = color("color.muted", "#6B7280");
+  const ink = color("color.text", "#111827");
+  if (cart.empty) return <span style={{ ...font("font.body"), color: muted }}>Votre panier est vide.</span>;
+  return cart.added.map((l) => (
+    <div key={l.id} className="wm-cart-line" style={{ borderTop: `1px solid ${color("color.border", "#E5E7EB")}` }}>
+      <span>
+        <span style={{ ...font("font.body"), color: ink }}>{l.title}</span>
+        <span style={{ ...font("font.caption"), color: muted }}>{`Quantité ${l.quantity}`}</span>
+      </span>
+      <span style={{ ...font("font.body"), color: ink }}>{withAmount(l.price, amountOf(l.price) * l.quantity)}</span>
+      <button
+        type="button"
+        aria-label={`Retirer ${l.title}`}
+        style={{ color: muted }}
+        onClick={(e) => {
+          e.stopPropagation();
+          cart.change(l.id, 0);
+        }}
+      >
+        <Icon name="trash" size={20} />
+      </button>
+    </div>
+  ));
 }
 
 /** Les messages envoyés pendant l'essai, à droite. */

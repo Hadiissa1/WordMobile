@@ -6,15 +6,23 @@ import 'box_style.dart';
 
 class HeaderAction {
   const HeaderAction(IconData this.icon, this.label, [this.onTap])
-    : toggle = null;
+    : toggle = null,
+      name = null;
 
   /// Une icône qui s'allume et s'éteint.
-  const HeaderAction.toggle(ToggleKind this.toggle, this.label)
+  const HeaderAction.toggle(
+    ToggleKind this.toggle,
+    this.label,
+    String this.name,
+  )
     : icon = null,
       onTap = null;
 
   final IconData? icon;
   final ToggleKind? toggle;
+
+  /// Nom sous lequel le choix est gardé.
+  final String? name;
   final String label;
   final VoidCallback? onTap;
 }
@@ -82,7 +90,12 @@ class AppHeader extends StatelessWidget {
             if (a.toggle case final kind?)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: AppToggle(kind, label: a.label, ink: color),
+                child: AppToggle(
+                  kind,
+                  label: a.label,
+                  ink: color,
+                  name: a.name,
+                ),
               )
             else
               button(a.icon!, a.label, a.onTap),

@@ -44,7 +44,28 @@ export async function tryShop({ el, text, shot }) {
   await text("Gourde isotherme").waitFor();
   await el("tout").click();
   await search().fill("");
-  await text("Lampe de bureau").waitFor();
+  await text("Lampe de bureau").click();
+
+  // Le cœur est resté allumé. L'article va dans le panier : quantité, prix et totaux suivent.
+  await el("header").locator('[aria-pressed="true"], [aria-selected="true"]').waitFor();
+  await el("ajouter-au-panier").click();
+  await text("Sable, quantité 2").waitFor();
+  await text("79,80 €").waitFor();
+  assert.equal(await text("119,60 €").count(), 2);
+  await shot("panier");
+  await el("icon-trash-2").click();
+  await gone(text("Gourde isotherme"));
+  await el("passer-au-paiement").click();
+  await text("Payer 79,80 €").waitFor();
+  await el("header").getByLabel("Retour").click();
+  await tryKeptShop({ el, text });
+}
+
+/** Le panier tel que laissé par `tryShop`. */
+export async function tryKeptShop({ el, text }) {
+  await el("tabbar").getByText("Panier").click();
+  await text("Sable, quantité 2").waitFor();
+  await gone(text("Gourde isotherme"));
 }
 
 /** Modèle de messagerie, liste des discussions affichée. */
@@ -60,4 +81,11 @@ export async function tryChat({ el, text, shot }) {
   await field.press("Enter");
   await text("Garde-moi une place.").waitFor();
   await shot("message");
+}
+
+/** Les messages de `tryChat`, après un départ et un retour. */
+export async function tryKeptChat({ text }) {
+  await text("Zoé Lambert").first().click();
+  await text("J'arrive !").waitFor();
+  await text("Garde-moi une place.").waitFor();
 }

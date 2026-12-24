@@ -19,6 +19,9 @@ export interface FlowState {
   miss: () => void;
   /** Bouton touché qui n'ouvre rien. */
   inert: (label: string) => void;
+  /** Ce que l'application garde d'un écran à l'autre : favoris, messages, panier. */
+  saved: Readonly<Record<string, unknown>>;
+  save: <T>(name: string, first: T, next: (now: T) => T) => void;
   /** Dit pourquoi un toucher n'a rien fait. */
   message: string | null;
 }
@@ -26,6 +29,7 @@ export interface FlowState {
 export function useFlow(design: Design, screen: Screen | undefined, active: boolean): FlowState {
   const first = screen?.id ?? design.screens[0].id;
   const [raw, setFlow] = useState<Flow>(() => startFlow(first));
+  const [saved, setSaved] = useState<Readonly<Record<string, unknown>>>({});
   const [hint, setHint] = useState(0);
   const [said, setSaid] = useState<{ text: string } | null>(null);
   const setMessage = useCallback((text: string | null) => setSaid(text === null ? null : { text }), []);
@@ -34,6 +38,7 @@ export function useFlow(design: Design, screen: Screen | undefined, active: bool
   // On part de l'écran ouvert dans l'éditeur, à chaque ouverture de l'onglet.
   const restart = useCallback(() => {
     setFlow((f) => startFlow(first, f.next));
+    setSaved({});
     setMessage(null);
   }, [first, setMessage]);
   // Avant l'affichage : un toucher immédiat ne doit pas être effacé par ce départ.
@@ -76,6 +81,8 @@ export function useFlow(design: Design, screen: Screen | undefined, active: bool
       setMessage(`« ${label} » n'a pas encore de page.`);
       setHint((n) => n + 1);
     },
+    saved,
+    save: (name, start, next) => setSaved((s) => ({ ...s, [name]: next(Object.hasOwn(s, name) ? (s[name] as typeof start) : start) })),
     message: said?.text ?? null,
   };
 }

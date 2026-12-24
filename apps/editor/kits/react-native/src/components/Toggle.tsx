@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 
+import { useSaved } from '../saved';
 import { useColors } from '../theme';
 import { Icon } from './Icon';
 import { Press, type PressProps } from './motion';
@@ -11,22 +12,19 @@ type Props = Omit<PressProps, 'children'> & {
   label: string;
   color: string;
   size?: number;
-  /** Pour garder le choix : `on` dit s'il est allumé, `onChange` quand il change. */
-  on?: boolean;
-  onChange?: (on: boolean) => void;
+  /** Nom sous lequel le choix reste sur le téléphone. Sans lui, il s'oublie avec l'écran. */
+  saved?: string;
 };
 
-/** Icône qui bascule au toucher. Sans `on`, elle garde elle-même son état. */
-export function Toggle({ icon, label, color, size = 24, on, onChange, ...rest }: Props) {
+/** Icône qui bascule au toucher. */
+export function Toggle({ icon, label, color, size = 24, saved, ...rest }: Props) {
   const c = useColors();
   const [own, setOwn] = useState(false);
-  const active = on ?? own;
-  const flip = () => {
-    setOwn(!active);
-    onChange?.(!active);
-  };
+  const [kept, keep] = useSaved(saved ?? '', false);
+  const active = saved ? kept : own;
+  const flip = () => (saved ? keep(!active) : setOwn(!active));
   return (
-    <Press accessibilityLabel={label} accessibilityState={{ selected: active }} hitSlop={10} {...rest} onPress={flip}>
+    <Press accessibilityLabel={label} aria-selected={active} hitSlop={10} {...rest} onPress={flip}>
       {icon === 'play' || icon === 'pause' ? (
         <Icon name={active ? (icon === 'play' ? 'pause' : 'play') : icon} size={size} color={color} />
       ) : active ? (

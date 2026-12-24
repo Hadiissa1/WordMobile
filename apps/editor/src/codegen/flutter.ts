@@ -9,6 +9,7 @@
  */
 import type { Action, Shape } from "@wordmobile/schema";
 import { headerToggle, type Choice } from "../model/behavior";
+import { cartIn, savedName, type CartLine } from "../model/cart";
 import { layoutDiagram, NODE_FONT } from "../model/diagram";
 import { iconOf } from "../model/links";
 import { resolveMotion } from "../model/motion";
@@ -165,7 +166,7 @@ interface Look {
 }
 
 /** Noms déjà pris dans la classe d'un écran. */
-const TAKEN = "c context widget mounted query found others draft messages send dispose build status open openTab goBack matches search setState initState createState".split(" ").map((n) => n.toLowerCase());
+const TAKEN = "c context widget mounted query found others draft messages send cart saved dispose build status open openTab goBack matches search setState initState createState".split(" ").map((n) => n.toLowerCase());
 
 class ScreenWriter {
   private widgets = new Set<string>();
@@ -178,6 +179,7 @@ class ScreenWriter {
     /** Écran → classe et fichier. */
     private routes: ReadonlyMap<string, { name: string; file: string }>,
     private live: Live,
+    private page: Screen,
   ) {}
   private picks = new Names(camel, "choix", TAKEN);
 
@@ -186,6 +188,24 @@ class ScreenWriter {
   private choice(id: string): { c: Choice; i: number; name: string } | null {
     const c = this.live.choices.find((x) => x.buttons.includes(id));
     return c ? { c, i: c.buttons.indexOf(id), name: this.picks.of(c.id) } : null;
+  }
+  /** Un texte du design ; dans le panier, il suit les articles. */
+  private words(id: string, text: string): string {
+    const { follows, totals } = this.live.cart ?? {};
+    const line = follows?.get(id);
+    if (line !== undefined) return `cart.line(${dartString(line)}, ${dartString(text)})`;
+    return totals?.has(id) ? `cart.total(${dartString(text)})` : dartString(text);
+  }
+  /** Ce qu'un bouton ou une icône fait au panier, puis son lien. */
+  private shop(id: string, action: Action | undefined): string | undefined {
+    const { adds, edits } = this.live.cart ?? {};
+    const article = adds?.get(id);
+    const edit = edits?.get(id);
+    if (edit) return `() => cart.change(${dartString(edit.line)}, ${edit.by})`;
+    if (!article) return undefined;
+    const add = `cart.add(${dartString(article.title)}, ${dartString(article.price)})`;
+    const then = this.tap(action)?.replace("() => ", "");
+    return then ? `() { ${add}; ${then}; }` : `() => ${add}`;
   }
   private results(): Doc {
     const { finder, others, owner } = this.live;
@@ -225,8 +245,8 @@ class ScreenWriter {
     }
     if (composer) {
       const mine = (list: Line[], ...texts: string[]) => list.push(...texts.map((text) => ({ text, id: text ? composer.input : undefined })));
-      mine(fields, "final draft = TextEditingController();", "final messages = <String>[];");
-      mine(methods, "void send() {", "  final text = draft.text.trim();", "  if (text.isEmpty) return;", "  setState(() => messages.add(text));", "  draft.clear();", "}", "", "@override", "void dispose() {", "  draft.dispose();", "  super.dispose();", "}");
+      mine(fields, "final draft = TextEditingController();", `List<String> get messages => saved.texts(${dartString(savedName(this.page, composer.into))});`);
+      mine(methods, "void send() {", "  final text = draft.text.trim();", "  if (text.isEmpty) return;", `  saved[${dartString(savedName(this.page, composer.into))}] = [...messages, text];`, "  draft.clear();", "}", "", "@override", "void dispose() {", "  draft.dispose();", "  super.dispose();", "}");
     }
     return { fields, methods, before };
   }
@@ -371,7 +391,7 @@ class ScreenWriter {
     const ink = this.color(el.style?.color);
     const inkArg: Arg | null = ink ? ["ink", ink] : null;
     const press = "motion" in el && el.motion && "press" in el.motion && el.motion.press ? this.timing(el.motion.press.timing) : undefined;
-    const onTap = "action" in el ? this.tap(el.action) : undefined;
+    const onTap = this.shop(el.id, "action" in el ? el.action : undefined) ?? ("action" in el ? this.tap(el.action) : undefined);
     const touch: (Arg | null)[] = [press ? ["press", press] : null, onTap ? ["onTap", onTap] : null];
     switch (el.type) {
       case "text": {
@@ -382,8 +402,8 @@ class ScreenWriter {
         const enter = el.motion?.enter;
         const timing = enter?.effect === "countUp" ? this.timing(enter.timing) : undefined;
         const text = timing
-          ? (this.widgets.add("count_up"), call("CountUp", [[null, dartString(el.content)], keyArg, ["timing", timing], ctx.start + (enter!.delay ?? 0) ? ["delay", String(ctx.start + (enter!.delay ?? 0))] : null, style ?? ["style", font]]))
-          : call("Text", [[null, dartString(el.content)], keyArg, style]);
+          ? (this.widgets.add("count_up"), call("CountUp", [[null, this.words(el.id, el.content)], keyArg, ["timing", timing], ctx.start + (enter!.delay ?? 0) ? ["delay", String(ctx.start + (enter!.delay ?? 0))] : null, style ?? ["style", font]]))
+          : call("Text", [[null, this.words(el.id, el.content)], keyArg, style]);
         return this.boxed(l, text);
       }
       case "button": {
@@ -391,7 +411,7 @@ class ScreenWriter {
         const variant: Arg | null = pick ? ["variant", `${pick.name} == ${pick.i} ? ButtonVariant.primary : ButtonVariant.${pick.c.off}`] : el.variant && el.variant !== "primary" ? ["variant", `ButtonVariant.${el.variant}`] : null;
         const next = pick && (pick.c.initial < 0 ? `${pick.name} == ${pick.i} ? -1 : ${pick.i}` : pick.i);
         const acts: (Arg | null)[] = pick ? [touch[0], ["onTap", `() => setState(() => ${pick.name} = ${next})`]] : this.live.composer?.send === el.id ? [touch[0], ["onTap", "send"]] : touch;
-        return use("app_button", "AppButton", [["label", dartString(el.label)], variant, !!el.icon && ["icon", icon(el.icon)], inkArg, this.boxArg(l), ...acts]);
+        return use("app_button", "AppButton", [["label", this.words(el.id, el.label)], variant, !!el.icon && ["icon", icon(el.icon)], inkArg, this.boxArg(l), ...acts]);
       }
       case "input": {
         const typed: Arg[] = this.live.finder?.inputs.includes(el.id) ? [["onChanged", "(text) => setState(() => query = text)"]] : this.live.composer?.input === el.id ? [["controller", "draft"], ["onSubmitted", "(_) => send()"]] : [];
@@ -408,19 +428,19 @@ class ScreenWriter {
         const drawn = this.boxed(
           l,
           toggle
-            ? use("app_toggle", "AppToggle", [[null, `ToggleKind.${toggle}`], ["label", dartString(el.role ?? el.name)], ["ink", ink ?? ctx.ink], size !== 24 && ["size", String(size)], press ? ["press", press] : null])
+            ? use("app_toggle", "AppToggle", [[null, `ToggleKind.${toggle}`], ["label", dartString(el.role ?? el.name)], ["ink", ink ?? ctx.ink], size !== 24 && ["size", String(size)], press ? ["press", press] : null, (toggle === "heart" || toggle === "bookmark") && ["name", dartString(savedName(this.page, el.id))]])
             : call("Icon", [[null, icon(el.name)], keyArg, ["size", String(size)], ["color", ink ?? ctx.ink]]),
         );
         // Étirée dans une colonne, une icône reste à gauche.
         const placed = ctx.dir === "column" && ctx.stretch && !ctx.shrink ? call("Align", [["alignment", "Alignment.centerLeft"], ["child", drawn]]) : drawn;
-        return toggle ? placed : this.touchable(placed, send ? "send" : onTap, press, send ? "Envoyer" : (el.role ?? el.name));
+        return toggle ? placed : this.touchable(placed, send ? "send" : onTap, press, send ? "Envoyer" : this.live.cart?.edits.get(el.id)?.by === 0 ? "Retirer" : (el.role ?? el.name));
       }
       case "header": {
         const actions = (el.actions ?? []).map((a, i): Doc => {
           const toggle = headerToggle(el, i);
           if (toggle) {
             this.widgets.add("app_toggle");
-            return call("HeaderAction.toggle", [[null, `ToggleKind.${toggle}`], [null, dartString(iconOf(a))]]);
+            return call("HeaderAction.toggle", [[null, `ToggleKind.${toggle}`], [null, dartString(iconOf(a))], [null, dartString(savedName(this.page, `${el.id}-${i}`))]]);
           }
           const name = typeof a === "string" ? a : a.icon;
           const tap = typeof a === "string" ? undefined : this.tap(a.action);
@@ -503,12 +523,18 @@ class ScreenWriter {
       if (row && (even || (tightRow && wanted === "stretch")) && height && !shares(k)) d = wrap("Align", [["alignment", "Alignment.topCenter"], ["widthFactor", "1"]]);
       if (row && !scroll && !shares(k) && (hungry(k) || (k === longest && !kids.some(hungry)))) d = wrap("Flexible");
       const names = this.live.hides.get(k.id);
-      if (!names) return d;
-      return { ...(d as Extract<Doc, { call: string }>), when: `found.shows(const [${names.map(dartString).join(", ")}])` };
+      const has = this.live.cart?.lines.has(k.id) ? `cart.has(${dartString(k.id)})` : undefined;
+      if (!names && !has) return d;
+      return { ...(d as Extract<Doc, { call: string }>), when: [has, names && `found.shows(const [${names.map(dartString).join(", ")}])`].filter(Boolean).join(" && ") };
     });
     const { finder, composer } = this.live;
     const at = kids.findIndex((k) => k.id === (finder?.before ?? finder?.after));
     if (finder && at >= 0) children.splice(finder.before === undefined ? at + 1 : at, 0, this.results());
+    const lastLine = children.findIndex((_, i) => children.length && !!this.live.cart?.after && (children[i] as { id?: string }).id === this.live.cart.after);
+    if (lastLine >= 0) {
+      this.widgets.add("cart_lines");
+      children.splice(lastLine + 1, 0, { call: "CartLines", args: [], id: this.live.cart!.after });
+    }
     if (composer?.into === el.id) {
       this.widgets.add("sent");
       children.push({ call: "Sent", args: [[null, "messages"]], id: composer.input, when: "messages.isNotEmpty" });
@@ -611,12 +637,15 @@ class ScreenWriter {
     const body = print(root, screen.root.id, WIDTH - 6, "builder: (context, c) => ", ",");
     const { fields, methods, before } = this.state();
     const lives = fields.length > 0;
+    const follows = !!this.live.cart || !!this.live.composer;
     const notes = remarks(screen.root).map((n): Line => ({ text: `// ${n}`, id: screen.root.id }));
     const line = (text: string): Line => ({ text });
     const files = [
       ...(this.navigates ? ["../navigation.dart"] : []),
       ...(body.some((l) => /\bApp(Space|Radius|Text|Motion)\./.test(l.text)) ? ["../theme.dart"] : []),
       ...(this.live.finder ? ["../search.dart"] : []),
+      ...(this.live.cart ? ["../cart.dart"] : []),
+      ...(follows ? ["../saved.dart"] : []),
       ...["app_screen", ...this.widgets].map((w) => `../widgets/${w}.dart`),
       ...[...this.screens].filter((f) => `lib/screens/${f}.dart` !== path).map((f) => `${f}.dart`),
       ...states.map((s) => `${s.file}.dart`),
@@ -641,6 +670,7 @@ class ScreenWriter {
         ...indent(notes, 4),
         line("    return AppScreen("),
         ...(brightness ? [line(`      brightness: Brightness.${brightness},`)] : []),
+        ...(follows ? [line("      follows: saved,")] : []),
         ...indent(body, 6),
         line("    );"),
         line("  }"),
@@ -768,6 +798,20 @@ function themeFile(tokens: Tokens, names: ThemeNames): string {
   ].join("\n");
 }
 
+/* ---------- Panier ---------- */
+
+const cartFile = (lines: CartLine[]): string =>
+  [
+    "import 'cart.dart';",
+    "",
+    "/// Le panier dessiné, à la première ouverture. Videz cette liste pour partir",
+    "/// d'un panier vide.",
+    "const drawn = <CartLine>[",
+    ...lines.map((l) => `  CartLine(${dartString(l.id)}, ${dartString(l.title)}, ${dartString(l.price)}, ${l.quantity}),`),
+    "];",
+    "",
+  ].join("\n");
+
 /* ---------- Projet ---------- */
 
 export function flutterProject(design: Design): GeneratedProject {
@@ -792,7 +836,7 @@ export function flutterProject(design: Design): GeneratedProject {
       return [{ kind, name: `${name}${STATE_WORD[kind]}`, file: `${file}_${kind}`, screen: s }];
     });
     const write = (path: string, cls: string, screen: Screen, own: typeof states) => {
-      const w = new ScreenWriter(design.tokens, names, routes, liveOf(design, screen));
+      const w = new ScreenWriter(design.tokens, names, routes, liveOf(design, screen), screen);
       const out = w.file(`lib/screens/${path}.dart`, cls, screen, page.theme, own);
       w.used().forEach((u) => used.add(u));
       return out;
@@ -802,14 +846,16 @@ export function flutterProject(design: Design): GeneratedProject {
   if (used.has("app_header")) used.add("app_toggle");
   if (["app_button", "app_picture", "app_toggle"].some((w) => used.has(w))) used.add("motion");
   if (["app_button", "app_input", "app_picture", "app_header", "app_tab_bar"].some((w) => used.has(w))) used.add("box_style");
+  const cart = cartIn(design);
+  const saves = !!cart || used.has("app_toggle") || used.has("sent");
 
   const first = routes.get(pages[0].id)!;
   const main = `import 'package:material_ui/material_ui.dart';
 
-import 'screens/${first.file}.dart';
+${saves ? "import 'saved.dart';\n" : ""}import 'screens/${first.file}.dart';
 import 'theme.dart';
 
-void main() => runApp(const App());
+${saves ? "Future<void> main() async {\n  WidgetsFlutterBinding.ensureInitialized();\n  await saved.restore();\n  runApp(const App());\n}" : "void main() => runApp(const App());"}
 
 class App extends StatelessWidget {
   const App({super.key});
@@ -851,6 +897,7 @@ void main() {
     .replace(/^name: .*$/m, `name: ${slug}`)
     .replace(/^description: .*$/m, `description: ${JSON.stringify(`${comment(design.project)}, écrit par WordMobile.`)}`)
     .replace(/^ {2}flutter_svg: .*\n/m, used.has("drawing") ? "$&" : "")
+    .replace(/^ {2}shared_preferences: .*\n/m, saves ? "$&" : "")
     .replace(/^ {2}google_fonts: .*\n/m, googleFont(design.tokens.font.family) ? "$&" : "");
   const run = ["flutter create --platforms=android,ios .", "flutter run"];
   const file = (path: string, content: string): CodeFile => ({ path, content });
@@ -863,6 +910,8 @@ void main() {
       file("lib/main.dart", main),
       file("lib/theme.dart", themeFile(design.tokens, names)),
       file("lib/navigation.dart", KIT["lib/navigation.dart"]),
+      ...(saves ? [file("lib/saved.dart", KIT["lib/saved.dart"])] : []),
+      ...(cart ? [file("lib/cart.dart", KIT["lib/cart.dart"]), file("lib/cart_items.dart", cartFile(cart.lines))] : []),
       ...(used.has("search_results") ? [file("lib/search.dart", KIT["lib/search.dart"])] : []),
       ...[...used].sort().map((w) => file(`lib/widgets/${w}.dart`, KIT[`lib/widgets/${w}.dart`])),
       file("test/widget_test.dart", test),
@@ -895,6 +944,7 @@ au code ; elle ne sert qu'une fois.
 - \`lib/theme.dart\` : couleurs, espaces, arrondis, polices, rythmes.
 - \`lib/widgets\` : bouton, champ, barre d'onglets, graphique...
 - \`lib/navigation.dart\` : le passage d'un écran à l'autre.
+- \`lib/saved.dart\` : ce qui reste sur le téléphone (favoris, messages, panier).
 - \`lib/search.dart\` : ce que font les barres de recherche et les filtres. Chaque
   écran leur donne ses textes ; remplacez-les par vos données.
 
