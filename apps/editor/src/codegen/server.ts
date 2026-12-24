@@ -163,19 +163,75 @@ Le serveur répond sur http://localhost:3000. En ligne, mettez devant lui un ser
 web avec HTTPS : les téléphones refusent une adresse \`http://\`.`,
 };
 
+/** Où chaque techno lit l'adresse du serveur, et ses fichiers qui lui parlent. */
+const LINKS: Record<GeneratedProject["target"], { how: string; catalog: string; orders: string; fees: string }> = {
+  "react-native": {
+    how: `Dans le dossier de l'application, créez un fichier \`.env\` avec l'adresse du serveur, puis relancez Expo :
+
+\`\`\`
+EXPO_PUBLIC_API_URL=https://votre-serveur
+\`\`\``,
+    catalog: "src/catalog.ts",
+    orders: "src/api.ts",
+    fees: "src/cartItems.ts",
+  },
+  flutter: {
+    how: `Donnez l'adresse du serveur au lancement, et de même à \`flutter build\` :
+
+\`\`\`sh
+flutter run --dart-define=API_URL=https://votre-serveur
+\`\`\`
+
+Pour la version Android à publier, ajoutez aussi l'accès à Internet dans
+\`android/app/src/main/AndroidManifest.xml\`, au-dessus de \`<application\` :
+
+\`\`\`xml
+<uses-permission android:name="android.permission.INTERNET" />
+\`\`\``,
+    catalog: "lib/catalog.dart",
+    orders: "lib/orders.dart",
+    fees: "lib/cart_items.dart",
+  },
+  "jetpack-compose": {
+    how: `Dans l'application, écrivez l'adresse du serveur dans \`data/ServerAddress.kt\`, puis relancez-la :
+
+\`\`\`kotlin
+const val SERVER_ADDRESS = "https://votre-serveur"
+\`\`\`
+
+Pendant le travail, l'émulateur Android joint le serveur de votre ordinateur à
+\`http://10.0.2.2:3000\`. L'application publiée n'accepte que \`https://\`.`,
+    catalog: "data/Catalog.kt",
+    orders: "data/Orders.kt",
+    fees: "data/CartItems.kt",
+  },
+  swiftui: {
+    how: `Dans Xcode, écrivez l'adresse du serveur dans \`App/Data/ServerAddress.swift\`, puis relancez l'application :
+
+\`\`\`swift
+let serverAddress = "https://votre-serveur"
+\`\`\`
+
+Pendant le travail, le simulateur joint le serveur de votre Mac à \`http://localhost:3000\`.`,
+    catalog: "App/Data/Catalog.swift",
+    orders: "App/Data/Orders.swift",
+    fees: "App/Data/CartItems.swift",
+  },
+};
+
 /** Ce que l'application demande au serveur une fois reliée. */
 function calls(design: Design, rows: Row[], app: GeneratedProject): string[] {
-  if (app.target !== "react-native") return [];
+  const { catalog, orders } = LINKS[app.target];
   return [
-    ...(app.files.some((f) => f.path === "src/catalog.ts")
+    ...(app.files.some((f) => f.path.endsWith(catalog))
       ? [
-          `Les écrans montrent alors les articles de la base (\`src/catalog.ts\`) : changez un
+          `Les écrans montrent alors les articles de la base (\`${catalog}\`) : changez un
 nom, un prix ou une photo dans la table \`articles\`, ajoutez une ligne, ou mettez
 \`available\` à \`false\`, et l'application suit à sa prochaine ouverture. Pour un prix,
 changez \`price\` et \`price_cents\` : c'est \`price_cents\` qui compte.`,
         ]
       : []),
-    ...(rows.some((r) => r.price) && cartIn(design) ? ["Le bouton qui paie envoie la commande (`src/api.ts`)."] : []),
+    ...(rows.some((r) => r.price) && cartIn(design) ? [`Le bouton qui paie envoie la commande (\`${orders}\`).`] : []),
   ];
 }
 
@@ -218,11 +274,7 @@ ${HOSTING_STEPS[s.hosting](s)}
 
 ${
   linked.length
-    ? `Dans le dossier de l'application, créez un fichier \`.env\` avec l'adresse du serveur, puis relancez Expo :
-
-\`\`\`
-EXPO_PUBLIC_API_URL=https://votre-serveur
-\`\`\`
+    ? `${LINKS[app.target].how}
 
 ${linked.join("\n\n")}
 
@@ -259,7 +311,7 @@ par le paiement d'Apple ou de Google : cette page convient aux objets et aux ser
   compte un quart d'heure. **Un mot de passe oublié ne se remplace pas encore** : il faut
   l'envoi d'e-mails.
 - Le total compte les articles et la table \`fees\` (livraison, service), remplie depuis le
-  dessin. Si vous changez ces frais, changez aussi \`fees\` dans \`src/cartItems.ts\` de l'application.
+  dessin.${rows.length ? ` Si vous changez ces frais, changez aussi \`fees\` dans \`${LINKS[app.target].fees}\` de l'application.` : ""}
 - \`POST /orders\`, \`/account\` et \`/session\` sont ouverts à tous : ajoutez une limite de demandes chez votre hébergeur
   avant de publier l'application.
 `;

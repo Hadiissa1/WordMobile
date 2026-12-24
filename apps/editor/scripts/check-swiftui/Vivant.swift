@@ -19,23 +19,39 @@ class Vivant: XCTestCase {
     func button(_ id: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", id, id)).firstMatch
     }
+    /// Ce que l'écran montre, pour comprendre un échec sans ouvrir ses images.
+    var shown: String {
+        let labels = (app.staticTexts.allElementsBoundByIndex + app.buttons.allElementsBoundByIndex).map(\.label)
+        return "\nà l'écran : " + labels.filter { !$0.isEmpty }.joined(separator: " | ")
+    }
     func seen(_ t: String, line: UInt = #line) {
-        XCTAssertTrue(text(t).waitForExistence(timeout: 10), "absent : \(t)", line: line)
+        XCTAssertTrue(text(t).waitForExistence(timeout: 10), "absent : \(t)\(shown)", line: line)
     }
     func gone(_ t: String, line: UInt = #line) {
         XCTAssertTrue(text(t).waitForNonExistence(timeout: 10), "encore là : \(t)", line: line)
     }
     func press(_ id: String, line: UInt = #line) {
-        XCTAssertTrue(button(id).waitForExistence(timeout: 10), "bouton absent : \(id)", line: line)
+        XCTAssertTrue(button(id).waitForExistence(timeout: 10), "bouton absent : \(id)\(shown)", line: line)
+        still(button(id))
         button(id).tap()
+    }
+    /// Attend la fin de l'arrivée d'une page : un doigt ne touche pas un bouton qui glisse encore.
+    private func still(_ one: XCUIElement) {
+        let end = Date.now.addingTimeInterval(5)
+        var before = CGRect.null
+        while Date.now < end {
+            if one.exists, one.isHittable, one.frame == before { return }
+            before = one.exists ? one.frame : .null
+            RunLoop.current.run(until: .now + 0.2)
+        }
     }
     func count(_ t: String, _ times: Int, line: UInt = #line) {
         let all = app.staticTexts.matching(NSPredicate(format: "label == %@", t))
-        XCTAssertTrue(all.firstMatch.waitForExistence(timeout: 10), "absent : \(t)", line: line)
+        XCTAssertTrue(all.firstMatch.waitForExistence(timeout: 10), "absent : \(t)\(shown)", line: line)
         // Pendant qu'une page arrive, celle d'avant est encore là.
         let end = Date.now.addingTimeInterval(10)
         while all.count != times, Date.now < end { RunLoop.current.run(until: .now + 0.2) }
-        XCTAssertEqual(all.count, times, t, line: line)
+        XCTAssertEqual(all.count, times, "\(t)\(shown)", line: line)
     }
     /// Les textes visibles seulement : sous une page montée du bas, celle qu'elle couvre compte encore.
     func visible(_ t: String, _ times: Int, line: UInt = #line) {
@@ -217,12 +233,23 @@ final class Messagerie: Vivant {
         type("Nom", "Camille Durand")
         type("Téléphone", "06 12 34 56 78")
         press("enregistrer-le-contact")
-        count("Camille Durand", 1)
-        count("06 12 34 56 78", 1)
+        seen("Camille Durand")
+        seen("06 12 34 56 78")
         shot("contact-ajoute")
+        // Touchée, elle ouvre sa propre fiche, puis sa propre discussion.
+        text("Camille Durand").tap()
+        XCTAssertTrue(button("ecrire").waitForExistence(timeout: 10))
+        count("CD", 1)
+        gone("Zoé Lambert")
+        shot("fiche-ajoutee")
+        press("ecrire")
+        XCTAssertTrue(button("Envoyer").waitForExistence(timeout: 10))
+        count("Camille Durand", 1)
+        press("Retour")
+        press("Retour")
         ask("camille")
         gone("Paul Girard")
-        count("Camille Durand", 1)
+        seen("Camille Durand")
         gone("Aucun résultat")
         ask("paul", old: "camille")
         gone("Camille Durand")

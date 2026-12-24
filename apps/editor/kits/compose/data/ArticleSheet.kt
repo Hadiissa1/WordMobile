@@ -17,15 +17,18 @@ class Article(
  */
 class ArticleSheet(drawnId: String, article: String) {
     private val drawn = articles.getValue(drawnId)
-    val id = if (article in articles) article else drawnId
+    private val found = find(article)
+    val id = if (found == null) drawnId else article
     private val same = id == drawnId
 
-    val open: Article = articles.getValue(id)
+    val open: Article = found ?: drawn
+
+    private fun find(id: String): Article? = articles[id]
 
     /** Un texte du dessin, pour l'article ouvert. */
     fun show(text: String): String =
         if (same) text
-        else when (text.trim().replace(Regex("""\s+"""), " ")) {
+        else when (text.trim().replace(Regex("""[\s\u00a0\u202f]+"""), " ")) {
             drawn.title -> open.title
             drawn.detail -> open.detail
             drawn.initials -> open.initials

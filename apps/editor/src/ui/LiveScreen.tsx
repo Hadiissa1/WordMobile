@@ -1,7 +1,7 @@
 /** Un écran qu'on essaie : il garde ce qui est tapé, choisi et allumé tant qu'il est ouvert. */
 import { useMemo, useState } from "react";
 import { behaviorOf, elsewhere, marksOf, matches, withMarks, type Behavior } from "../model/behavior";
-import { articlesIn, sheetFor } from "../model/article";
+import { articlesIn, openArticle, sheetFor } from "../model/article";
 import { addArticle, cartIn, cartText, changeLine, emptyCart, linesIn, NEW_CART, savedName, type CartState } from "../model/cart";
 import { formsIn, lineOf, NO_FORMS, sayAnswer, type Source } from "../model/form";
 import type { Theme } from "../model/tokens";
@@ -34,7 +34,7 @@ export function LiveScreen({ screen: page, article, design, theme, state, spot, 
   const screen = useMemo(() => sheetFor(design, page, article), [design, page, article]);
   const articles = articlesIn(design);
   const sheet = articles.sheets.get(page.id);
-  const open = (article !== undefined && sheet && articles.all.get(article)) || sheet?.drawn;
+  const open = (article !== undefined && sheet && openArticle(articles.all, article)) || sheet?.drawn;
   const behavior = useMemo(() => behaviorOf(screen), [screen]);
   const others = useMemo(() => (behavior.finder?.inputs.length ? elsewhere(design, screen) : []), [behavior, design, screen]);
   const [typed, setTyped] = useState<Record<string, string>>({});

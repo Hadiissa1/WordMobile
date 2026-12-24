@@ -17,6 +17,7 @@ import {
 import { accountsIn, type ScreenAccount } from "../model/account";
 import { catalogOf, partOf, type Catalog, type More, type ScreenCatalog } from "./catalog";
 import { reactNativeKit as KIT } from "./kits";
+import { accountFields, laterOf } from "./online";
 import { PAPER } from "./server";
 
 /* ---------- Références aux tokens ---------- */
@@ -204,11 +205,8 @@ class ScreenWriter {
   }
   /** Le choix « Paiement à la livraison » de l'écran, s'il en a un. */
   private later(): string | undefined {
-    for (const c of this.live.choices) {
-      const at = c.labels.flatMap((l, i) => (/livraison|esp[èe]ces|sur place|cash|on delivery/i.test(l) ? [i] : []));
-      if (at.length && at.length < c.labels.length) return at.map((i) => `${this.choice(c.buttons[0])!.name} === ${i}`).join(" || ");
-    }
-    return undefined;
+    const found = laterOf(this.live);
+    return found?.at.map((i) => `${this.choice(found.choice.buttons[0])!.name} === ${i}`).join(" || ");
   }
   /** Connecter, inscrire, déconnecter ou effacer le compte, puis le lien. */
   private enter(id: string, action: Action | undefined): string | undefined {
@@ -225,9 +223,7 @@ class ScreenWriter {
   }
   /** Le champ du formulaire de connexion que tient l'écran. */
   private formField(id: string): string | undefined {
-    const f = this.account?.form;
-    if (!f) return undefined;
-    return id === f.email ? "email" : id === f.password ? "password" : id === f.again ? "again" : f.signUp && id === f.names[0] ? "name" : f.signUp && id === f.names[1] ? "lastName" : undefined;
+    return accountFields(this.account).get(id);
   }
   /** Le texte d'un champ que l'écran retient. */
   private entry(id: string): { name: string; set: string } {
@@ -304,12 +300,7 @@ class ScreenWriter {
     if (this.live.cart) line("const cart = useCart();");
     if (this.accountUses.has("useAccount")) line("const account = useAccount();");
     if (this.placed) line("const placed = usePlaced();");
-    const form = this.account?.form;
-    if (form)
-      for (const id of [...form.names, form.email, form.password, form.again]) {
-        const name = id && this.formField(id);
-        if (name) line(`const [${name}, ${setter(name)}] = ${use("useState")}('');`, id);
-      }
+    for (const [id, name] of accountFields(this.account)) line(`const [${name}, ${setter(name)}] = ${use("useState")}('');`, id);
     if (finder?.inputs.length) line(`const [query, setQuery] = ${use("useState")}('');`, finder.inputs[0]);
     for (const c of choices) {
       const { name, set } = this.choice(c.buttons[0])!;
@@ -565,7 +556,7 @@ class ScreenWriter {
         const src = webImage(el.src);
         const said = this.catalog?.parts.get(el.id);
         if (this.item || said)
-          return this.tag(el.id, use("Picture"), [testID, this.item ? "src={item.src}" : `src={${this.read()}.src(${tsString(said!.id)}${src ? `, ${tsString(src)}` : ""})}`, this.item ? "alt={item.title}" : this.attr("alt", tsString(el.alt)), el.fit === "contain" ? 'fit="contain"' : undefined, this.attr("color", ink()), onPress, m.press, m.entering, this.style(el, props)]);
+          return this.tag(el.id, use("Picture"), [testID, this.item ? "src={item.src}" : `src={${this.read()}.src(${tsString(said!.id)}${src ? `, ${tsString(src)}` : ""})}`, this.item ? "alt={item.title}" : `alt={${this.read()}.alt(${tsString(said!.id)}, ${tsString(el.alt)})}`, el.fit === "contain" ? 'fit="contain"' : undefined, this.attr("color", ink()), onPress, m.press, m.entering, this.style(el, props)]);
         return this.tag(el.id, use("Picture"), [testID, this.live.sheet?.follows.has(el.id) ? `src={article.src(${src ? tsString(src) : ""})}` : src ? this.attr("src", tsString(src)) : undefined, this.live.sheet?.follows.has(el.id) ? `alt={article.alt(${tsString(el.alt)})}` : this.attr("alt", tsString(el.alt)), el.fit === "contain" ? 'fit="contain"' : undefined, this.attr("color", ink()), onPress, m.press, m.entering, this.style(el, props)]);
       }
       case "icon": {
@@ -694,7 +685,7 @@ class ScreenWriter {
       if (own) {
         this.components.add("AddedLines");
         const name = this.lines(own.form);
-        drawn.push(...this.tag(child.id, "AddedLines", [`lines={${name}.lines}`, `onRemove={${name}.remove}`]));
+        drawn.push(...this.tag(child.id, "AddedLines", [`lines={${name}.lines}`, own.opens && `onOpen={${this.go(`go(${tsString(own.opens.navigate!)}, ${tsString(own.opens.transition ?? "push")}, article)`).replace("()", "(article)")}}`, `onRemove={${name}.remove}`]));
       }
       if (finder?.before === child.id) return [...this.results(), ...drawn];
       return finder?.after === child.id ? [...drawn, ...this.results()] : drawn;
@@ -957,6 +948,9 @@ function tokensFile(tokens: Tokens): string {
 
 /* ---------- Articles et panier ---------- */
 
+/** Les fiches, celles des lignes ajoutées par un formulaire comprises. */
+const withLines = (kit: string): string => kit.replace("articles[id as ArticleId] : undefined", "articles[id as ArticleId] : addedArticle(id)").replace("catalog.article(asked)", "(catalog.article(asked) ?? addedArticle(asked))").replace("import { articles,", "import { addedArticle } from './addedArticle';\n$&");
+
 const articlesFile = (list: Article[], catalog: Catalog | null): string =>
   [
     `export type Article = { title: string; price: string; initials?: string; detail?: string; image?: { src?: string; alt: string }${catalog ? "; row?: string; order?: true" : ""} };`,
@@ -1044,7 +1038,7 @@ export function reactNativeProject(design: Design, only?: string): GeneratedProj
   if (["Button", "Input", "Picture", "Header", "TabBar", "SearchResults", "Toggle", "CartLines", "AddedLines"].some((c) => used.has(c))) used.add("Icon");
   const cart = cartIn(design);
   const { all, sheets } = articlesIn(design);
-  const { adds, answers } = formUse(design);
+  const { adds, answers, opened } = formUse(design);
   const saves = !!accounts || !!catalog || !!cart || used.has("Toggle") || used.has("Sent") || adds || answers;
 
   const { google, pack, faces } = fontFiles(design.tokens);
@@ -1136,7 +1130,7 @@ export function reactNativeProject(design: Design, only?: string): GeneratedProj
       ...(adds ? [file("src/added.ts", KIT["src/added.ts"])] : []),
       ...(answers ? [file("src/answers.ts", KIT["src/answers.ts"])] : []),
       ...(cart || sheets.size || answers ? [file("src/money.ts", KIT["src/money.ts"])] : []),
-      ...(sheets.size ? [file("src/article.ts", KIT[catalog ? "src/article.online.ts" : "src/article.ts"]), file("src/articles.ts", articlesFile([...all.values()], catalog))] : []),
+      ...(sheets.size ? [file("src/article.ts", (opened ? withLines : String)(KIT[catalog ? "src/article.online.ts" : "src/article.ts"])), ...(opened ? [file("src/addedArticle.ts", KIT["src/addedArticle.ts"])] : []), file("src/articles.ts", articlesFile([...all.values()], catalog))] : []),
       ...(accounts ? [file("src/account.ts", KIT["src/account.ts"])] : []),
       ...(catalog ? [file("src/catalog.ts", KIT["src/catalog.ts"])] : []),
       ...(cart ? [file("src/cart.ts", catalog ? onlineCart(KIT["src/cart.ts"]) : KIT["src/cart.ts"]), file("src/cartItems.ts", cartFile(cart.lines, design.services && cart.fees)), ...(design.services ? [file("src/api.ts", accounts ? signedApi(KIT["src/api.ts"]) : KIT["src/api.ts"])] : [])] : []),

@@ -47,6 +47,12 @@ const initialsOf = (title: string) => {
   const words = title.split(/[\s-]+/).filter((w) => /^\p{L}/u.test(w));
   return words.slice(-2).map((w) => w[0].toUpperCase()).join("");
 };
+/** L'article d'une ligne ajoutée par un formulaire : son identifiant est « + », puis son texte. */
+export function openArticle(all: Articles["all"], id: string): Article | undefined {
+  if (!id.startsWith("+")) return all.get(id);
+  const [title, detail = ""] = id.slice(1).split("\n");
+  return { id, title, price: "", initials: initialsOf(title), detail, image: { alt: title } };
+}
 const idOf = (title: string) => searchWords(title).join("-");
 
 export function articleIn(el: Element, title: string): Article | null {
@@ -179,7 +185,7 @@ export function articleText(drawn: Article, open: Article, text: string): string
 export function sheetFor(design: Design, screen: Screen, articleId: string | undefined): Screen {
   const { all, sheets } = articlesIn(design);
   const sheet = sheets.get(screen.id);
-  const open = articleId === undefined ? undefined : all.get(articleId);
+  const open = articleId === undefined ? undefined : openArticle(all, articleId);
   if (!sheet || !open || open.id === sheet.drawn.id) return screen;
   const say = (text: string) => articleText(sheet.drawn, open, text);
   const change = (el: Element): Element => {

@@ -1,7 +1,8 @@
 import 'saved.dart';
 
-/// [i] : son rang parmi toutes les lignes du formulaire.
-typedef AddedLine = ({int i, String title, String detail});
+/// [i] : son rang parmi toutes les lignes du formulaire. [article] : ce que sa
+/// fiche ouvre.
+typedef AddedLine = ({int i, String title, String detail, String article});
 
 /// Un long numéro (carte, compte) ne garde que ses quatre derniers chiffres.
 String _tidy(String text) => text
@@ -29,6 +30,7 @@ class Added {
           i: i,
           title: text.split('\n').first,
           detail: text.split('\n').skip(1).join(' '),
+          article: '+$text',
         ),
   ];
 

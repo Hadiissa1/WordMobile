@@ -5,6 +5,8 @@ struct AddedLine: Identifiable {
     let id: Int
     let title: String
     let detail: String
+    /// Ce que sa fiche ouvre.
+    let article: String
 }
 
 /// Les lignes qu'un formulaire a ajoutées à une liste. `shows` : celles que la
@@ -22,7 +24,7 @@ struct Added {
     var lines: [AddedLine] {
         saved.texts(name).enumerated().filter { shows($0.element) }.map { i, text in
             let parts = text.components(separatedBy: "\n")
-            return AddedLine(id: i, title: parts[0], detail: parts.dropFirst().joined(separator: " "))
+            return AddedLine(id: i, title: parts[0], detail: parts.dropFirst().joined(separator: " "), article: "+\(text)")
         }
     }
 

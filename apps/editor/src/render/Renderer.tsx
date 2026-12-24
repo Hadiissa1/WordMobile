@@ -247,7 +247,7 @@ function content(el: Element, o: RenderOptions, dir: Dir | null, start = 0): { c
         const drawn = live?.hidden.has(child.id) ? null : renderElement(child, o, d, { ...(el.type === "list" && i > 0 ? sep : {}), ...keep(child) }, stagger * i);
         const more = live?.cart?.on.after === child.id ? [<CartLines key="wm-cart" cart={live.cart} color={(ref, fallback) => c(o, ref, fallback)} font={(ref) => fontCss(o, ref)} />] : [];
         const own = live?.receiver(child.id);
-        if (own?.into === el.id) more.push(<AddedLines key="wm-added" lines={own.lines} onRemove={(n) => live!.removeLine(own.form, n)} color={(ref, fallback) => c(o, ref, fallback)} font={(ref) => fontCss(o, ref)} />);
+        if (own?.into === el.id) more.push(<AddedLines key="wm-added" lines={own.lines} onOpen={own.opens && ((text) => o.onLink?.(own.opens!.navigate!, { transition: own.opens!.transition, article: `+${text}` }))} onRemove={(n) => live!.removeLine(own.form, n)} color={(ref, fallback) => c(o, ref, fallback)} font={(ref) => fontCss(o, ref)} />);
         if (finder?.before === child.id) return [results, drawn, ...more];
         return finder?.after === child.id ? [drawn, ...more, results] : [drawn, ...more];
       });

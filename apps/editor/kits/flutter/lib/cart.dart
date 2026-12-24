@@ -54,7 +54,9 @@ class Cart {
         })
           CartLine(_id(title, option), title, price, quantity, option),
   ];
-  List<CartLine> get _lines => [
+
+  /// Toutes les lignes, avec leur quantité du moment.
+  List<CartLine> get lines => [
     for (final l in drawn)
       l.times(switch (_quantities[l.id]) {
         final int n => n,
@@ -63,8 +65,8 @@ class Cart {
     ...added,
   ];
 
-  bool get empty => _lines.every((l) => l.quantity == 0);
-  CartLine? _line(String id) => _lines.where((l) => l.id == id).firstOrNull;
+  bool get empty => lines.every((l) => l.quantity == 0);
+  CartLine? _line(String id) => lines.where((l) => l.id == id).firstOrNull;
   bool has(String id) => (_line(id)?.quantity ?? 0) > 0;
 
   void _keep(
@@ -93,11 +95,11 @@ class Cart {
 
   /// Le panier après le paiement.
   void clear() =>
-      _keep({for (final l in drawn) l.id: 0}, [], _sum(_lines));
+      _keep({for (final l in drawn) l.id: 0}, [], _sum(lines));
 
   /// Le même article dans une autre couleur ([option]) a sa propre ligne.
   void add(String title, String price, [String? option]) {
-    final known = _lines.where(
+    final known = lines.where(
       (l) =>
           _name(l.title) == _name(title) &&
           (option == null ||
@@ -140,14 +142,14 @@ class Cart {
   String paid(String text) {
     final sum = switch (_changes['paid']) {
       final num n => n,
-      _ => _sum(_lines),
+      _ => _sum(lines),
     };
     return withAmount(text, amountOf(text) + sum - _sum(drawn));
   }
 
   /// Un texte qui dit le total ; les frais dessinés restent comptés.
   String total(String text) =>
-      withAmount(text, amountOf(text) + _sum(_lines) - _sum(drawn));
+      withAmount(text, amountOf(text) + _sum(lines) - _sum(drawn));
 }
 
 final cart = Cart();

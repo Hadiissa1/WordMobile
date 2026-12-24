@@ -54,7 +54,6 @@ describe("le serveur écrit avec l'application", () => {
     expect(files.get("src/screens/CheckoutScreen.tsx")).toContain("void sendOrder(cart.lines, () => {");
     expect(JSON.parse(files.get("tsconfig.json")!).exclude).toContain("server");
     expect(files.get("server/README.md")).toContain("EXPO_PUBLIC_API_URL");
-    expect(filesOf(shop({ database: "supabase", hosting: "vercel" }), "flutter").get("server/README.md")).toContain("n'appelle pas encore ce serveur");
   });
 
   it("donne aux écrans React Native les articles de la base", () => {
@@ -111,6 +110,68 @@ describe("le serveur écrit avec l'application", () => {
       expect(none.get("package.json")).not.toContain("expo-secure-store");
       expect([...none].filter(([p, t]) => p.endsWith(".tsx") && /signIn|useAccount/.test(t))).toEqual([]);
     }
+  });
+
+  it("fait de même en Flutter : articles, comptes, commandes et paiement", () => {
+    const services: Services = { database: "supabase", hosting: "vercel" };
+    const files = filesOf(shop(services), "flutter");
+    const has = (path: string, text: string) => expect(files.get(path), path).toContain(text);
+    has("lib/screens/catalog_screen.dart", "if (catalog.has('sac-en-toile') && found.shows(const [");
+    has("lib/screens/catalog_screen.dart", "for (final row in rowsOf(added, 2))");
+    has("lib/screens/catalog_screen.dart", "Key('carte-produit-6/${item.id}')");
+    has("lib/screens/checkout_screen.dart", "later: moyensDePaiement == 1");
+    has("lib/screens/orders_screen.dart", "for (final item in account.orders)");
+    has("lib/screens/account_screen.dart", "account.name('Camille Martin')");
+    has("lib/screens/settings_screen.dart", "removeAccount(");
+    has("lib/screens/confirmation_screen.dart", "placed('Commande nº 1042')");
+    has("lib/screens/login_screen.dart", "signIn(");
+    has("lib/main.dart", "refreshers.addAll([refreshCatalog, refreshAccount, checkPayment]);");
+    has("server/README.md", "--dart-define=API_URL");
+    has("README.md", "--dart-define=API_URL");
+    for (const name of ["http", "flutter_secure_storage", "url_launcher"]) has("pubspec.yaml", `  ${name}: `);
+
+    // Sans base, rien de tout cela.
+    const alone = filesOf(shop(), "flutter");
+    expect([...alone.keys()].filter((p) => /lib\/(server|catalog|account|orders)\.dart/.test(p))).toEqual([]);
+    expect([...alone.values()].join("\n")).not.toMatch(/catalog\.|sendOrder|API_URL|flutter_secure_storage/);
+  });
+
+  it("fait de même en Jetpack Compose", () => {
+    const files = filesOf(shop({ database: "neon", hosting: "cloudflare" }), "jetpack-compose");
+    const at = (end: string) => [...files].find(([p]) => p.endsWith(end))?.[1] ?? "";
+    const has = (end: string, text: string) => expect(at(end), end).toContain(text);
+    has("/screens/CatalogScreen.kt", 'Catalog.has("sac-en-toile") && found.shows(');
+    has("/screens/CatalogScreen.kt", "Catalog.added(found::fits)");
+    has("/screens/CheckoutScreen.kt", "Orders.send(later = ");
+    has("/screens/OrdersScreen.kt", "Account.orders");
+    has("/screens/AccountScreen.kt", 'Account.name("Camille Martin")');
+    has("/data/ServerAddress.kt", 'const val SERVER_ADDRESS = ""');
+    has("server/README.md", "data/ServerAddress.kt");
+
+    const alone = filesOf(shop(), "jetpack-compose");
+    expect([...alone.keys()].filter((p) => /data\/(Server|ServerAddress|Catalog|Account|Orders|Vault)\.kt/.test(p))).toEqual([]);
+    expect([...alone.values()].join("\n")).not.toMatch(/Catalog\.has|Orders\.send|SERVER_ADDRESS/);
+  });
+
+  it("fait de même en SwiftUI", () => {
+    const files = filesOf(shop({ database: "supabase", hosting: "vercel" }), "swiftui");
+    const has = (path: string, text: string) => expect(files.get(path), path).toContain(text);
+    has("App/Screens/CatalogScreen.swift", 'if catalog.has("sac-en-toile") && found.shows(');
+    has("App/Screens/CatalogScreen.swift", "ForEach(rowsOf(added, 2)) { row in");
+    has("App/Screens/CatalogScreen.swift", '.accessibilityIdentifier("carte-produit-6/\\(item.id)")');
+    has("App/Screens/CheckoutScreen.swift", "orders.send(later: moyensDePaiement == 1) { nav.open(.confirmation, .modal); cart.clear() }");
+    has("App/Screens/OrdersScreen.swift", "ForEach(account.orders) { item in");
+    has("App/Screens/AccountScreen.swift", 'account.name("Camille Martin")');
+    has("App/Screens/SettingsScreen.swift", "account.remove {");
+    has("App/Screens/ConfirmationScreen.swift", 'orders.placed("Commande nº 1042")');
+    has("App/MainApp.swift", "server.refreshers = [catalog.refresh, account.refresh, orders.checkPayment]");
+    has("App/Data/ServerAddress.swift", 'let serverAddress = ""');
+    has("MobileApp.xcodeproj/project.pbxproj", "INFOPLIST_FILE = Info.plist;");
+    has("server/README.md", "App/Data/ServerAddress.swift");
+
+    const alone = filesOf(shop(), "swiftui");
+    expect([...alone.keys()].filter((p) => /Info\.plist|Data\/(Server|ServerAddress|Catalog|Account|Orders|Vault)\.swift/.test(p))).toEqual([]);
+    expect([...alone.values()].join("\n")).not.toMatch(/catalog\.|orders\.send|serverAddress|INFOPLIST_FILE = Info/);
   });
 
   it("garde le code modifiable : un prix tapé change le dessin", () => {

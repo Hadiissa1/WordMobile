@@ -21,8 +21,9 @@ struct ArticleSheet {
 
     init(drawn drawnId: String, article: String) {
         drawn = articles[drawnId]!
-        open = articles[article] ?? drawn
-        id = articles[article] == nil ? drawnId : article
+        let found = articles[article]
+        open = found ?? drawn
+        id = found == nil ? drawnId : article
         same = id == drawnId
     }
 

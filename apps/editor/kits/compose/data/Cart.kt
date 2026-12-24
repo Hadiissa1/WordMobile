@@ -28,7 +28,8 @@ object Cart {
             }
         }
 
-    private val lines: List<CartLine>
+    /** Toutes les lignes, avec leur quantité du moment. */
+    val lines: List<CartLine>
         get() {
             val now = changes.optJSONObject("quantities") ?: JSONObject()
             return drawn.map { it.copy(quantity = now.optInt(it.id, it.quantity)) } + added

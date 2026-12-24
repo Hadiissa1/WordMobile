@@ -26,7 +26,8 @@ struct Cart {
         }
     }
 
-    private var lines: [CartLine] {
+    /// Toutes les lignes, avec leur quantité du moment.
+    var lines: [CartLine] {
         let now = quantities
         return drawn.map { line -> CartLine in
             var line = line

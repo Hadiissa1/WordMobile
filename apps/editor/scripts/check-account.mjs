@@ -5,19 +5,16 @@
 // Le projet vient de generate.mjs avec SERVICES=postgresql,render. Sa version web
 // est assemblée avec EXPO_PUBLIC_API_URL=http://127.0.0.1:4390. La base donnée est remplie.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 import { chromium } from "playwright";
 import { plans } from "../e2e/touch.mjs";
-import { fakeStripe, KEYS } from "./fake-stripe.mjs";
+import { startShop } from "./shop-server.mjs";
 
-const { DATABASE_URL: url, ...env } = process.env;
 const project = resolve(process.argv[2] ?? "");
 const root = join(project, "dist");
-const cwd = join(project, "server");
-if (!url || !existsSync(root)) {
+if (!process.env.DATABASE_URL || !existsSync(root)) {
   console.error("usage : DATABASE_URL=postgresql://... node scripts/check-account.mjs <dossier du projet, déjà assemblé>");
   process.exit(2);
 }
@@ -30,20 +27,9 @@ const site = createServer((req, res) => {
 await new Promise((ok) => site.listen(0, "127.0.0.1", ok));
 const home = `http://127.0.0.1:${site.address().port}`;
 
-writeFileSync(join(cwd, ".env"), `DATABASE_URL=${url}\nALLOWED_ORIGIN=${home}\n${Object.entries(KEYS).map(([k, v]) => `${k}=${v}\n`).join("")}`);
-const stripe = await fakeStripe();
-const npm = (...args) => execFileSync("npm", args, { cwd, env, stdio: "pipe" });
-if (!existsSync(join(cwd, "node_modules"))) npm("install", "--no-audit", "--no-fund");
-npm("run", "db:setup");
-npm("run", "build");
-const server = spawn("node", ["--env-file=.env", "dist/index.js"], { cwd, env: { ...env, ...stripe.env, PORT: "4390" }, stdio: "inherit" });
+const shop = await startShop(project, { origin: home });
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 try {
-  const until = Date.now() + 20_000;
-  while (!(await fetch("http://127.0.0.1:4390/health").then((r) => r.ok, () => false))) {
-    assert.ok(Date.now() < until, "le serveur ne répond pas");
-    await new Promise((r) => setTimeout(r, 200));
-  }
   const page = await (await browser.newContext({ viewport: { width: 393, height: 852 }, reducedMotion: "reduce" })).newPage();
   page.setDefaultTimeout(10_000);
   const said = [];
@@ -143,7 +129,6 @@ try {
   console.log("compte : inscription, paiement abandonné, payé, à la livraison, mes commandes, déconnexion, mauvais mot de passe, connexion, effacement");
 } finally {
   await browser.close();
-  server.kill();
-  stripe.close();
+  shop.stop();
   site.close();
 }

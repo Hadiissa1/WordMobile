@@ -19,6 +19,8 @@ import {
   appTitle, camel, comment, fromLines, fullTheme, googleFont, indent, formUse, liveOf, Names, pascal, projectSlug, remarks, setsTop, sides, splitScreens, STATE_WORD, swiftString as str, webImage,
   type CodeFile, type FullTheme, type GeneratedProject, type Line, type Live,
 } from "./common";
+import type { Catalog, More } from "./catalog";
+import { accountFields, laterOf, onlineOf, saidBy, type Online } from "./online";
 import { inside, place, reach, ROOT, scrolls, touchable, type Ctx, type Place } from "./flex";
 import { swiftuiKit as KIT } from "./kits";
 import { diagramMarks, marks, type Mark } from "./shapes";
@@ -72,7 +74,7 @@ function corner(x: string, y: string): string {
 }
 
 /** Noms déjà pris dans un écran, ou qu'une variable cacherait. */
-const TAKEN = "c nav status body content query found draft messages send search matches sheet article cart saved answers".split(" ");
+const TAKEN = "c nav status body content query found draft messages send search matches sheet article cart saved answers account catalog orders server item row added email password again name lastname".split(" ");
 
 class ScreenWriter {
   constructor(
@@ -82,7 +84,15 @@ class ScreenWriter {
     private routes: ReadonlyMap<string, string>,
     private live: Live,
     private page: Screen,
+    /** L'application a un serveur : ce que cet écran y prend. */
+    private online: Online | null,
   ) {}
+  /** On dessine la carte d'un article de la base (`item`), et non un élément du design. */
+  private item: Article | null = null;
+  /** La rangée d'une grille dont on dessine les cartes ajoutées, et combien elle en porte. */
+  private grid: More["row"];
+  /** On est dans une des cartes de la rangée. */
+  private inRow = false;
   private picks = new Names(camel, "choix", TAKEN, WORDS);
 
   /* Ce qui vit dans l'écran */
@@ -98,18 +108,60 @@ class ScreenWriter {
   }
   /** Un texte du design ; dans le panier ou une fiche, il suit les articles. */
   private words(id: string, text: string): string {
-    const { follows, totals, receipts } = this.live.cart ?? {};
-    const line = follows?.get(id);
-    if (line !== undefined) return `cart.line(${str(line)}, ${str(text)})`;
-    if (receipts?.has(id)) return `cart.paid(${str(text)})`;
-    if (totals?.has(id)) return `cart.total(${str(text)})`;
-    if (this.live.sheet?.follows.has(id)) return `sheet.show(${str(text)})`;
+    const said = saidBy(this.live, this.online, this.item, id, text);
+    switch (said.by) {
+      case "item":
+        return `item.${said.part}`;
+      case "line":
+        return `cart.line(${str(said.line)}, ${str(text)})`;
+      case "paid":
+      case "total":
+        return `cart.${said.by}(${str(text)})`;
+      case "account":
+        return `account.${said.word}(${str(text)})`;
+      case "placed":
+        return `orders.placed(${str(text)})`;
+      case "catalog":
+        return `catalog.${said.part}(${str(said.id)}, ${str(text)})`;
+      case "sheet":
+        return `sheet.show(${str(text)})`;
+    }
     return (this.live.forms.quotes.get(id) ?? []).reduce((said, q) => `answers.say(${said}, ${str(q.name)}, ${str(q.drawn)})`, str(text));
   }
   /** Nom d'un favori ; dans une fiche, chaque article a le sien. */
   private kept(id: string): string {
     const name = str(savedName(this.page, id));
+    if (this.item) return `${name.slice(0, -1)}/\\(item.id)"`;
     return this.live.sheet ? `sheet.saved(${name})` : name;
+  }
+  /** Dans une carte répétée, le nom d'un élément porte celui de l'article. */
+  private tag(id: string): string {
+    return this.item ? `${str(id).slice(0, -1)}/\\(${this.grid && !this.inRow ? "row" : "item"}.id)"` : str(id);
+  }
+  /** La carte d'un article de la base : le même dessin que celle du design, une fois par article de `list`. */
+  private each(card: Element, ctx: Ctx, more: More, list: string): Block {
+    [this.item, this.grid] = [more.article, more.row];
+    const { id: _, ...doc } = this.element(card, { ...ctx, start: 0 });
+    [this.item, this.grid] = [null, undefined];
+    return { ...doc, notes: [], loop: more.row ? `ForEach(rowsOf(${list}, ${more.row.size})) { row in` : `ForEach(${list}) { item in` };
+  }
+  /** Connecter, inscrire, déconnecter ou effacer le compte, puis le lien. */
+  private enter(id: string, action: Action | undefined): string | undefined {
+    if (!this.online?.account) return undefined;
+    const { form, exits, removes } = this.online.account;
+    const go = this.go(action);
+    const next = go ? `{ ${go} }` : "{}";
+    if (form?.submit === id) {
+      const names = [...accountFields(this.online.account).values()];
+      const args = names.filter((n) => n !== "lastName").map((n) => `${n}: ${n === "name" && names.includes("lastName") ? '"\\(name) \\(lastName)"' : n}`);
+      return `account.${form.signUp ? "signUp" : "signIn"}(${args.join(", ")}) ${next}`;
+    }
+    const run = exits.has(id) ? "signOut" : removes.has(id) ? "remove" : undefined;
+    return run && `account.${run} ${next}`;
+  }
+  /** La variable qui garde ce qu'on tape. */
+  private entry(id: string): string {
+    return accountFields(this.online?.account).get(id) ?? this.picks.of(id);
   }
   /** Les lignes d'un formulaire. */
   private lines(form: string): string {
@@ -117,7 +169,7 @@ class ScreenWriter {
   }
   /** Ce que dit un champ, un choix ou la fiche. */
   private answer(from: Source): string {
-    if ("input" in from) return this.picks.of(from.input);
+    if ("input" in from) return this.entry(from.input);
     if ("article" in from) return `sheet.open.${from.article}`;
     return `[${from.choice.labels.map(str).join(", ")}][${this.picks.of(from.choice.id)}]`;
   }
@@ -135,23 +187,31 @@ class ScreenWriter {
   private run(id: string, action: Action | undefined): string | undefined {
     const { adds, edits, pays } = this.live.cart ?? {};
     const edit = edits?.get(id);
+    const enters = this.enter(id, action);
+    if (enters) return enters;
     if (edit) return `cart.change(${str(edit.line)}, by: ${edit.by})`;
     const pick = this.choice(id);
     if (pick) return `${pick.name} = ${pick.i}`;
     const opens = this.live.opens.get(id);
-    const go = this.go(action, this.live.sheet?.carries.has(id) ? "sheet.id" : opens === undefined ? undefined : str(opens));
+    const go = this.go(action, this.live.sheet?.carries.has(id) ? "sheet.id" : opens === undefined ? undefined : this.item ? "item.id" : str(opens));
     const article = adds?.get(id);
+    if (go && pays?.has(id) && this.online) {
+      const found = laterOf(this.live);
+      const later = found ? `(later: ${found.at.map((i) => `${this.choice(found.choice.buttons[0])!.name} == ${i}`).join(" || ")})` : "";
+      return [...this.submit(id), `orders.send${later} { ${go}; cart.clear() }`].join("; ");
+    }
     const steps = [...this.submit(id), ...(go ? [go] : []), ...(go && pays?.has(id) ? ["cart.clear()"] : [])];
     if (!article) return steps.length ? steps.join("; ") : undefined;
     const picked = this.live.cart!.options.map((c) => `[${c.labels.map(str).join(", ")}][${this.choice(c.buttons[0])!.name}]`);
     const option = picked.length ? `, ${picked.length > 1 ? picked.join(' + ", " + ') : picked[0]}` : "";
-    const add = article.title === this.live.sheet?.drawn.title ? `cart.add(sheet.open.title, sheet.open.price${option})` : `cart.add(${str(article.title)}, ${str(article.price)}${option})`;
+    const add = this.item && article.title === this.item.title ? `cart.add(item.title, item.price${option})` : article.title === this.live.sheet?.drawn.title ? `cart.add(sheet.open.title, sheet.open.price${option})` : `cart.add(${str(article.title)}, ${str(article.price)}${option})`;
     return go ? `${add}; ${go}` : add;
   }
   private results(): Block {
     const { finder, others, owner } = this.live;
-    const list = others.map((o): Doc => block("OtherPage", [["title", str(o.title)], ["page", str(o.screenName)], ["text", str(o.text)], ["action", `{ ${this.go({ navigate: o.to ?? o.screenId }, o.article === undefined ? undefined : str(o.article)) ?? this.go({ navigate: o.screenId }) ?? ""} }`]]));
-    return block("SearchResults", [["none", `found.none${this.live.forms.receivers.map((r) => ` && ${this.lines(r.form)}.lines.isEmpty`).join("")}`], finder!.inputs.length > 0 && ["query", "query"], list.length > 0 && ["others", { items: list }]], { id: owner });
+    const say = (o: (typeof others)[number], part: "title" | "text") => (o.article !== undefined && this.online?.sold.has(o.article) ? `catalog.${part}(${str(o.article)}, ${str(o[part])})` : str(o[part]));
+    const list = others.map((o): Doc => block("OtherPage", [["title", say(o, "title")], ["page", str(o.screenName)], ["text", say(o, "text")], ["action", `{ ${this.go({ navigate: o.to ?? o.screenId }, o.article === undefined ? undefined : str(o.article)) ?? this.go({ navigate: o.screenId }) ?? ""} }`]]));
+    return block("SearchResults", [["none", `found.none${this.online?.catalog?.more ? " && added.isEmpty" : ""}${this.live.forms.receivers.map((r) => ` && ${this.lines(r.form)}.lines.isEmpty`).join("")}`], finder!.inputs.length > 0 && ["query", "query"], list.length > 0 && ["others", { items: list }]], { id: owner });
   }
   /** Ce que l'écran retient, ce qu'il fait, et ce qu'il cherche à chaque dessin. */
   private state(): { fields: Line[]; methods: Line[]; before: Line[] } {
@@ -163,6 +223,8 @@ class ScreenWriter {
       if (composer) fields.push({ text: `private var sheet: ArticleSheet { ${sheet} }` });
       else before.push({ text: `let sheet = ${sheet}` });
     }
+    const signs = accountFields(this.online?.account);
+    for (const [id, name] of signs) fields.push({ text: `@State private var ${name} = ""`, id });
     if (finder?.inputs.length) fields.push({ text: '@State private var query = ""', id: finder.inputs[0] });
     for (const c of choices) fields.push({ text: `@State private var ${this.picks.of(c.id)} = ${c.initial}`, id: c.id });
     if (finder) {
@@ -174,12 +236,17 @@ class ScreenWriter {
       }
       before.push({ text: "// Où chercher : les textes de chaque élément.", id: owner });
       before.push(...print({ items: asked }, owner, SWIFT.width - 12, "let found = search(", ", in: ["));
-      finder.items.forEach((i, n) => before.push({ text: `    ${str(i.id)}: ${str(i.text)}${n < finder.items.length - 1 ? "," : ""}`, id: i.id }));
+      const said = (i: (typeof finder.items)[number]) => {
+        const sold = this.online?.catalog?.cards.get(i.id);
+        return sold === undefined ? str(i.text) : `catalog.text(${str(sold)}, ${str(i.text)})`;
+      };
+      finder.items.forEach((i, n) => before.push({ text: `    ${str(i.id)}: ${said(i)}${n < finder.items.length - 1 ? "," : ""}`, id: i.id }));
       if (!finder.items.length) before.push({ text: "    :", id: owner });
       before.push({ text: "])", id: owner });
     }
+    if (this.online?.catalog?.more) before.push({ text: "// Les articles mis dans la base après le dessin." }, { text: `let added = catalog.added(${finder ? "found.fits" : ""})` });
     const { inputs, receivers } = this.live.forms;
-    for (const id of inputs) fields.push({ text: `@State private var ${this.picks.of(id)} = ""`, id });
+    for (const id of inputs) if (!signs.has(id)) fields.push({ text: `@State private var ${this.picks.of(id)} = ""`, id });
     for (const r of receivers) before.push({ text: `let ${this.lines(r.form)} = Added(${str(r.form)}${finder ? ", shows: found.fits" : ""})`, id: r.into });
     if (composer) {
       const mine = (list: Line[], ...texts: string[]) => list.push(...texts.map((text): Line => ({ text, id: composer.input })));
@@ -302,7 +369,7 @@ class ScreenWriter {
       ...(ctx.separator && s.borderWidth === undefined ? [".overlay(alignment: .top) { Line(color: c.border) }"] : []),
       // Sans cela, l'identifiant d'un conteneur remplacerait ceux de ses enfants.
       ...(isContainer(el) && !el.action && !press && !this.choice(el.id) ? [".accessibilityElement(children: .contain)"] : []),
-      `.accessibilityIdentifier(${str(el.id)})`,
+      `.accessibilityIdentifier(${this.tag(el.id)})`,
     ];
   }
 
@@ -312,8 +379,13 @@ class ScreenWriter {
     const own = isContainer(el) ? this.container(el, ctx, at) : this.leaf(el, ctx, at);
     const names = this.live.hides.get(el.id);
     const has = this.live.cart?.lines.has(el.id) ? `cart.has(${str(el.id)})` : undefined;
-    const when = names ? block(`${has ? `${has} && ` : ""}found.shows`, names.map((n) => [null, str(n)]), { chain: this.live.keepsList(el.id).map((form) => ` || !${this.lines(form)}.lines.isEmpty`) }) : (has ?? this.chosen(el.id));
-    return { ...own, chain: [...(own.chain ?? []), ...this.around(el, ctx)], id: el.id, notes: remarks(el), ...(when ? { when } : {}) };
+    const around = [...(own.chain ?? []), ...this.around(el, ctx)];
+    if (this.item) return { ...own, chain: around, id: el.id };
+    const sold = this.online?.catalog?.cards.get(el.id);
+    const there = sold === undefined ? undefined : `catalog.has(${str(sold)})`;
+    const first = [there, has].filter(Boolean).join(" && ");
+    const when = names ? block(`${first && `${first} && `}found.shows`, names.map((n) => [null, str(n)]), { chain: this.live.keepsList(el.id).map((form) => ` || !${this.lines(form)}.lines.isEmpty`) }) : [first, this.chosen(el.id)].filter(Boolean).join(" && ");
+    return { ...own, chain: around, id: el.id, notes: remarks(el), ...(when ? { when } : {}) };
   }
 
   private leaf(el: Exclude<Element, Container>, ctx: Ctx, at: Place): Block {
@@ -342,13 +414,14 @@ class ScreenWriter {
         return block("AppButton", [["label", this.words(el.id, el.label)], variant, !!el.icon && ["icon", icon(el.icon)], inkArg, this.boxArg(el, at, true), ...touch]);
       }
       case "input": {
-        const typed: Arg[] = this.live.finder?.inputs.includes(el.id) ? [["text", "$query"]] : this.live.composer?.input === el.id ? [["text", "$draft"], ["onSubmit", "send"]] : this.live.forms.inputs.has(el.id) ? [["text", `$${this.picks.of(el.id)}`]] : [];
+        const typed: Arg[] = this.live.finder?.inputs.includes(el.id) ? [["text", "$query"]] : this.live.composer?.input === el.id ? [["text", "$draft"], ["onSubmit", "send"]] : this.live.forms.inputs.has(el.id) || accountFields(this.online?.account).has(el.id) ? [["text", `$${this.entry(el.id)}`]] : [];
         return block("AppInput", [el.kind && el.kind !== "text" && ["kind", `.${el.kind}`], !!el.label && ["label", str(el.label)], !!el.placeholder && ["placeholder", str(el.placeholder)], ...typed, this.boxArg(el, at)]);
       }
       case "image": {
         const src = webImage(el.src);
-        const follows = !!this.live.sheet?.follows.has(el.id);
-        return block("AppPicture", [["alt", follows ? `sheet.alt(${str(el.alt)})` : str(el.alt)], follows ? ["src", `sheet.src(${src ? str(src) : ""})`] : !!src && ["src", str(src)], el.fit === "contain" && ["fit", ".fit"], inkArg, this.boxArg(el, at, true), ...touch]);
+        const follows = !this.item && !!this.live.sheet?.follows.has(el.id);
+        const said = this.item ? undefined : this.online?.catalog?.parts.get(el.id);
+        return block("AppPicture", [["alt", this.item ? "item.title" : said ? `catalog.alt(${str(said.id)}, ${str(el.alt)})` : follows ? `sheet.alt(${str(el.alt)})` : str(el.alt)], this.item ? ["src", "item.src"] : said ? ["src", `catalog.src(${str(said.id)}${src ? `, ${str(src)}` : ""})`] : follows ? ["src", `sheet.src(${src ? str(src) : ""})`] : !!src && ["src", str(src)], el.fit === "contain" && ["fit", ".fit"], inkArg, this.boxArg(el, at, true), ...touch]);
       }
       case "icon": {
         const size = this.size(el.size);
@@ -419,10 +492,27 @@ class ScreenWriter {
     // SwiftUI ne sait partager une ligne ou une colonne qu'en parts égales.
     const parts = el.children.map((k) => place(k, own, this.tokens).part);
     const uneven = !scroll && new Set(parts.filter((p) => p > 0)).size > 1;
+    const cards = this.grid?.id === el.id;
+    if (cards) this.inRow = true;
     const kids = el.children.map((k, i): Doc => {
       const b = this.element(k, { ...own, start: stagger * i, ...(i && separator ? { separator } : {}) });
       return uneven && parts[i] > 0 ? { ...b, chain: [...b.chain!, `.share(${num(parts[i])})`] } : b;
     });
+    if (cards) {
+      this.inRow = false;
+      // La même carte, une fois par article de la rangée ; ce qui manque reste vide.
+      kids.splice(0, kids.length, { ...(kids[0] as Block), id: undefined, loop: "ForEach(row.items) { item in" });
+      kids.push(block("Color.clear", [], { bare: true, chain: [".frame(maxWidth: .infinity, maxHeight: 0)"], loop: `ForEach(row.items.count..<${this.grid!.size}, id: \\.self) { _ in` }));
+    }
+    const { more, orders } = (!this.item && this.online?.catalog) || {};
+    /** Pose des éléments de plus après celui-ci. */
+    const after = (id: string, model: Element | undefined, one: More, list: string, ...others: Doc[]) => {
+      const last = kids.findIndex((b) => (b as Block).id === id);
+      if (last >= 0 && model) kids.splice(last + 1, 0, this.each(model, { ...own, ...(el.children[0].id !== id && separator ? { separator } : {}) }, one, list), ...others);
+    };
+    const model = more && el.children.find((k) => k.id === (more.row?.id ?? more.card));
+    if (more && model) after(model.id, more.row && isContainer(model) ? { ...model, children: model.children.map(() => model.children.find((k) => k.id === more.card)!) } : model, more, "added");
+    if (orders) after(orders.last, el.children.find((k) => k.id === orders.first.card) ?? el.children.find((k) => k.id === orders.last), { ...orders.first, row: undefined }, "account.orders", block("NoOrders"));
     const { finder, composer } = this.live;
     const at0 = el.children.findIndex((k) => k.id === (finder?.before ?? finder?.after));
     if (finder && at0 >= 0) kids.splice(finder.before === undefined ? at0 + 1 : at0, 0, this.results());
@@ -430,7 +520,7 @@ class ScreenWriter {
     if (last >= 0) kids.splice(last + 1, 0, block("CartLines", [], { id: this.live.cart!.after }));
     for (const r of this.live.forms.receivers) {
       const end = r.into === el.id ? kids.findIndex((b) => typeof b === "object" && "id" in b && b.id === r.after) : -1;
-      if (end >= 0) kids.splice(end + 1, 0, block("AddedLines", [[null, this.lines(r.form)]], { id: r.after }));
+      if (end >= 0) kids.splice(end + 1, 0, block("AddedLines", [[null, this.lines(r.form)], !!r.opens && ["onOpen", `{ ${this.go(r.opens, "$0")} }`]], { id: r.after }));
     }
     const talks = composer?.into === el.id;
     if (talks) kids.push(block("Sent", [[null, "messages"]], { id: composer!.input }));
@@ -623,16 +713,28 @@ extension Color {
 
 /* ---------- Articles et panier ---------- */
 
-const articlesFile = (list: Article[]): string => {
-  const one = ({ title, price, initials, detail, image }: Article) => {
+/** Les fiches, celles des lignes ajoutées par un formulaire comprises. */
+const withLines = (kit: string): string => kit.replace(/(let found = .*)/, "$1 ?? addedArticle(article)");
+
+const articlesFile = (list: Article[], catalog: Catalog | null): string => {
+  const one = ({ id, title, price, initials, detail, image }: Article) => {
     const src = webImage(image?.src);
-    return block("Article", [["title", str(title)], !!price && ["price", str(price)], !!initials && ["initials", str(initials)], !!detail && ["detail", str(detail)], !!src && ["src", str(src)], !!image && ["alt", str(image.alt)]]);
+    return block("Article", [["title", str(title)], !!price && ["price", str(price)], !!initials && ["initials", str(initials)], !!detail && ["detail", str(detail)], !!src && ["src", str(src)], !!image && ["alt", str(image.alt)], !!catalog?.rows.has(id) && ["row", str(catalog.rows.get(id)!)], !!catalog?.papers.has(id) && ["order", "true"]]);
   };
-  return ["/// Les articles que les écrans montrent. Remplacez-les par vos données.", "let articles: [String: Article] = [", ...list.flatMap((a) => indent(print(one(a), undefined, SWIFT.width - 4, `${str(a.id)}: `, ","), 4).map((l) => l.text)), "]", ""].join("\n");
+  return [...(catalog ? ["/// Les articles dessinés, en attendant ceux de la base. `row` : leur identifiant", "/// dans la table `articles` ; `order` : une commande d'exemple."] : ["/// Les articles que les écrans montrent. Remplacez-les par vos données."]), "let articles: [String: Article] = [", ...list.flatMap((a) => indent(print(one(a), undefined, SWIFT.width - 4, `${str(a.id)}: `, ","), 4).map((l) => l.text)), "]", ""].join("\n");
 };
 
-const cartFile = (lines: CartLine[]): string =>
-  ["/// Les lignes du panier telles que dessinées. Remplacez-les par vos données.", "let drawn: [CartLine] = [", ...lines.map((l) => `    CartLine(id: ${str(l.id)}, title: ${str(l.title)}, price: ${str(l.price)}, quantity: ${l.quantity}${l.option ? `, option: ${str(l.option)}` : ""}),`), "]", ""].join("\n");
+const cartFile = (lines: CartLine[], fees?: number): string =>
+  ["/// Les lignes du panier telles que dessinées. Remplacez-les par vos données.", "let drawn: [CartLine] = [", ...lines.map((l) => `    CartLine(id: ${str(l.id)}, title: ${str(l.title)}, price: ${str(l.price)}, quantity: ${l.quantity}${l.option ? `, option: ${str(l.option)}` : ""}),`), "]", ...(fees === undefined ? [] : ["", "/// Ce que le total compte en plus des articles (livraison, service). Le serveur a", "/// le même montant, table `fees`.", `let fees = ${Number.isInteger(fees) ? `${fees}.0` : fees}`]), ""].join("\n");
+
+/** Les fiches, celles des commandes du client comprises. */
+const withOrders = (kit: string): string => kit.replace("catalog.article(article)", "catalog.article(article, orders: account.orders)");
+/** Le même panier, au nom et au prix de la base. */
+const onlineCart = (kit: string): string =>
+  kit
+    .replace("        return drawn.map { line -> CartLine in", "        let all = drawn.map { line -> CartLine in")
+    .replace("            return line\n        } + added\n", "            return line\n        } + added\n        return all.map(renewed)\n")
+    .replace("    var isEmpty: Bool", "    /// Au nom et au prix du moment.\n    private func renewed(_ line: CartLine) -> CartLine {\n        let now = catalog.line(line.title, line.price)\n        return CartLine(id: line.id, title: now.title, price: now.price, quantity: line.quantity, option: line.option)\n    }\n\n$&");
 
 /* ---------- Projet ---------- */
 
@@ -641,6 +743,7 @@ const PROJECT = "MobileApp.xcodeproj/project.pbxproj";
 export function swiftuiProject(design: Design, only?: string): GeneratedProject {
   const slug = projectSlug(design);
   const names = new ThemeNames(fullTheme(design.tokens));
+  const online = onlineOf(design);
   const { pages, statesOf } = splitScreens(design);
   const classes = new Names((s) => pascal(s).replace(/Screen$/, ""), "Page", ["App"]);
   const cases = new Names(camel, "page", ["screen"], WORDS);
@@ -657,24 +760,27 @@ export function swiftuiProject(design: Design, only?: string): GeneratedProject 
     });
     const write = (cls: string, screen: Screen, own: typeof states): CodeFile => {
       if (only !== undefined && screen.id !== only) return { path: "", content: "" };
-      return new ScreenWriter(design.tokens, names, routes, liveOf(design, screen), page).file(cls, screen, page.theme, own, first);
+      return new ScreenWriter(design.tokens, names, routes, liveOf(design, screen), page, online?.of(screen.id) ?? null).file(cls, screen, page.theme, own, first);
     };
     return [write(name, page, states), ...states.map((s) => write(s.name, s.screen, []))];
   });
   const code = screens.map((f) => f.content.replace(/"(?:\\.|[^"\\])*"/g, '""')).join("\n");
-  const optional = ["AddedLines", "AppButton", "AppInput", "AppPicture", "AppHeader", "AppTabBar", "AppTable", "AppToggle", "CartLines", "Chart", "CountUp", "Drawing", "Scene3D", "Search", "SearchResults", "Sent", "Shares"];
+  const optional = ["AddedLines", "AppButton", "AppInput", "AppPicture", "AppHeader", "AppTabBar", "AppTable", "AppToggle", "CartLines", "Chart", "CountUp", "Drawing", "NoOrders", "Scene3D", "Search", "SearchResults", "Sent", "Shares"];
   const calls: Record<string, string> = { AppToggle: "(?:AppToggle|AppHeader)", Search: "search" };
+  const { all, sheets } = articlesIn(design);
+  const cart = cartIn(design);
+  const [catalog, accounts] = [online?.catalog ?? null, online?.accounts ?? null];
+  const pays = !!online && !!cart;
+  const server = pays || !!catalog || !!accounts;
   const components = Object.keys(KIT)
     .filter((p) => p.startsWith("App/Components/"))
     .filter((p) => {
       const word = p.slice(15, -6);
-      return !optional.includes(word) || new RegExp(`\\b${calls[word] ?? word}(?:\\(| \\{)`).test(code);
+      return word === "ServerMessage" ? server : !optional.includes(word) || new RegExp(`\\b${calls[word] ?? word}(?:\\(| \\{)`).test(code);
     });
-  const { all, sheets } = articlesIn(design);
-  const cart = cartIn(design);
-  const { adds, answers } = formUse(design);
-  const saves = !!cart || adds || answers || /\bSent\(/.test(code) || components.includes("App/Components/AppToggle.swift");
-  const data = [saves && "Saved", adds && "Added", answers && "Answers", (cart || sheets.size || answers) && "Money", cart && "Cart", sheets.size && "ArticleSheet"].filter((n): n is string => !!n);
+  const { adds, answers, opened } = formUse(design);
+  const saves = !!cart || !!catalog || !!accounts || adds || answers || /\bSent\(/.test(code) || components.includes("App/Components/AppToggle.swift");
+  const data = [saves && "Saved", adds && "Added", answers && "Answers", (cart || sheets.size || answers || accounts) && "Money", cart && !catalog && "Cart", opened && "AddedArticle", server && "ServerAddress", server && "Server", catalog && "Catalog", accounts && "Account", accounts && "Vault", pays && "Orders"].filter((n): n is string => !!n);
   const file = (path: string, content: string): CodeFile => ({ path, content });
   const run = ["open MobileApp.xcodeproj"];
   return {
@@ -686,9 +792,9 @@ export function swiftuiProject(design: Design, only?: string): GeneratedProject 
       file("App/Theme/Theme.swift", themeFile(design.tokens, names)),
       ...components.map((p) => file(p, KIT[p])),
       ...data.map((n) => file(`App/Data/${n}.swift`, KIT[`App/Data/${n}.swift`])),
-      ...(cart ? [file("App/Data/CartItems.swift", cartFile(cart.lines))] : []),
-      ...(sheets.size ? [file("App/Data/Articles.swift", articlesFile([...all.values()]))] : []),
-      file("App/Navigation/Navigation.swift", KIT["App/Navigation/Navigation.swift"]),
+      ...(cart ? [...(catalog ? [file("App/Data/Cart.swift", onlineCart(KIT["App/Data/Cart.swift"]))] : []), file("App/Data/CartItems.swift", cartFile(cart.lines, online ? cart.fees : undefined))] : []),
+      ...(sheets.size ? [file("App/Data/ArticleSheet.swift", (opened ? withLines : String)(!catalog ? KIT["App/Data/ArticleSheet.swift"] : accounts ? withOrders(KIT["App/Data/ArticleSheet.online.swift"]) : KIT["App/Data/ArticleSheet.online.swift"])), file("App/Data/Articles.swift", articlesFile([...all.values()], catalog))] : []),
+      file("App/Navigation/Navigation.swift", server ? KIT["App/Navigation/Navigation.swift"].replace(/^( *)\.fullScreenCover\(.*\n/m, "$&$1.modifier(ServerMessage(on: nav.cover == nil))\n") : KIT["App/Navigation/Navigation.swift"]),
       file(
         "App/Navigation/Route.swift",
         `import SwiftUI
@@ -712,22 +818,33 @@ ${pages.map((p) => `        case .${routes.get(p.id)}: ${classes.of(p.id)}Screen
 
 @main
 struct MainApp: App {
-    var body: some Scene {
+${server ? `    @Environment(\\.scenePhase) private var phase
+
+    init() {
+${accounts ? "        account.restore()\n" : ""}        server.refreshers = [${[...(catalog ? ["catalog.refresh"] : []), ...(accounts ? ["account.refresh"] : []), ...(pays ? ["orders.checkPayment"] : [])].join(", ")}]
+    }
+
+` : ""}    var body: some Scene {
         WindowGroup {
             AppNavigation(start: .${first})
         }
-    }
+${server ? `        // À l'ouverture et à chaque retour dans l'application.
+        .onChange(of: phase, initial: true) {
+            if phase == .active { server.refresh() }
+        }
+` : ""}    }
 }
 `,
       ),
-      file(PROJECT, KIT[PROJECT].replaceAll("WORDMOBILE_TITLE", appTitle(design.project)).replaceAll("wordmobile-app", slug)),
+      file(PROJECT, (server ? KIT[PROJECT].replace(/^(\t*)GENERATE_INFOPLIST_FILE = YES;\n/gm, "$&$1INFOPLIST_FILE = Info.plist;\n") : KIT[PROJECT]).replaceAll("WORDMOBILE_TITLE", appTitle(design.project)).replaceAll("wordmobile-app", slug)),
+      ...(server ? [file("Info.plist", KIT["Info.plist"])] : []),
       file(".gitignore", KIT["gitignore"]),
-      file("README.md", readme(design, run, googleFont(design.tokens.font.family)?.family ?? design.tokens.font.family)),
+      file("README.md", readme(design, run, server, googleFont(design.tokens.font.family)?.family ?? design.tokens.font.family)),
     ],
   };
 }
 
-function readme(design: Design, run: string[], family: string): string {
+function readme(design: Design, run: string[], server: boolean, family: string): string {
   return `# ${comment(design.project)}
 
 Application iPhone en Swift et SwiftUI, écrite par WordMobile à partir du design.
@@ -742,7 +859,12 @@ ${run.join("\n")}
 Choisissez un iPhone du simulateur, puis appuyez sur ▶. Pour un vrai iPhone,
 choisissez d'abord votre équipe dans « Signing & Capabilities ». Chaque écran a
 aussi son aperçu (\`#Preview\`).
-
+${server ? `
+Pour travailler avec la base de données, écrivez l'adresse du serveur dans
+\`App/Data/ServerAddress.swift\`. Tant qu'elle est vide, l'application marche seule,
+avec ce qui est dessiné. Le serveur et sa mise en ligne sont expliqués dans
+\`server/README.md\`.
+` : ""}
 ## Où est quoi
 
 Xcode suit le dossier \`App\` : un fichier ajouté y est pris tout seul.
@@ -752,7 +874,7 @@ Xcode suit le dossier \`App\` : un fichier ajouté y est pris tout seul.
 - \`App/Theme/Theme.swift\` : couleurs, espaces, arrondis, polices, rythmes.
 - \`App/Components\` : bouton, champ, barre d'onglets, graphique...
 - \`App/Data\` : ce qui reste sur le téléphone (favoris, messages, panier,
-  formulaires), et les articles du design, à remplacer par les vôtres.
+  formulaires), et les articles du design, ${server ? "remplacés par ceux de la base.\n  Les demandes au serveur sont dans `Server.swift`, les clients dans `Account.swift`,\n  les commandes et le paiement dans `Orders.swift`" : "à remplacer par les vôtres"}.
 - \`App/Navigation\` : la liste des écrans et le passage de l'un à l'autre.
 
 Un écran qui a des états les montre avec \`status\`, par exemple

@@ -46,3 +46,7 @@ fun withQuantity(text: String, count: Int): String? {
     val at = quantity.find(text) ?: return null
     return text.replaceRange(at.range, at.groupValues[1] + at.groupValues[2] + count)
 }
+
+/** Un montant en centimes, comme « 12,50 € ». */
+fun written(cents: Int, currency: String): String =
+    withAmount("0,00\u00a0€", cents / 100.0).replace("€", mapOf("EUR" to "€", "USD" to "$", "GBP" to "£")[currency] ?: currency)

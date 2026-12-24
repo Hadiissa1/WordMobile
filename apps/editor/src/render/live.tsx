@@ -3,9 +3,10 @@
  * `LiveScreen` ; ici, ce que l'aperçu dessine en plus de l'écran. Les projets
  * générés ont les mêmes composants (kits, `SearchResults` et `Sent`).
  */
-import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { matches, type Behavior, type Choice, type Elsewhere } from "../model/behavior";
 import type { CartLine, ScreenCart } from "../model/cart";
+import type { Action } from "../model/links";
 import { amountOf, withAmount } from "../model/money";
 import { Icon } from "./icons";
 
@@ -45,7 +46,7 @@ export interface Live {
   /** Bouton qui valide : garde les réponses, ou ajoute la ligne du formulaire. */
   submit: (id: string) => void;
   /** Lignes ajoutées par un formulaire, sous cet élément. */
-  receiver: (after: string) => { form: string; into: string; lines: Added[] } | undefined;
+  receiver: (after: string) => { form: string; into: string; opens?: Action; lines: Added[] } | undefined;
   /** Retire une ligne ajoutée. */
   removeLine: (form: string, line: number) => void;
   /** Carte ou ligne → article dont elle ouvre la fiche. */
@@ -137,13 +138,28 @@ export function CartLines({ cart, color, font }: { cart: NonNullable<Live["cart"
 }
 
 /** Les lignes ajoutées par un formulaire, sous celles du design. */
-export function AddedLines({ lines, onRemove, color, font }: { lines: Added[]; onRemove: (i: number) => void; color: Color; font: (ref: string) => CSSProperties }) {
+export function AddedLines({ lines, onOpen, onRemove, color, font }: { lines: Added[]; onOpen?: (text: string) => void; onRemove: (i: number) => void; color: Color; font: (ref: string) => CSSProperties }) {
   const muted = color("color.muted", "#6B7280");
   return lines.map(({ i, text }) => {
     const [title, detail] = text.split("\n");
     return (
       <div key={`wm-added-${i}`} className="wm-cart-line" style={{ borderTop: `1px solid ${color("color.border", "#E5E7EB")}` }}>
-        <span>
+        <span
+          {...(onOpen && {
+            role: "button",
+            tabIndex: 0,
+            style: { cursor: "pointer" },
+            onClick: (e: MouseEvent) => {
+              e.stopPropagation();
+              onOpen(text);
+            },
+            onKeyDown: (e: KeyboardEvent) => {
+              if (e.key !== "Enter") return;
+              e.stopPropagation();
+              onOpen(text);
+            },
+          })}
+        >
           <span style={{ ...font("font.body"), color: color("color.text", "#111827") }}>{title}</span>
           {detail ? <span style={{ ...font("font.caption"), color: muted }}>{detail}</span> : null}
         </span>

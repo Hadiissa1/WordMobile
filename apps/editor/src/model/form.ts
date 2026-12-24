@@ -9,7 +9,7 @@
 import { articlesIn } from "./article";
 import { behaviorOf, findItems, searchWords, type Choice } from "./behavior";
 import { cartIn } from "./cart";
-import { actionOf, screenLinks } from "./links";
+import { actionOf, screenLinks, type Action } from "./links";
 import { amountOf, PRICE, withAmount } from "./money";
 import { findById, walk } from "./tree";
 import { isContainer, type Design, type Element, type ElementOf, type Screen } from "./types";
@@ -34,6 +34,8 @@ export interface Receiver {
   after: string;
   /** ... de ce conteneur. */
   into: string;
+  /** Le lien des lignes dessinées, quand il mène à une fiche sans prix : chaque ligne ajoutée y ouvre la sienne. */
+  opens?: Action;
 }
 export interface ScreenForms {
   /** Bouton qui valide → les réponses qu'il garde. */
@@ -150,7 +152,9 @@ export function formsOf(design: Design): Map<string, ScreenForms> {
     if (!best) return false;
     const { receivers } = out.get(best.to)!;
     if (receivers.some((r) => r.into === best.receiver.into)) return false;
-    receivers.push(best.receiver);
+    const link = articles.links.get(best.to)?.has(best.receiver.after) ? actionOf(findById(page.get(best.to)!.root, best.receiver.after)!) : undefined;
+    const sheet = link?.navigate === undefined ? undefined : articles.sheets.get(link.navigate);
+    receivers.push({ ...best.receiver, ...(sheet && !sheet.drawn.price ? { opens: link! } : {}) });
     const mine = out.get(s.id)!;
     mine.adds.set(submit[0].id, [...fields.map((f): Source => ({ input: f.id })), ...choicesOf(s).map((choice): Source => ({ choice }))]);
     fields.forEach((f) => mine.inputs.add(f.id));

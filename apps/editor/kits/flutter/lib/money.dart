@@ -44,3 +44,9 @@ String withAmount(String text, double amount) =>
         return parts.length > 1 ? '$whole$mark${parts[1]}' : whole;
       });
     });
+
+/// Un montant en centimes, comme « 12,50 € ».
+String written(int cents, String currency) => withAmount(
+  '0,00\u00a0€',
+  cents / 100,
+).replaceFirst('€', const {'EUR': '€', 'USD': r'$', 'GBP': '£'}[currency] ?? currency);

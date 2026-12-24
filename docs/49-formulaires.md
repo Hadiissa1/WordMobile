@@ -14,6 +14,8 @@ Un écran ajoute une ligne quand :
 
 S'il y a plusieurs listes, la ligne va dans celle qui parle de la même chose (« Créer la tâche », « tâches à faire »), sinon dans celle juste au-dessus du bouton qui ouvre le formulaire. Le premier champ est le titre ; les autres champs et les choix font la légende. Sans titre, rien n'est ajouté.
 
+Si les lignes dessinées ouvrent une fiche sans prix (une personne, une tâche, un document), la ligne ajoutée ouvre la sienne : son titre, sa légende et ses initiales y prennent la place de ceux du dessin, et « Écrire » mène à sa propre discussion.
+
 La ligne se cherche, se filtre et se retire. Elle reste après une fermeture. D'un numéro de 12 chiffres ou plus (carte, compte), seuls les quatre derniers sont gardés.
 
 ## Une réponse suit
@@ -41,6 +43,8 @@ Pour qu'une réponse suive dans votre design : écrivez dans la page d'après le
 | SwiftUI | `App/Data/Added.swift`, `AddedLines` | `App/Data/Answers.swift` |
 | Compose | `data/Added.kt`, `AddedLines` | `data/Answers.kt` |
 
+La fiche d'une ligne ajoutée se lit dans son identifiant (`addedArticle`) : rien de plus n'est gardé.
+
 Ces fichiers ne sont écrits que s'ils servent.
 
 ## Vérifications
@@ -49,7 +53,7 @@ Ces fichiers ne sont écrits que s'ils servent.
 
 ## Limites
 
-- Une ligne ajoutée n'ouvre pas de fiche, et une adresse ou une carte ajoutée ne peut pas être choisie.
+- Dans la fiche d'une ligne ajoutée, les autres textes (description, historique) restent ceux du dessin. Une adresse ou une carte ajoutée ne peut pas être choisie, et une ligne ajoutée à une liste qui vend n'ouvre rien.
 - La réponse est gardée dès le premier bouton : revenir en arrière avant de confirmer ne l'efface pas.
 - Le prix d'un séjour ne suit pas les dates ni le logement.
 - « Déplacer » un rendez-vous rouvre la fiche dessinée, pas celle du soignant choisi.

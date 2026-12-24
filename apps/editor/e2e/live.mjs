@@ -220,6 +220,16 @@ export async function tryChat({ el, text, shot }) {
   await text("Camille Durand").waitFor();
   await text("06 12 34 56 78").waitFor();
   await shot("contact-ajoute");
+  // Touchée, elle ouvre sa propre fiche, puis sa propre discussion.
+  await text("Camille Durand").click();
+  await el("ecrire").waitFor();
+  await text("06 12 34 56 78").last().waitFor();
+  assert.equal(await text("CD").last().isVisible(), true);
+  await shot("fiche-ajoutee");
+  await el("ecrire").click();
+  await named("Camille Durand");
+  await back();
+  await back();
   await el("recherche").locator("input").fill("camille");
   await gone(text("Paul Girard"));
   await text("Camille Durand").waitFor();

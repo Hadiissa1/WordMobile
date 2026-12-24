@@ -1,7 +1,7 @@
 import { useSaved } from './saved';
 
-/** `i` : son rang parmi toutes les lignes du formulaire. */
-export type AddedLine = { i: number; title: string; detail: string };
+/** `i` : son rang parmi toutes les lignes du formulaire. `article` : ce que sa fiche ouvre. */
+export type AddedLine = { i: number; title: string; detail: string; article: string };
 
 /** Un long numéro (carte, compte) ne garde que ses quatre derniers chiffres. */
 const tidy = (text: string) =>
@@ -16,7 +16,7 @@ export function useAdded(form: string, shows: (text: string) => boolean = () => 
   return {
     lines: all.flatMap((text, i): AddedLine[] => {
       const [title, detail = ''] = text.split('\n');
-      return shows(text) ? [{ i, title, detail }] : [];
+      return shows(text) ? [{ i, title, detail, article: `+${text}` }] : [];
     }),
     /** Le premier texte est le titre ; sans lui, rien n'est ajouté. */
     add: (...texts: string[]) => {
