@@ -843,7 +843,7 @@ const cartFile = (lines: CartLine[]): string =>
 
 /* ---------- Projet ---------- */
 
-export function reactNativeProject(design: Design): GeneratedProject {
+export function reactNativeProject(design: Design, only?: string): GeneratedProject {
   const { pages, statesOf } = splitScreens(design);
   const routes = new Set(pages.map((s) => s.id));
   const slug = projectSlug(design);
@@ -860,7 +860,8 @@ export function reactNativeProject(design: Design): GeneratedProject {
       seen.add(kind);
       return [{ kind, name: `${name}${STATE_WORD[kind]}`, file: `${name}.${kind}`, screen: s }];
     });
-    const write = (file: string, fn: string, screen: Screen, own: typeof states) => {
+    const write = (file: string, fn: string, screen: Screen, own: typeof states): CodeFile => {
+      if (only !== undefined && screen.id !== only) return { path: "", content: "" };
       const w = new ScreenWriter(design.tokens, routes, liveOf(design, screen), screen);
       const out = w.file(`src/screens/${file}.tsx`, fn, screen, own);
       w.uses().forEach((u) => used.add(u));

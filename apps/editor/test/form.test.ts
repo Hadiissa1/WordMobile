@@ -82,6 +82,10 @@ describe.each(TARGETS)("code %s", (target) => {
     const paths = generateProject(model("fitness"), target).files.map((f) => f.path).join("\n");
     expect(paths).not.toMatch(/answers|added/i);
   });
+  it("écrit un écran seul comme avec tous les autres", () => {
+    const d = model("health");
+    for (const f of generateProject(d, target).files.filter((x) => x.screenId)) expect(generateProject(d, target, f.screenId).files.find((x) => x.path === f.path)!.content).toBe(f.content);
+  });
   it("garde les textes hostiles dans des chaînes", () => {
     const evil = "'; boum(); //${x} $y \\\\(x)";
     const d = JSON.parse(JSON.stringify(model("health")).replaceAll("Visite de contrôle", evil)) as Design;

@@ -342,13 +342,15 @@ export function readCode({ design, target, path, base, text, valid, before, budg
   /** Temps donné, en millisecondes. */
   budget?: number;
 }): Reading {
-  const write = (d: Design): CodeFile | undefined => generateProject(d, target).files.find((f) => f.path === path);
+  const write = (d: Design, only?: string): CodeFile | undefined => generateProject(d, target, only).files.find((f) => f.path === path);
   const id = base.screenId;
-  // Seul l'écran modifié est réécrit à chaque essai, si cela donne bien le même code.
-  const quick = id !== undefined && write(alone(design, id))?.content === base.content;
+  // Seul l'écran modifié est réécrit à chaque essai, si cela donne bien le même code : sans les
+  // autres écrans, ou en les lisant quand il en dépend (une fiche, le panier, une réponse qui suit).
+  const quick = id !== undefined && write(alone(design, id), id)?.content === base.content;
+  const only = id !== undefined && (quick || write(design, id)?.content === base.content) ? id : undefined;
   const code = (d: Design): CodeFile | undefined => {
     try {
-      return write(quick ? alone(d, id) : d);
+      return write(quick ? alone(d, id) : d, only);
     } catch {
       return undefined;
     }

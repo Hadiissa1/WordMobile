@@ -904,7 +904,7 @@ const cartFile = (lines: CartLine[]): string =>
 
 /* ---------- Projet ---------- */
 
-export function flutterProject(design: Design): GeneratedProject {
+export function flutterProject(design: Design, only?: string): GeneratedProject {
   const { pages, statesOf } = splitScreens(design);
   const slug = projectSlug(design).replace(/-/g, "_");
   const names = new ThemeNames(fullTheme(design.tokens));
@@ -925,7 +925,8 @@ export function flutterProject(design: Design): GeneratedProject {
       seen.add(kind);
       return [{ kind, name: `${name}${STATE_WORD[kind]}`, file: `${file}_${kind}`, screen: s }];
     });
-    const write = (path: string, cls: string, screen: Screen, own: typeof states) => {
+    const write = (path: string, cls: string, screen: Screen, own: typeof states): CodeFile => {
+      if (only !== undefined && screen.id !== only) return { path: "", content: "" };
       const w = new ScreenWriter(design.tokens, names, routes, liveOf(design, screen), screen);
       const out = w.file(`lib/screens/${path}.dart`, cls, screen, page.theme, own);
       w.used().forEach((u) => used.add(u));

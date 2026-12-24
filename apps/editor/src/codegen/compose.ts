@@ -671,7 +671,7 @@ const cartFile = (lines: CartLine[]): string =>
 
 /* ---------- Projet ---------- */
 
-export function composeProject(design: Design): GeneratedProject {
+export function composeProject(design: Design, only?: string): GeneratedProject {
   const slug = projectSlug(design);
   const names = new ThemeNames(fullTheme(design.tokens));
   const icons = new Icons();
@@ -690,7 +690,8 @@ export function composeProject(design: Design): GeneratedProject {
       seen.add(kind);
       return [{ kind, name: `${name}${STATE_WORD[kind]}`, screen }];
     });
-    const write = (cls: string, screen: Screen, own: typeof states) => {
+    const write = (cls: string, screen: Screen, own: typeof states): CodeFile => {
+      if (only !== undefined && screen.id !== only) return { path: "", content: "" };
       taken.add(cls);
       return new ScreenWriter(design.tokens, names, icons, routes, liveOf(design, screen), page).file(cls, screen, page.theme === undefined ? undefined : page.theme === "dark", own);
     };

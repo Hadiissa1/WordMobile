@@ -638,7 +638,7 @@ const cartFile = (lines: CartLine[]): string =>
 
 const PROJECT = "MobileApp.xcodeproj/project.pbxproj";
 
-export function swiftuiProject(design: Design): GeneratedProject {
+export function swiftuiProject(design: Design, only?: string): GeneratedProject {
   const slug = projectSlug(design);
   const names = new ThemeNames(fullTheme(design.tokens));
   const { pages, statesOf } = splitScreens(design);
@@ -655,7 +655,10 @@ export function swiftuiProject(design: Design): GeneratedProject {
       seen.add(kind);
       return [{ kind, name: `${name}${STATE_WORD[kind]}`, screen }];
     });
-    const write = (cls: string, screen: Screen, own: typeof states) => new ScreenWriter(design.tokens, names, routes, liveOf(design, screen), page).file(cls, screen, page.theme, own, first);
+    const write = (cls: string, screen: Screen, own: typeof states): CodeFile => {
+      if (only !== undefined && screen.id !== only) return { path: "", content: "" };
+      return new ScreenWriter(design.tokens, names, routes, liveOf(design, screen), page).file(cls, screen, page.theme, own, first);
+    };
     return [write(name, page, states), ...states.map((s) => write(s.name, s.screen, []))];
   });
   const code = screens.map((f) => f.content.replace(/"(?:\\.|[^"\\])*"/g, '""')).join("\n");
