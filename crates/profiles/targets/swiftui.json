@@ -1,0 +1,217 @@
+{
+ "format": "wordmobile-target-profile/3",
+ "id": "swiftui",
+ "name": "SwiftUI",
+ "version": "1.0.0",
+ "language": "Swift",
+ "min_version": "iOS 17 ou plus récent. iOS 18 pour la nouvelle écriture des onglets (Tab) ; avant, tabItem.",
+ "detect": [
+  {
+   "file": "Package.swift",
+   "contains": ".iOS("
+  },
+  {
+   "file": "Podfile",
+   "contains": "platform :ios"
+  }
+ ],
+ "units": {
+  "name": "points (pt)",
+  "per_point": 1,
+  "notes": "1 point du design = 1 pt iOS. Ne jamais multiplier par l'échelle de l'écran (@2x, @3x) : le système le fait."
+ },
+ "tokens": {
+  "suggested_file": "Theme/Tokens.swift et Assets.xcassets pour les couleurs (ou le thème que le projet a déjà). Un projet Xcode se reconnaît aussi à son dossier .xcodeproj.",
+  "groups": {
+   "color": "Un Color Set par couleur dans Assets.xcassets (Color(\"primary\"), ou Color(.primary) avec les symboles générés par Xcode). Attention : Color.primary existe déjà dans SwiftUI (couleur du texte) ; préfixer les noms, par exemple brandPrimary.",
+   "space": "enum Space { static let s4: CGFloat = 16 }. space.N du design = l'entrée N de la liste.",
+   "radius": "enum Radius { static let md: CGFloat = 12 }.",
+   "font": "Une extension de Font par variante : Font.custom(\"Inter\", size: 28, relativeTo: .title).weight(.bold), ou Font.system(size:weight:) sans police propre au projet. relativeTo suit la taille de texte choisie par la personne.",
+   "dark": "La valeur « Dark » du même Color Set : le système choisit la bonne. Seules les couleurs changent.",
+   "motion": "enum Motion { static let fast = Animation.easeOut(duration: 0.15) }. Durées en secondes : diviser les millisecondes du design par 1000."
+  }
+ },
+ "elements": {
+  "column": {
+   "use": "VStack",
+   "notes": "Toujours donner spacing (sinon le système choisit) et alignment, qui vaut .center par défaut alors que le design dit start, center, end ou stretch."
+  },
+  "row": {
+   "use": "HStack",
+   "notes": "alignment vertical .center par défaut. Un texte long passe à la ligne ; layoutPriority(1) sur celui qui doit garder sa place."
+  },
+  "card": {
+   "use": "VStack avec padding et background",
+   "notes": "Ordre des modificateurs : padding, puis background(couleur, in: RoundedRectangle(cornerRadius: r)), puis shadow. clipShape si une image doit suivre les coins arrondis."
+  },
+  "list": {
+   "use": "LazyVStack dans un ScrollView, ou List",
+   "notes": "List pour l'apparence du système (listStyle(.plain), listRowSeparator, listRowInsets à régler). LazyVStack et ForEach pour suivre précisément le design. Quelques éléments fixes : VStack et ForEach."
+  },
+  "text": {
+   "use": "Text",
+   "notes": "font puis foregroundStyle. Alignement sur plusieurs lignes : multilineTextAlignment."
+  },
+  "button": {
+   "use": "Button avec un ButtonStyle du projet",
+   "notes": "Un ButtonStyle par variante, réutilisé partout ; configuration.isPressed donne l'état pressé. Icône du design : Label(titre, systemImage:).",
+   "variants": {
+    "primary": "Fond color.primary, texte color.onPrimary : ButtonStyle du projet, ou .borderedProminent avec tint.",
+    "secondary": "Fond transparent, bordure de 1 à la couleur primaire (overlay d'un RoundedRectangle avec strokeBorder).",
+    "ghost": ".buttonStyle(.plain), texte color.primary."
+   }
+  },
+  "input": {
+   "use": "TextField",
+   "notes": "label du design : un Text au-dessus, et le même texte en accessibilityLabel. placeholder : prompt: Text(...). Bordure et fond : padding puis background et overlay.",
+   "variants": {
+    "text": "Aucun réglage particulier.",
+    "email": ".keyboardType(.emailAddress), .textContentType(.emailAddress), .textInputAutocapitalization(.never), .autocorrectionDisabled()",
+    "password": "SecureField avec .textContentType(.password) (.newPassword à la création d'un compte)",
+    "number": ".keyboardType(.numberPad), ou .decimalPad pour des décimales",
+    "search": ".searchable sur la NavigationStack, ou TextField avec une loupe à gauche et .submitLabel(.search)"
+   }
+  },
+  "image": {
+   "use": "Image pour une ressource du projet, AsyncImage pour une adresse",
+   "notes": "resizable() est obligatoire pour changer la taille. accessibilityLabel(alt). Sans src dans le design : un Rectangle coloré, à signaler.",
+   "variants": {
+    "cover": ".resizable().scaledToFill().frame(...).clipped() : sans clipped, l'image déborde",
+    "contain": ".resizable().scaledToFit()"
+   }
+  },
+  "icon": {
+   "use": "Image(systemName:) avec SF Symbols",
+   "notes": "Rapprocher le nom du design du symbole le plus proche (home → house, cart → cart, user → person). Taille : font(.system(size:)). Garder la bibliothèque du projet s'il en a une."
+  },
+  "header": {
+   "use": "NavigationStack et sa barre",
+   "notes": "navigationTitle(title), navigationBarTitleDisplayMode(.inline), actions dans toolbar { ToolbarItem(placement: .topBarTrailing) }. Le bouton retour vient tout seul quand l'écran est empilé."
+  },
+  "tabbar": {
+   "use": "TabView",
+   "notes": "iOS 18 : Tab(titre, systemImage:, value:) { écran }. Avant : tabItem et tag. active = selection. La barre appartient à l'application, pas à chaque écran."
+  },
+  "drawing": {
+   "use": "Canvas, ou Path et Shape",
+   "notes": "Repère : view.width sur view.height, mis à l'échelle de la vue. rect → RoundedRectangle, ellipse → Ellipse, line et polygon → Path (addLines), path → tracé SVG à convertir en Path, ou fichier SVG ajouté à Assets.xcassets ; text → Text (y du design = ligne de base). Garder l'ordre des formes. accessibilityLabel(alt)."
+  },
+  "scene": {
+   "use": "RealityView (RealityKit)",
+   "notes": "box, sphere, cylinder et cone : MeshResource.generateBox, generateSphere, generateCylinder, generateCone (iOS 18 pour les deux derniers et pour RealityView). torus : un modèle USDZ ou un maillage écrit à la main. size = largeur, hauteur, profondeur ; rotation en degrés (x, puis y, puis z) ; y vers le haut ; camera : yaw et pitch en degrés autour du centre ; tore couché (axe vertical). spin → rotation lente, coupée si accessibilityReduceMotion. Une image du rendu suffit souvent. accessibilityLabel(alt)."
+  },
+  "chart": {
+   "use": "Swift Charts (Chart)",
+   "notes": "bar, line, area, donut selon kind. Échelle qui part de zéro. Couleur : style.color, ou color de chaque valeur. BarMark, LineMark, AreaMark ; SectorMark avec innerRadius pour donut (iOS 17). chartYScale(domain:) à partir de 0. La donnée du design est un exemple : prendre les vraies valeurs du projet si elles existent. accessibilityLabel(alt)."
+  },
+  "table": {
+   "use": "Grid et GridRow",
+   "notes": "Table du système se réduit à une colonne sur iPhone : préférer Grid. Première GridRow = columns, en gras. Colonnes de même largeur : frame(maxWidth: .infinity) sur chaque cellule. La donnée du design est un exemple : prendre les vraies valeurs du projet si elles existent."
+  },
+  "diagram": {
+   "use": "Canvas, ou vues placées avec position",
+   "notes": "nodes placés par niveaux en suivant links, de haut en bas (down) ou de gauche à droite (right). box = rectangle arrondi, pill = pilule, diamond = losange (une décision). Une flèche par lien, son label au milieu. accessibilityLabel(alt)."
+  }
+ },
+ "layout": {
+  "gap": "spacing: de VStack, HStack, LazyVStack ou Grid.",
+  "align.start": "alignment: .leading (VStack) ou .top (HStack)",
+  "align.center": "alignment: .center (valeur par défaut)",
+  "align.end": "alignment: .trailing (VStack) ou .bottom (HStack)",
+  "align.stretch": "frame(maxWidth: .infinity) sur chaque enfant d'un VStack ; frame(maxHeight: .infinity) dans un HStack.",
+  "justify.start": "Un Spacer(minLength: 0) après les enfants, ou frame(maxHeight: .infinity, alignment: .top).",
+  "justify.center": "frame(maxWidth: .infinity, maxHeight: .infinity) : le contenu est centré par défaut.",
+  "justify.end": "Un Spacer(minLength: 0) avant les enfants.",
+  "justify.between": "Un Spacer(minLength: 0) entre chaque enfant, avec spacing: 0 sur la pile.",
+  "justify.around": "Un Spacer(minLength: 0) avant le premier et après le dernier enfant, deux entre chaque.",
+  "scroll": "ScrollView autour de la pile ; le padding va sur la pile, pas sur le ScrollView (ou contentMargins).",
+  "size.fill": "frame(maxWidth: .infinity) ou frame(maxHeight: .infinity), avec l'alignment voulu.",
+  "size.hug": "Taille naturelle : ne rien imposer ; fixedSize() si le parent réduit la vue.",
+  "flex": "Parts égales : frame(maxWidth: .infinity) sur chaque enfant. Proportions différentes : containerRelativeFrame, un Layout, ou GeometryReader."
+ },
+ "style": {
+  "bg": "background(couleur), ou background(couleur, in: forme).",
+  "color": "foregroundStyle(couleur) ; tint(couleur) pour les contrôles.",
+  "radius": "clipShape(.rect(cornerRadius: r)) ou la forme donnée à background. radius.full (999) : Capsule().",
+  "padding": "padding(v), padding(.horizontal, x), padding(.vertical, y), padding(.top, t)... avant background.",
+  "margin": "padding après background, ou spacing du parent.",
+  "border_width": "overlay { RoundedRectangle(cornerRadius: r).strokeBorder(couleur, lineWidth: w) }",
+  "border_color": "La couleur donnée à strokeBorder.",
+  "width": "frame(width: w). fill : voir layout size.fill.",
+  "height": "frame(height: h). fill : voir layout size.fill.",
+  "opacity": "opacity(o)",
+  "shadow.sm": "shadow(color: .black.opacity(0.08), radius: 1, y: 1) : le radius de SwiftUI vaut environ la moitié d'un flou CSS.",
+  "shadow.md": "shadow(color: .black.opacity(0.10), radius: 4, y: 2)",
+  "shadow.lg": "shadow(color: .black.opacity(0.12), radius: 8, y: 6)"
+ },
+ "motion": {
+  "library": "Animations de SwiftUI (withAnimation, animation(_:value:), transition). Aucune bibliothèque à ajouter.",
+  "effects": {
+   "fade": "État visible à false, opacity(visible ? 1 : 0), puis withAnimation(motion.delay(d)) { visible = true } dans onAppear.",
+   "fadeUp": "Comme fade, avec offset(y: visible ? 0 : 24).",
+   "slideUp": "transition(.move(edge: .bottom)) ; pour une vraie feuille, sheet avec presentationDetents anime déjà l'entrée.",
+   "scaleIn": "Comme fade, avec scaleEffect(visible ? 1 : 0.9).",
+   "countUp": "Texte seulement : le nombre défile de 0 à sa valeur. Une vue qui suit Animatable (animatableData) et reformate le texte, avec monospacedDigit(). contentTransition(.numericText()) anime les chiffres d'un changement, mais ne passe pas par chaque valeur.",
+   "pulse": "Boucle tant que l'élément est affiché : opacity de 1 à 0.45 avec Animation.easeInOut(duration:).repeatForever(autoreverses: true). redacted(reason: .placeholder) dessine les blocs gris.",
+   "pressScale": "Dans le ButtonStyle : scaleEffect(configuration.isPressed ? 0.97 : 1).animation(motion, value: configuration.isPressed).",
+   "stagger": "delay(Double(i) * stagger) pour l'enfant numéro i, limité aux premiers éléments visibles d'une liste."
+  },
+  "easings": {
+   "linear": ".linear(duration: d)",
+   "ease-in": ".easeIn(duration: d)",
+   "ease-out": ".easeOut(duration: d)",
+   "ease-in-out": ".easeInOut(duration: d)",
+   "spring": ".spring(duration: d, bounce: 0.3)"
+  },
+  "reduce_motion": "@Environment(\\.accessibilityReduceMotion) : si true, afficher l'élément directement ou avec un simple fondu, sans pressScale, countUp ni pulse."
+ },
+ "navigation": {
+  "library": "NavigationStack avec un chemin (NavigationPath ou tableau d'un enum Hashable). Garder le routeur du projet s'il en a un.",
+  "transitions": {
+   "push": "NavigationLink(value:) ou path.append(route), avec navigationDestination(for:).",
+   "modal": "sheet(isPresented:) pour une feuille, fullScreenCover pour tout l'écran.",
+   "fade": "NavigationStack ne propose pas de fondu simple : changer de vue dans un ZStack avec transition(.opacity), ou garder la transition du système et le signaler.",
+   "none": "Changer le chemin dans withTransaction avec une Transaction dont disablesAnimations vaut true."
+  },
+  "back": "path.removeLast(), ou dismiss() venu de @Environment(\\.dismiss). Garder le geste depuis le bord gauche.",
+  "tabs": "Un onglet change de section, il n'empile pas d'écran : TabView(selection:), avec une NavigationStack par onglet. active de la barre = l'onglet de cet écran."
+ },
+ "screenshot": {
+  "tool": "xcrun simctl",
+  "how": "Application lancée dans le simulateur, sur l'écran voulu : xcrun simctl io booted screenshot capture.png. Mode sombre : xcrun simctl ui booted appearance dark."
+ },
+ "visual_tests": {
+  "tool": "Test d'interface XCTest pour la capture, puis check.mjs pour la comparaison",
+  "how": "Un test par écran validé, sur un simulateur de la taille de l'appareil du design : XCUIScreen.main.screenshot().pngRepresentation, écrit dans wordmobile/captures/ sous le nom donné par get_design_contract (ou swift-snapshot-testing si le projet l'utilise), puis node wordmobile/contract/check.mjs la compare à la référence avec une petite tolérance. Prenez les captures toujours sur le même système, avec des données fixes."
+ },
+ "limits": [
+  {
+   "topic": "Hauteur de ligne",
+   "workaround": "SwiftUI n'a pas de hauteur de ligne exacte avant iOS 26 : lineSpacing(lineHeight - hauteur naturelle de la police), et un padding vertical de la moitié de la différence."
+  },
+  {
+   "topic": "Ordre des modificateurs",
+   "workaround": "padding avant background agrandit le fond ; après, il devient une marge. Relire l'ordre quand le rendu diffère du design."
+  },
+  {
+   "topic": "Zone sûre",
+   "workaround": "Le contenu évite l'encoche tout seul ; pour un fond bord à bord, ignoresSafeArea() sur le fond seulement."
+  },
+  {
+   "topic": "Barres en iOS 26",
+   "workaround": "Avec le SDK d'iOS 26, les barres prennent l'apparence Liquid Glass du système : ne pas forcer un fond opaque sans l'accord de la personne."
+  }
+ ],
+ "accessibility": [
+  "Image : accessibilityLabel(alt) ; image décorative : Image(decorative:) ou accessibilityHidden(true).",
+  "Zones tactiles d'au moins 44 x 44 pt : frame(minWidth: 44, minHeight: 44) et contentShape(Rectangle()).",
+  "Bouton avec une icône seule : Label avec labelStyle(.iconOnly), pour garder son nom.",
+  "Tester avec les grandes tailles de texte (Dynamic Type) : pas de hauteur fixe sur les textes."
+ ],
+ "docs": [
+  "https://developer.apple.com/documentation/swiftui",
+  "https://developer.apple.com/documentation/swiftui/tabview",
+  "https://developer.apple.com/documentation/swiftui/navigation",
+  "https://developer.apple.com/documentation/charts"
+ ]
+}

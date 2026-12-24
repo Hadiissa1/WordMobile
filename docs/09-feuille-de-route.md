@@ -1,11 +1,12 @@
 # 9. Feuille de route après le prototype
 
-> **Tout ce document est 🔜 Prévu.** Aucune de ces fonctions n'a de code aujourd'hui. Les choix techniques de chaque étape restent à faire au moment de la commencer.
+> **Toutes les étapes, jusqu'à la 21, ont une première version ✅** (24 décembre 2026). Chaque document d'étape dit ce qui manque encore. Le reste de cette page garde les raisons et l'ordre d'origine.
 
 Seize fonctions ont été ajoutées au plan le 11 décembre 2026, en deux vagues, pour démarquer WordMobile des outils de maquette existants :
 
 - **Première vague (8)** : l'**IA ciblée** rejoint l'**étape 4** du prototype, car elle prolonge directement le restyle par l'IA. Les sept autres deviennent les **étapes 6 à 12**.
 - **Deuxième vague (8)** : les **étapes 13 à 20**, détaillées [plus bas](#deuxième-vague--étapes-13-à-20).
+- **Étape 21** ✅ : le [catalogue de technos](42-catalogue-de-technos.md), ajouté avec la version universelle.
 
 ## Fondations F1 à F5
 
@@ -43,7 +44,7 @@ flowchart TB
     end
     subgraph P7["Fiabilité · 19 et 20"]
         direction LR
-        S19["19 Données réelles"] ~~~ S20["20 Contrat de design ✅"]
+        S19["19 Données réelles ✅"] ~~~ S20["20 Contrat de design ✅"]
     end
     P1 --> P2 --> P3 --> P4 --> P5 --> P6 --> P7
 ```
@@ -150,4 +151,5 @@ Ces questions n'ont pas encore de réponse. Elles seront décidées au début de
 - **Étape 17** ✅ : le prompt d'origine ne va ni dans le design ni à Claude Code ([document 37](37-prompt-importe.md)).
 - **Étape 18** ✅ : le navigateur transcrit la voix, l'éditeur ouvert fait la demande à l'IA ([document 38](38-dictee-vocale.md)).
 - **Étape 19** ✅ : Claude Code les envoie, ou un fichier JSON ou CSV ; elles restent hors du design ([document 39](39-donnees-reelles.md)).
+- **Étape 21** ✅ : un guide vaut pour l'équipe qui l'ajoute ; il entre au catalogue par une PR relue ([document 42](42-catalogue-de-technos.md)).
 - **Format** ✅ : `SCHEMA_VERSION` est passé à `0.2` avec les animations (13 décembre 2026, voir [les animations](19-animations.md)) ; une `0.1` reste lisible et `upgrade()` la passe en `0.2`. L'étape 9 y a ajouté `notes` ✅ et l'étape 10 `action` ✅. L'étape 13 n'a rien ajouté. Les étapes 19 et 20 ajouteront leurs champs de la même façon (champs facultatifs, nouvelle version si besoin).

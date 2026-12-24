@@ -6,7 +6,8 @@
  */
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { blankDesign } from "../model/blank";
-import { findTarget, TARGETS } from "../model/targets";
+import type { TeamGuide } from "../model/targetCatalog";
+import { findTarget, isTested, TARGETS } from "../model/targets";
 import { TEMPLATES } from "../model/templates";
 import { DEVICES, type Design, type DeviceId, type Screen } from "../model/types";
 import { ScreenView } from "../render/Renderer";
@@ -71,6 +72,8 @@ export function StartPage({
   onExport,
   onOpenCloud,
   onGuide,
+  teamGuides,
+  onCatalog,
 }: {
   step: StartStep;
   /** `undefined` : pas encore choisi ; `null` : « pas encore décidé ». */
@@ -91,6 +94,9 @@ export function StartPage({
   onOpenCloud: () => void;
   /** Ouvre le scénario guidé. */
   onGuide: () => void;
+  /** Technos ajoutées par les équipes de la personne. */
+  teamGuides: TeamGuide[];
+  onCatalog: () => void;
 }) {
   const [picked, setPicked] = useState(BLANK);
   const [name, setName] = useState<string | null>(null);
@@ -102,8 +108,10 @@ export function StartPage({
   const list = useMemo(() => choices(device), [device]);
   const choice = list.find((c) => c.id === picked)!;
   const project = name ?? into ?? choice.design.project;
+  // Une techno par id, même si deux équipes l'ont ajoutée.
+  const teams = teamGuides.filter((g, i) => teamGuides.findIndex((x) => x.stored.target === g.stored.target) === i);
   // Techno venue d'un design existant, absente de la liste : on la garde.
-  const other = current?.target && !findTarget(current.target) ? current.target : null;
+  const other = current?.target && !findTarget(current.target) && !teams.some((g) => g.stored.target === current.target) ? current.target : null;
   const ready = target !== undefined && project.trim() !== "";
 
   const start = () => {
@@ -135,7 +143,7 @@ export function StartPage({
       </button>
     );
   };
-  const chosen = findTarget(target ?? undefined)?.name ?? target;
+  const chosen = findTarget(target ?? undefined)?.name ?? teams.find((g) => g.stored.target === target)?.stored.profile.name ?? target;
 
   return (
     <div className="start">
@@ -183,13 +191,17 @@ export function StartPage({
           </h1>
           <p className="start-lead">Claude Code s'en sert pour écrire vos écrans dans la bonne techno. Il se change plus tard, onglet Projet.</p>
           <div className="start-languages">
-            {TARGETS.slice(0, MAIN).map((t) => language(t.id, t.language, t.name, t.guide ? `${t.platforms} · Guide complet` : t.platforms))}
+            {TARGETS.slice(0, MAIN).map((t) => language(t.id, t.language, t.name, isTested(t.id) ? `${t.platforms} · Guide essayé` : t.platforms))}
           </div>
           <div className="start-languages others">
             {TARGETS.slice(MAIN).map((t) => language(t.id, t.language, t.name, t.platforms, true))}
+            {teams.map((g) => language(g.stored.target, g.stored.profile.language, g.stored.profile.name, `Guide de ${g.org.name}`, true))}
             {other ? language(other, other, "Techno du design ouvert", "Gardée telle quelle", true) : null}
             {language(null, "Pas encore décidé", "À choisir plus tard", "Onglet Projet", true)}
           </div>
+          <button type="button" className="link start-catalog" onClick={onCatalog}>
+            Voir le guide de chaque techno, ou en ajouter une
+          </button>
           <FirstVisit onGuide={onGuide} />
         </main>
       ) : (

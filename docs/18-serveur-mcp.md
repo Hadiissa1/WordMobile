@@ -88,8 +88,8 @@ Tous les outils sont en **lecture seule** (`readOnlyHint: true`), sauf `push_pro
 | `list_screens` | `project_id` | Écrans : id, nom, appareil, thème, nombre d'éléments, notes à faire (`open_notes`), écrans qu'il ouvre (`opens`) ; technos disponibles |
 | `get_screen` | `project_id`, `screen_id`, `target` (facultatif) | L'écran (arbre), l'appareil et sa taille, les **tokens utilisés** avec leurs valeurs (et la valeur sombre), tous les tokens, le **profil de cible** si `target` est donné (sinon celui de la techno du profil de projet, ou du [langage choisi au démarrage](30-demarrer-un-projet.md), si elle est prise en charge), le **profil de projet** s'il y en a un, et un **brief** en Markdown (avec les sections « Le vrai projet » et « Notes à appliquer ») |
 | `get_tokens` | `project_id` | Tous les tokens du design |
-| `list_targets` | aucun | Technos prises en charge : id, version du profil, langage, version minimum, comment les reconnaître |
-| `get_target_profile` | `target` | Le profil complet d'une techno |
+| `list_targets` | aucun | Technos du catalogue et guides de vos équipes ([document 42](42-catalogue-de-technos.md)) : origine, essayé ou non, id, version du profil, langage, version minimum, comment les reconnaître |
+| `get_target_profile` | `target`, `project_id` (facultatif, pour un guide d'équipe) | Le profil complet d'une techno |
 | `get_project_profile` | `project_id` | Le profil du vrai projet envoyé par Claude Code, ou `null` ([document 22](22-import-projet.md)) |
 | `push_project_profile` | `project_id`, `profile` | Envoie le profil du vrai projet (techno, thème, composants maison), vérifié puis enregistré ; rôle « éditeur », journalisé ([document 22](22-import-projet.md)) |
 | `push_sample_data` | `project_id`, `data` | Envoie des exemples de données du projet, sans données personnelles ; remplace les précédents ; rôle « éditeur », journalisé ([document 39](39-donnees-reelles.md)) |
@@ -137,7 +137,7 @@ La section **Animations** n'apparaît que si l'écran en a (format 0.2, voir [le
 
 ## Les profils de cible
 
-Un profil de cible dit comment une techno exprime le format : un fichier **JSON de données**, jamais du code exécuté (voir [Un outil universel](12-universel-cibles-et-adaptateurs.md)). Les deux premiers sont dans `crates/profiles/targets/` : `react-native.json` et `flutter.json`. Ils sont embarqués dans le binaire du serveur et vérifiés au démarrage et par les tests.
+Un profil de cible dit comment une techno exprime le format : un fichier **JSON de données**, jamais du code exécuté (voir [Un outil universel](12-universel-cibles-et-adaptateurs.md)). Ceux du [catalogue](42-catalogue-de-technos.md) sont dans `crates/profiles/targets/`. Ils sont embarqués dans le binaire du serveur et vérifiés au démarrage et par les tests.
 
 | Partie | Contenu | Exemple (Flutter) |
 | --- | --- | --- |
@@ -177,7 +177,7 @@ Les essais de bout en bout passent avec les **deux SDK officiels** : le SDK Type
 | Site web malveillant (DNS rebinding) | Un en-tête `Origin` absent est accepté (Claude Code n'en envoie pas) ; présent, il doit être dans `CORS_ALLOWED_ORIGINS`, sinon 403 |
 | Abus, gros corps | Mêmes limites de débit que l'API (par IP et par compte, partagées par Redis) ; corps limité à 256 Kio ; une requête par appel |
 | Injection de prompt par un design | Textes cités comme des données (voir [le brief](#le-brief)) |
-| Profil de cible piégé | Profils en données, vérifiés, embarqués dans le binaire : aucun fichier lu ni code exécuté au moment d'une requête |
+| Profil de cible piégé | Profils en données, vérifiés, jamais exécutés. Ceux d'une équipe : ajoutés par un propriétaire seulement, jamais par un outil MCP, et signalés comme tels dans le brief |
 
 Chaque appel d'outil est écrit dans les journaux (outil, personne, application OAuth, succès), sans le contenu. Il n'est **pas** écrit dans le journal d'audit : ce sont des lectures, comme `GET` dans l'API.
 
@@ -190,7 +190,7 @@ Chaque appel d'outil est écrit dans les journaux (outil, personne, application 
 | `crates/server/src/mcp/brief.rs` | Le brief : structure, tokens utilisés, consignes |
 | `crates/server/src/auth.rs` | `authenticate` (tous jetons) et `AuthUser` (refuse les jetons d'application sur `/v1`) |
 | `crates/profiles/src/lib.rs` | Format des profils, vérification, profils fournis |
-| `crates/profiles/targets/*.json` | Profils React Native et Flutter |
+| `crates/profiles/targets/*.json` | Profils du catalogue |
 | `apps/editor/src/ui/ConsentPage.tsx` | Page `/oauth/consent` et liste des applications connectées |
 
 ## Tests
@@ -213,5 +213,5 @@ Les tests d'intégration demandent PostgreSQL (`DATABASE_URL`), comme ceux du se
 - **Profil de projet** : ✅ fait à l'étape 6 ([document 22](22-import-projet.md)).
 - **Capture de l'écran réel** : ✅ faite à l'étape 7 ([document 23](23-comparer-ecran-reel.md)).
 - **Autres écritures par Claude Code** (proposer un design) : plus tard, avec des droits séparés et le journal d'audit.
-- **Autres technos** (SwiftUI, Compose, web) : étape 21, catalogue de profils ouvert.
+- **Autres technos** : ✅ étape 21 ([document 42](42-catalogue-de-technos.md)).
 - **Tables `MCP_GRANT`** du [modèle produit](11-architecture-produit.md) : non créées, les accès OAuth sont gardés par Supabase (liste et retrait dans l'éditeur).

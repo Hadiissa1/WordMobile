@@ -78,6 +78,8 @@ import { findTarget } from "../model/targets";
 import { StartPage, type StartStep } from "./StartPage";
 import { placeAt, usePlace, type Place as PagePlace } from "./usePlace";
 import { TargetField } from "./TargetField";
+import { CatalogPage } from "./CatalogPage";
+import { useTeamGuides } from "./useTeamGuides";
 import { TokensPanel } from "./TokensPanel";
 
 const DRAFT_KEY = "wordmobile.draft.v1";
@@ -159,7 +161,10 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const [leftTab, setLeftTab] = useState<"add" | "layers">("add");
   const [rightTab, setRightTab] = useState<RightTab>("props");
   // Pages posées par-dessus le studio, et l'écran que montre l'aperçu.
-  const [page, setPage] = useState<"preview" | "export" | "guide" | null>(() => (placeAt() === "guide" ? "guide" : null));
+  const [page, setPage] = useState<"preview" | "export" | "guide" | "catalog" | null>(() => {
+    const at = placeAt();
+    return at === "guide" || at === "catalog" ? at : null;
+  });
   const [previewed, setPreviewed] = useState<string | null>(null);
   const [zoom, setZoom] = useState<number | null>(null);
   const [fit, setFit] = useState(1);
@@ -191,6 +196,9 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     return off;
   }, [auth]);
   const api = useMemo(() => new ApiClient(apiUrl, () => auth.accessToken(), fetchImpl), [apiUrl, auth, fetchImpl]);
+
+  // Étape 21 : les technos ajoutées par les équipes.
+  const teamGuides = useTeamGuides(api, session ? `${session.kind} ${session.label}` : undefined, page === "catalog" || rightTab === "project" || starting?.step === "language");
 
   // Étape 7 : l'écran ouvert face à la capture de l'écran réel.
   const comparison = useComparison({ api, active: rightTab === "compare", signedIn: !!session, link, screen, tokens: design.tokens, theme });
@@ -634,13 +642,13 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   }, [step]);
 
   const visit = (to: PagePlace) => {
-    if (to === "guide") return setPage("guide");
+    if (to === "guide" || to === "catalog") return setPage(to);
     setPage(null);
     // Rien n'est encore choisi : il n'y a pas de studio à montrer.
     if (to === "studio") return setStarting((s) => (s?.first ? { ...s, step: "language" } : null));
     setStarting((s) => ({ ...(s ?? { first: false, target: design.target }), step: to }));
   };
-  usePlace(page === "guide" ? "guide" : starting ? starting.step : "studio", visit);
+  usePlace(page === "guide" || page === "catalog" ? page : starting ? starting.step : "studio", visit);
 
   const guarded = (message: string, run: () => void) => {
     if (dirty || review.total > 0 || (!link && state.past.length > 0)) setConfirm({ message, confirmLabel: "Continuer", run });
@@ -844,6 +852,32 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     );
   }
 
+  if (page === "catalog") {
+    return (
+      <div className="app">
+        {confirmBanner}
+        {toastBox}
+        <CatalogPage
+          api={api}
+          teams={teamGuides}
+          signedIn={!!session}
+          current={starting ? (starting.target ?? undefined) : design.target}
+          onUse={(id) => {
+            setPage(null);
+            if (starting) return setStarting({ ...starting, step: "model", target: id });
+            setTarget(id);
+            setRightTab("project");
+          }}
+          onDone={(text, failed) => setToast({ kind: failed ? "error" : "ok", text })}
+          onConfirm={(message, confirmLabel, run) => setConfirm({ message, confirmLabel, run })}
+          onOpenCloud={() => setCloudOpen(true)}
+          onClose={() => setPage(null)}
+        />
+        {cloudPanel}
+      </div>
+    );
+  }
+
   if (starting) {
     return (
       <div className="app">
@@ -864,6 +898,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           onExport={exportFile}
           onOpenCloud={() => setCloudOpen(true)}
           onGuide={() => setPage("guide")}
+          teamGuides={teamGuides.items}
+          onCatalog={() => setPage("catalog")}
         />
         {cloudPanel}
       </div>
@@ -903,7 +939,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
         </span>
         <input className="project-name" aria-label="Nom du design" value={design.project} onChange={(e) => e.target.value.trim() && dispatch({ type: "edit", design: { ...design, project: e.target.value }, mergeKey: "project" })} />
         <button type="button" className="target-chip" onClick={() => setRightTab("project")} title="Le langage du projet : il se change dans l'onglet Projet">
-          {target?.name ?? design.target ?? "Choisir le langage"}
+          {target?.name ?? teamGuides.items.find((g) => g.stored.target === design.target)?.stored.profile.name ?? design.target ?? "Choisir le langage"}
         </button>
         <div className="toolbar" role="toolbar" aria-label="Actions">
           <button type="button" className="quiet square" onClick={undo} disabled={!state.past.length} aria-label="Annuler (Ctrl+Z)" title="Annuler (Ctrl+Z)">
@@ -1150,7 +1186,12 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           ) : null}
           {rightTab === "project" ? (
             <>
-              <TargetField target={design.target} onChange={setTarget} />
+              <TargetField
+                target={design.target}
+                teams={link ? teamGuides.items.filter((g) => g.org.id === link.orgId) : teamGuides.items}
+                onChange={setTarget}
+                onCatalog={() => setPage("catalog")}
+              />
               <ProjectPanel api={api} active signedIn={!!session} link={link} design={design} onAdopt={adoptProject} onUndo={undoAdopt} onOpenCloud={() => setCloudOpen(true)} />
             </>
           ) : null}

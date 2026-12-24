@@ -16,5 +16,6 @@ pub mod project_profiles;
 pub mod projects;
 pub mod sample_data;
 pub mod style_memory;
+pub mod team_targets;
 pub mod tokens;
 pub mod variants;

@@ -136,6 +136,7 @@ Toutes les routes métier sont sous `/v1` et demandent un jeton dans `Authorizat
 | `POST /v1/phone-preview/requests` | lien d'aperçu `wmp_...`, si l'éditeur l'accepte | Étape 18 : déposer une demande |
 | `GET`, `PUT`, `DELETE /v1/projects/{id}/sample-data` | lecteur / éditeur / éditeur | Étape 19 : exemples de données du projet, voir [les données réelles](39-donnees-reelles.md) |
 | `GET /v1/projects/{id}/contract`, `GET`, `PUT`, `PATCH`, `DELETE .../contract/{écran}/{thème}`, `GET /v1/contract/{fichier}` | lecteur / éditeur pour écrire / lien `wmc_...` | Étape 20 : écrans validés, voir [le contrat de design](40-contrat-de-design.md) |
+| `GET`, `PUT`, `DELETE /v1/orgs/{id}/targets[/{techno}]` | lecteur / propriétaire / propriétaire | Étape 21 : guides de techno d'une équipe, voir [le catalogue](42-catalogue-de-technos.md) |
 | `POST /mcp` | lecteur | Serveur MCP pour Claude Code, lecture seule sauf l'envoi du profil de projet, des exemples de données et des captures (étapes 3, 6, 7 et 19, voir [le serveur MCP](18-serveur-mcp.md)) |
 | `GET /.well-known/oauth-protected-resource[/mcp]` | aucun | Où demander un jeton pour le serveur MCP (RFC 9728) ; 404 sans `PUBLIC_URL` |
 | `GET /v1/tokens` | compte | Ses jetons actifs (jamais le jeton entier) |
@@ -496,6 +497,7 @@ La CI (`.github/workflows/ci.yml`, job « Serveur Rust + PostgreSQL + Redis ») 
 | `src/routes/phone_previews.rs`, `migrations/0009_phone_previews.sql`, `migrations/0014_phone_requests.sql` | Aperçu sur téléphone (étape 11, voir [l'aperçu](27-apercu-telephone.md)) et demandes dictées (étape 18, voir [la dictée](38-dictee-vocale.md)) |
 | `src/sample_data.rs`, `src/routes/sample_data.rs`, `migrations/0015_sample_data.sql` | Exemples de données (étape 19, voir [les données réelles](39-donnees-reelles.md)) |
 | `src/contract.rs`, `src/routes/contract.rs`, `contract/`, `migrations/0016_screen_contracts.sql` | Contrat de design (étape 20, voir [le contrat de design](40-contrat-de-design.md)) |
+| `src/team_targets.rs`, `src/routes/team_targets.rs`, `migrations/0017_team_targets.sql` | Guides de techno d'une équipe (étape 21, voir [le catalogue](42-catalogue-de-technos.md)) |
 | `src/style_memory.rs`, `src/routes/style_memory.rs`, `migrations/0011_style_memory.sql` | Mémoire du style (étape 15, voir [le document 35](35-memoire-du-style.md)) |
 | `src/routes/variants.rs`, `migrations/0008_history_variants.sql` | Versions nommées et variantes (étape 8, voir [l'historique](24-historique-et-variantes.md)) |
 | `migrations/` | Schéma SQL versionné ; `0002` : comptes, invitations, règles par ligne ; `0003` : journal d'audit |

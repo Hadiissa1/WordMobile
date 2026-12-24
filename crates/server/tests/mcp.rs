@@ -155,7 +155,18 @@ async fn claude_code_reads_a_screen_with_the_legacy_handshake() {
     assert_eq!(s["screens"][0]["id"], "home");
     assert_eq!(s["screens"][0]["device"], "iphone-15");
     assert!(s["screens"][0]["elements"].as_u64().unwrap() > 5);
-    assert_eq!(s["targets"], json!(["react-native", "flutter"]));
+    assert_eq!(
+        s["targets"],
+        json!([
+            "react-native",
+            "flutter",
+            "swiftui",
+            "jetpack-compose",
+            "kotlin-multiplatform",
+            "dotnet-maui",
+            "ionic"
+        ])
+    );
 
     // L'écran, avec le profil Flutter.
     let r = call_tool(
@@ -277,7 +288,8 @@ async fn get_screen_follows_the_target_chosen_at_the_start() {
             json!("react-native"),
             "Cible : React Native",
         ),
-        ("swiftui", None, Value::Null, "Cible : swiftui. "),
+        ("swiftui", None, json!("swiftui"), "pas encore servi"),
+        ("cobol", None, Value::Null, "Cible : cobol. "),
     ] {
         let p = t.project(&a, "ShopyLine").await;
         let mut design: Value = serde_json::from_str(&common::example()).unwrap();

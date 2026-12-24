@@ -18,15 +18,16 @@
 //!
 //! Les profils fournis avec WordMobile sont dans `targets/` et embarqués dans
 //! le binaire ([`builtin`]) : aucun fichier n'est lu sur le disque au moment
-//! de servir une requête.
+//! de servir une requête. `catalog.json` donne leur ordre et dit lesquels ont
+//! été essayés dans une vraie application ([`tested`], étape 21).
 
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 pub mod project;
 pub use project::{
-    check_project, parse_project, parse_project_value, target_supported, ProjectComponent,
-    ProjectProfile, ProjectTheme, MAX_PROJECT_PROFILE_BYTES, PROJECT_FORMAT,
+    check_project, parse_project, parse_project_value, ProjectComponent, ProjectProfile,
+    ProjectTheme, MAX_PROJECT_PROFILE_BYTES, PROJECT_FORMAT,
 };
 pub mod sample;
 pub use sample::{
@@ -437,7 +438,45 @@ fn is_version(s: &str) -> bool {
 const BUILTIN_SOURCES: &[(&str, &str)] = &[
     ("react-native", include_str!("../targets/react-native.json")),
     ("flutter", include_str!("../targets/flutter.json")),
+    ("swiftui", include_str!("../targets/swiftui.json")),
+    (
+        "jetpack-compose",
+        include_str!("../targets/jetpack-compose.json"),
+    ),
+    (
+        "kotlin-multiplatform",
+        include_str!("../targets/kotlin-multiplatform.json"),
+    ),
+    ("dotnet-maui", include_str!("../targets/dotnet-maui.json")),
+    ("ionic", include_str!("../targets/ionic.json")),
 ];
+
+/// Ce qu'on sait d'un profil du catalogue. Écrit dans `catalog.json`, pas
+/// dans le profil : un profil ne se déclare pas essayé lui-même.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CatalogEntry {
+    id: String,
+    /// Dossier du dépôt avec une application qui tourne, codée avec ce profil.
+    /// Absent : écrit d'après la documentation officielle, pas encore essayé.
+    #[serde(default)]
+    tested_in: Option<String>,
+}
+
+fn catalog() -> &'static [CatalogEntry] {
+    static CATALOG: OnceLock<Vec<CatalogEntry>> = OnceLock::new();
+    CATALOG.get_or_init(|| {
+        serde_json::from_str(include_str!("../catalog.json"))
+            .unwrap_or_else(|e| panic!("catalog.json invalide : {e}"))
+    })
+}
+
+/// Ce profil fourni a-t-il servi à coder une vraie application ?
+pub fn tested(id: &str) -> bool {
+    catalog()
+        .iter()
+        .any(|e| e.id == id && e.tested_in.is_some())
+}
 
 /// Les profils fournis, lus et vérifiés une seule fois. Un profil fourni
 /// invalide est une erreur de programmation : les tests l'attrapent avant.
@@ -468,7 +507,7 @@ mod tests {
     #[test]
     fn builtin_profiles_are_valid_and_complete() {
         let all = builtin();
-        assert_eq!(all.len(), 2);
+        assert_eq!(all.len(), BUILTIN_SOURCES.len());
         for (id, json) in BUILTIN_SOURCES {
             let p = parse(json).unwrap_or_else(|e| panic!("{id}: {e:#?}"));
             assert_eq!(p.id, *id);
@@ -476,7 +515,31 @@ mod tests {
         }
         assert!(find("flutter").is_some());
         assert!(find("react-native").is_some());
-        assert!(find("swiftui").is_none());
+        assert!(find("cobol").is_none());
+    }
+
+    /// Un fichier ajouté dans `targets/` mais oublié dans le catalogue ou dans
+    /// le binaire ne serait jamais servi.
+    #[test]
+    fn catalog_binary_and_folder_list_the_same_profiles() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let listed: Vec<&str> = catalog().iter().map(|e| e.id.as_str()).collect();
+        let embedded: Vec<&str> = BUILTIN_SOURCES.iter().map(|(id, _)| *id).collect();
+        assert_eq!(listed, embedded);
+        let mut files: Vec<String> = std::fs::read_dir(root.join("targets"))
+            .unwrap()
+            .map(|f| f.unwrap().file_name().into_string().unwrap())
+            .collect();
+        files.sort();
+        let mut expected: Vec<String> = listed.iter().map(|id| format!("{id}.json")).collect();
+        expected.sort();
+        assert_eq!(files, expected);
+        for dir in catalog().iter().filter_map(|e| e.tested_in.as_ref()) {
+            assert!(root.join("../..").join(dir).is_dir(), "{dir} absent");
+        }
+        assert!(tested("flutter"));
+        assert!(!tested("swiftui"));
+        assert!(!tested("cobol"));
     }
 
     fn sample() -> TargetProfile {

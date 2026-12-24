@@ -843,3 +843,35 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
   .zone-bar { min-height: 42px; }
   .prompt-bar { margin-bottom: 7px; padding-block: 2px; }
 }
+
+/* Catalogue des guides de techno (étape 21). */
+.start-catalog { margin-top: 18px; }
+.catalog { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 24px; align-items: start; }
+.catalog-list { display: flex; flex-direction: column; gap: 12px; }
+.catalog-list input { min-height: 44px; }
+.catalog-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.catalog-list li button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 12px 16px; border-radius: 14px; text-align: left; font-weight: 400; white-space: normal; }
+.catalog-list li button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.catalog-list li button > span:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.catalog-badge { flex-shrink: 0; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 10px; border-radius: 99px; background: #eef0f6; color: var(--muted); font-weight: 600; font-size: 12px; }
+.catalog-badge.ok { background: var(--ok-soft); color: var(--ok); }
+.catalog-badge.team { background: var(--accent-soft); color: var(--accent); }
+.catalog-detail { overflow-wrap: anywhere; }
+.catalog-detail header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; }
+.catalog-detail h2, .catalog-add > h2 { margin: 0; font-size: 22px; }
+.catalog-detail h3 { margin: 8px 0 0; font-size: 15px; }
+.catalog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.catalog-actions button { min-height: 42px; }
+.catalog-map { margin: 0; }
+.catalog-map div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; padding: 9px 0; border-top: 1px solid var(--line); }
+.catalog-map dt { color: var(--muted); }
+.catalog-map dd { margin: 0; }
+.catalog-detail details { padding: 0; }
+.catalog-detail details ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; line-height: 1.5; }
+.catalog-add { margin-top: 24px; }
+.catalog-add .page-row > div:first-child { flex: 1; }
+.catalog-add .page-row input, .catalog-add .page-row select { margin-top: 10px; width: min(360px, 100%); min-height: 42px; }
+@media (max-width: 900px) {
+  .catalog { grid-template-columns: minmax(0, 1fr); }
+  .catalog-map div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}

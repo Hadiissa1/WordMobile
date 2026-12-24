@@ -324,11 +324,6 @@ fn truncate(s: &str, max: usize) -> String {
     s.chars().take(max).collect()
 }
 
-/// Ce que WordMobile sait faire de la techno du profil.
-pub fn target_supported(p: &ProjectProfile) -> bool {
-    crate::find(&p.target).is_some()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -339,7 +334,6 @@ mod tests {
     fn example_is_valid() {
         let p = parse_project(EXAMPLE).unwrap_or_else(|e| panic!("{e:#?}"));
         assert_eq!(p.target, "react-native");
-        assert!(target_supported(&p));
         assert!(p.components.iter().any(|c| c.element == "tabbar"));
         assert!(p.theme.tokens.contains_key("color"));
     }
@@ -451,10 +445,10 @@ mod tests {
     }
 
     #[test]
-    fn an_unsupported_techno_is_accepted_but_flagged() {
+    fn a_techno_without_target_profile_is_accepted() {
         let mut p = sample();
-        p.target = "swiftui".into();
+        p.target = "nativescript".into();
+        assert!(crate::find(&p.target).is_none());
         assert!(check_project(&p).is_empty());
-        assert!(!target_supported(&p));
     }
 }

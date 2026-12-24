@@ -10,7 +10,7 @@
 //! | `list_screens` | Écrans d'un projet |
 //! | `get_screen` | Un écran : arbre, tokens utilisés, consignes, notes à faire, profil de cible |
 //! | `get_tokens` | Tous les tokens d'un projet (couleurs, espacements, rayons, polices) |
-//! | `list_targets` | Technos prises en charge (profils de cible) |
+//! | `list_targets` | Technos prises en charge : le catalogue et les guides des équipes |
 //! | `get_target_profile` | Le profil d'une techno |
 //! | `get_project_profile` | Le profil du vrai projet (thème, composants maison), s'il a été envoyé |
 //! | `push_project_profile` | Envoie le profil du vrai projet (étape 6) |
@@ -26,6 +26,7 @@ use std::collections::BTreeSet;
 
 use serde_json::{json, Value};
 use uuid::Uuid;
+use wordmobile_profiles::TargetProfile;
 use wordmobile_validator::model::{Screen, Theme};
 use wordmobile_validator::Design;
 
@@ -39,6 +40,7 @@ use crate::project_profile;
 use crate::routes::access::{project_role, Need};
 use crate::sample_data;
 use crate::screen_capture;
+use crate::team_targets;
 use crate::AppState;
 
 /// Projets renvoyés au plus par `list_projects`.
@@ -83,14 +85,13 @@ fn project_id_schema() -> Value {
 }
 
 fn target_schema() -> Value {
-    let ids: Vec<&str> = wordmobile_profiles::builtin()
-        .iter()
-        .map(|p| p.id.as_str())
-        .collect();
     json!({
         "type": "string",
-        "enum": ids,
-        "description": "Techno du projet où le design sera appliqué.",
+        "pattern": "^[a-z][a-z0-9-]{1,39}$",
+        "description": format!(
+            "Techno du projet où le design sera appliqué : {}, ou un guide ajouté par l'équipe (list_targets les donne tous).",
+            catalog_ids().join(", ")
+        ),
     })
 }
 
@@ -147,7 +148,7 @@ pub(super) fn list(modern: bool) -> Value {
         {
             "name": "list_targets",
             "title": "Lister les technos prises en charge",
-            "description": "Liste les technos (profils de cible) prises en charge, avec leur version et comment reconnaître un projet de chaque techno.",
+            "description": "Liste les technos (profils de cible) prises en charge, avec leur version et comment reconnaître un projet de chaque techno. source : wordmobile (catalogue) ou team (guide ajouté par une équipe). tested : false tant que le guide n'a pas servi dans une vraie application.",
             "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
             "annotations": read_only(),
         },
@@ -157,7 +158,10 @@ pub(super) fn list(modern: bool) -> Value {
             "description": "Renvoie le profil complet d'une techno : composant à utiliser pour chaque élément, mise en page, styles, tokens, unités, limites connues, accessibilité, capture et tests visuels.",
             "inputSchema": {
                 "type": "object",
-                "properties": { "target": target_schema() },
+                "properties": {
+                    "target": target_schema(),
+                    "project_id": { "type": "string", "format": "uuid", "description": "Projet concerné, si le guide vient de son équipe." },
+                },
                 "required": ["target"],
                 "additionalProperties": false,
             },
@@ -282,11 +286,8 @@ pub(super) async fn call(
         "list_screens" => list_screens(state, user, args),
         "get_screen" => get_screen(state, user, args),
         "get_tokens" => get_tokens(state, user, args),
-        "list_targets" => Box::pin(async move {
-            no_args(args)?;
-            list_targets()
-        }),
-        "get_target_profile" => get_target_profile(args),
+        "list_targets" => list_targets(state, user, args),
+        "get_target_profile" => get_target_profile(state, user, args),
         "get_project_profile" => get_project_profile(state, user, args),
         "push_project_profile" => push_project_profile(state, user, args),
         "push_sample_data" => push_sample_data(state, user, args),
@@ -358,27 +359,27 @@ fn screen_id(args: &Value) -> Result<&str, ToolError> {
         .ok_or_else(|| ToolError("screen_id : id d'écran attendu (voir list_screens)".into()))
 }
 
-fn target(
-    args: &Value,
-    required: bool,
-) -> Result<Option<&'static wordmobile_profiles::TargetProfile>, ToolError> {
+/// L'argument `target`, s'il est donné.
+fn target_arg(args: &Value) -> Result<Option<&str>, ToolError> {
     match args.get("target") {
-        None | Some(Value::Null) if !required => Ok(None),
-        Some(Value::String(id)) => wordmobile_profiles::find(id).map(Some).ok_or_else(|| {
-            ToolError(format!(
-                "techno inconnue : {}. Technos prises en charge : {}",
-                super::truncate(id, 40),
-                target_ids().join(", ")
-            ))
-        }),
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(id)) => Ok(Some(id)),
         _ => Err(ToolError(format!(
             "target : une de {} attendue",
-            target_ids().join(", ")
+            catalog_ids().join(", ")
         ))),
     }
 }
 
-fn target_ids() -> Vec<&'static str> {
+fn unknown_target(id: &str, known: &[String]) -> ToolError {
+    ToolError(format!(
+        "techno inconnue : {}. Technos prises en charge : {}",
+        super::truncate(id, 40),
+        known.join(", ")
+    ))
+}
+
+fn catalog_ids() -> Vec<&'static str> {
     wordmobile_profiles::builtin()
         .iter()
         .map(|p| p.id.as_str())
@@ -437,6 +438,7 @@ fn list_projects<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -
 /// Le design courant d'un projet, lu avec les droits de la personne.
 struct Loaded {
     id: Uuid,
+    org: Uuid,
     name: String,
     revision: i64,
     design: Design,
@@ -462,8 +464,8 @@ impl Loaded {
 async fn load(state: &AppState, user: &AuthUser, project: Uuid) -> Result<Loaded, ToolError> {
     let mut tx = begin_as(&state.db, user.user_id).await?;
     project_role(&mut tx, user.user_id, project, Need::Read).await?;
-    let row: Option<(String, Option<i64>, Option<Value>)> = sqlx::query_as(
-        "SELECT p.name, d.revision, d.document
+    let row: Option<(Uuid, String, Option<i64>, Option<Value>)> = sqlx::query_as(
+        "SELECT p.org_id, p.name, d.revision, d.document
            FROM projects p LEFT JOIN designs d ON d.project_id = p.id
           WHERE p.id = $1",
     )
@@ -471,7 +473,7 @@ async fn load(state: &AppState, user: &AuthUser, project: Uuid) -> Result<Loaded
     .fetch_optional(&mut *tx)
     .await?;
     tx.commit().await?;
-    let Some((name, Some(revision), Some(document))) = row else {
+    let Some((org, name, Some(revision), Some(document))) = row else {
         return Err(ToolError(
             "ce projet n'a pas encore de design : dessinez-le d'abord dans l'éditeur WordMobile"
                 .into(),
@@ -485,6 +487,7 @@ async fn load(state: &AppState, user: &AuthUser, project: Uuid) -> Result<Loaded
     })?;
     Ok(Loaded {
         id: project,
+        org,
         name,
         revision,
         design,
@@ -495,6 +498,9 @@ fn list_screens<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) ->
     Box::pin(async move {
         only(args, &["project_id"])?;
         let p = load(state, user, project_id(args)?).await?;
+        let mut tx = begin_as(&state.db, user.user_id).await?;
+        let targets = team_targets::ids(&mut tx, p.org).await?;
+        tx.commit().await?;
         let screens: Vec<Value> = p
             .design
             .screens
@@ -527,7 +533,7 @@ fn list_screens<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) ->
             "project": { "id": p.id, "name": p.name },
             "revision": p.revision,
             "screens": screens,
-            "targets": target_ids(),
+            "targets": targets,
         }))
     })
 }
@@ -537,7 +543,7 @@ fn get_screen<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -> B
         only(args, &["project_id", "screen_id", "target"])?;
         let project = project_id(args)?;
         let screen_id = screen_id(args)?;
-        let mut profile = target(args, false)?;
+        let asked = target_arg(args)?;
         let p = load(state, user, project).await?;
         let project_profile = read_profile(state, user, project).await?;
         // Seulement pour les mesurer : aucune valeur n'est rendue.
@@ -549,9 +555,19 @@ fn get_screen<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -> B
             .as_ref()
             .map(|s| s.target.as_str())
             .or(p.design.target.as_deref());
-        if profile.is_none() {
-            profile = declared.and_then(wordmobile_profiles::find);
+        let mut tx = begin_as(&state.db, user.user_id).await?;
+        let guide = match asked.or(declared) {
+            Some(id) => team_targets::resolve(&mut tx, p.org, id).await?,
+            None => None,
+        };
+        let known = team_targets::ids(&mut tx, p.org).await?;
+        tx.commit().await?;
+        // Une techno demandée doit exister ; une techno déclarée peut ne pas
+        // avoir de guide.
+        if let (Some(id), None) = (asked, &guide) {
+            return Err(unknown_target(id, &known));
         }
+        let profile = guide.as_ref().map(|g| g.profile.as_ref());
         let screen = p.screen(screen_id)?;
         let mut screen_value =
             serde_json::to_value(screen).map_err(|_| ToolError("écran illisible".into()))?;
@@ -565,6 +581,7 @@ fn get_screen<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -> B
             screen_value: &screen_value,
             tokens_used: &used,
             profile,
+            team_profile: guide.as_ref().is_some_and(|g| g.team),
             declared,
             design_notes: p.design.brief.as_deref(),
             project: project_profile.as_ref().map(|s| &s.profile),
@@ -582,7 +599,7 @@ fn get_screen<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -> B
             "tokens_used": used,
             "tokens": p.design.tokens,
             "target": profile,
-            "available_targets": target_ids(),
+            "available_targets": known,
             "project_profile": project_profile,
             "brief": text,
         }))
@@ -602,10 +619,13 @@ fn get_tokens<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -> B
     })
 }
 
-fn list_targets() -> ToolResult {
-    let targets: Vec<Value> = wordmobile_profiles::builtin()
-        .iter()
-        .map(|p| {
+fn list_targets<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -> BoxFut<'a> {
+    Box::pin(async move {
+        no_args(args)?;
+        let mut tx = begin_as(&state.db, user.user_id).await?;
+        let teams = team_targets::visible(&mut tx).await?;
+        tx.commit().await?;
+        let summary = |p: &TargetProfile| {
             json!({
                 "id": p.id,
                 "name": p.name,
@@ -614,17 +634,67 @@ fn list_targets() -> ToolResult {
                 "min_version": p.min_version,
                 "detect": p.detect,
             })
-        })
-        .collect();
-    Ok(json!({ "targets": targets }))
+        };
+        let mut targets: Vec<Value> = Vec::new();
+        for p in wordmobile_profiles::builtin() {
+            let mut t = summary(p);
+            t["source"] = json!("wordmobile");
+            t["tested"] = json!(wordmobile_profiles::tested(&p.id));
+            targets.push(t);
+        }
+        for (org, name, p) in &teams {
+            let mut t = summary(p);
+            t["source"] = json!("team");
+            t["org"] = json!({ "id": org, "name": name });
+            targets.push(t);
+        }
+        Ok(json!({ "targets": targets }))
+    })
 }
 
-fn get_target_profile(args: &Value) -> BoxFut<'_> {
+fn get_target_profile<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -> BoxFut<'a> {
     Box::pin(async move {
-        only(args, &["target"])?;
-        let profile = target(args, true)?.expect("cible obligatoire");
-        Ok(json!({ "profile": profile }))
+        only(args, &["target", "project_id"])?;
+        let id = target_arg(args)?
+            .ok_or_else(|| ToolError("target : techno attendue (voir list_targets)".into()))?;
+        let mut tx = begin_as(&state.db, user.user_id).await?;
+        // Avec un projet : le guide de son équipe. Sans projet : celui du
+        // catalogue, sinon celui de la seule équipe qui a cet id.
+        if args.get("project_id").is_some_and(|v| !v.is_null()) {
+            let project = project_id(args)?;
+            project_role(&mut tx, user.user_id, project, Need::Read).await?;
+            let org = project_profile::project_org(&mut tx, project).await?;
+            let guide = team_targets::resolve(&mut tx, org, id).await?;
+            let known = team_targets::ids(&mut tx, org).await?;
+            tx.commit().await?;
+            let guide = guide.ok_or_else(|| unknown_target(id, &known))?;
+            return Ok(profile_answer(&guide.profile, guide.team));
+        }
+        if let Some(p) = wordmobile_profiles::find(id) {
+            return Ok(profile_answer(p, false));
+        }
+        let teams = team_targets::visible(&mut tx).await?;
+        tx.commit().await?;
+        let mut found = teams.iter().filter(|(_, _, p)| p.id == id);
+        match (found.next(), found.next()) {
+            (Some((_, _, p)), None) => Ok(profile_answer(p, true)),
+            (Some(_), Some(_)) => Err(ToolError(format!(
+                "plusieurs équipes ont un guide « {id} » : ajoutez project_id"
+            ))),
+            _ => {
+                let known: Vec<String> = catalog_ids()
+                    .into_iter()
+                    .map(str::to_owned)
+                    .chain(teams.iter().map(|(_, _, p)| p.id.clone()))
+                    .collect();
+                Err(unknown_target(id, &known))
+            }
+        }
     })
+}
+
+fn profile_answer(p: &TargetProfile, team: bool) -> Value {
+    json!({ "profile": p, "source": if team { "team" } else { "wordmobile" } })
 }
 
 const PUSH_DESCRIPTION: &str = "Envoie à WordMobile le profil du vrai projet ouvert dans l'éditeur de code, pour que les designs utilisent ses briques. \

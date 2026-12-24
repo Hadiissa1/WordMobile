@@ -1,0 +1,222 @@
+{
+ "format": "wordmobile-target-profile/3",
+ "id": "jetpack-compose",
+ "name": "Jetpack Compose",
+ "version": "1.0.0",
+ "language": "Kotlin",
+ "min_version": "Compose avec Material 3. dropShadow demande Compose 1.9 (compose-bom 2025.08.00 ou plus récent).",
+ "detect": [
+  {
+   "file": "app/build.gradle.kts",
+   "contains": "compose = true"
+  },
+  {
+   "file": "app/build.gradle.kts",
+   "contains": "androidx.compose"
+  },
+  {
+   "file": "app/build.gradle",
+   "contains": "compose true"
+  }
+ ],
+ "units": {
+  "name": "dp (sp pour les textes)",
+  "per_point": 1,
+  "notes": "1 point du design = 1.dp ; tailles de texte et hauteurs de ligne en sp. Ne jamais convertir en pixels à la main."
+ },
+ "tokens": {
+  "suggested_file": "app/src/main/java/.../ui/theme/ : Color.kt, Type.kt, Theme.kt (ou le thème que le projet a déjà)",
+  "groups": {
+   "color": "ColorScheme de MaterialTheme pour les rôles standards (primary, onPrimary, surface, onSurface...). Les autres couleurs vont dans une classe immuable fournie par un CompositionLocal (ex. LocalAppColors).",
+   "space": "object Space { val s4 = 16.dp }. space.N du design = l'entrée N de la liste.",
+   "radius": "Shapes de MaterialTheme (RoundedCornerShape(12.dp)), ou object Radius.",
+   "font": "Typography de MaterialTheme : un TextStyle par variante (fontFamily, fontSize et lineHeight en sp, fontWeight = FontWeight(700)).",
+   "dark": "Deux ColorScheme (lightColorScheme, darkColorScheme) choisis par isSystemInDarkTheme(). Seules les couleurs changent. dynamicColor à false, sinon les couleurs du téléphone remplacent celles du design.",
+   "motion": "object Motion { val fast = tween<Float>(150, easing = LinearOutSlowInEasing) }, ou des durées et des Easing nommés."
+  }
+ },
+ "elements": {
+  "column": {
+   "use": "Column",
+   "notes": "verticalArrangement et horizontalAlignment. Column ne défile pas seule."
+  },
+  "row": {
+   "use": "Row",
+   "notes": "horizontalArrangement et verticalAlignment, qui vaut Top par défaut. Un texte long prend Modifier.weight(1f), sinon il pousse les autres."
+  },
+  "card": {
+   "use": "Column avec background et clip, ou Card",
+   "notes": "Surface ou Column + dropShadow, clip, background, border, padding quand le design est précis ; Card de Material 3 si le projet l'utilise déjà."
+  },
+  "list": {
+   "use": "LazyColumn",
+   "notes": "items(liste, key = { it.id }). LazyColumn dans une Column qui défile plante (hauteur infinie) : pour quelques éléments, Column et forEach."
+  },
+  "text": {
+   "use": "Text",
+   "notes": "style = MaterialTheme.typography.<variante>, color. maxLines et overflow = TextOverflow.Ellipsis si la place est comptée."
+  },
+  "button": {
+   "use": "Button, OutlinedButton ou TextButton",
+   "notes": "shape, colors et contentPadding pour suivre le design. Icône : Icon puis Spacer(Modifier.width(8.dp)) dans le contenu.",
+   "variants": {
+    "primary": "Button (ButtonDefaults.buttonColors)",
+    "secondary": "OutlinedButton avec border = BorderStroke(1.dp, primary)",
+    "ghost": "TextButton"
+   }
+  },
+  "input": {
+   "use": "OutlinedTextField ou TextField",
+   "notes": "label et placeholder sont des paramètres. shape et colors pour la bordure. Un champ sans décor Material : BasicTextField avec decorationBox.",
+   "variants": {
+    "text": "KeyboardOptions par défaut",
+    "email": "KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false)",
+    "password": "PasswordVisualTransformation() et KeyboardType.Password, ou SecureTextField si la version de Material 3 l'a",
+    "number": "KeyboardType.Number, ou KeyboardType.Decimal",
+    "search": "KeyboardOptions(imeAction = ImeAction.Search), leadingIcon avec une loupe ; ou SearchBar"
+   }
+  },
+  "image": {
+   "use": "AsyncImage de Coil pour une adresse, painterResource pour une ressource",
+   "notes": "contentDescription = alt. Taille donnée par le Modifier (size, aspectRatio). Garder la bibliothèque d'images du projet. Sans src dans le design : Box coloré, à signaler.",
+   "variants": {
+    "cover": "contentScale = ContentScale.Crop, avec clip si les coins sont arrondis",
+    "contain": "contentScale = ContentScale.Fit"
+   }
+  },
+  "icon": {
+   "use": "Icon",
+   "notes": "Les icônes du projet, sinon des Material Symbols importés en ressource vectorielle. tint = couleur, Modifier.size(24.dp). contentDescription = null si un texte dit déjà la même chose."
+  },
+  "header": {
+   "use": "TopAppBar dans un Scaffold",
+   "notes": "title, navigationIcon (IconButton avec une flèche retour), actions. CenterAlignedTopAppBar pour un titre centré. Appliquer le innerPadding du Scaffold au contenu."
+  },
+  "tabbar": {
+   "use": "NavigationBar avec NavigationBarItem",
+   "notes": "selected, onClick, icon, label. active = l'élément sélectionné. Dans bottomBar du Scaffold de l'application, pas dans chaque écran."
+  },
+  "drawing": {
+   "use": "Canvas, ou ImageVector",
+   "notes": "Repère : view.width sur view.height, avec scale dans le DrawScope. rect → drawRoundRect, ellipse → drawOval, line et polygon → Path avec drawPath, path → PathParser().parsePathString(d).toPath(), text → drawText avec un TextMeasurer (y du design = ligne de base). Garder l'ordre des formes. Modifier.semantics { contentDescription = alt }."
+  },
+  "scene": {
+   "use": "Image du rendu, ou le moteur 3D du projet",
+   "notes": "Compose n'a pas de widget 3D : SceneView (Filament) est une bibliothèque tierce. Demander à la personne avant d'en ajouter un. size = largeur, hauteur, profondeur ; rotation en degrés (x, puis y, puis z) ; y vers le haut ; camera : yaw et pitch en degrés autour du centre ; tore couché (axe vertical). spin → rotation lente, coupée si les animations sont réduites. contentDescription = alt."
+  },
+  "chart": {
+   "use": "La bibliothèque de graphiques du projet (Vico par exemple), sinon Canvas",
+   "notes": "bar, line, area, donut selon kind. Échelle qui part de zéro. Couleur : style.color, ou color de chaque valeur. La donnée du design est un exemple : prendre les vraies valeurs du projet si elles existent. contentDescription = alt."
+  },
+  "table": {
+   "use": "Column de Row, avec Modifier.weight(1f) par cellule",
+   "notes": "Première Row = columns, en gras. Beaucoup de lignes : LazyColumn avec stickyHeader. La donnée du design est un exemple : prendre les vraies valeurs du projet si elles existent."
+  },
+  "diagram": {
+   "use": "Canvas avec un TextMeasurer",
+   "notes": "nodes placés par niveaux en suivant links, de haut en bas (down) ou de gauche à droite (right). box = rectangle arrondi, pill = pilule, diamond = losange (une décision). Une flèche par lien, son label au milieu. contentDescription = alt."
+  }
+ },
+ "layout": {
+  "gap": "Arrangement.spacedBy(g.dp) dans verticalArrangement ou horizontalArrangement (contentPadding à part pour LazyColumn).",
+  "align.start": "horizontalAlignment = Alignment.Start (Column), verticalAlignment = Alignment.Top (Row)",
+  "align.center": "Alignment.CenterHorizontally (Column), Alignment.CenterVertically (Row)",
+  "align.end": "Alignment.End (Column), Alignment.Bottom (Row)",
+  "align.stretch": "Modifier.fillMaxWidth() sur chaque enfant d'une Column. Dans une Row : height(IntrinsicSize.Min) sur la Row et fillMaxHeight() sur les enfants.",
+  "justify.start": "Arrangement.Top (Column) ou Arrangement.Start (Row)",
+  "justify.center": "Arrangement.Center ; avec un gap : Arrangement.spacedBy(g.dp, Alignment.CenterVertically) (ou CenterHorizontally)",
+  "justify.end": "Arrangement.Bottom ou Arrangement.End ; avec un gap : spacedBy(g.dp, Alignment.Bottom) (ou End)",
+  "justify.between": "Arrangement.SpaceBetween",
+  "justify.around": "Arrangement.SpaceAround",
+  "scroll": "Modifier.verticalScroll(rememberScrollState()) avant padding, ou LazyColumn avec contentPadding.",
+  "size.fill": "Dans l'axe du parent : Modifier.weight(1f). Dans l'autre axe : fillMaxWidth() ou fillMaxHeight().",
+  "size.hug": "Taille naturelle : ne rien imposer, ou wrapContentSize().",
+  "flex": "Modifier.weight(n) dans une Row ou une Column."
+ },
+ "style": {
+  "bg": "Modifier.background(couleur, forme)",
+  "color": "color de Text, tint de Icon, contentColor de Surface et des boutons.",
+  "radius": "RoundedCornerShape(r.dp), avec Modifier.clip. radius.full (999) : CircleShape.",
+  "padding": "Modifier.padding(horizontal = x.dp, vertical = y.dp) après background.",
+  "margin": "Modifier.padding avant background, ou l'espacement du parent.",
+  "border_width": "Modifier.border(w.dp, couleur, forme)",
+  "border_color": "La couleur donnée à Modifier.border.",
+  "width": "Modifier.width(w.dp). fill : voir layout size.fill.",
+  "height": "Modifier.height(h.dp). fill : voir layout size.fill.",
+  "opacity": "Modifier.alpha(o)",
+  "shadow.sm": "Modifier.dropShadow(forme, Shadow(radius = 2.dp, color = Color.Black.copy(alpha = 0.08f), offset = DpOffset(0.dp, 1.dp))) avant background ; sinon Modifier.shadow(1.dp, forme).",
+  "shadow.md": "dropShadow avec radius 8.dp, alpha 0.10f, offset (0.dp, 2.dp) ; sinon Modifier.shadow(3.dp, forme).",
+  "shadow.lg": "dropShadow avec radius 16.dp, alpha 0.12f, offset (0.dp, 6.dp) ; sinon Modifier.shadow(6.dp, forme)."
+ },
+ "motion": {
+  "library": "Animations de Compose (AnimatedVisibility, animate*AsState, Animatable, rememberInfiniteTransition). Aucune bibliothèque à ajouter.",
+  "effects": {
+   "fade": "AnimatedVisibility avec un MutableTransitionState(false) dont targetState passe à true ; enter = fadeIn(tween(d, delayMillis, easing)).",
+   "fadeUp": "fadeIn(...) + slideInVertically(tween(...)) { it / 8 } : l'élément monte un peu en apparaissant.",
+   "slideUp": "slideInVertically(tween(...)) { it } depuis le bas. Pour une vraie feuille, ModalBottomSheet anime déjà l'entrée.",
+   "scaleIn": "scaleIn(tween(...), initialScale = 0.9f) + fadeIn(...).",
+   "countUp": "Texte seulement : le nombre défile de 0 à sa valeur. Animatable(0f).animateTo(valeur, tween(d, easing)) dans un LaunchedEffect, texte reformaté à chaque valeur, chiffres de même largeur : TextStyle(fontFeatureSettings = \"tnum\").",
+   "pulse": "Boucle tant que l'élément est affiché : rememberInfiniteTransition, animateFloat de 1f à 0.45f, infiniteRepeatable(tween(d), RepeatMode.Reverse). Une seule transition pour tout le bloc ; lire la valeur dans graphicsLayer.",
+   "pressScale": "interactionSource.collectIsPressedAsState(), animateFloatAsState(if (pressed) 0.97f else 1f), puis graphicsLayer { scaleX = s; scaleY = s }.",
+   "stagger": "delayMillis = i * stagger pour l'enfant numéro i, limité aux premiers éléments visibles d'une LazyColumn."
+  },
+  "easings": {
+   "linear": "LinearEasing",
+   "ease-in": "EaseIn",
+   "ease-out": "EaseOut",
+   "ease-in-out": "EaseInOut",
+   "spring": "spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow). Un ressort n'a pas de durée : celle du token sert d'ordre de grandeur."
+  },
+  "reduce_motion": "Lire Settings.Global.ANIMATOR_DURATION_SCALE : à 0, la personne a coupé les animations. Dans ce cas, afficher l'élément directement, sans pressScale, countUp ni pulse."
+ },
+ "navigation": {
+  "library": "La navigation que le projet a déjà : Navigation Compose (NavHost) ou Navigation 3 (NavDisplay). Ne pas en ajouter une seconde.",
+  "transitions": {
+   "push": "navController.navigate(Route) avec des routes @Serializable. Navigation 3 : backStack.add(Route).",
+   "modal": "ModalBottomSheet pour une feuille ; tout l'écran : une destination avec enterTransition = slideInVertically { it } et popExitTransition = slideOutVertically { it }.",
+   "fade": "enterTransition = { fadeIn() } et exitTransition = { fadeOut() } sur composable<Route>. Navigation 3 : transitionSpec de NavDisplay.",
+   "none": "EnterTransition.None et ExitTransition.None sur la destination, retour compris (popEnterTransition, popExitTransition)."
+  },
+  "back": "navController.popBackStack(), ou backStack.removeLastOrNull(). Garder le geste retour du système (retour prédictif).",
+  "tabs": "Un onglet change de section, il n'empile pas d'écran : navigate avec popUpTo(départ) { saveState = true }, launchSingleTop = true, restoreState = true. active de la barre = l'onglet de cet écran."
+ },
+ "screenshot": {
+  "tool": "adb",
+  "how": "Application lancée sur l'écran voulu : adb exec-out screencap -p > capture.png. Mode sombre : adb shell cmd uimode night yes."
+ },
+ "visual_tests": {
+  "tool": "Roborazzi (ou l'outil de captures du projet) pour la capture, puis check.mjs pour la comparaison",
+  "how": "Un test par écran validé, à la taille de l'appareil du design (qualificateurs de Robolectric) : captureRoboImage vers wordmobile/captures/ sous le nom donné par get_design_contract, puis node wordmobile/contract/check.mjs la compare à la référence avec une petite tolérance. Prenez les captures toujours sur le même système, avec des données fixes. Le plugin séparé com.android.compose.screenshot n'est plus maintenu : ne pas l'ajouter."
+ },
+ "limits": [
+  {
+   "topic": "Ordre des modificateurs",
+   "workaround": "padding avant background est une marge ; après, c'est un espace intérieur. clip doit venir avant background et clickable."
+  },
+  {
+   "topic": "Hauteur de ligne",
+   "workaround": "Donner lineHeight en sp et LineHeightStyle(alignment = Center, trim = None), pour centrer le texte comme le design."
+  },
+  {
+   "topic": "Bord à bord",
+   "workaround": "Depuis Android 15, l'application dessine sous les barres du système : Scaffold et ses innerPadding, ou WindowInsets.safeDrawing."
+  },
+  {
+   "topic": "Hauteur minimum des contrôles",
+   "workaround": "Material 3 garde 48 dp de zone tactile autour des boutons : l'espace réel peut dépasser celui du design. Ne pas supprimer cette zone."
+  }
+ ],
+ "accessibility": [
+  "Image et Icon : contentDescription = alt ; élément décoratif : contentDescription = null.",
+  "Zones tactiles d'au moins 48 x 48 dp (minimumInteractiveComponentSize).",
+  "Titre d'écran : Modifier.semantics { heading() }.",
+  "Tester avec le texte agrandi : tailles en sp, pas de hauteur fixe sur les textes."
+ ],
+ "docs": [
+  "https://developer.android.com/develop/ui/compose/layouts/basics",
+  "https://developer.android.com/develop/ui/compose/designsystems/material3",
+  "https://developer.android.com/develop/ui/compose/graphics/draw/shadows",
+  "https://developer.android.com/develop/ui/compose/animation/introduction",
+  "https://developer.android.com/guide/navigation/navigation-3"
+ ]
+}

@@ -279,13 +279,13 @@ async fn an_unsupported_techno_is_kept_and_said() {
     let t = TestApp::new().await;
     let a = t.user("Hadi").await;
     let p = project_with_design(&t, &a).await;
-    let mut swift = profile();
-    swift["target"] = json!("swiftui");
+    let mut other = profile();
+    other["target"] = json!("nativescript");
     let r = call_tool(
         &t,
         &a.token,
         "push_project_profile",
-        json!({ "project_id": p, "profile": swift }),
+        json!({ "project_id": p, "profile": other }),
     )
     .await;
     assert_eq!(r["isError"], false);
@@ -305,7 +305,7 @@ async fn an_unsupported_techno_is_kept_and_said() {
     assert_eq!(r["structuredContent"]["target"], Value::Null);
     assert_eq!(
         r["structuredContent"]["project_profile"]["target"],
-        "swiftui"
+        "nativescript"
     );
     t.cleanup().await;
 }

@@ -8,6 +8,7 @@
 import type { ContractZone } from "@wordmobile/contract";
 import type { Decision } from "../model/taste";
 import type { Design } from "../model/types";
+import type { TargetProfile } from "../model/targetCatalog";
 import type { StoredProjectProfile } from "../model/project";
 import type { SampleData, StoredSampleData } from "../model/samples";
 import type { Issue } from "../validator";
@@ -117,6 +118,14 @@ export interface StyleMemory {
   preferences: StylePreference[];
   /** Nombre de propositions relues. */
   reviews: number;
+}
+
+/** Étape 21 : le guide d'une techno, ajouté par une équipe. */
+export interface TeamTarget {
+  target: string;
+  revision: number;
+  updated_at: string;
+  profile: TargetProfile;
 }
 
 /** Étape 7 : capture de l'écran réel envoyée par Claude Code. */
@@ -278,6 +287,16 @@ export class ApiClient {
   }
   orgs() {
     return this.request<Org[]>("GET", "/v1/orgs").then((r) => r.data);
+  }
+  teamTargets(orgId: string) {
+    return this.request<{ items: TeamTarget[] }>("GET", targetsPath(orgId)).then((r) => r.data.items);
+  }
+  /** Ajoute ou remplace un guide ; le serveur le vérifie en entier. */
+  saveTeamTarget(orgId: string, id: string, profile: unknown) {
+    return this.request<TeamTarget>("PUT", `${targetsPath(orgId)}/${encodeURIComponent(id)}`, { body: profile }).then((r) => r.data);
+  }
+  deleteTeamTarget(orgId: string, id: string) {
+    return this.request<unknown>("DELETE", `${targetsPath(orgId)}/${encodeURIComponent(id)}`).then(() => undefined);
   }
   projects(orgId: string, after?: string) {
     const q = new URLSearchParams({ limit: "100" });
@@ -445,6 +464,7 @@ export class ApiClient {
   }
 }
 
+const targetsPath = (orgId: string) => `/v1/orgs/${encodeURIComponent(orgId)}/targets`;
 function versionsPath(projectId: string): string {
   return `/v1/projects/${encodeURIComponent(projectId)}/design/versions`;
 }
