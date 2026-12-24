@@ -10,6 +10,8 @@ struct AppInput: View {
     var label: String?
     var placeholder = ""
     var text: Binding<String>?
+    /// Touche « Envoyer » du clavier.
+    var onSubmit: (() -> Void)?
     var box = BoxStyle()
     @State private var own = ""
     @FocusState private var focused: Bool
@@ -57,9 +59,13 @@ struct AppInput: View {
         case .number:
             TextField("", text: value, prompt: prompt).keyboardType(.decimalPad)
         case .search:
-            TextField("", text: value, prompt: prompt).submitLabel(.search)
+            TextField("", text: value, prompt: prompt).submitLabel(.search).autocorrectionDisabled()
         case .text:
-            TextField("", text: value, prompt: prompt)
+            if let onSubmit {
+                TextField("", text: value, prompt: prompt).submitLabel(.send).onSubmit(onSubmit)
+            } else {
+                TextField("", text: value, prompt: prompt)
+            }
         }
     }
 }

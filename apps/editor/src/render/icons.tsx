@@ -28,6 +28,7 @@ const P: Record<string, ReactElement> = {
     </>
   ),
   heart: <path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10Z" />,
+  bookmark: <path d="M6.5 4h11v16L12 16l-5.5 4Z" />,
   bell: <path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15L6 17Zm4 3.5a2 2 0 0 0 4 0" />,
   settings: (
     <>

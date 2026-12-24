@@ -6,7 +6,7 @@
 // Les images vont dans <dossier>/_ecrans : grand et petit téléphone, clair et sombre.
 import { execFile, execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -31,22 +31,38 @@ private let symbols: [String] = ${JSON.stringify(symbols)}
 
 /// Place de chaque élément : identifiant, gauche, haut, largeur, hauteur.
 @MainActor
-private func list(_ item: NSObject, _ screen: UIView, _ out: inout String) {
-    if let id = (item as? UIAccessibilityIdentification)?.accessibilityIdentifier, !id.isEmpty {
-        let f = screen.convert(item.accessibilityFrame, from: nil)
-        out += "\\(id) \\(Int(f.minX)) \\(Int(f.minY)) \\(Int(f.width)) \\(Int(f.height))\\n"
-    }
-    let count = item.accessibilityElementCount()
-    for i in 0..<(count == NSNotFound ? 0 : count) {
-        if let child = item.accessibilityElement(at: i) as? NSObject, !(child is UIView) { list(child, screen, &out) }
-    }
-    if let view = item as? UIView { view.subviews.forEach { list($0, screen, &out) } }
+private var places: [String: [String: CGRect]] = [:]
+
+private struct ScreenKey: EnvironmentKey {
+    static let defaultValue = ""
 }
 
-/// SwiftUI ne nomme ses éléments que si un outil d'accessibilité écoute : on fait comme les tests d'interface.
-private func listen() {
-    guard let library = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW), let call = dlsym(library, "_AXSSetAutomationEnabled") else { return }
-    unsafeBitCast(call, to: (@convention(c) (Int32) -> Void).self)(1)
+private extension EnvironmentValues {
+    var screenName: String {
+        get { self[ScreenKey.self] }
+        set { self[ScreenKey.self] = newValue }
+    }
+}
+
+private struct Probe: ViewModifier {
+    let id: String
+    @Environment(\\.screenName) private var screen
+
+    func body(content: Content) -> some View {
+        content.background(GeometryReader { space in
+            let frame = space.frame(in: .global)
+            Color.clear
+                .onAppear { places[screen, default: [:]][id] = frame }
+                .onChange(of: frame) { places[screen, default: [:]][id] = frame }
+        })
+    }
+}
+
+extension View {
+    /// Remplace \`accessibilityIdentifier\` dans la copie qu'on dessine.
+    func probe(_ id: String) -> some View {
+        modifier(Probe(id: id))
+    }
 }
 
 @main
@@ -54,7 +70,6 @@ final class Harness: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ app: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        listen()
         let window = UIWindow(frame: UIScreen.main.bounds)
         let root = UIViewController()
         window.rootViewController = root
@@ -65,7 +80,7 @@ final class Harness: UIResponder, UIApplicationDelegate {
         for (name, make) in screens {
             for (size, box) in [("grand", CGSize(width: 393, height: 852)), ("petit", CGSize(width: 320, height: 568))] {
                 for (look, style) in [("clair", UIUserInterfaceStyle.light), ("sombre", .dark)] {
-                    let host = UIHostingController(rootView: make().environment(Navigator(Route.allCases[0])))
+                    let host = UIHostingController(rootView: make().environment(Navigator(Route.allCases[0])).environment(\\.screenName, "\\(name)-\\(size)-\\(look)"))
                     host.overrideUserInterfaceStyle = style
                     host.safeAreaRegions = []
                     root.addChild(host)
@@ -85,9 +100,10 @@ final class Harness: UIResponder, UIApplicationDelegate {
                 let image = UIGraphicsImageRenderer(size: view.bounds.size, format: format).pngData { _ in
                     view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
                 }
-                var places = ""
-                list(view, view, &places)
-                try! places.write(to: folder.appendingPathComponent(name + ".txt"), atomically: true, encoding: .utf8)
+                let lines = (places[name] ?? [:]).sorted { ($0.value.minY, $0.value.minX, $0.key) < ($1.value.minY, $1.value.minX, $1.key) }.map { id, f in
+                    "\\(id) \\(Int(f.minX)) \\(Int(f.minY)) \\(Int(f.width)) \\(Int(f.height))\\n"
+                }
+                try! lines.joined().write(to: folder.appendingPathComponent(name + ".txt"), atomically: true, encoding: .utf8)
                 try! image.write(to: folder.appendingPathComponent(name + ".png"))
             }
             print("DESSINES \\(hosts.count)")
@@ -112,8 +128,13 @@ async function build(id) {
     await run("xcrun", [...common, "-typecheck", ...files], big);
     if (draw) {
       const main = join(work, id, "Harness.swift");
+      const drawn = files.filter((f) => !f.endsWith("/MainApp.swift")).map((f, i) => {
+        const copy = join(work, id, `${i}-${basename(f)}`);
+        writeFileSync(copy, readFileSync(f, "utf8").replaceAll(".accessibilityIdentifier(", ".probe("));
+        return copy;
+      });
       writeFileSync(main, harness(names(id), id === ids[0] ? symbols : []));
-      await run("xcrun", [...common, "-Onone", ...files.filter((f) => !f.endsWith("/MainApp.swift")), main, "-o", join(app, "Essai")], big);
+      await run("xcrun", [...common, "-Onone", ...drawn, main, "-o", join(app, "Essai")], big);
       const plist = { CFBundleExecutable: "Essai", CFBundleIdentifier: `com.example.essai.${id}`, CFBundleName: "Essai", CFBundlePackageType: "APPL", CFBundleVersion: "1", CFBundleShortVersionString: "1", MinimumOSVersion: "17.0" };
       writeFileSync(join(app, "Info.plist"), `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>${Object.entries(plist).map(([k, v]) => `<key>${k}</key><string>${v}</string>`).join("")}<key>UILaunchScreen</key><dict/></dict></plist>\n`);
     }

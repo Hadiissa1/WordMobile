@@ -7,6 +7,7 @@
 // texte est écrasé.
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const dir = resolve(process.argv[2] ?? "");
 const all = join(dir, "_ensemble");
@@ -138,4 +139,6 @@ ${screens.join("\n")}
     )
 `,
 );
+// Les gestes ne se jouent que si les deux modèles qu'ils utilisent sont là.
+if (ids.includes("ecommerce") && ids.includes("messaging")) cpSync(fileURLToPath(new URL("check-compose/VivantTest.kt", import.meta.url)), join(test, "VivantTest.kt"));
 console.log(`${ids.length} projets, ${screens.length} écrans`);

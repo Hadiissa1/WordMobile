@@ -85,7 +85,11 @@ Ajouter une techno : un fichier dans `src/codegen`, un dossier dans `kits`, une 
 `scripts/generate.mjs` écrit sur le disque les 14 modèles, l'exemple ShopyLine et `test/tout.wordmobile.json`, un design qui utilise tous les éléments. L'intégration continue compile ensuite ces 16 projets :
 
 - React Native : types stricts sur tous les projets, et deux applications assemblées par Expo (version web) ;
-- Flutter : analyse sans remarque, puis chaque écran dessiné en 393 × 852 et 320 × 568, clair et sombre. Un seul débordement fait échouer.
+- Flutter : analyse sans remarque, puis chaque écran dessiné en 393 × 852 et 320 × 568, clair et sombre. Un seul débordement fait échouer ;
+- Jetpack Compose : les mêmes dessins, avec Robolectric, puis le projet complet assemblé en APK. Un élément qui dépasse ou un texte écrasé fait échouer ;
+- SwiftUI, sur un Mac : compilation, les mêmes dessins dans le simulateur, icônes d'Apple vérifiées une à une, puis le projet Xcode construit tel qu'il est livré.
+
+Compose et SwiftUI notent aussi la place de chaque élément, dans le journal : elle se compare à celle de l'aperçu.
 
 ```sh
 cd apps/editor
@@ -98,9 +102,11 @@ cd /tmp/projets/_ensemble && flutter pub get && flutter analyze && flutter test
 
 ## Limites
 
-- Pas encore essayé sur un vrai téléphone : les applications ont été compilées et affichées en version web (React Native) et dans les tests de Flutter.
+- Pas encore essayé sur un vrai téléphone : les applications ont été compilées et affichées en version web (React Native), dans les tests de Flutter et d'Android, et dans le simulateur d'iPhone.
 - Les données restent celles du design ; la recherche et les filtres y cherchent ([document 44](44-boutons-et-recherche.md)). Brancher une API reste le travail du projet, par exemple avec Claude Code.
-- Les icônes sont celles de Feather ou de Material : proches de l'aperçu, pas identiques.
-- La police est téléchargée depuis Google Fonts quand elle y est connue ; sinon celle du téléphone est utilisée.
-- En Flutter, deux objets 3D qui se traversent peuvent être mal superposés.
+- Les icônes sont celles de Feather, de Material ou d'Apple : proches de l'aperçu, pas identiques. En Compose, ce sont celles de l'aperçu.
+- La police est téléchargée depuis Google Fonts quand elle y est connue ; sinon celle du téléphone est utilisée. En Compose et en SwiftUI, il faut poser ses fichiers dans le projet ; son `README.md` dit où.
+- En Flutter et en Compose, deux objets 3D qui se traversent peuvent être mal superposés.
+- En SwiftUI, des parts inégales (`flex` 1 et 2) sont dessinées égales, et le geste « glisser pour revenir » n'existe pas : le bouton retour, si.
+- En Compose et en SwiftUI, une bordure est dessinée sur l'espace intérieur, au lieu de s'y ajouter : un point d'écart.
 - Le code changé à la main ne revient pas dans le design.

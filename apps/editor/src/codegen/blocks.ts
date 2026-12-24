@@ -18,6 +18,8 @@ export interface Block {
   chain?: Doc[];
   id?: string;
   notes?: string[];
+  /** Dans un bloc : affiché seulement si c'est vrai. */
+  when?: Doc;
 }
 /** Un morceau simple, un appel, ou une liste. */
 export type Doc = string | Block | { items: Doc[] };
@@ -30,11 +32,13 @@ export interface Syntax {
   /** Virgule après le dernier argument d'une liste en lignes. */
   trailing: string;
   param: string;
+  /** Ce qui entoure une condition. */
+  test: [string, string];
   /** Décalage de ce qui s'enchaîne après une vue écrite sur plusieurs lignes. */
   afterBody: number;
 }
-export const KOTLIN: Syntax = { width: 100, named: " = ", list: ["listOf(", ")"], trailing: ",", param: " ->", afterBody: 4 };
-export const SWIFT: Syntax = { width: 100, named: ": ", list: ["[", "]"], trailing: "", param: " in", afterBody: 0 };
+export const KOTLIN: Syntax = { width: 100, named: " = ", list: ["listOf(", ")"], trailing: ",", param: " ->", test: ["if (", ") {"], afterBody: 4 };
+export const SWIFT: Syntax = { width: 100, named: ": ", list: ["[", "]"], trailing: "", param: " in", test: ["if ", " {"], afterBody: 0 };
 
 export const block = (call: string, args: (Arg | null | undefined | false)[] = [], more: Partial<Block> = {}): Block => ({ call, args: args.filter((a): a is Arg => !!a), ...more });
 
@@ -91,8 +95,13 @@ export function printer(s: Syntax) {
     const broken = lines.length > 1;
     if (body) {
       for (const child of body) {
-        if (typeof child === "object" && !isItems(child)) lines.push(...(child.notes ?? []).map((n): Line => ({ text: `${" ".repeat(STEP)}// ${n}`, id: child.id ?? own })));
-        lines.push(...indent(print(child, own, room - STEP), STEP));
+        const named = typeof child === "object" && !isItems(child) ? child : undefined;
+        const mine = named?.id ?? own;
+        const deep = named?.when === undefined ? STEP : 2 * STEP;
+        if (named?.when !== undefined) lines.push(...indent(print(named.when, mine, room - STEP, s.test[0], s.test[1]), STEP));
+        lines.push(...(named?.notes ?? []).map((n): Line => ({ text: `${" ".repeat(deep)}// ${n}`, id: mine })));
+        lines.push(...indent(print(child, own, room - deep), deep));
+        if (deep > STEP) lines.push({ text: `${" ".repeat(STEP)}}`, id: mine });
       }
       lines.push({ text: `}${chain.length ? "" : after}`, id: own });
     }

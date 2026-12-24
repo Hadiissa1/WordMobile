@@ -27,10 +27,11 @@ fun AppIcon(
 }
 
 /** Dessin au trait dans un carré de 24 × 24, écrit comme un tracé SVG. */
-internal fun lineIcon(name: String, path: String): ImageVector =
+internal fun lineIcon(name: String, path: String, filled: Boolean = false): ImageVector =
     ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
         .addPath(
             pathData = PathParser().parsePathString(path).toNodes(),
+            fill = if (filled) SolidColor(Color.Black) else null,
             stroke = SolidColor(Color.Black),
             strokeLineWidth = 1.8f,
             strokeLineCap = StrokeCap.Round,

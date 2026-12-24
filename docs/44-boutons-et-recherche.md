@@ -1,6 +1,6 @@
 # Boutons et recherche qui marchent
 
-> État : ✅ construit pour l'aperçu, React Native et Flutter. Demandé par Hadi le 24 décembre 2026 : « tu cliques sur un bouton, il marche ; tu fais une recherche, il cherche ».
+> État : ✅ construit pour l'aperçu, React Native, Flutter, Jetpack Compose et SwiftUI. Demandé par Hadi le 24 décembre 2026 : « tu cliques sur un bouton, il marche ; tu fais une recherche, il cherche ».
 
 L'application affichée par WordMobile s'utilise, et celle qu'il écrit se comporte pareil. À essayer dans **Aperçu**, l'onglet **Parcours** ou **Sur téléphone**. Dans le studio, un clic choisit toujours l'élément à modifier.
 
@@ -27,6 +27,8 @@ flowchart LR
   B --> A["Aperçu, Parcours, téléphone"]
   B --> R["React Native"]
   B --> F["Flutter"]
+  B --> K["Jetpack Compose"]
+  B --> S["SwiftUI"]
 ```
 
 Le format ne change pas : `src/model/behavior.ts` lit ce qui est déjà dessiné. Un écran fait à la main, par l'IA ou repris d'une capture en profite donc aussi. Un nouveau générateur part de `liveOf` (`src/codegen/common.ts`).
@@ -43,11 +45,11 @@ const found = search([query], { 'carte-produit': 'Sac en toile Mode 39,90 €' }
 {found.shows('carte-produit') && ( … )}
 ```
 
-`src/search.ts` (React Native) et `lib/search.dart` (Flutter) tiennent la règle de recherche. Pour de vraies données, on remplace les textes de `search` par les siens.
+`src/search.ts` (React Native), `lib/search.dart` (Flutter), `components/Search.kt` (Compose) et `App/Components/Search.swift` (SwiftUI) tiennent la règle de recherche. Pour de vraies données, on remplace les textes de `search` par les siens.
 
 ## Vérifications
 
-Les mêmes gestes (`e2e/live.mjs`) sont joués dans l'aperçu (`e2e/live.e2e.mjs`) et dans l'application React Native en version web (`scripts/check-live.mjs`). `scripts/check-flutter/vivant_test.dart` joue leur équivalent en Flutter. L'intégration continue lance les trois.
+Les mêmes gestes (`e2e/live.mjs`) sont joués dans l'aperçu (`e2e/live.e2e.mjs`) et dans l'application React Native en version web (`scripts/check-live.mjs`). `scripts/check-flutter/vivant_test.dart` joue leur équivalent en Flutter, `scripts/check-compose/VivantTest.kt` en Compose, et `scripts/check-swiftui/Vivant.swift` dans le simulateur d'iPhone. L'intégration continue les lance tous.
 
 ## Limites
 

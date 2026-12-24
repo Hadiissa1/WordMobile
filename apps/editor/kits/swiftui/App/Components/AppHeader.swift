@@ -3,6 +3,8 @@ import SwiftUI
 struct HeaderAction {
     let icon: String
     let label: String
+    /// Un cœur ou un signet qui s'allume, au lieu d'un bouton.
+    var toggle: ToggleKind?
     var action: () -> Void = {}
 }
 
@@ -27,7 +29,12 @@ struct AppHeader: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
             ForEach(actions.indices, id: \.self) { i in
-                button(actions[i].icon, actions[i].label, color, actions[i].action)
+                if let toggle = actions[i].toggle {
+                    AppToggle(kind: toggle, label: actions[i].label, color: color)
+                        .padding(EdgeInsets(x: 4, y: 10))
+                } else {
+                    button(actions[i].icon, actions[i].label, color, actions[i].action)
+                }
             }
         }
         .box(box, color: c.surface, padding: EdgeInsets(x: 8), minHeight: 56)

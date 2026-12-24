@@ -5,15 +5,17 @@
  * place chez son parent, son animation, son aspect, puis son espace intérieur.
  */
 import type { Action } from "@wordmobile/schema";
+import { headerToggle, type Choice } from "../model/behavior";
 import { layoutDiagram } from "../model/diagram";
+import { iconOf } from "../model/links";
 import { resolveMotion } from "../model/motion";
 import { resolveColor, resolveFont, resolveSize } from "../model/tokens";
 import { isContainer, type Container, type Design, type Element, type Screen, type Tokens } from "../model/types";
 import { iconPath } from "../render/icons";
 import { block, KOTLIN, printer, type Arg, type Block, type Doc } from "./blocks";
 import {
-  appTitle, camel, comment, fromLines, fullTheme, googleFont, indent, kotlinString as str, Names, pascal, projectSlug, remarks, setsTop, sides, splitScreens, STATE_WORD, webImage,
-  type CodeFile, type FullTheme, type GeneratedProject, type Line,
+  appTitle, camel, comment, fromLines, fullTheme, googleFont, indent, kotlinString as str, liveOf, Names, pascal, projectSlug, remarks, setsTop, sides, splitScreens, STATE_WORD, webImage,
+  type CodeFile, type FullTheme, type GeneratedProject, type Line, type Live,
 } from "./common";
 import { inside, place, ROOT, scrolls, shares, type Ctx } from "./flex";
 import { composeKit as KIT } from "./kits";
@@ -47,12 +49,16 @@ class ThemeNames {
   }
 }
 
+/** Icônes qui se remplissent une fois allumées. */
+const FILLED = ["heart", "bookmark"];
+
 /** Icônes du design, avec leur nom dans `AppIcons`. Un nom inconnu devient une pastille. */
 class Icons {
   private names = new Names(pascal, "Icon", [], WORDS);
   private paths = new Map<string, string>();
   constructor() {
-    ["back", "search", "image"].forEach((n) => this.of(n));
+    // Ceux que les composants dessinent eux-mêmes.
+    ["back", "search", "image", "chevron-right", ...FILLED, "play", "pause"].forEach((n) => this.of(n));
   }
   of(name: string): string {
     const known = iconPath(name);
@@ -62,7 +68,7 @@ class Icons {
   }
   file(): string {
     const list = [...this.paths].sort(([a], [b]) => (a < b ? -1 : 1));
-    return ["package com.example.app.components", "", "/** Les icônes que l'application utilise, dessinées comme dans WordMobile. */", "object AppIcons {", ...list.map(([id, path]) => `    val ${id} = lineIcon(${str(id)}, ${str(path)})`), "}", ""].join("\n");
+    return ["package com.example.app.components", "", "/** Les icônes que l'application utilise, dessinées comme dans WordMobile. */", "object AppIcons {", ...list.map(([id, path]) => `    val ${id} = lineIcon(${str(id)}, ${str(path)})`), ...FILLED.map((n) => `    val ${this.names.of(n)}Filled = lineIcon("${this.names.of(n)}Filled", ${str(iconPath(n)!)}, filled = true)`), "}", ""].join("\n");
   }
 }
 
@@ -72,7 +78,8 @@ const IMPORTS: Record<string, string[]> = {
   "androidx.compose.foundation.layout": ["Arrangement", "Box", "Column", "IntrinsicSize", "PaddingValues", "Row", "fillMaxHeight", "fillMaxSize", "fillMaxWidth", "height", "padding", "width"],
   "androidx.compose.foundation.shape": ["RoundedCornerShape"],
   "androidx.compose.material3": ["Text"],
-  "androidx.compose.runtime": ["Composable"],
+  "androidx.compose.runtime": ["Composable", "getValue", "mutableIntStateOf", "mutableStateOf", "setValue"],
+  "androidx.compose.runtime.saveable": ["rememberSaveable"],
   "androidx.compose.ui": ["Alignment", "Modifier"],
   "androidx.compose.ui.draw": ["alpha"],
   "androidx.compose.ui.graphics": ["Color"],
@@ -81,8 +88,8 @@ const IMPORTS: Record<string, string[]> = {
   "androidx.compose.ui.tooling.preview": ["Preview"],
   "androidx.compose.ui.unit": ["dp"],
   "com.example.app.components": [
-    "Anchor", "AppButton", "AppHeader", "AppIcon", "AppIcons", "AppInput", "AppPicture", "AppScreen", "AppShadow", "AppTab", "AppTabBar", "AppTable", "BoxStyle", "ButtonVariant", "Chart", "ChartKind", "ChartPoint", "CountUp", "Drawing",
-    "EnterEffect", "HeaderAction", "InputKind", "Scene", "SceneObject", "ScreenStatus", "Shape", "Solid", "Vec3", "appShadow", "enter", "pulse", "spaceAround", "spaceBetween", "tap", "topLine",
+    "Anchor", "AppButton", "AppHeader", "AppIcon", "AppIcons", "AppInput", "AppPicture", "AppScreen", "AppShadow", "AppTab", "AppTabBar", "AppTable", "AppToggle", "BoxStyle", "ButtonVariant", "Chart", "ChartKind", "ChartPoint", "CountUp", "Drawing",
+    "EnterEffect", "HeaderAction", "InputKind", "OtherPage", "Scene", "SceneObject", "ScreenStatus", "SearchResults", "Sent", "Shape", "Solid", "ToggleKind", "Vec3", "appShadow", "enter", "pulse", "search", "spaceAround", "spaceBetween", "tap", "topLine",
   ],
   "com.example.app.navigation": ["LocalNavigator", "Route", "Transition"],
   "com.example.app.theme": ["AppMotion", "AppRadius", "AppSpace", "AppText", "AppTheme"],
@@ -99,8 +106,13 @@ function importsOf(lines: Line[]): string[] {
       if (from && (m[1] !== "." || /^[a-z]/.test(m[2]))) out.add(from);
     }
   }
+  // `by` les appelle sans les nommer.
+  if (lines.some((l) => / by rememberSaveable /.test(l.text))) ["getValue", "setValue"].forEach((n) => out.add(HOME.get(n)!));
   return [...out].sort();
 }
+
+/** Noms qu'une variable d'écran cacherait. */
+const TAKEN = [...HOME.keys(), "c", "nav", "status", "query", "found", "draft", "messages", "send", "it"].map((n) => n.toLowerCase());
 
 /* ---------- Écrans ---------- */
 
@@ -111,7 +123,48 @@ class ScreenWriter {
     private icons: Icons,
     /** Écran → sa valeur dans `Route`. */
     private routes: ReadonlyMap<string, string>,
+    private live: Live,
   ) {}
+  private picks = new Names(camel, "choix", TAKEN, WORDS);
+
+  /* Ce qui vit dans l'écran */
+
+  private choice(id: string): { c: Choice; i: number; name: string } | null {
+    const c = this.live.choices.find((x) => x.buttons.includes(id));
+    return c ? { c, i: c.buttons.indexOf(id), name: this.picks.of(c.id) } : null;
+  }
+  private results(): Block {
+    const { finder, others, owner } = this.live;
+    const list = others.map((o): Doc => block("OtherPage", [["title", str(o.title)], ["page", str(o.screenName)], ["text", str(o.text)], ["onClick", `{ ${this.go({ navigate: o.to ?? o.screenId }) ?? this.go({ navigate: o.screenId }) ?? ""} }`]]));
+    return block("SearchResults", [["none", "found.none"], finder!.inputs.length > 0 && ["query", "query"], list.length > 0 && ["others", { items: list }]], { id: owner });
+  }
+  /** Ce que l'écran retient, et ce qu'il cherche. */
+  private state(): Line[] {
+    const { finder, choices, composer, owner } = this.live;
+    const out: Line[] = [];
+    const saved = (name: string, value: string, id: string) => out.push({ text: `var ${name} by rememberSaveable { ${value} }`, id });
+    if (finder?.inputs.length) saved("query", 'mutableStateOf("")', finder.inputs[0]);
+    for (const c of choices) saved(this.picks.of(c.id), `mutableIntStateOf(${c.initial})`, c.id);
+    if (finder) {
+      const asked: Doc[] = finder.inputs.length ? ["query"] : [];
+      for (const c of choices) {
+        if (!c.words) continue;
+        const name = this.picks.of(c.id);
+        asked.push(`${c.initial < 0 ? `if (${name} < 0) "" else ` : ""}listOf(${c.words.map(str).join(", ")})[${name}]`);
+      }
+      out.push({ text: "// Où chercher : les textes de chaque élément.", id: owner }, { text: "val found = search(", id: owner });
+      out.push(...indent(print({ items: asked }, owner, KOTLIN.width - 8, "", ","), 4));
+      for (const i of finder.items) out.push({ text: `    ${str(i.id)} to ${str(i.text)},`, id: i.id });
+      out.push({ text: ")", id: owner });
+    }
+    if (composer) {
+      saved("draft", 'mutableStateOf("")', composer.input);
+      saved("messages", "mutableStateOf(listOf<String>())", composer.input);
+      const send = ["fun send() {", "    if (draft.isBlank()) return", "    messages = messages + draft.trim()", '    draft = ""', "}"];
+      out.push(...send.map((text): Line => ({ text, id: composer.input })));
+    }
+    return out;
+  }
 
   private color(ref: string | undefined): string | undefined {
     if (ref === undefined || resolveColor(this.tokens, ref, "light") === undefined) return undefined;
@@ -227,7 +280,8 @@ class ScreenWriter {
   element(el: Element, ctx: Ctx): Block {
     const { chain, at } = this.outer(el, ctx);
     const own = isContainer(el) ? this.container(el, ctx, at, chain) : this.leaf(el, ctx, at, chain);
-    return { ...own, id: el.id, notes: remarks(el) };
+    const names = this.live.hides.get(el.id);
+    return { ...own, id: el.id, notes: remarks(el), ...(names ? { when: block("found.shows", names.map((n) => [null, str(n)])) } : {}) };
   }
 
   private leaf(el: Exclude<Element, Container>, ctx: Ctx, at: ReturnType<typeof place>, outer: Doc[]): Block {
@@ -255,25 +309,39 @@ class ScreenWriter {
           font !== "AppText.body" && ["style", font],
         ]);
       }
-      case "button":
-        return block("AppButton", [["label", str(el.label)], mod(), el.variant && el.variant !== "primary" && ["variant", `ButtonVariant.${cap(el.variant)}`], !!el.icon && ["icon", this.icons.of(el.icon)], inkArg, this.boxArg(el), ...touch]);
-      case "input":
-        return block("AppInput", [mod(), el.kind && el.kind !== "text" && ["kind", `InputKind.${cap(el.kind)}`], !!el.label && ["label", str(el.label)], !!el.placeholder && ["placeholder", str(el.placeholder)], this.boxArg(el)]);
+      case "button": {
+        const pick = this.choice(el.id);
+        const variant: Arg | null = pick ? ["variant", `if (${pick.name} == ${pick.i}) ButtonVariant.Primary else ButtonVariant.${cap(pick.c.off)}`] : el.variant && el.variant !== "primary" ? ["variant", `ButtonVariant.${cap(el.variant)}`] : null;
+        if (pick) touch[1] = ["onClick", `{ ${pick.name} = ${pick.c.initial < 0 ? `if (${pick.name} == ${pick.i}) -1 else ` : ""}${pick.i} }`];
+        else if (this.live.composer?.send === el.id) touch[1] = ["onClick", "{ send() }"];
+        return block("AppButton", [["label", str(el.label)], mod(), variant, !!el.icon && ["icon", this.icons.of(el.icon)], inkArg, this.boxArg(el), ...touch]);
+      }
+      case "input": {
+        const typed: Arg[] = this.live.finder?.inputs.includes(el.id)
+          ? [["value", "query"], ["onValueChange", "{ query = it }"]]
+          : this.live.composer?.input === el.id ? [["value", "draft"], ["onValueChange", "{ draft = it }"], ["onSubmit", "{ send() }"]] : [];
+        return block("AppInput", [mod(), el.kind && el.kind !== "text" && ["kind", `InputKind.${cap(el.kind)}`], !!el.label && ["label", str(el.label)], !!el.placeholder && ["placeholder", str(el.placeholder)], ...typed, this.boxArg(el)]);
+      }
       case "image": {
         const src = webImage(el.src);
         const width = resolveSize(this.tokens, el.style?.width);
         return block("AppPicture", [["alt", str(el.alt)], mod(), !!src && ["src", str(src)], el.fit === "contain" && ["fit", "ContentScale.Fit"], width !== undefined && width < 100 && ["small", "true"], inkArg, this.boxArg(el), ...touch]);
       }
       case "icon": {
-        const tap = go || press ? [this.tap(press, go, el.role ?? el.name)] : [];
         const size = this.size(el.size);
+        const toggle = this.live.toggles.get(el.id);
+        if (toggle) return block("AppToggle", [["kind", `ToggleKind.${cap(toggle)}`], ["label", str(el.role ?? el.name)], mod(...this.look(el), ...this.padding(el)), size ? ["size", size] : null, ink || ctx.ink !== "c.text" ? ["color", ink ?? ctx.ink] : null, press ? ["press", press] : null]);
+        const send = this.live.composer?.send === el.id;
+        const tap = send || go || press ? [this.tap(press, send ? "send()" : go, send ? "Envoyer" : (el.role ?? el.name))] : [];
         return block("AppIcon", [["icon", this.icons.of(el.name)], mod(...tap, ...this.look(el), ...this.padding(el)), size ? ["size", size] : null, ink || ctx.ink !== "c.text" ? ["color", ink ?? ctx.ink] : null]);
       }
       case "header": {
-        const actions = (el.actions ?? []).map((a): Doc => {
+        const actions = (el.actions ?? []).map((a, i): Doc => {
+          const toggle = headerToggle(el, i);
+          if (toggle) return block("HeaderAction", [[null, this.icons.of(iconOf(a))], [null, str(iconOf(a))], [null, `ToggleKind.${cap(toggle)}`]]);
           const name = typeof a === "string" ? a : a.icon;
           const run = typeof a === "string" ? undefined : this.go(a.action);
-          return block("HeaderAction", [[null, this.icons.of(name)], [null, str(name)], run ? [null, `{ ${run} }`] : null]);
+          return block("HeaderAction", [[null, this.icons.of(name)], [null, str(name)], run ? ["onClick", `{ ${run} }`] : null]);
         });
         return block("AppHeader", [["title", str(el.title)], mod(), !!el.back && ["onBack", "{ nav.back() }"], actions.length > 0 && ["actions", { items: actions }], inkArg ?? (ctx.ink === "c.text" ? null : ["ink", ctx.ink]), this.boxArg(el)]);
       }
@@ -337,6 +405,10 @@ class ScreenWriter {
       if (typeof modifier === "object" && "chain" in modifier) modifier.chain!.splice(1, 0, ".weight(1f, fill = false)");
       return b;
     });
+    const { finder, composer } = this.live;
+    const at0 = el.children.findIndex((k) => k.id === (finder?.before ?? finder?.after));
+    if (finder && at0 >= 0) body.splice(finder.before === undefined ? at0 + 1 : at0, 0, this.results());
+    if (composer?.into === el.id) body.push(block("Sent", [[null, "messages"]], { id: composer.input }));
 
     const justify = el.justify ?? "start";
     const edge = row ? { start: "Alignment.Start", center: "Alignment.CenterHorizontally", end: "Alignment.End" } : { start: "Alignment.Top", center: "Alignment.CenterVertically", end: "Alignment.Bottom" };
@@ -367,16 +439,18 @@ class ScreenWriter {
 
   file(name: string, screen: Screen, dark: boolean | undefined, states: { kind: keyof typeof STATE_WORD; name: string }[]): CodeFile {
     const root = this.element(screen.root, ROOT);
+    const state = indent(this.state(), 4);
     const content = indent([...(root.notes ?? []).map((n): Line => ({ text: `// ${n}`, id: screen.root.id })), ...print(root, screen.root.id, KOTLIN.width - 8)], 8);
     const line = (text: string): Line => ({ text });
     const frame = [dark === undefined ? "" : `dark = ${dark}`, scrolls(screen.root) ? "" : "fit = true"].filter(Boolean).join(", ");
-    const uses = (what: RegExp) => content.some((l) => what.test(l.text.replace(/"(?:\\.|[^"\\])*"/g, '""')));
+    const uses = (what: RegExp) => [...state, ...content].some((l) => what.test(l.text.replace(/"(?:\\.|[^"\\])*"/g, '""')));
     const code: Line[] = [
       line(`/** Écran « ${comment(screen.name).replace(/\/\*/g, "/ *")} », dessiné dans WordMobile. */`),
       line("@Composable"),
       line(states.length ? `fun ${name}(status: ScreenStatus = ScreenStatus.Ready) {` : `fun ${name}() {`),
       ...(states.length ? [line("    when (status) {"), line("        ScreenStatus.Ready -> Unit"), ...states.map((s) => line(`        ScreenStatus.${STATE_WORD[s.kind]} -> return ${s.name}()`)), ...(states.length < 3 ? [line("        else -> Unit")] : []), line("    }")] : []),
       ...(uses(/\bnav\./) ? [line("    val nav = LocalNavigator.current")] : []),
+      ...state,
       line(`    AppScreen${frame ? `(${frame})` : ""} { ${uses(/\bc\.\w/) ? "c" : "_"} ->`),
       ...content,
       line("    }"),
@@ -527,14 +601,14 @@ export function composeProject(design: Design): GeneratedProject {
     });
     const write = (cls: string, screen: Screen, own: typeof states) => {
       taken.add(cls);
-      return new ScreenWriter(design.tokens, names, icons, routes).file(cls, screen, page.theme === undefined ? undefined : page.theme === "dark", own);
+      return new ScreenWriter(design.tokens, names, icons, routes, liveOf(design, screen)).file(cls, screen, page.theme === undefined ? undefined : page.theme === "dark", own);
     };
     return [write(name, page, states), ...states.map((s) => write(s.name, s.screen, []))];
   });
 
   const code = screens.map((f) => f.content).join("\n");
   const has = (word: string) => new RegExp(`\\b${word}\\(`).test(code.replace(/"(?:\\.|[^"\\])*"/g, '""'));
-  const optional: Record<string, string> = { AppButton: "AppButton", AppInput: "AppInput", AppPicture: "AppPicture", AppHeader: "AppHeader", AppTabBar: "AppTabBar", AppTable: "AppTable", Chart: "Chart", CountUp: "CountUp", Drawing: "Drawing", Scene: "Scene" };
+  const optional: Record<string, string> = { AppButton: "AppButton", AppInput: "AppInput", AppPicture: "AppPicture", AppHeader: "AppHeader", AppTabBar: "AppTabBar", AppTable: "AppTable", AppToggle: "(?:AppToggle|AppHeader)", Search: "search", SearchResults: "SearchResults", Sent: "Sent", Chart: "Chart", CountUp: "CountUp", Drawing: "Drawing", Scene: "Scene" };
   const components = Object.keys(KIT)
     .filter((p) => p.startsWith("components/"))
     .filter((p) => {

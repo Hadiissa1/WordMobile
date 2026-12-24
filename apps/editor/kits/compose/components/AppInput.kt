@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,7 +41,7 @@ import com.example.app.theme.AppText
 
 enum class InputKind { Text, Email, Password, Number, Search }
 
-/** Champ de saisie. Sans [value], il garde lui-même ce qui est écrit. */
+/** Champ de saisie. Sans [value], il garde lui-même ce qui est écrit. [onSubmit] : touche « Envoyer » du clavier. */
 @Composable
 fun AppInput(
     modifier: Modifier = Modifier,
@@ -49,6 +50,7 @@ fun AppInput(
     placeholder: String = "",
     value: String? = null,
     onValueChange: (String) -> Unit = {},
+    onSubmit: (() -> Unit)? = null,
     box: BoxStyle = BoxStyle(),
 ) {
     val c = AppColors.current
@@ -83,8 +85,9 @@ fun AppInput(
                 InputKind.Password -> KeyboardOptions(keyboardType = KeyboardType.Password)
                 InputKind.Number -> KeyboardOptions(keyboardType = KeyboardType.Number)
                 InputKind.Search -> KeyboardOptions(imeAction = ImeAction.Search)
-                InputKind.Text -> KeyboardOptions.Default
+                InputKind.Text -> if (onSubmit == null) KeyboardOptions.Default else KeyboardOptions(imeAction = ImeAction.Send)
             },
+            keyboardActions = if (onSubmit == null) KeyboardActions.Default else KeyboardActions(onSend = { onSubmit() }),
             decorationBox = { field ->
                 val shape = RoundedCornerShape(radius)
                 Row(

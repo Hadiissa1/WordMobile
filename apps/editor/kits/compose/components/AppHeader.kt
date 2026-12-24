@@ -22,6 +22,8 @@ import com.example.app.theme.AppText
 data class HeaderAction(
     val icon: ImageVector,
     val label: String,
+    /** Un cœur ou un signet qui s'allume, au lieu d'un bouton. */
+    val toggle: ToggleKind? = null,
     val onClick: () -> Unit = {},
 )
 
@@ -54,7 +56,13 @@ fun AppHeader(
             overflow = TextOverflow.Ellipsis,
             style = AppText.subtitle,
         )
-        for (action in actions) BarButton(action.icon, action.label, color, action.onClick)
+        for (action in actions) {
+            if (action.toggle != null) {
+                AppToggle(action.toggle, action.label, Modifier.padding(horizontal = 4.dp, vertical = 10.dp), color = color)
+            } else {
+                BarButton(action.icon, action.label, color, action.onClick)
+            }
+        }
     }
 }
 

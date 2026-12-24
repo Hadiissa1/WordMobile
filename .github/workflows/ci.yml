@@ -435,6 +435,8 @@ jobs:
       - name: Place de chaque élément
         if: always()
         run: cd /tmp/projets/_ecrans && grep -H . */*-grand-clair.txt
+      - name: On y touche et on y tape, recherche comprise
+        run: node apps/editor/scripts/check-swiftui-live.mjs /tmp/projets
       - name: Le projet Xcode se compile tel qu'il est livré
         working-directory: /tmp/projets/tout
         run: xcodebuild -project MobileApp.xcodeproj -scheme MobileApp -destination 'generic/platform=iOS Simulator' -quiet build
@@ -442,5 +444,7 @@ jobs:
         if: always()
         with:
           name: ecrans-swiftui
-          path: /tmp/projets/_ecrans
+          path: |
+            /tmp/projets/_ecrans
+            /tmp/projets/_vivant/*.xcresult
           retention-days: 7
