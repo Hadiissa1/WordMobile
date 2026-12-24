@@ -44,4 +44,5 @@ Si l'écran a un choix comme « Paiement à la livraison », il est suivi : pas 
 - Les frais (livraison, service) sont ceux du dessin, les mêmes pour chaque commande. Une remise dessinée n'est pas comptée.
 - Les remboursements se font dans Stripe et ne changent pas l'état de la commande.
 - Un contenu numérique vendu dans une application doit en général passer par le paiement d'Apple ou de Google.
-- Seul React Native est relié.
+- React Native et Flutter sont reliés, pas encore SwiftUI et Jetpack Compose.
+- En Flutter, la page de Stripe s'ouvre dans l'application, qui demande toutes les trois secondes si c'est payé. Sur certains téléphones Android, le client ferme lui-même la page.

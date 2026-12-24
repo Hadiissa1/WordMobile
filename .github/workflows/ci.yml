@@ -422,6 +422,18 @@ jobs:
   code-flutter:
     name: Code généré, Flutter
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -448,6 +460,21 @@ jobs:
         run: |
           flutter pub get
           flutter test
+      - name: Avec une base de données, tout s'analyse et se dessine
+        run: |
+          SERVICES=postgresql,render node apps/editor/scripts/generate.mjs flutter /tmp/en-ligne
+          node apps/editor/scripts/check-flutter.mjs /tmp/en-ligne
+          cd /tmp/en-ligne/_ensemble
+          flutter pub get
+          flutter analyze
+          flutter test test/ecrans_test.dart
+      - name: Un achat complet avec le vrai serveur
+        run: |
+          cp apps/editor/scripts/check-flutter/serveur_test.dart /tmp/en-ligne/ecommerce/test/
+          (cd /tmp/en-ligne/ecommerce && flutter pub get)
+          node apps/editor/scripts/shop-server.mjs /tmp/en-ligne/ecommerce flutter test test/serveur_test.dart --dart-define=API_URL=http://127.0.0.1:4390
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5433/postgres
 
   code-compose:
     name: Code généré, Jetpack Compose

@@ -1165,12 +1165,12 @@ void main() {
       file("pubspec.yaml", pubspec),
       file("analysis_options.yaml", KIT["analysis_options.kit.yaml"]),
       file(".gitignore", KIT["gitignore"]),
-      file("README.md", readme(design, run)),
+      file("README.md", readme(design, run, server)),
     ],
   };
 }
 
-function readme(design: Design, run: string[]): string {
+function readme(design: Design, run: string[], server: boolean): string {
   return `# ${comment(design.project)}
 
 Application Flutter, écrite par WordMobile à partir du design.
@@ -1183,7 +1183,7 @@ ${run.join("\n")}
 
 La première commande ajoute les dossiers \`android\` et \`ios\` et ne touche pas
 au code ; elle ne sert qu'une fois.
-
+${server ? "\nPour travailler avec la base de données, donnez l'adresse du serveur :\n\n```sh\nflutter run --dart-define=API_URL=https://votre-serveur\n```\n\nSans elle, l'application marche seule, avec ce qui est dessiné. Le serveur et sa\nmise en ligne sont expliqués dans `server/README.md`.\n" : ""}
 ## Où est quoi
 
 - \`lib/screens\` : un fichier par écran du design. La \`Key\` d'un élément est son
@@ -1192,7 +1192,7 @@ au code ; elle ne sert qu'une fois.
 - \`lib/widgets\` : bouton, champ, barre d'onglets, graphique...
 - \`lib/navigation.dart\` : le passage d'un écran à l'autre.
 - \`lib/saved.dart\` : ce qui reste sur le téléphone (favoris, messages, panier, formulaires).
-- \`lib/search.dart\` : ce que font les barres de recherche et les filtres. Chaque
+${server ? "- `lib/server.dart` : les demandes au serveur. Les articles de la base sont dans\n  `lib/catalog.dart`, les clients dans `lib/account.dart`, les commandes et le\n  paiement dans `lib/orders.dart`.\n" : ""}- \`lib/search.dart\` : ce que font les barres de recherche et les filtres. Chaque
   écran leur donne ses textes ; remplacez-les par vos données.
 
 Un écran qui a des états les montre avec \`status\`, par exemple
