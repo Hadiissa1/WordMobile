@@ -9,6 +9,10 @@ services:
       ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      EMAIL_SERVICE: ${EMAIL_SERVICE:-}
+      EMAIL_KEY: ${EMAIL_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
     depends_on:
       db: { condition: service_healthy }
   db:

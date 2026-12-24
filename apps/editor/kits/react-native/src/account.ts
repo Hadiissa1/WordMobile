@@ -110,6 +110,21 @@ export const signIn = (form: Form, done = () => {}) => enter('/session', form, d
 /** Crée le compte et connecte, puis `done`. */
 export const signUp = (form: Form, done = () => {}) => enter('/account', form, done);
 
+/** Demande un lien pour choisir un nouveau mot de passe, puis `done`. */
+export async function forgotPassword(email: string, done = () => {}) {
+  if (!URL) return done();
+  if (busy) return;
+  busy = true;
+  try {
+    const { data, error } = await call('POST', '/password/forgot', { email });
+    if (!data) return say(error ?? '');
+    say('Regardez vos e-mails', 'Si cette adresse a un compte, un lien pour choisir un nouveau mot de passe vient de partir.');
+    done();
+  } finally {
+    busy = false;
+  }
+}
+
 export async function signOut(done = () => {}) {
   if (URL && (await session())) {
     await call('DELETE', '/session');

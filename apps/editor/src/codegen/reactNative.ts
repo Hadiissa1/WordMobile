@@ -211,13 +211,14 @@ class ScreenWriter {
   /** Connecter, inscrire, déconnecter ou effacer le compte, puis le lien. */
   private enter(id: string, action: Action | undefined): string | undefined {
     if (!this.account) return undefined;
-    const { form, exits, removes } = this.account;
+    const { form, forgot, exits, removes } = this.account;
     const next = this.press(action, id);
     const use = (name: string) => (this.accountUses.add(name), name);
     if (form?.submit === id) {
       const name = form.names.length > 1 ? ", name: `${name} ${lastName}`" : form.names.length ? ", name" : "";
       return `onPress={() => void ${use(form.signUp ? "signUp" : "signIn")}({ email, password${form.again ? ", again" : ""}${form.signUp ? name : ""} }${next ? `, ${next}` : ""})}`;
     }
+    if (forgot?.submit === id) return `onPress={() => void ${use("forgotPassword")}(email${next ? `, ${next}` : ""})}`;
     const run = exits.has(id) ? use("signOut") : removes.has(id) ? use("removeAccount") : undefined;
     return run && `onPress={() => void ${run}(${next ?? ""})}`;
   }

@@ -6,6 +6,7 @@ import { HTTPException } from 'hono/http-exception';
 import { customerOf, deleteAccount, mustSignIn, readAccount, signIn, signOut, signUp } from './accounts.js';
 import { withDb, type Env } from './db.js';
 import { placeOrder, readOrder } from './orders.js';
+import { askReset, changedPage, changePassword, PAGE_HEADERS, passwordPage } from './passwords.js';
 import { backPage, orderStatus, payPage, paysOnline, readBack, readNotice } from './payments.js';
 
 type Article = { id: string; title: string; detail: string | null; price: string | null; price_cents: number | null; currency: string | null; image_url: string | null };
@@ -54,6 +55,25 @@ app.get('/account', async (c) => c.json(await withDb(c.env, async (db) => readAc
 app.delete('/account', async (c) => {
   await withDb(c.env, async (db) => deleteAccount(db, await mustSignIn(db, c.req.header('Authorization'))));
   return c.body(null, 204);
+});
+
+/** Mot de passe oublié : { email }. Un lien part si l'adresse a un compte ; la réponse ne le dit pas. */
+app.post('/password/forgot', small, async (c) => {
+  const body: unknown = await c.req.json().catch(() => null);
+  await withDb(c.env, (db) => askReset(db, body));
+  return c.body(null, 204);
+});
+/** La page où mène ce lien, puis son formulaire. */
+app.get('/password', (c) => c.html(passwordPage(c.req.query('key')), 200, PAGE_HEADERS));
+app.post('/password', small, async (c) => {
+  const form = await c.req.parseBody();
+  try {
+    await withDb(c.env, (db) => changePassword(db, form));
+  } catch (e) {
+    if (!(e instanceof HTTPException)) throw e;
+    return c.html(passwordPage(typeof form.key === 'string' ? form.key : '', e.message), e.status, PAGE_HEADERS);
+  }
+  return c.html(changedPage(), 200, PAGE_HEADERS);
 });
 
 /** Enregistre une commande, au nom du client s'il est connecté. Les prix viennent de la base, jamais du téléphone. */

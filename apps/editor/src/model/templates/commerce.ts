@@ -116,7 +116,11 @@ export const ecommerce = template({
     })],
     formPage("new-card", "Nouvelle carte", [["Numéro de carte", "0000 0000 0000 0000", "number"], ["Expiration", "MM/AA"]], "Enregistrer la carte"),
     ["login", "Connexion", (k) => ({
-      body: [k.title("À bientôt !"), k.body("Reconnectez-vous pour retrouver vos commandes.", "muted"), k.field("E-mail", "vous@exemple.com", "email"), k.field("Mot de passe", "8 caractères au moins", "password"), k.button("Se connecter", { to: "home" }), k.button("Créer un compte", { kind: "ghost", to: "signup" })],
+      body: [k.title("À bientôt !"), k.body("Reconnectez-vous pour retrouver vos commandes.", "muted"), k.field("E-mail", "vous@exemple.com", "email"), k.field("Mot de passe", "8 caractères au moins", "password"), k.button("Se connecter", { to: "home" }), k.button("Mot de passe oublié ?", { kind: "ghost", to: "forgot" }), k.button("Créer un compte", { kind: "ghost", to: "signup" })],
+    })],
+    ["forgot", "Mot de passe oublié", (k) => ({
+      header: { title: "Mot de passe oublié", back: true },
+      body: [k.body("Écrivez votre e-mail : vous recevrez un lien pour en choisir un nouveau.", "muted"), k.field("E-mail", "vous@exemple.com", "email"), k.button("Recevoir le lien", { back: true })],
     })],
     ["signup", "Créer un compte", (k) => ({
       header: { title: "Créer un compte", back: true },

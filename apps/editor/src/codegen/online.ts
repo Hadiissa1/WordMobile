@@ -63,6 +63,7 @@ export function laterOf(live: Live): { choice: Live["choices"][number]; at: numb
 export type Field = "email" | "password" | "again" | "name" | "lastName";
 /** Les champs du formulaire de connexion, dans l'ordre où l'écran les déclare. */
 export function accountFields(account: ScreenAccount | null | undefined): Map<string, Field> {
+  if (account?.forgot) return new Map([[account.forgot.email, "email"]]);
   const f = account?.form;
   if (!f) return new Map();
   const [first, last] = f.signUp ? f.names : [];

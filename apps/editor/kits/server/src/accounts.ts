@@ -14,7 +14,7 @@ const hashWith = (password: string, salt: Buffer) =>
   new Promise<Buffer>((ok, no) => scrypt(password.normalize('NFKC'), salt, 32, COST, (e, key) => (e ? no(e) : ok(key))));
 
 /** Le mot de passe n'est jamais gardé : seulement son empreinte, avec un sel propre à chacun. */
-async function seal(password: string): Promise<string> {
+export async function seal(password: string): Promise<string> {
   const salt = randomBytes(16);
   return `${salt.toString('hex')}:${(await hashWith(password, salt)).toString('hex')}`;
 }
@@ -24,14 +24,21 @@ async function opens(password: string, sealed: string): Promise<boolean> {
 }
 
 /** La base garde l'empreinte de la clé de session : la lire ne permet pas de se connecter. */
-const fingerprint = (token: string) => createHash('sha256').update(token).digest('hex');
+export const fingerprint = (token: string) => createHash('sha256').update(token).digest('hex');
 const tokenOf = (header: string | undefined) => /^Bearer ([\w-]{20,200})$/.exec(header ?? '')?.[1];
 
-export function readCredentials(body: unknown): { email: string; password: string; name: string } {
-  const { email, password, name } = (body ?? {}) as Record<string, unknown>;
+export function readEmail(body: unknown): string {
+  const { email } = (body ?? {}) as Record<string, unknown>;
   if (typeof email !== 'string' || email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) throw new HTTPException(400, { message: 'Écrivez votre adresse e-mail.' });
+  return email.trim().toLowerCase();
+}
+export function readPassword(password: unknown): string {
   if (typeof password !== 'string' || password.length < 8 || password.length > 200) throw new HTTPException(400, { message: 'Le mot de passe a au moins 8 caractères.' });
-  return { email: email.trim().toLowerCase(), password, name: typeof name === 'string' ? name.trim().slice(0, 100) : '' };
+  return password;
+}
+export function readCredentials(body: unknown): { email: string; password: string; name: string } {
+  const { password, name } = (body ?? {}) as Record<string, unknown>;
+  return { email: readEmail(body), password: readPassword(password), name: typeof name === 'string' ? name.trim().slice(0, 100) : '' };
 }
 
 async function openSession(db: ClientBase, id: string): Promise<string> {

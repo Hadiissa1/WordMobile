@@ -148,7 +148,7 @@ class ScreenWriter {
   /** Connecter, inscrire, déconnecter ou effacer le compte, puis le lien. */
   private enter(id: string, action: Action | undefined): string | undefined {
     if (!this.online?.account) return undefined;
-    const { form, exits, removes } = this.online.account;
+    const { form, forgot, exits, removes } = this.online.account;
     const go = this.go(action);
     const next = go ? `{ ${go} }` : "{}";
     if (form?.submit === id) {
@@ -156,6 +156,7 @@ class ScreenWriter {
       const args = names.filter((n) => n !== "lastName").map((n) => `${n}: ${n === "name" && names.includes("lastName") ? '"\\(name) \\(lastName)"' : n}`);
       return `account.${form.signUp ? "signUp" : "signIn"}(${args.join(", ")}) ${next}`;
     }
+    if (forgot?.submit === id) return `account.forgotPassword(email: email) ${next}`;
     const run = exits.has(id) ? "signOut" : removes.has(id) ? "remove" : undefined;
     return run && `account.${run} ${next}`;
   }
