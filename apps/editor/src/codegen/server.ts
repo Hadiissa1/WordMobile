@@ -159,9 +159,25 @@ Le serveur répond sur http://localhost:3000. En ligne, mettez devant lui un ser
 web avec HTTPS : les téléphones refusent une adresse \`http://\`.`,
 };
 
+/** Ce que l'application demande au serveur une fois reliée. */
+function calls(design: Design, rows: Row[], app: GeneratedProject): string[] {
+  if (app.target !== "react-native") return [];
+  return [
+    ...(app.files.some((f) => f.path === "src/catalog.ts")
+      ? [
+          `Les écrans montrent alors les articles de la base (\`src/catalog.ts\`) : changez un
+nom, un prix ou une photo dans la table \`articles\`, ajoutez une ligne, ou mettez
+\`available\` à \`false\`, et l'application suit à sa prochaine ouverture. Pour un prix,
+changez \`price\` et \`price_cents\` : c'est \`price_cents\` qui compte.`,
+        ]
+      : []),
+    ...(rows.some((r) => r.price) && cartIn(design) ? ["Le bouton qui paie envoie la commande (`src/api.ts`)."] : []),
+  ];
+}
+
 function readme(design: Design, s: Services, rows: Row[], app: GeneratedProject): string {
   const bundled = s.database === "postgresql" && s.hosting === "docker";
-  const priced = rows.filter((r) => r.price).length;
+  const linked = calls(design, rows, app);
   const name = design.project.replace(/\s+/g, " ");
   return `# Serveur de ${name}
 
@@ -194,15 +210,16 @@ ${HOSTING_STEPS[s.hosting](s)}
 ## 4. Le relier à l'application
 
 ${
-  app.target === "react-native" && priced && cartIn(design)
+  linked.length
     ? `Dans le dossier de l'application, créez un fichier \`.env\` avec l'adresse du serveur, puis relancez Expo :
 
 \`\`\`
 EXPO_PUBLIC_API_URL=https://votre-serveur
 \`\`\`
 
-Le bouton qui paie envoie alors la commande (\`src/api.ts\`). Sans cette adresse,
-l'application marche seule, comme dans WordMobile.`
+${linked.join("\n\n")}
+
+Sans cette adresse, l'application marche seule, comme dans WordMobile.`
     : "L'application n'appelle pas encore ce serveur : ses écrans gardent les données du design. Les adresses ci-dessus sont prêtes à être appelées."
 }
 

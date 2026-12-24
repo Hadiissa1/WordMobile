@@ -25,6 +25,8 @@ export function search<Name extends string>(queries: string[], texts: Record<Nam
   return {
     /** Vrai si l'un de ces éléments reste affiché. */
     shows: (...names: Name[]) => names.some((name) => shown.has(name)),
+    /** Un texte d'ailleurs répond-il aussi à la demande ? */
+    fits: (text: string) => asked.every((q) => matches(text, q)),
     /** On cherche, et rien ne reste. */
     none: asked.length > 0 && shown.size === 0,
   };

@@ -39,9 +39,9 @@ export interface Articles {
   links: Map<string, Map<string, string>>;
 }
 
-const clean = (s: string) => s.replace(/\s+/g, " ").trim();
+export const cleanText = (s: string) => s.replace(/\s+/g, " ").trim();
 /** Un prix, et non une phrase qui en cite un (« Pizza, livraison 1,90 € »). */
-const isPrice = (s: string) => PRICE.test(s) && s.replace(PRICE, "").replace(/[^\p{L}]/gu, "").length <= 6;
+export const isPrice = (s: string) => PRICE.test(s) && s.replace(PRICE, "").replace(/[^\p{L}]/gu, "").length <= 6;
 const INITIALS = /^\p{Lu}{1,3}$/u;
 const initialsOf = (title: string) => {
   const words = title.split(/[\s-]+/).filter((w) => /^\p{L}/u.test(w));
@@ -49,7 +49,7 @@ const initialsOf = (title: string) => {
 };
 const idOf = (title: string) => searchWords(title).join("-");
 
-function articleIn(el: Element, title: string): Article | null {
+export function articleIn(el: Element, title: string): Article | null {
   let price: string | undefined;
   let detail: string | undefined;
   let initials: string | undefined;
@@ -57,7 +57,7 @@ function articleIn(el: Element, title: string): Article | null {
   walk(el, (e) => {
     if (e.type === "image") image ??= { ...(e.src ? { src: e.src } : {}), alt: e.alt };
     if (e.type !== "text") return;
-    const text = clean(e.content);
+    const text = cleanText(e.content);
     if (isPrice(text)) price ??= text;
     else if (INITIALS.test(text) && text !== title) initials ??= text;
     else if (text && text !== title && /\p{L}{2}/u.test(text)) detail ??= text;
@@ -114,7 +114,7 @@ export function articlesOf(design: Design): Articles {
   const found: { sheet: Screen; drawn: string }[] = [];
   for (const sheet of pages) {
     const said = new Set<string>();
-    walk(sheet.root, (e) => void said.add(clean(e.type === "header" ? e.title : e.type === "text" ? e.content : "")));
+    walk(sheet.root, (e) => void said.add(cleanText(e.type === "header" ? e.title : e.type === "text" ? e.content : "")));
     const one = articlesFor(sheet, items, said);
     if (!one) continue;
     // Une personne a une discussion et une fiche : chacune apporte ce qu'elle dit d'elle.
@@ -135,7 +135,7 @@ export function articlesOf(design: Design): Articles {
     for (const i of findItems(sheet.root, true)) if (i.to) walk(findById(sheet.root, i.id)!, (e) => void inside.add(e.id));
     walk(sheet.root, (e) => {
       if (inside.has(e.id)) return;
-      if (e.type === "image" && !photo && drawn.image && (drawn.price || clean(e.alt).includes(drawn.title))) {
+      if (e.type === "image" && !photo && drawn.image && (drawn.price || cleanText(e.alt).includes(drawn.title))) {
         photo = true;
         follows.add(e.id);
       }
@@ -143,7 +143,7 @@ export function articlesOf(design: Design): Articles {
       if (to !== undefined && to !== sheet.id && found.some((f) => f.sheet.id === to && f.drawn === id)) carries.add(e.id);
       const text = e.type === "header" ? e.title : e.type === "text" ? e.content : e.type === "button" ? e.label : "";
       const priced = !!drawn.price && PRICE.test(text);
-      const same = [drawn.title, drawn.detail, drawn.initials].includes(clean(text));
+      const same = [drawn.title, drawn.detail, drawn.initials].includes(cleanText(text));
       // La barre porte le nom de la page : elle reste liée à l'article même si son titre est réécrit.
       if ((e.type === "header" && !priced) || same || (priced && amountOf(text) === amountOf(drawn.price))) follows.add(e.id);
     });
@@ -167,7 +167,7 @@ export function articlesIn(design: Design): Articles {
 
 /** Un texte de la fiche dessinée, pour l'article ouvert. */
 export function articleText(drawn: Article, open: Article, text: string): string {
-  const said = clean(text);
+  const said = cleanText(text);
   if (open.id === drawn.id) return text;
   if (said === drawn.title) return open.title;
   if (said === drawn.detail) return open.detail ?? "";

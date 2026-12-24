@@ -26,6 +26,7 @@ const answers = [];
 const api = createServer(async (req, res) => {
   const head = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type", "Content-Type": "application/json" };
   if (req.method === "OPTIONS") return res.writeHead(204, head).end();
+  if (req.method === "GET") return res.writeHead(200, head).end(process.env.API ? await (await fetch(`${process.env.API}${req.url}`)).text() : '{"articles":[]}');
   let body = "";
   for await (const part of req) body += part;
   received.push(JSON.parse(body));

@@ -2,12 +2,14 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Auth, readAuthConfig } from "../src/auth/session";
 import { CODE_TARGETS, generateProject } from "../src/codegen";
+import { readCode } from "../src/codegen/read";
 import { articleRows } from "../src/codegen/server";
 import { briefText } from "../src/model/brief";
 import { DATABASES, HOSTINGS, type Services } from "../src/model/services";
 import { TEMPLATES } from "../src/model/templates";
 import type { Design } from "../src/model/types";
 import { App } from "../src/ui/App";
+import { validateDesign } from "../src/validator";
 import { shopyline } from "./helpers";
 
 const shop = (services?: Services): Design => ({ ...TEMPLATES.find((t) => t.id === "ecommerce")!.make(), ...(services ? { services } : {}) });
@@ -53,6 +55,31 @@ describe("le serveur écrit avec l'application", () => {
     expect(JSON.parse(files.get("tsconfig.json")!).exclude).toContain("server");
     expect(files.get("server/README.md")).toContain("EXPO_PUBLIC_API_URL");
     expect(filesOf(shop({ database: "supabase", hosting: "vercel" }), "flutter").get("server/README.md")).toContain("n'appelle pas encore ce serveur");
+  });
+
+  it("donne aux écrans React Native les articles de la base", () => {
+    const files = filesOf(shop({ database: "neon", hosting: "render" }));
+    const catalog = files.get("src/screens/CatalogScreen.tsx")!;
+    expect(catalog).toContain("{catalog.has('sac-en-toile') && found.shows('carte-produit-6') && (");
+    expect(catalog).toMatch(/\{catalog\.price\('sac-en-toile', '39,90\s€'\)\}/);
+    expect(catalog).toContain("{rowsOf(added, 2).map((row) => (");
+    // Une seule liste montre les nouveaux, et une commande passée n'est pas un article.
+    expect([...files].filter(([p, t]) => p.startsWith("src/screens/") && t.includes("item.title")).length).toBe(1);
+    expect(files.get("src/screens/OrdersScreen.tsx")).not.toContain("catalog.");
+    expect(files.get("src/cart.ts")).toContain("changes.added.map(line)");
+    expect(files.get("src/cart.ts")).toContain("drawn.map((l) => line(");
+    expect(files.get("App.tsx")).toContain("useRefresh(restored);");
+    const alone = filesOf(shop());
+    expect(alone.has("src/catalog.ts")).toBe(false);
+    expect([...alone].filter(([p, t]) => p !== "src/search.ts" && /useCatalog|useRefresh|catalog\.has/.test(t)).map(([p]) => p)).toEqual([]);
+  });
+
+  it("garde le code modifiable : un prix tapé change le dessin", () => {
+    const design = shop({ database: "neon", hosting: "render" });
+    const base = generateProject(design, "react-native").files.find((f) => f.path === "src/screens/CatalogScreen.tsx")!;
+    const text = base.content.replace(/(catalog\.price\('sac-en-toile', ')39,90/, (_, start: string) => `${start}41,00`);
+    const read = readCode({ design, target: "react-native", path: base.path, base, text, valid: (d) => validateDesign(d).ok, budget: 10_000 });
+    expect(JSON.stringify(read.design)).toMatch(/41,00\s€/);
   });
 
   it("est nommé dans le brief", () => {

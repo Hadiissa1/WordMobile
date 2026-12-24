@@ -392,11 +392,13 @@ jobs:
         run: node ../check-live.mjs projets
       - name: Chaque bouton de chaque modèle répond
         run: node ../check-touch.mjs projets
-      - name: Payer envoie la commande au serveur de l'application
+      - name: L'application suit sa base, et payer envoie la commande
         run: |
-          SERVICES=postgresql,render node ../generate.mjs react-native projets-serveur ecommerce
-          ln -s ../../node_modules projets-serveur/ecommerce/node_modules
+          SERVICES=postgresql,render node ../generate.mjs react-native projets-serveur ecommerce food
+          for dir in projets-serveur/*/; do ln -s ../../node_modules "$dir/node_modules"; done
+          (cd projets-serveur/food && npx tsc --noEmit -p .)
           (cd projets-serveur/ecommerce && npx tsc --noEmit -p . && npx expo export --platform web)
+          node ../check-catalog.mjs projets-serveur/ecommerce/dist
           node ../check-order.mjs projets-serveur/ecommerce/dist
         env:
           EXPO_PUBLIC_API_URL: http://127.0.0.1:4390

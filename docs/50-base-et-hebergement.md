@@ -25,6 +25,18 @@ Les douze combinaisons marchent avec le même code, car les trois bases parlent 
 | `server/.env.example` | Les réglages à remplir, sans aucun secret |
 | `wrangler.jsonc`, `Dockerfile` et `compose.yaml`, ou `render.yaml` | Selon l'hébergement |
 
+### Les articles à l'écran
+
+En React Native, quand `EXPO_PUBLIC_API_URL` est donnée, les écrans montrent les articles de la base (`src/catalog.ts`) :
+
+- **Changé** : le nom, la légende, le prix et la photo suivent, dans les listes, la fiche, la recherche et le panier. Le montant affiché est celui que le serveur fait payer.
+- **Retiré** (`available` à `false`, ou ligne effacée) : sa carte disparaît.
+- **Ajouté** : il a une carte au dessin de la dernière de la liste, dans l'écran qui montre le plus d'articles, sa propre fiche, et la recherche le trouve.
+
+Les articles sont relus à l'ouverture et au retour dans l'application. Sans connexion, les derniers lus restent ; avec une base vide, ceux du dessin.
+
+### La commande
+
 En React Native, si le design a un panier et un bouton qui paie, ce bouton envoie la commande (`src/api.ts`) dès que `EXPO_PUBLIC_API_URL` est donnée. Si le serveur refuse ou si la connexion se coupe, l'application le dit et garde le panier.
 
 ## Dans le format
@@ -53,13 +65,16 @@ Les deux champs vont ensemble. Aucun autre n'est accepté : une adresse ou un mo
 | Les quatre serveurs, lancés sur PostgreSQL : articles, commandes, doublons, refus | `scripts/check-server.mjs` |
 | Docker : le serveur et sa base démarrent ensemble | CI, « Serveur des applications » |
 | Un achat dans l'application écrite : refus, coupure, puis commande reçue | `scripts/check-order.mjs` |
+| Prix, nom, retrait, ajout, recherche, fiche, panier, hors connexion | `scripts/check-catalog.mjs` |
 | `services` permis et refusé (5 cas) | `conformance/cases.json` |
 
 ## Limites
 
 - **Aucun argent n'est encaissé** : une commande reste « pending ». Paiement, comptes des clients, envoi de fichiers et e-mails restent à construire.
 - Flutter, SwiftUI et Jetpack Compose reçoivent le serveur, mais leur code ne l'appelle pas encore.
-- L'application montre les articles dessinés : un prix changé dans la base compte dans la commande, pas à l'écran.
+- Un article ajouté n'apparaît que dans une liste. Le reste de sa fiche (description, avis, couleurs) est celui du dessin.
+- Seuls les articles qui ouvrent une fiche suivent la base ; les autres textes restent ceux du dessin.
+- Les articles sont lus en une fois, 500 au plus.
 - La livraison ou une remise dessinée n'est pas dans le total enregistré.
 - `POST /orders` est ouvert à tous : une limite de demandes est à régler chez l'hébergeur avant de publier.
 - MySQL, MongoDB, Firebase et D1 de Cloudflare ne sont pas proposés.
