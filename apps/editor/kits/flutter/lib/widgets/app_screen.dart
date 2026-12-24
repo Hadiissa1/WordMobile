@@ -9,9 +9,17 @@ enum ScreenStatus { ready, loading, empty, error }
 /// Le cadre d'un écran : à l'abri de l'encoche, clair ou sombre si le design
 /// l'impose, sinon comme le téléphone.
 class AppScreen extends StatelessWidget {
-  const AppScreen({super.key, this.brightness, required this.builder});
+  const AppScreen({
+    super.key,
+    this.brightness,
+    this.follows,
+    required this.builder,
+  });
 
   final Brightness? brightness;
+
+  /// L'écran se redessine quand ceci change.
+  final Listenable? follows;
   final Widget Function(BuildContext context, AppColors c) builder;
 
   @override
@@ -31,7 +39,12 @@ class AppScreen extends StatelessWidget {
               body: SafeArea(
                 child: DefaultTextStyle(
                   style: AppText.body.copyWith(color: c.text),
-                  child: SizedBox.expand(child: builder(context, c)),
+                  child: SizedBox.expand(
+                    child: ListenableBuilder(
+                      listenable: follows ?? const AlwaysStoppedAnimation(0),
+                      builder: (context, _) => builder(context, c),
+                    ),
+                  ),
                 ),
               ),
             ),

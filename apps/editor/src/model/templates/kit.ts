@@ -196,13 +196,14 @@ export class Kit {
   }
 
   /** Ligne de liste : repère à gauche, titre et détail, valeur ou chevron à droite. */
-  item(title: string, detail: string, o: Link & { icon?: string; initials?: string; right?: string; rightColor?: Color } = {}): Element {
+  item(title: string, detail: string, o: Link & { icon?: string; initials?: string; right?: string; rightColor?: Color; remove?: boolean } = {}): Element {
     const kids: Element[] = [];
     if (o.icon) kids.push(this.badge(o.icon));
     if (o.initials) kids.push(this.badge(o.initials, { initials: true }));
     kids.push(this.col([this.body(title), this.cap(detail)], { role: "textes", style: { flex: 1 } }));
     if (o.right) kids.push(this.text(o.right, "body", o.rightColor ?? "text"));
     else if (o.to) kids.push(this.icon("chevron-right", { color: "muted", size: 20 }));
+    if (o.remove) kids.push(this.icon("trash", { color: "muted", size: 20 }));
     return this.box("row", title, kids, { role: "ligne de liste", gap: 3, align: "center", ...o }, { padding: { y: "space.2" } });
   }
   list(role: string, children: Element[]): Element {

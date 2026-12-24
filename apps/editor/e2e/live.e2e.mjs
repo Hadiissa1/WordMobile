@@ -30,7 +30,11 @@ for (const [template, run] of [[/^E-commerce/, tryShop], [/^Messagerie/, tryChat
       await run({
         el: (id) => top.locator(`[data-wm-id="${id}"]`),
         text: (t) => top.getByText(t, { exact: true }),
-        shot: async (name) => SHOTS && (await p.screenshot({ path: `${SHOTS}/apercu-${name}.png` })),
+        shot: async (name) => {
+          if (!SHOTS) return;
+          await p.waitForTimeout(400); // La fin de la transition entre deux écrans.
+          await p.screenshot({ path: `${SHOTS}/apercu-${name}.png` });
+        },
       });
       assert.deepEqual(problems, []);
     } finally {

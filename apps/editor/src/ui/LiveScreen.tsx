@@ -1,6 +1,7 @@
 /** Un écran qu'on essaie : il garde ce qui est tapé, choisi et allumé tant qu'il est ouvert. */
 import { useMemo, useState } from "react";
 import { behaviorOf, elsewhere, matches, type Behavior } from "../model/behavior";
+import { addArticle, cartIn, cartText, changeLine, linesIn, NEW_CART, savedName, type CartState } from "../model/cart";
 import type { Theme } from "../model/tokens";
 import type { Design, Screen } from "../model/types";
 import type { Live } from "../render/live";
@@ -18,13 +19,25 @@ function hiddenBy(b: Behavior, queries: string[]): { hidden: Set<string>; none: 
   return { hidden, none };
 }
 
+const NONE: string[] = [];
+const flip = (list: Iterable<string>, key: string): string[] => {
+  const next = new Set(list);
+  if (!next.delete(key)) next.add(key);
+  return [...next];
+};
+
 export function LiveScreen({ screen, design, theme, state, spot, active }: { screen: Screen; design: Design; theme: Theme; state: FlowState; spot?: string | null; active: boolean }) {
   const behavior = useMemo(() => behaviorOf(screen), [screen]);
   const others = useMemo(() => (behavior.finder?.inputs.length ? elsewhere(design, screen) : []), [behavior, design, screen]);
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [picks, setPicks] = useState<Record<string, number>>({});
-  const [on, setOn] = useState<ReadonlySet<string>>(new Set());
-  const [sent, setSent] = useState<string[]>([]);
+  const [playing, setPlaying] = useState<ReadonlySet<string>>(new Set());
+  const { saved, save } = state;
+  const inbox = savedName(screen, "messages");
+  const sent = (saved[inbox] as string[] | undefined) ?? NONE;
+  const liked = (saved[savedName(screen, "favoris")] as string[] | undefined) ?? NONE;
+  const cart = cartIn(design);
+  const here = cart?.screens.get(screen.id);
 
   const { finder, composer } = behavior;
   // Tous les champs de recherche d'un écran partagent leur texte.
@@ -34,29 +47,45 @@ export function LiveScreen({ screen, design, theme, state, spot, active }: { scr
   const query = finder?.inputs.length ? read(finder.inputs[0]) : "";
   const filters = behavior.choices.map((c) => c.words?.[picked(c)] ?? "");
 
+  const now = (saved.cart as CartState | undefined) ?? NEW_CART;
+  const lines = cart ? linesIn(cart, now) : [];
+  const hidden = hiddenBy(behavior, [query, ...filters]);
+  for (const l of lines) if (!l.quantity && here?.lines.has(l.id)) hidden.hidden.add(l.id);
+
   const live: Live = {
     behavior,
     typed: read,
     type: (id, text) => setTyped((t) => ({ ...t, [field(id)]: text })),
     picked,
     pick: (c, i) => setPicks((p) => ({ ...p, [c.id]: c.initial < 0 && picked(c) === i ? -1 : i })),
-    on,
-    toggle: (key) =>
-      setOn((s) => {
-        const next = new Set(s);
-        if (!next.delete(key)) next.add(key);
-        return next;
-      }),
+    on: new Set([...playing, ...liked]),
+    toggle: (key) => {
+      const kind = behavior.toggles.get(key);
+      // Un cœur reste allumé d'un écran à l'autre ; une lecture s'arrête avec le sien.
+      if (kind === "play" || kind === "pause") setPlaying((s) => new Set(flip(s, key)));
+      else save(savedName(screen, "favoris"), NONE, (l) => flip(l, key));
+    },
     query,
-    ...hiddenBy(behavior, [query, ...filters]),
+    ...hidden,
     elsewhere: others,
     sent,
     send: () => {
       const text = composer ? read(composer.input).trim() : "";
       if (!text) return;
-      setSent((m) => [...m, text]);
+      save(inbox, NONE, (m) => [...m, text]);
       setTyped((t) => ({ ...t, [composer!.input]: "" }));
     },
+    cart:
+      cart && here
+        ? {
+            on: here,
+            added: now.added,
+            empty: lines.every((l) => !l.quantity),
+            text: (id, text) => cartText(cart, now, here, id, text),
+            add: (id) => save<CartState>("cart", NEW_CART, (s) => addArticle(cart, s, here.adds.get(id)!)),
+            change: (line, by) => save<CartState>("cart", NEW_CART, (s) => changeLine(cart, s, line, by)),
+          }
+        : null,
     inert: state.inert,
   };
   return <ScreenView root={screen.root} tokens={design.tokens} theme={screen.theme ?? theme} onLink={state.follow} spot={active ? spot : null} animate live={live} />;
