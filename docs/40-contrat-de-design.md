@@ -121,6 +121,11 @@ Essais sur la démo React Native :
 
 ## Limites connues
 
+- Le lissage du texte dépend de la machine qui prend la capture : le premier
+  passage en CI a échoué pour cette seule raison. La démo le fixe avec deux
+  options de Chromium (`--font-render-hinting=none`, `--disable-lcd-text`), qui
+  ne suffisent qu'avec le Chromium sans interface de Playwright. Un autre outil
+  de capture demande toujours la même machine ou le même simulateur.
 - **Ce n'est pas un verrou** : qui modifie à la fois l'image et `contract.json`
   passe la vérification du projet. Et un jeton d'API `wm_...` d'éditeur donne
   accès à toute l'API, validation comprise. Connecter Claude Code par OAuth

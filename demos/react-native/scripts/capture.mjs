@@ -26,7 +26,12 @@ const server = createServer(async (req, res) => {
 });
 await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
 
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+// Sans ces deux options, le texte est lissé selon les réglages de la machine :
+// le même écran donne alors d'autres pixels ici et en intégration continue.
+const browser = await chromium.launch({
+  args: ['--font-render-hinting=none', '--disable-lcd-text'],
+  executablePath: process.env.CHROMIUM_PATH || undefined,
+});
 try {
   for (const theme of ['light', 'dark']) {
     const page = await browser.newPage({
