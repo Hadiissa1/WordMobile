@@ -9,6 +9,7 @@
 | Dans le design | Ce qui se passe |
 | --- | --- |
 | Bouton « Ajouter au panier » | L'article de la fiche ouverte ([document 46](46-fiche-de-chaque-article.md)) ou de la carte va dans le panier, puis le lien du bouton s'ouvre. Déjà présent, sa quantité augmente |
+| Icône plus sur une ligne avec un prix, hors du panier | Ajoute cet article ; un bouton « Voir le panier, 23,40 € » suit le total |
 | « Quantité 1 », « Qté 1 », « x1 » et le prix d'une ligne | Suivent la quantité |
 | Couleur ou taille choisie sur la fiche | Elle suit l'article : « Noir, quantité 1 ». Le même article dans une autre couleur a sa propre ligne |
 | Bouton « Payer » de la page de paiement | Son lien s'ouvre et le panier est vide ; la page suivante garde le montant payé |

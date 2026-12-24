@@ -62,6 +62,8 @@ interface Link {
   /** Id de l'écran ouvert au toucher. */
   to?: string;
   modal?: boolean;
+  /** Retour à l'écran précédent. */
+  back?: boolean;
 }
 interface Box extends Link {
   role?: string;
@@ -93,10 +95,10 @@ export function nbsp(s: string): string {
   return s.replace(/ (?=[?!:;»€%])/g, "\u00a0").replace(/« /g, "«\u00a0");
 }
 
-function link({ to, modal }: Link) {
-  if (!to) return {};
+function link({ to, modal, back }: Link) {
+  if (!to && !back) return {};
   return {
-    action: modal ? { navigate: to, transition: "modal" as const } : { navigate: to },
+    action: !to ? { back: true as const } : modal ? { navigate: to, transition: "modal" as const } : { navigate: to },
     motion: { press: { effect: "pressScale" as const, timing: "motion.fast" } },
   };
 }
@@ -120,7 +122,7 @@ export class Kit {
   body = (s: string, c?: Color) => this.text(s, "body", c);
   cap = (s: string, c: Color = "muted") => this.text(s, "caption", c);
 
-  button(label: string, o: Link & { kind?: "primary" | "secondary" | "ghost"; icon?: string; back?: boolean; style?: Style } = {}): Element {
+  button(label: string, o: Link & { kind?: "primary" | "secondary" | "ghost"; icon?: string; style?: Style } = {}): Element {
     return {
       id: this.id(label),
       type: "button",
@@ -129,7 +131,6 @@ export class Kit {
       ...(o.icon ? { icon: o.icon } : {}),
       ...(o.kind === "ghost" ? {} : { style: { radius: "radius.md", ...o.style } }),
       ...link(o),
-      ...(o.back ? { action: { back: true as const } } : {}),
     };
   }
 
@@ -195,8 +196,8 @@ export class Kit {
     return this.row([t, this.button(more, { kind: "ghost", to })], { role: `section ${label}`, justify: "between" });
   }
 
-  /** Ligne de liste : repère à gauche, titre et détail, valeur ou chevron à droite. */
-  item(title: string, detail: string, o: Link & { icon?: string; initials?: string; right?: string; rightColor?: Color; remove?: boolean } = {}): Element {
+  /** Ligne de liste : repère à gauche, titre et détail, valeur ou chevron à droite. `info` : elle se lit et ne se touche pas. */
+  item(title: string, detail: string, o: Link & { icon?: string; initials?: string; right?: string; rightColor?: Color; remove?: boolean; add?: boolean; info?: boolean } = {}): Element {
     const kids: Element[] = [];
     if (o.icon) kids.push(this.badge(o.icon));
     if (o.initials) kids.push(this.badge(o.initials, { initials: true }));
@@ -204,7 +205,8 @@ export class Kit {
     if (o.right) kids.push(this.text(o.right, "body", o.rightColor ?? "text"));
     else if (o.to) kids.push(this.icon("chevron-right", { color: "muted", size: 20 }));
     if (o.remove) kids.push(this.icon("trash", { color: "muted", size: 20 }));
-    return this.box("row", title, kids, { role: "ligne de liste", gap: 3, align: "center", ...o }, { padding: { y: "space.2" } });
+    if (o.add) kids.push({ ...this.icon("plus", { color: "primary" }), role: "ajouter" });
+    return this.box("row", title, kids, { role: o.info ? "information" : "ligne de liste", gap: 3, align: "center", ...o }, { padding: { y: "space.2" } });
   }
   list(role: string, children: Element[]): Element {
     return { id: this.id(role), type: "list", role, gap: "space.2", style: { bg: "color.surface", radius: "radius.md", padding: { x: "space.4", y: "space.2" }, borderWidth: 1, borderColor: "color.border" }, children };
@@ -221,6 +223,11 @@ export class Kit {
       labels.map((l, i) => this.button(l, { kind: i ? "secondary" : "primary", style: { radius: "radius.full", padding: { x: "space.4", y: "space.1" } } })),
       { role: "filtres", scroll: true },
     );
+  }
+
+  /** Un réglage : son nom et les choix possibles, le premier au départ. */
+  choice(label: string, options: string[]): Element {
+    return this.col([this.sub(label), this.row(options.map((l, i) => this.button(l, { kind: i ? "secondary" : "primary", style: { radius: "radius.full", padding: { x: "space.4", y: "space.1" } } })), { role: "choix", scroll: true })], { role: `réglage ${label}`, gap: 2 });
   }
 
   field(label: string, placeholder: string, kind: "text" | "email" | "password" | "number" = "text"): Element {
@@ -273,8 +280,11 @@ export class Kit {
 
 /* ---------- Écrans et modèles ---------- */
 
+/** Icône de la barre de titre et l'écran qu'elle ouvre ; seule, elle met en favori (fiche). */
+export type HeaderIcon = string | [icon: string, to: string, modal?: "modal"];
+
 export interface Parts {
-  header?: { title: string; back?: boolean; actions?: string[] };
+  header?: { title: string; back?: boolean; actions?: HeaderIcon[] };
   body: Element[];
   /** Zone fixe en bas, au-dessus des onglets. */
   footer?: Element[];
@@ -305,7 +315,11 @@ export interface Template {
 function buildScreen(spec: TemplateSpec, [id, name, build]: TemplateSpec["screens"][number], device: DeviceId): Screen {
   const p = build(new Kit());
   const children: Element[] = [];
-  if (p.header) children.push({ id: "header", type: "header", ...p.header });
+  if (p.header) {
+    const { actions, ...header } = p.header;
+    const icon = (a: HeaderIcon) => (typeof a === "string" ? a : { icon: a[0], action: { navigate: a[1], ...(a[2] ? { transition: a[2] } : {}) } });
+    children.push({ id: "header", type: "header", ...header, ...(actions ? { actions: actions.map(icon) } : {}) });
+  }
   children.push({ id: "content", type: "column", scroll: true, gap: "space.4", style: { padding: "space.4", flex: 1 }, children: p.body });
   if (p.footer) children.push({ id: "footer", type: "column", role: "actions fixes en bas", gap: "space.2", style: { padding: "space.4", bg: "color.surface" }, children: p.footer });
   if (p.tab !== undefined) children.push({ id: "tabbar", type: "tabbar", active: p.tab, tabs: spec.tabs.map(([label, icon, navigate]) => ({ label, icon, action: { navigate } })) });

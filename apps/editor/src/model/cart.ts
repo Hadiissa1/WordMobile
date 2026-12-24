@@ -163,8 +163,8 @@ export function cartOf(design: Design): Cart | null {
       mine.adds.set(e.id, article);
       if (!item && !mine.options.length) mine.options = optionsOf(s, lines);
     });
-    // Le même montant plus loin (« Payer 79,70 € ») suit le panier, sauf sur une fiche.
-    if (s === at.s || mine.adds.size) continue;
+    // Le même montant plus loin (« Payer 79,70 € ») suit le panier, sauf sur une fiche : là, c'est son prix.
+    if (s === at.s || [...mine.adds.keys()].some((id) => !inside.has(id))) continue;
     walk(s.root, (e) => {
       const text = textOf(e);
       if (!inside.has(e.id) && PRICE.test(text) && near(amountOf(text), most)) {

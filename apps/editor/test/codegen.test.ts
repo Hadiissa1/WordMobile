@@ -10,6 +10,8 @@ import { comment, dartString, Names, camel, tsString } from "../src/codegen/comm
 import { FolderError, MANIFEST, placeProject, syncFolder } from "../src/codegen/folder";
 import { newLines, pieces } from "../src/codegen/lines";
 import { zip } from "../src/codegen/zip";
+import { CATALOG, makeElement } from "../src/model/catalog";
+import { missingLinks } from "../src/model/pages";
 import { TEMPLATES } from "../src/model/templates";
 import { insertElement } from "../src/model/tree";
 import type { Design, Element } from "../src/model/types";
@@ -72,6 +74,23 @@ describe.each(TARGETS)("code %s", (target) => {
         if (f.owners) expect(f.owners.length).toBe(f.content.split("\n").length - 1);
       }
       expect(new Set(p.files.flatMap((f) => (f.screenId ? [f.screenId] : [])))).toEqual(new Set(d.screens.map((s) => s.id)));
+    }
+  });
+
+  it("écrit ce qu'on ajoute dans chaque modèle : tableau, graphique, diagramme, dessin, 3D", () => {
+    for (const t of TEMPLATES) {
+      let d = t.make();
+      const added: string[] = [];
+      for (const type of ["table", "chart", "diagram", "drawing", "scene"]) {
+        const entry = CATALOG.find((e) => makeElement(e, d.screens[0].root, d.tokens).type === type)!;
+        const el = makeElement(entry, d.screens[0].root, d.tokens);
+        added.push(el.id);
+        d = { ...d, screens: d.screens.map((s, i) => (i ? s : { ...s, root: insertElement(s.root, "content", el, 1) })) };
+      }
+      expect(validateDesign(d).ok, t.id).toBe(true);
+      const file = generateProject(d, target).files.find((f) => f.screenId === d.screens[0].id)!;
+      for (const id of added) expect(file.owners, `${t.id} ${id}`).toContain(id);
+      expect(missingLinks(d), t.id).toEqual([]);
     }
   });
 

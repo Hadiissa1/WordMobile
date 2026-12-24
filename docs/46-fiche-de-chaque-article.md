@@ -21,6 +21,7 @@ Chaque article a son propre cœur. Un résultat de recherche ouvre aussi la bonn
 
 Sans prix, la règle est la même pour une liste où se trouve l'article dessiné : la liste des contacts contient « Zoé Lambert », la fiche dessinée est la sienne, donc toucher « Paul Girard » ouvre celle de Paul. « Zoé vous suit », dans une liste de notifications, ne nomme pas la personne du profil : la page s'ouvre telle que dessinée.
 
+- Les rangées d'une grille (deux cartes côte à côte, puis deux autres) comptent comme une seule liste.
 - Les initiales suivent le nom (« ZL » devient « PG »).
 - La légende vient de la liste qui dit la même chose que la fiche : « En ligne » vient des contacts, pas de « Hier, 12 min » dans les appels.
 - Un bouton d'une fiche vers une autre fiche de la même personne la garde : « Écrire » ouvre la discussion de Paul.

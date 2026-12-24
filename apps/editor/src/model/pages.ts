@@ -9,7 +9,7 @@
  * barre d'onglets du design, et tous leurs boutons mènent quelque part aussi.
  */
 import { fold, TokenPicker } from "./catalog";
-import { choiceOf, headerToggle } from "./behavior";
+import { choiceOf, headerToggle, pickOf } from "./behavior";
 import { actionOf, iconOf, type Action } from "./links";
 import { findById, walk } from "./tree";
 import { isContainer, type Design, type Element, type ElementOf, type Screen } from "./types";
@@ -40,26 +40,31 @@ const textsOf = (el: Element): string[] => {
   return out;
 };
 
+/** Le nom d'une ligne : le premier vrai mot, pas les initiales. */
+const nameIn = (texts: string[]) => texts.find((t) => /\p{L}{3}/u.test(t)) ?? texts[0];
+/** Plus, moins, retirer : la ligne se modifie, elle n'ouvre rien. */
+const EDITS = new Set(["plus", "add", "minus", "trash", "x", "close"]);
+
 const pressed = (el: Element) => !!el.motion && "press" in el.motion && !!el.motion.press;
 
 /** Une carte ou une ligne qui se touche en entier : elle rétrécit au toucher, ou son rôle le dit. */
 function isTouchBlock(el: Element): boolean {
   if (el.type !== "card" && el.type !== "row") return false;
   if (!pressed(el) && !/^(carte|ligne de liste|tuile|card|list item|tile)\b/.test(fold(el.role ?? ""))) return false;
-  return !inside(el, (e) => e.type === "button" || e.type === "input" || e.type === "tabbar" || !!actionOf(e) || isTouchBlock(e));
+  return !inside(el, (e) => (e.type === "icon" && EDITS.has(e.name)) || e.type === "button" || e.type === "input" || e.type === "tabbar" || !!actionOf(e) || isTouchBlock(e));
 }
 
 function missingIn(screen: Screen): Missing[] {
   const out: Missing[] = [];
   const visit = (el: Element) => {
-    // Des filtres et un cœur de fiche marchent sans page (behavior.ts).
-    if (actionOf(el) || choiceOf(el)) return;
+    // Des filtres, des lignes à choisir et un cœur de fiche marchent sans page (behavior.ts).
+    if (actionOf(el) || choiceOf(el) || pickOf(el)) return;
     if (el.type === "button") out.push({ screen, el, label: el.label || el.icon || el.id });
     else if (el.type === "tabbar") el.tabs.forEach((t, tab) => t.action || out.push({ screen, el, tab, label: t.label }));
     else if (el.type === "header") el.actions?.forEach((a, icon) => typeof a === "string" && a && !headerToggle(el, icon) && out.push({ screen, el, icon, label: a }));
     else if (el.type === "icon" || el.type === "image") {
       if (pressed(el) || /^(bouton|button)\b/.test(fold(el.role ?? ""))) out.push({ screen, el, label: el.type === "icon" ? el.name : el.alt });
-    } else if (isTouchBlock(el)) out.push({ screen, el, label: textsOf(el)[0] ?? el.id });
+    } else if (isTouchBlock(el)) out.push({ screen, el, label: nameIn(textsOf(el)) ?? el.id });
     else if (isContainer(el)) el.children.forEach(visit);
   };
   visit(screen.root);
@@ -305,7 +310,7 @@ function resolve(p: Pages, m: Missing, originals: Screen[]): Action {
   if (el.type === "card" || el.type === "row" || el.type === "image") {
     const texts = textsOf(el);
     const price = texts.find((x) => PRICE.test(x) && x.length <= 20);
-    const title = titleFrom(texts.find((x) => x !== price) ?? label);
+    const title = titleFrom(nameIn(texts.filter((x) => x !== price)) ?? label);
     if (price || /produit|product|article/.test(fold(el.role ?? ""))) return p.go("product", { title, item: { title, price } });
     const kind = kindOfLabel(title);
     if (kind && kind !== "next" && kind !== p.kindOf(screen.id)) return p.go(kind, TITLED.has(kind) ? { title } : {});

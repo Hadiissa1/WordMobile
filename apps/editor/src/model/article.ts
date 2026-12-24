@@ -106,7 +106,8 @@ export function articlesOf(design: Design): Articles {
   const out: Articles = { all: new Map(), sheets: new Map(), links: new Map() };
   const items = pages.flatMap((s) => {
     const parents = new Map<string, Element | null>();
-    walk(s.root, (e, parent) => void parents.set(e.id, parent));
+    // Deux cartes côte à côte, puis deux autres : les lignes d'une grille sont une seule liste.
+    walk(s.root, (e, parent) => void parents.set(e.id, parent?.type === "row" && !parent.scroll ? (parents.get(parent.id) ?? parent) : parent));
     return findItems(s.root).flatMap((i): (Opened & { title: string })[] => (i.to ? [{ screenId: s.id, group: parents.get(i.id) ?? null, id: i.id, to: i.to, title: i.title, article: articleIn(findById(s.root, i.id)!, i.title) }] : []));
   });
 

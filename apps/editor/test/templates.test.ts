@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { blankDesign } from "../src/model/blank";
-import { flowIssues, screenLinks } from "../src/model/links";
+import { flowIssues, iconOf, screenLinks } from "../src/model/links";
+import { missingLinks } from "../src/model/pages";
 import { TARGETS } from "../src/model/targets";
 import { TEMPLATES } from "../src/model/templates";
 import { walk } from "../src/model/tree";
@@ -47,12 +48,19 @@ describe("modèles de départ", () => {
       for (const s of design.screens) for (const l of screenLinks(s.root)) if (l.tab === undefined) expect(l.to, `${s.id}/${l.el.id}`).not.toBe(s.id);
     });
 
+    it("n'a rien qui se touche sans effet", () => {
+      expect(missingLinks(design).map((m) => `${m.screen.id} ${m.label}`)).toEqual([]);
+    });
+
     it("n'utilise que des icônes dessinées", () => {
       const unknown = new Set<string>();
       for (const s of design.screens)
         walk(s.root, (el) => {
           const names = el.type === "icon" ? [el.name] : el.type === "button" && el.icon ? [el.icon] : el.type === "tabbar" ? el.tabs.map((x) => x.icon) : el.type === "header" ? (el.actions ?? []) : [];
-          for (const n of names) if (typeof n === "string" && !ICON_NAMES.includes(n) && n !== "bag") unknown.add(n);
+          for (const x of names) {
+            const n = typeof x === "string" ? x : x && iconOf(x);
+            if (n && !ICON_NAMES.includes(n) && n !== "bag") unknown.add(n);
+          }
         });
       expect([...unknown]).toEqual([]);
     });

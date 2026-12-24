@@ -39,7 +39,7 @@ describe("cartOf", () => {
   });
 
   it("n'invente pas de panier, et suit celui des pages créées", () => {
-    expect(TEMPLATES.filter((t) => cartOf(t.make())).map((t) => t.id)).toEqual(["ecommerce"]);
+    expect(TEMPLATES.filter((t) => cartOf(t.make())).map((t) => t.id)).toEqual(["ecommerce", "food"]);
     const cart = cartOf(createPages(shopyline()).design);
     expect(cart?.lines.length).toBeGreaterThan(0);
     expect([...cart!.screens.values()].some((s) => s.adds.size)).toBe(true);

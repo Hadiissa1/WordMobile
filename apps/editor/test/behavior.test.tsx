@@ -8,10 +8,13 @@ import { generateProject } from "../src/codegen";
 import { behaviorOf, elsewhere, findItems, headerToggle, matches, withMarks } from "../src/model/behavior";
 import { missingLinks } from "../src/model/pages";
 import { TEMPLATES } from "../src/model/templates";
+import { findById } from "../src/model/tree";
 import type { Design, Element, ElementOf, Screen } from "../src/model/types";
 import { App } from "../src/ui/App";
 import { shopyline } from "./helpers";
 
+/** Retire le lien d'un élément. */
+const unlink = (root: Element, id: string) => void delete (findById(root, id) as ElementOf<"button">).action;
 const make = (id: string): Design => TEMPLATES.find((t) => t.id === id)!.make();
 const at = (d: Design, id: string): Screen => d.screens.find((s) => s.id === id)!;
 const page = (...children: unknown[]): Screen => ({ id: "s", name: "S", device: "iphone-15", root: { id: "root", type: "column", children } as Element });
@@ -113,10 +116,13 @@ describe("ce qui vit dans un écran", () => {
   });
 
   it("ne demande plus de page à un filtre ni au cœur d'une fiche", () => {
-    const labels = missingLinks(make("ecommerce")).map((m) => m.label);
-    expect(labels).not.toContain("Mode");
-    expect(labels).not.toContain("heart");
-    expect(labels).toContain("Se déconnecter");
+    const d = make("ecommerce");
+    unlink(at(d, "account").root, "se-deconnecter");
+    expect(missingLinks(d).map((m) => m.label)).toEqual(["Se déconnecter"]);
+    // Une ligne sans lien porte le nom de la personne, pas ses initiales.
+    const team = make("saas");
+    unlink(at(team, "team").root, "ines-moreau-2");
+    expect(missingLinks(team).map((m) => m.label)).toEqual(["Inès Moreau"]);
   });
 
   it("ne trouve jamais un élément dans un autre", () => {
@@ -199,7 +205,9 @@ describe("éditeur", () => {
   });
 
   it("dit qu'un bouton n'a pas de page, et ne tape pas dans l'écran qu'on dessine", async () => {
-    const shown = await open(make("ecommerce"));
+    const d = make("ecommerce");
+    unlink(at(d, "account").root, "se-deconnecter");
+    const shown = await open(d);
     fireEvent.click(within(shown()).getByText("Compte"));
     fireEvent.click(within(shown()).getByText("Se déconnecter"));
     expect(screen.getByText("« Se déconnecter » n'a pas encore de page.")).toBeTruthy();

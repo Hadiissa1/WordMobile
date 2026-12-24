@@ -57,6 +57,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 44 | [Boutons et recherche qui marchent](44-boutons-et-recherche.md) | Recherche, filtres, favoris, messages : le même comportement dans l'aperçu et dans le code écrit (✅) |
 | 45 | [Panier et mémoire de l'application](45-panier-et-memoire.md) | « Ajouter au panier » remplit le panier ; favoris, messages et panier restent enregistrés (✅) |
 | 46 | [La fiche de chaque article](46-fiche-de-chaque-article.md) | Chaque carte du catalogue ouvre la fiche de son article (✅) |
+| 47 | [Des modèles où tout répond](47-modeles-complets.md) | Les 14 modèles de départ, complétés et touchés bouton par bouton dans l'aperçu et dans l'application écrite (✅) |
 
 ## En une phrase
 
