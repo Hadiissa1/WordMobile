@@ -8,7 +8,7 @@
  * `IntrinsicWidth` là où il en faut un.
  */
 import type { Action, Shape } from "@wordmobile/schema";
-import { headerToggle, type Choice } from "../model/behavior";
+import { headerToggle, type Choice, withMarks } from "../model/behavior";
 import { articlesIn, type Article } from "../model/article";
 import { cartIn, savedName, type CartLine } from "../model/cart";
 import { layoutDiagram, NODE_FONT } from "../model/diagram";
@@ -190,6 +190,11 @@ class ScreenWriter {
     const c = this.live.choices.find((x) => x.buttons.includes(id));
     return c ? { c, i: c.buttons.indexOf(id), name: this.picks.of(c.id) } : null;
   }
+  /** Le « Choisi » d'une ligne ne se montre que sur la ligne choisie. */
+  private chosen(id: string): string | undefined {
+    const mark = this.live.marks.get(id);
+    return mark && `${this.picks.of(mark.choice.id)} == ${mark.i}`;
+  }
   /** Un texte du design ; dans le panier, il suit les articles. */
   private words(id: string, text: string): string {
     const { follows, totals, receipts } = this.live.cart ?? {};
@@ -222,7 +227,7 @@ class ScreenWriter {
     const { finder, others, owner } = this.live;
     this.widgets.add("search_results");
     const query = finder!.inputs.length > 0;
-    const list = others.map((o) => call("OtherPage", [["title", dartString(o.title)], ["page", dartString(o.screenName)], ["text", dartString(o.text)], ["onTap", `() => open(context, ${this.screen(o.to, o.article) ?? this.screen(o.screenId)})`]]));
+    const list = others.map((o) => call("OtherPage", [["title", dartString(o.title)], ["page", dartString(o.screenName)], ["text", dartString(o.text)], ["onTap", `() => open(context, ${this.screen(o.to, o.article === undefined ? undefined : dartString(o.article)) ?? this.screen(o.screenId)})`]]));
     // Rien à dire tant qu'on ne cherche pas : l'espace de la colonne ne change pas.
     const speaks = list.length ? `found.none || (query.trim().isNotEmpty && others.any((o) => matches(o.text, query)))` : "found.none";
     this.lists = list.length ? { items: list } : null;
@@ -237,7 +242,9 @@ class ScreenWriter {
     const fields: Line[] = [];
     const methods: Line[] = [];
     const before: Line[] = [];
-    if (this.live.sheet) before.push({ text: `final sheet = Sheet(${dartString(this.live.sheet.drawn.id)}, ${composer || finder || choices.length ? "widget." : ""}article);` });
+    const drawn = this.live.sheet && dartString(this.live.sheet.drawn.id);
+    if (drawn && composer) fields.push({ text: `Sheet get sheet => Sheet(${drawn}, widget.article);` });
+    else if (drawn) before.push({ text: `final sheet = Sheet(${drawn}, ${finder || choices.length ? "widget." : ""}article);` });
     if (finder?.inputs.length) fields.push({ text: "String query = '';", id: finder.inputs[0] });
     for (const c of choices) fields.push({ text: `int ${this.picks.of(c.id)} = ${c.initial};`, id: c.id });
     if (finder) {
@@ -257,8 +264,8 @@ class ScreenWriter {
     }
     if (composer) {
       const mine = (list: Line[], ...texts: string[]) => list.push(...texts.map((text) => ({ text, id: text ? composer.input : undefined })));
-      mine(fields, "final draft = TextEditingController();", `List<String> get messages => saved.texts(${dartString(savedName(this.page, composer.into))});`);
-      mine(methods, "void send() {", "  final text = draft.text.trim();", "  if (text.isEmpty) return;", `  saved[${dartString(savedName(this.page, composer.into))}] = [...messages, text];`, "  draft.clear();", "}", "", "@override", "void dispose() {", "  draft.dispose();", "  super.dispose();", "}");
+      mine(fields, "final draft = TextEditingController();", `List<String> get messages => saved.texts(${this.kept(composer.into)});`);
+      mine(methods, "void send() {", "  final text = draft.text.trim();", "  if (text.isEmpty) return;", `  saved[${this.kept(composer.into)}] = [...messages, text];`, "  draft.clear();", "}", "", "@override", "void dispose() {", "  draft.dispose();", "  super.dispose();", "}");
     }
     return { fields, methods, before };
   }
@@ -339,15 +346,18 @@ class ScreenWriter {
       this.navigates = true;
       return "() => goBack(context)";
     }
-    const to = this.screen(a.navigate, id === undefined ? undefined : this.live.opens.get(id));
+    const opens = id === undefined ? undefined : this.live.opens.get(id);
+    const to = this.screen(a.navigate, opens === undefined ? undefined : dartString(opens), id !== undefined && this.live.sheet?.carries.has(id));
     return to && `() => open(context, ${to}${a.transition && a.transition !== "push" ? `, Transition.${a.transition}` : ""})`;
   }
-  private screen(id: string | undefined, article?: string): string | undefined {
+  private screen(id: string | undefined, article?: string, same = false): string | undefined {
     const to = id === undefined ? undefined : this.routes.get(id);
     if (!to) return undefined;
     this.navigates = true;
     this.screens.add(to.file);
-    return `const ${to.name}(${article === undefined ? "" : `article: ${dartString(article)}`})`;
+    // La même personne, dans une autre de ses pages.
+    if (same) return `${to.name}(article: sheet.id)`;
+    return `const ${to.name}(${article === undefined ? "" : `article: ${article}`})`;
   }
 
   /** Un élément, avec tout ce qui l'entoure, prêt à être l'enfant de son parent. */
@@ -537,8 +547,9 @@ class ScreenWriter {
       if (row && !scroll && !shares(k) && (hungry(k) || (k === longest && !kids.some(hungry)))) d = wrap("Flexible");
       const names = this.live.hides.get(k.id);
       const has = this.live.cart?.lines.has(k.id) ? `cart.has(${dartString(k.id)})` : undefined;
-      if (!names && !has) return d;
-      return { ...(d as Extract<Doc, { call: string }>), when: [has, names && `found.shows(const [${names.map(dartString).join(", ")}])`].filter(Boolean).join(" && ") };
+      const chosen = this.chosen(k.id);
+      if (!names && !has && !chosen) return d;
+      return { ...(d as Extract<Doc, { call: string }>), when: [has, chosen, names && `found.shows(const [${names.map(dartString).join(", ")}])`].filter(Boolean).join(" && ") };
     });
     const { finder, composer } = this.live;
     const at = kids.findIndex((k) => k.id === (finder?.before ?? finder?.after));
@@ -577,7 +588,8 @@ class ScreenWriter {
     }
     doc = this.boxed(l, doc);
     const press = el.motion?.press ? this.timing(el.motion.press.timing) : undefined;
-    return this.touchable(doc, this.tap(el.action), press);
+    const pick = this.choice(el.id);
+    return this.touchable(doc, pick ? `() => setState(() => ${pick.name} = ${pick.i})` : this.tap(el.action, el.id), press);
   }
 
   /* Dessins : des formes SVG, dont les couleurs suivent le thème. */
@@ -646,7 +658,7 @@ class ScreenWriter {
   }
 
   file(path: string, name: string, screen: Screen, brightness: Screen["theme"], states: { kind: string; name: string; file: string }[]): CodeFile {
-    const root = this.element(screen.root, { dir: null, stretch: true, shrink: false, tall: true, endless: false, ink: "c.text", start: 0 });
+    const root = this.element(withMarks(screen.root, this.live.choices), { dir: null, stretch: true, shrink: false, tall: true, endless: false, ink: "c.text", start: 0 });
     const body = print(root, screen.root.id, WIDTH - 6, "builder: (context, c) => ", ",");
     const { fields, methods, before } = this.state();
     const lives = fields.length > 0;
@@ -827,6 +839,7 @@ const articlesFile = (list: Article[]): string =>
         `  ${dartString(a.id)}: Article(`,
         `    ${dartString(a.title)},`,
         `    ${dartString(a.price)},`,
+        ...(a.initials ? [`    initials: ${dartString(a.initials)},`] : []),
         ...(a.detail ? [`    detail: ${dartString(a.detail)},`] : []),
         ...(src ? [`    src: ${dartString(src)},`] : []),
         ...(a.image ? [`    alt: ${dartString(a.image.alt)},`] : []),

@@ -120,6 +120,11 @@ class VivantTest {
         gone("Gourde isotherme")
         tap("passer-au-paiement")
         seen("Payer 124,80\u00a0€")
+        // Toucher un moyen de paiement le choisit.
+        rule.onNodeWithTag("carte-bancaire-2").assert(hasText("Choisi"))
+        tap("paiement-a-la-livraison-2")
+        rule.onNodeWithTag("paiement-a-la-livraison-2").assert(hasText("Choisi"))
+        rule.onNodeWithTag("carte-bancaire-2").assert(!hasText("Choisi"))
         back()
 
         // L'application se ferme et se rouvre : tout est encore là.
@@ -181,5 +186,24 @@ class VivantTest {
         com.example.allo.data.Saved.restore(phone)
         seen("J'arrive !")
         seen("Garde-moi une place.")
+
+        // Une autre discussion porte le nom touché, et garde ses propres messages.
+        back()
+        ask("")
+        card("Paul Girard")
+        seen("Paul Girard")
+        gone("J'arrive !")
+        back()
+        // La fiche est celle de la personne, et « Écrire » mène à sa discussion.
+        rule.onNodeWithText("Contacts").performClick()
+        card("Paul Girard")
+        seen("Contact")
+        seen("Paul Girard")
+        seen("PG")
+        seen("Vu à 10 h 30")
+        gone("Zoé Lambert")
+        tap("ecrire")
+        seen("Paul Girard")
+        gone("Zoé Lambert")
     }
 }

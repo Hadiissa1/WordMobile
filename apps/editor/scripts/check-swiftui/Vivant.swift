@@ -118,6 +118,12 @@ final class Boutique: Vivant {
         gone("Gourde isotherme")
         press("passer-au-paiement")
         seen("Payer 124,80\u{a0}€")
+        // Toucher un moyen de paiement le choisit.
+        let apart = { abs(self.text("Choisi").frame.midY - self.text("Paiement à la livraison").frame.midY) }
+        XCTAssertGreaterThan(apart(), 40)
+        text("Paiement à la livraison").tap()
+        seen("Choisi")
+        XCTAssertLessThan(apart(), 40)
         shot("paiement")
 
         again()
@@ -163,5 +169,27 @@ final class Messagerie: Vivant {
         again()
         text("Zoé Lambert").tap()
         XCTAssertTrue(app.staticTexts["Garde une place"].waitForExistence(timeout: 10))
+
+        // Une autre discussion porte le nom touché, et garde ses propres messages.
+        press("Retour")
+        seen("Paul Girard")
+        text("Paul Girard").tap()
+        XCTAssertTrue(button("Envoyer").waitForExistence(timeout: 10))
+        count("Paul Girard", 1)
+        gone("Garde une place")
+        press("Retour")
+        // La fiche est celle de la personne, et « Écrire » mène à sa discussion.
+        press("Contacts")
+        seen("Vu à 10 h 30")
+        text("Paul Girard").tap()
+        XCTAssertTrue(button("ecrire").waitForExistence(timeout: 10))
+        count("Paul Girard", 1)
+        count("PG", 1)
+        count("Vu à 10 h 30", 1)
+        gone("Zoé Lambert")
+        shot("contact")
+        press("ecrire")
+        XCTAssertTrue(button("Envoyer").waitForExistence(timeout: 10))
+        count("Paul Girard", 1)
     }
 }

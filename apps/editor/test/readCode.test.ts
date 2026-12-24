@@ -154,6 +154,16 @@ describe.each(CODE_TARGETS.map((t) => t.id))("du code %s à l'écran", (target) 
     expect(r.complete).toBe(true);
   });
 
+  it("suit un texte réécrit dans une fiche", () => {
+    const d = TEMPLATES.find((t) => t.id === "messaging")!.make();
+    const f = generateProject(d, target).files.find((x) => x.screenId === "contact")!;
+    for (const said of ["Zoé Lambert", "En ligne"]) {
+      const r = readCode({ design: d, target, path: f.path, base: f, text: f.content.replace(new RegExp(`(show\\(['"])${said}`), "$1Nouveau texte"), valid });
+      expect(r.complete, said).toBe(true);
+      expect(JSON.stringify(r.design.screens.find((s) => s.id === "contact"))).toContain('"Nouveau texte"');
+    }
+  });
+
   it("change les textes de chaque modèle, vite", () => {
     for (const d of [...TEMPLATES.map((t) => t.make()), tout()]) {
       for (const f of generateProject(d, target).files.filter((x) => x.screenId).slice(0, 2)) {

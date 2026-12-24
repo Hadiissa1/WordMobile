@@ -13,7 +13,7 @@ import { ICONS } from "./flutter";
 import { mergeFile } from "./merge";
 import { findParent, insertElement, mapById, removeElement, uniqueId, walk } from "../model/tree";
 import { isContainer, type Design, type Element, type Tokens } from "../model/types";
-import { bag, distance, idsIn, loose, minus, NOTHING, stringsIn, words } from "./words";
+import { bag, distance, idsIn, loose, minus, NOTHING, SHOWN, stringsIn, unquote, words } from "./words";
 
 export interface Reading {
   design: Design;
@@ -91,7 +91,7 @@ function typedAt(before: string, after: string): Typed {
   const [b, a] = [bag(words(before)), bag(words(after))];
   const [plus, less] = [[...minus(a, b).keys()], [...minus(b, a).keys()]];
   // Texte posé entre deux balises : il n'a pas de guillemets.
-  const between = (s: string) => [...s.matchAll(/>([^<>{}]+)</g)].map((m) => m[1].replace(/\s+/g, " ").trim()).filter(Boolean);
+  const between = (s: string) => [...[...s.matchAll(/>([^<>{}]+)</g)].map((m) => m[1].replace(/\s+/g, " ").trim()), ...[...s.matchAll(SHOWN)].map((m) => unquote(m[1]))].filter(Boolean);
   const [bare, bareGone] = [between(after), between(before)];
   return {
     text: after,

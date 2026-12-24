@@ -4,9 +4,11 @@ import 'package:ensemble/m_ecommerce/cart.dart';
 import 'package:ensemble/m_ecommerce/saved.dart';
 import 'package:ensemble/m_ecommerce/screens/cart_screen.dart';
 import 'package:ensemble/m_ecommerce/screens/catalog_screen.dart';
+import 'package:ensemble/m_ecommerce/screens/checkout_screen.dart';
 import 'package:ensemble/m_ecommerce/screens/product_screen.dart';
 import 'package:ensemble/m_ecommerce/theme.dart' as shop;
 import 'package:ensemble/m_messaging/screens/chat_screen.dart';
+import 'package:ensemble/m_messaging/screens/contact_screen.dart';
 import 'package:ensemble/m_messaging/theme.dart' as chat;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -121,5 +123,40 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Bonjour'), findsOneWidget);
     expect(t.widget<TextField>(find.byType(TextField)).controller!.text, '');
+
+    // Une autre discussion porte son nom, et garde ses propres messages.
+    await show(
+      t,
+      chat.appTheme(Brightness.light),
+      const ChatScreen(article: 'paul-girard'),
+    );
+    expect(find.text('Paul Girard'), findsOneWidget);
+    expect(find.text('Zoé Lambert'), findsNothing);
+    expect(find.text('Bonjour'), findsNothing);
+  });
+
+  testWidgets('la fiche est celle de la personne touchée', (t) async {
+    await show(
+      t,
+      chat.appTheme(Brightness.light),
+      const ContactScreen(article: 'paul-girard'),
+    );
+    expect(find.text('Paul Girard'), findsOneWidget);
+    expect(find.text('PG'), findsOneWidget);
+    expect(find.text('Vu à 10 h 30'), findsOneWidget);
+    expect(find.text('Zoé Lambert'), findsNothing);
+    await t.tap(find.text('Écrire'));
+    await t.pumpAndSettle();
+    expect(find.byType(ChatScreen), findsOneWidget);
+    expect(find.text('Paul Girard'), findsOneWidget);
+  });
+
+  testWidgets('toucher un moyen de paiement le choisit', (t) async {
+    await show(t, shop.appTheme(Brightness.light), const CheckoutScreen());
+    expect(find.byKey(const Key('choisi')), findsOneWidget);
+    await t.tap(find.text('Paiement à la livraison'));
+    await t.pumpAndSettle();
+    expect(find.text('Choisi'), findsOneWidget);
+    expect(find.byKey(const Key('choisi')), findsNothing);
   });
 }

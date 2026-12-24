@@ -1,6 +1,6 @@
 /** Un écran qu'on essaie : il garde ce qui est tapé, choisi et allumé tant qu'il est ouvert. */
 import { useMemo, useState } from "react";
-import { behaviorOf, elsewhere, matches, type Behavior } from "../model/behavior";
+import { behaviorOf, elsewhere, marksOf, matches, withMarks, type Behavior } from "../model/behavior";
 import { articlesIn, sheetFor } from "../model/article";
 import { addArticle, cartIn, cartText, changeLine, emptyCart, linesIn, NEW_CART, savedName, type CartState } from "../model/cart";
 import type { Theme } from "../model/tokens";
@@ -39,9 +39,10 @@ export function LiveScreen({ screen: page, article, design, theme, state, spot, 
   const [picks, setPicks] = useState<Record<string, number>>({});
   const [playing, setPlaying] = useState<ReadonlySet<string>>(new Set());
   const { saved, save } = state;
-  const inbox = savedName(screen, "messages");
+  const own = (name: string) => savedName(screen, open && open !== sheet?.drawn ? `${name}/${open.id}` : name);
+  const inbox = own("messages");
   const sent = (saved[inbox] as string[] | undefined) ?? NONE;
-  const liked = (saved[savedName(screen, open && open !== sheet?.drawn ? `favoris/${open.id}` : "favoris")] as string[] | undefined) ?? NONE;
+  const liked = (saved[own("favoris")] as string[] | undefined) ?? NONE;
   const cart = cartIn(design);
   const here = cart?.screens.get(screen.id);
 
@@ -58,6 +59,10 @@ export function LiveScreen({ screen: page, article, design, theme, state, spot, 
   const hidden = hiddenBy(behavior, [query, ...filters]);
   for (const l of lines) if (!l.quantity && here?.lines.has(l.id)) hidden.hidden.add(l.id);
 
+  for (const [id, { choice, i }] of marksOf(behavior.choices)) if (picked(choice) !== i) hidden.hidden.add(id);
+  const root = useMemo(() => withMarks(screen.root, behavior.choices), [screen, behavior]);
+  const links = articles.links.get(page.id) ?? NO_LINKS;
+
   const live: Live = {
     behavior,
     typed: read,
@@ -69,7 +74,7 @@ export function LiveScreen({ screen: page, article, design, theme, state, spot, 
       const kind = behavior.toggles.get(key);
       // Un cœur reste allumé d'un écran à l'autre ; une lecture s'arrête avec le sien.
       if (kind === "play" || kind === "pause") setPlaying((s) => new Set(flip(s, key)));
-      else save(savedName(screen, open && open !== sheet?.drawn ? `favoris/${open.id}` : "favoris"), NONE, (l) => flip(l, key));
+      else save(own("favoris"), NONE, (l) => flip(l, key));
     },
     query,
     ...hidden,
@@ -93,9 +98,9 @@ export function LiveScreen({ screen: page, article, design, theme, state, spot, 
             clear: () => save<CartState>("cart", NEW_CART, (s) => emptyCart(cart, s)),
           }
         : null,
-    opens: articles.links.get(page.id) ?? NO_LINKS,
+    opens: sheet && open ? new Map([...links, ...[...sheet.carries].map((id): [string, string] => [id, open.id])]) : links,
     articleOf: (e) => articles.links.get(e.screenId)?.get(e.id),
     inert: state.inert,
   };
-  return <ScreenView root={screen.root} tokens={design.tokens} theme={screen.theme ?? theme} onLink={state.follow} spot={active ? spot : null} animate live={live} />;
+  return <ScreenView root={root} tokens={design.tokens} theme={screen.theme ?? theme} onLink={state.follow} spot={active ? spot : null} animate live={live} />;
 }

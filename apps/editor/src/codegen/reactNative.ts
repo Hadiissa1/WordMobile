@@ -1,6 +1,6 @@
 /** Design → projet React Native (Expo) complet. Voir docs/41-code-en-direct.md. */
 import type { Action, Shape } from "@wordmobile/schema";
-import { headerToggle, type Choice } from "../model/behavior";
+import { headerToggle, type Choice, withMarks } from "../model/behavior";
 import { articlesIn, type Article } from "../model/article";
 import { cartIn, savedName, type CartLine } from "../model/cart";
 import { layoutDiagram, NODE_FONT } from "../model/diagram";
@@ -94,6 +94,10 @@ class ScreenWriter {
     this.components.add("CartLines");
     return [...own, { text: "<CartLines />", id }];
   }
+  private picked(id: string, lines: Line[]): Line[] {
+    const when = this.chosen(id);
+    return when ? [{ text: `{${when} && (`, id }, ...indent(lines), { text: ")}", id }] : lines;
+  }
   /** Un élément que la recherche peut cacher. */
   private findable(id: string, lines: Line[]): Line[] {
     const names = this.live.hides.get(id);
@@ -103,6 +107,11 @@ class ScreenWriter {
     const flat = `{found.shows(${list.join(", ")}) && (`;
     const open = flat.length <= 100 ? [line(flat)] : [line("{found.shows("), ...list.map((n) => line(`  ${n},`)), line(") && (")];
     return [...open, ...indent(lines), line(")}")];
+  }
+  /** Le « Choisi » d'une ligne ne se montre que sur la ligne choisie. */
+  private chosen(id: string): string | undefined {
+    const mark = this.live.marks.get(id);
+    return mark && `${this.picks.of(mark.choice.id)} === ${mark.i}`;
   }
   /** Un texte du design ; dans le panier, il suit les articles. */
   private words(id: string, text: string): string {
@@ -167,7 +176,7 @@ class ScreenWriter {
     if (composer) {
       const id = composer.input;
       line(`const [draft, setDraft] = ${use("useState")}('');`, id);
-      line(`const [messages, setMessages] = useSaved<string[]>(${tsString(savedName(this.screen, composer.into))}, []);`, id);
+      line(`const [messages, setMessages] = useSaved<string[]>(${this.kept(composer.into)}, []);`, id);
       if (this.scrolls) line(`const scroll = ${(this.rn.add("type ScrollViewInstance"), use("useRef"))}<ScrollViewInstance>(null);`, id);
       line("const send = () => {", id);
       line("  if (!draft.trim()) return;", id);
@@ -285,8 +294,9 @@ class ScreenWriter {
     if (!a) return undefined;
     if (a.back) return this.go("back()");
     if (a.navigate === undefined || !this.routes.has(a.navigate)) return undefined;
-    const article = id === undefined ? undefined : this.live.opens.get(id);
-    const how = article !== undefined || (a.transition && a.transition !== "push") ? `, ${tsString(a.transition ?? "push")}${article === undefined ? "" : `, ${tsString(article)}`}` : "";
+    const opens = id === undefined ? undefined : this.live.opens.get(id);
+    const article = id !== undefined && this.live.sheet?.carries.has(id) ? "article.id" : opens === undefined ? undefined : tsString(opens);
+    const how = article !== undefined || (a.transition && a.transition !== "push") ? `, ${tsString(a.transition ?? "push")}${article === undefined ? "" : `, ${article}`}` : "";
     return this.go(`go(${tsString(a.navigate)}${how})`);
   }
   private go(call: string): string {
@@ -463,7 +473,8 @@ class ScreenWriter {
   private container(el: Container, ctx: Ctx): Line[] {
     const dir: Dir = el.type === "row" ? "row" : "column";
     const m = this.motionAttrs(el, ctx);
-    const onPress = this.attr("onPress", this.press(el.action, el.id));
+    const pick = this.choice(el.id);
+    const onPress = this.attr("onPress", pick ? `() => ${pick.set}(${pick.i})` : this.press(el.action, el.id));
     const touch = onPress !== undefined || m.press !== undefined;
     const scroll = !!el.scroll && !touch;
     const s = el.style ?? {};
@@ -490,7 +501,7 @@ class ScreenWriter {
     const children = el.children.flatMap((child, i) => {
       const notes = remarks(child).length;
       const lines = this.element(child, { ...inside, start: stagger * i, ...(i && separator ? { separator } : {}) });
-      const drawn = [...lines.slice(0, notes), ...this.inCart(child.id, this.findable(child.id, lines.slice(notes)))];
+      const drawn = [...lines.slice(0, notes), ...this.inCart(child.id, this.findable(child.id, this.picked(child.id, lines.slice(notes))))];
       if (finder?.before === child.id) return [...this.results(), ...drawn];
       return finder?.after === child.id ? [...drawn, ...this.results()] : drawn;
     });
@@ -606,7 +617,7 @@ class ScreenWriter {
   /* Fichier */
 
   file(path: string, name: string, screen: Screen, states: { kind: "loading" | "empty" | "error"; name: string; file: string }[]): CodeFile {
-    const body = this.element(screen.root, { dir: null, tall: true, scrolled: false, ink: "c.text", start: 0 });
+    const body = this.element(withMarks(screen.root, this.live.choices), { dir: null, tall: true, scrolled: false, ink: "c.text", start: 0 });
     const state = this.state();
     const notes = body.filter((l) => l.text.startsWith("// "));
     const jsx = body.slice(notes.length);
@@ -618,7 +629,7 @@ class ScreenWriter {
     if (sheet) this.rn.add("StyleSheet");
     // La feuille de style suit l'ordre de l'écran : un parent avant ses enfants.
     const order = new Map<string, number>();
-    walk(screen.root, (el) => order.set(el.id, order.size));
+    walk(withMarks(screen.root, this.live.choices), (el) => order.set(el.id, order.size));
     this.styles.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
     const themed = new Set(this.theme);
     if (sheet && colored) {
@@ -747,7 +758,7 @@ function tokensFile(tokens: Tokens): string {
 
 const articlesFile = (list: Article[]): string =>
   [
-    "export type Article = { title: string; price: string; detail?: string; image?: { src?: string; alt: string } };",
+    "export type Article = { title: string; price: string; initials?: string; detail?: string; image?: { src?: string; alt: string } };",
     "",
     "/** Les articles que les écrans montrent. Remplacez-les par vos données. */",
     "export const articles = {",
@@ -757,6 +768,7 @@ const articlesFile = (list: Article[]): string =>
         `  ${tsString(a.id)}: {`,
         `    title: ${tsString(a.title)},`,
         `    price: ${tsString(a.price)},`,
+        ...(a.initials ? [`    initials: ${tsString(a.initials)},`] : []),
         ...(a.detail ? [`    detail: ${tsString(a.detail)},`] : []),
         ...(a.image ? [`    image: { ${src ? `src: ${tsString(src)}, ` : ""}alt: ${tsString(a.image.alt)} },`] : []),
         "  },",

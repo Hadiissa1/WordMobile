@@ -108,7 +108,7 @@ export const health = template({
     ["doctor", "Fiche du soignant", (k) => ({
       header: { title: "Dr Inès Moreau", back: true, actions: ["heart"] },
       body: [
-        k.row([k.badge("IM", { initials: true, size: 72 }), k.col([k.sub("Dr Inès Moreau"), k.cap("Médecin généraliste"), k.cap("Accepte de nouveaux patients", "success")])], { role: "identité", gap: 3 }),
+        k.row([k.badge("IM", { initials: true, size: 72 }), k.col([k.sub("Dr Inès Moreau"), k.cap("Généraliste, à 400 m"), k.cap("Accepte de nouveaux patients", "success")])], { role: "identité", gap: 3 }),
         k.list("informations", [k.item("12 rue des Lilas, Lyon", "Accès en fauteuil roulant", { icon: "pin" }), k.item("Consultation", "Durée : 20 minutes", { icon: "clock" })]),
         k.sub("Jeudi 12 juin"),
         k.split([k.button("9 h 15"), k.button("10 h 00", { kind: "secondary" }), k.button("11 h 40", { kind: "secondary" })], "créneaux"),

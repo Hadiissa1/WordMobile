@@ -29,6 +29,8 @@ export interface Choice {
   off: "secondary" | "ghost";
   /** Mot cherché par chaque puce (vide : tout montrer), ou `null` : le choix ne filtre rien. */
   words: string[] | null;
+  /** Lignes dont l'une est dite « Choisi » : l'id de ce mot dans chaque ligne (`withMarks` l'ajoute aux autres). */
+  marks?: string[];
 }
 
 /** Ce qu'une recherche montre ou cache : une carte, une ligne de liste. */
@@ -120,6 +122,50 @@ export function choiceOf(el: Element): Omit<Choice, "words"> | null {
   const rest = buttons.find((_, i) => i !== on[0]);
   return { id: el.id, buttons: buttons.map((b) => b.id), labels: buttons.map((b) => b.label), initial: on[0] ?? -1, off: rest?.variant === "ghost" ? "ghost" : "secondary" };
 }
+
+const CHOSEN = /^(choisie?|sélectionnée?|cochée?|selected|chosen)$/i;
+const markOf = (row: Element) => (isContainer(row) ? row.children.find((c) => c.type === "text" && CHOSEN.test(c.content.trim())) : undefined);
+
+/** Des lignes dont une seule est dite « Choisi » (moyens de paiement, bénéficiaires) : toucher une ligne la choisit. */
+export function pickOf(el: Element): Choice | null {
+  if (!isContainer(el) || actionOf(el) || el.children.length < 2) return null;
+  const rows = el.children;
+  if (!rows.every((r) => r.type === "row" && !some(r, (e) => !!actionOf(e) || e.type === "button" || e.type === "input") && textsOf(r).length)) return null;
+  const on = rows.flatMap((r, i) => (markOf(r) ? [i] : []));
+  if (on.length !== 1) return null;
+  const mark = markOf(rows[on[0]])!;
+  return { id: el.id, buttons: rows.map((r) => r.id), labels: rows.map((r) => textsOf(r).find((t) => /\p{L}{3}/u.test(t)) ?? textsOf(r)[0]), initial: on[0], off: "secondary", words: null, marks: rows.map((r, i) => (i === on[0] ? mark.id : `${mark.id}.${r.id}`)) };
+}
+
+/** L'écran où chaque ligne porte son « Choisi » ; seul celui de la ligne choisie se montre. */
+export function withMarks(root: Element, choices: Choice[]): Element {
+  const picks = choices.filter((c) => c.marks);
+  if (!picks.length) return root;
+  const change = (el: Element): Element => {
+    if (!isContainer(el)) return el;
+    const pick = picks.find((c) => c.id === el.id);
+    if (!pick) return { ...el, children: el.children.map(change) } as Element;
+    const drawn = el.children[pick.initial] as Container;
+    const at = drawn.children.findIndex((c) => c.id === pick.marks![pick.initial]);
+    return {
+      ...el,
+      children: el.children.map((r, i) => {
+        if (i === pick.initial) return r;
+        const { notes: _, ...mark } = drawn.children[at];
+        const children = [...(r as Container).children];
+        children.splice(at, 0, { ...mark, id: pick.marks![i] } as Element);
+        return { ...r, children } as Element;
+      }),
+    } as Element;
+  };
+  return change(root);
+}
+/** Le mot « Choisi » d'une ligne → le choix et le rang de la ligne. */
+export function marksOf(choices: Choice[]): Map<string, { choice: Choice; i: number }> {
+  return new Map(choices.flatMap((choice) => (choice.marks ?? []).map((id, i): [string, { choice: Choice; i: number }] => [id, { choice, i }])));
+}
+/** L'élément du design derrière le « Choisi » ajouté à une autre ligne (un id du design n'a pas de point). */
+export const drawnId = (id: string): string => id.split(".")[0];
 
 const ITEM_ROLE = /^(carte|ligne de liste|tuile|card|list item|tile)\b/i;
 /** Forme d'un élément : deux cartes de même forme sont deux éléments d'une série. */
@@ -231,16 +277,19 @@ function composerOf(root: Element): Composer | null {
 export function behaviorOf(screen: Screen): Behavior {
   const { root } = screen;
   const choices: Choice[] = [];
+  const picks: Choice[] = [];
   const toggles = new Map<string, ToggleKind>();
   walk(root, (el, parent) => {
     const c = choiceOf(el);
     if (c) choices.push({ ...c, words: null });
+    const pick = pickOf(el);
+    if (pick) picks.push(pick);
     if (el.type !== "icon" || el.action) return;
     const kind = toggleOf(el.name);
     // Seule dans sa pastille, une icône décore ; elle ne se touche pas.
     if (kind && parent && isContainer(parent) && parent.children.length > 1) toggles.set(el.id, kind);
   });
-  return { choices, toggles, finder: finderOf(root, choices), composer: composerOf(root) };
+  return { choices: [...choices, ...picks], toggles, finder: finderOf(root, choices), composer: composerOf(root) };
 }
 
 /** Sur une fiche (qui a un retour), le cœur de la barre de titre met en favori ; ailleurs, il mène aux favoris. */

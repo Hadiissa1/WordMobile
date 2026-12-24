@@ -5,7 +5,7 @@
  * les lit : espace intérieur, taille, fond, bordure, toucher, animation, marge.
  */
 import type { Action } from "@wordmobile/schema";
-import { headerToggle, type Choice } from "../model/behavior";
+import { headerToggle, type Choice, withMarks } from "../model/behavior";
 import { layoutDiagram } from "../model/diagram";
 import { articlesIn, type Article } from "../model/article";
 import { cartIn, savedName, type CartLine } from "../model/cart";
@@ -90,6 +90,11 @@ class ScreenWriter {
     const c = this.live.choices.find((x) => x.buttons.includes(id));
     return c ? { c, i: c.buttons.indexOf(id), name: this.picks.of(c.id) } : null;
   }
+  /** Le « Choisi » d'une ligne ne se montre que sur la ligne choisie. */
+  private chosen(id: string): string | undefined {
+    const mark = this.live.marks.get(id);
+    return mark && `${this.picks.of(mark.choice.id)} == ${mark.i}`;
+  }
   /** Un texte du design ; dans le panier ou une fiche, il suit les articles. */
   private words(id: string, text: string): string {
     const { follows, totals, receipts } = this.live.cart ?? {};
@@ -109,7 +114,10 @@ class ScreenWriter {
     const { adds, edits, pays } = this.live.cart ?? {};
     const edit = edits?.get(id);
     if (edit) return `cart.change(${str(edit.line)}, by: ${edit.by})`;
-    const go = this.go(action, this.live.opens.get(id));
+    const pick = this.choice(id);
+    if (pick) return `${pick.name} = ${pick.i}`;
+    const opens = this.live.opens.get(id);
+    const go = this.go(action, this.live.sheet?.carries.has(id) ? "sheet.id" : opens === undefined ? undefined : str(opens));
     const article = adds?.get(id);
     if (go && pays?.has(id)) return `${go}; cart.clear()`;
     if (!article) return go;
@@ -120,14 +128,19 @@ class ScreenWriter {
   }
   private results(): Block {
     const { finder, others, owner } = this.live;
-    const list = others.map((o): Doc => block("OtherPage", [["title", str(o.title)], ["page", str(o.screenName)], ["text", str(o.text)], ["action", `{ ${this.go({ navigate: o.to ?? o.screenId }, o.article) ?? this.go({ navigate: o.screenId }) ?? ""} }`]]));
+    const list = others.map((o): Doc => block("OtherPage", [["title", str(o.title)], ["page", str(o.screenName)], ["text", str(o.text)], ["action", `{ ${this.go({ navigate: o.to ?? o.screenId }, o.article === undefined ? undefined : str(o.article)) ?? this.go({ navigate: o.screenId }) ?? ""} }`]]));
     return block("SearchResults", [["none", "found.none"], finder!.inputs.length > 0 && ["query", "query"], list.length > 0 && ["others", { items: list }]], { id: owner });
   }
   /** Ce que l'écran retient, ce qu'il fait, et ce qu'il cherche à chaque dessin. */
   private state(): { fields: Line[]; methods: Line[]; before: Line[] } {
     const { finder, choices, composer, owner } = this.live;
     const [fields, methods, before]: Line[][] = [[], [], []];
-    if (this.live.sheet) before.push({ text: `let sheet = ArticleSheet(drawn: ${str(this.live.sheet.drawn.id)}, article: article)` });
+    if (this.live.sheet) {
+      const sheet = `ArticleSheet(drawn: ${str(this.live.sheet.drawn.id)}, article: article)`;
+      // Ses messages sont lus hors de `body` : la fiche doit s'y trouver aussi.
+      if (composer) fields.push({ text: `private var sheet: ArticleSheet { ${sheet} }` });
+      else before.push({ text: `let sheet = ${sheet}` });
+    }
     if (finder?.inputs.length) fields.push({ text: '@State private var query = ""', id: finder.inputs[0] });
     for (const c of choices) fields.push({ text: `@State private var ${this.picks.of(c.id)} = ${c.initial}`, id: c.id });
     if (finder) {
@@ -145,7 +158,7 @@ class ScreenWriter {
     }
     if (composer) {
       const mine = (list: Line[], ...texts: string[]) => list.push(...texts.map((text): Line => ({ text, id: composer.input })));
-      const name = str(savedName(this.page, composer.into));
+      const name = this.kept(composer.into);
       mine(fields, '@State private var draft = ""', `private var messages: [String] { saved.texts(${name}) }`);
       mine(methods, "private func send() {", "    let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)", "    guard !text.isEmpty else { return }", `    saved.add(text, to: ${name})`, '    draft = ""', "}");
     }
@@ -204,7 +217,7 @@ class ScreenWriter {
     if (!a) return undefined;
     if (a.back) return "nav.back()";
     const to = a.navigate === undefined ? undefined : this.routes.get(a.navigate);
-    return to && `nav.open(.${to}${a.transition && a.transition !== "push" ? `, .${a.transition}` : ""}${article === undefined ? "" : `, article: ${str(article)}`})`;
+    return to && `nav.open(.${to}${a.transition && a.transition !== "push" ? `, .${a.transition}` : ""}${article === undefined ? "" : `, article: ${article}`})`;
   }
 
   /** Taille d'une boîte. `more` : hauteur par défaut d'un graphique ou d'une scène. */
@@ -263,7 +276,7 @@ class ScreenWriter {
       ...(ctx.separator && !setsTop(s.padding) ? [`.padding(.top, ${ctx.separator})`] : []),
       ...(ctx.separator && s.borderWidth === undefined ? [".overlay(alignment: .top) { Line(color: c.border) }"] : []),
       // Sans cela, l'identifiant d'un conteneur remplacerait ceux de ses enfants.
-      ...(isContainer(el) && !el.action && !press ? [".accessibilityElement(children: .contain)"] : []),
+      ...(isContainer(el) && !el.action && !press && !this.choice(el.id) ? [".accessibilityElement(children: .contain)"] : []),
       `.accessibilityIdentifier(${str(el.id)})`,
     ];
   }
@@ -274,7 +287,7 @@ class ScreenWriter {
     const own = isContainer(el) ? this.container(el, ctx, at) : this.leaf(el, ctx, at);
     const names = this.live.hides.get(el.id);
     const has = this.live.cart?.lines.has(el.id) ? `cart.has(${str(el.id)})` : undefined;
-    const when = names ? block(`${has ? `${has} && ` : ""}found.shows`, names.map((n) => [null, str(n)])) : has;
+    const when = names ? block(`${has ? `${has} && ` : ""}found.shows`, names.map((n) => [null, str(n)])) : (has ?? this.chosen(el.id));
     return { ...own, chain: [...(own.chain ?? []), ...this.around(el, ctx)], id: el.id, notes: remarks(el), ...(when ? { when } : {}) };
   }
 
@@ -420,7 +433,7 @@ class ScreenWriter {
   }
 
   file(name: string, screen: Screen, theme: Screen["theme"], states: { kind: keyof typeof STATE_WORD; name: string }[], start: string): CodeFile {
-    const root = this.element(screen.root, ROOT);
+    const root = this.element(withMarks(screen.root, this.live.choices), ROOT);
     const { fields, methods, before } = this.state();
     const content = indent([...before, ...(root.notes ?? []).map((n): Line => ({ text: `// ${n}`, id: screen.root.id })), ...print(root, screen.root.id, SWIFT.width - 12)], 12);
     const line = (text: string): Line => ({ text });
@@ -582,9 +595,9 @@ extension Color {
 /* ---------- Articles et panier ---------- */
 
 const articlesFile = (list: Article[]): string => {
-  const one = ({ title, price, detail, image }: Article) => {
+  const one = ({ title, price, initials, detail, image }: Article) => {
     const src = webImage(image?.src);
-    return block("Article", [["title", str(title)], ["price", str(price)], !!detail && ["detail", str(detail)], !!src && ["src", str(src)], !!image && ["alt", str(image.alt)]]);
+    return block("Article", [["title", str(title)], !!price && ["price", str(price)], !!initials && ["initials", str(initials)], !!detail && ["detail", str(detail)], !!src && ["src", str(src)], !!image && ["alt", str(image.alt)]]);
   };
   return ["/// Les articles que les écrans montrent. Remplacez-les par vos données.", "let articles: [String: Article] = [", ...list.flatMap((a) => indent(print(one(a), undefined, SWIFT.width - 4, `${str(a.id)}: `, ","), 4).map((l) => l.text)), "]", ""].join("\n");
 };

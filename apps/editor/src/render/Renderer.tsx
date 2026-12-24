@@ -423,9 +423,8 @@ function actOf(el: Element, live: Live) {
   if (edit) return { ...tapProps(() => live.cart!.change(edit.line, edit.by)), ...(edit.by === 0 ? { "aria-label": "Retirer" } : {}) };
   if (live.cart?.on.adds.has(el.id)) return tapProps(() => live.cart!.add(el.id));
   if (live.behavior.composer?.send === el.id) return { ...tapProps(live.send), "aria-label": "Envoyer" };
-  if (el.type !== "button") return undefined;
   const choice = live.behavior.choices.find((x) => x.buttons.includes(el.id));
-  if (!choice) return tapProps(() => live.inert(el.label));
+  if (!choice) return el.type !== "button" ? undefined : tapProps(() => live.inert(el.label));
   const i = choice.buttons.indexOf(el.id);
   return { ...tapProps(() => live.pick(choice, i)), "aria-pressed": live.picked(choice) === i };
 }
