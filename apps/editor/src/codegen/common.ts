@@ -8,7 +8,7 @@
  * importé). Ils ne sortent d'ici que par `tsString`, `dartString`, `kotlinString`,
  * `swiftString`, `appTitle`, `comment` ou `Names` : un texte ne peut pas devenir du code.
  */
-import { behaviorOf, elsewhere, type Behavior, type Elsewhere } from "../model/behavior";
+import { behaviorOf, drawnId, elsewhere, marksOf, type Behavior, type Elsewhere } from "../model/behavior";
 import { articlesIn, type Sheet } from "../model/article";
 import { cartIn, type ScreenCart } from "../model/cart";
 import type { Design, Element, Screen, Style, Tokens } from "../model/types";
@@ -46,7 +46,7 @@ export const CODE_TARGETS: { id: CodeTarget; name: string }[] = [
 ];
 
 export function fromLines(path: string, lines: Line[], screenId?: string): CodeFile {
-  return { path, content: `${lines.map((l) => l.text).join("\n")}\n`, owners: lines.map((l) => l.id), screenId };
+  return { path, content: `${lines.map((l) => l.text).join("\n")}\n`, owners: lines.map((l) => l.id && drawnId(l.id)), screenId };
 }
 
 export const indent = (lines: Line[], by = 2): Line[] => lines.map((l) => (l.text ? { ...l, text: " ".repeat(by) + l.text } : l));
@@ -161,6 +161,8 @@ export interface Live extends Behavior {
   sheet: Sheet | null;
   /** Carte ou ligne → article dont elle ouvre la fiche. */
   opens: ReadonlyMap<string, string>;
+  /** Le « Choisi » de chaque ligne → son choix. */
+  marks: ReturnType<typeof marksOf>;
 }
 export function liveOf(design: Design, screen: Screen): Live {
   const b = behaviorOf(screen);
@@ -169,9 +171,10 @@ export function liveOf(design: Design, screen: Screen): Live {
   const { sheets, links } = articlesIn(design);
   return {
     ...b,
+    marks: marksOf(b.choices),
     sheet: sheets.get(screen.id) ?? null,
     opens: links.get(screen.id) ?? new Map(),
-    cart: cart && (cart.lines.size || cart.totals.size || cart.adds.size) ? cart : null,
+    cart: cart && (cart.lines.size || cart.totals.size || cart.receipts.size || cart.adds.size) ? cart : null,
     others: f?.inputs.length ? elsewhere(design, screen).map((e) => ({ ...e, article: links.get(e.screenId)?.get(e.id) })) : [],
     hides: new Map([...(f?.items ?? []).map((i): [string, string[]] => [i.id, [i.id]]), ...(f?.zones ?? [])]),
     owner: f ? (f.inputs[0] ?? b.choices.find((c) => c.words)!.id) : undefined,

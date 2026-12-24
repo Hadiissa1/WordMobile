@@ -2,7 +2,9 @@ import Foundation
 
 struct Article {
     let title: String
-    let price: String
+    /// Vide pour ce qui ne se vend pas : une personne, une discussion.
+    var price = ""
+    var initials = ""
     var detail = ""
     /// Sa photo : son adresse et sa description.
     var src: String?
@@ -14,14 +16,14 @@ struct Article {
 struct ArticleSheet {
     let open: Article
     private let drawn: Article
-    private let id: String
+    let id: String
     private let same: Bool
 
     init(drawn drawnId: String, article: String) {
         drawn = articles[drawnId]!
         open = articles[article] ?? drawn
-        id = article
-        same = article == drawnId || articles[article] == nil
+        id = articles[article] == nil ? drawnId : article
+        same = id == drawnId
     }
 
     /// Un texte du dessin, pour l'article ouvert.
@@ -30,7 +32,8 @@ struct ArticleSheet {
         switch text.split(whereSeparator: \.isWhitespace).joined(separator: " ") {
         case drawn.title: return open.title
         case drawn.detail: return open.detail
-        default: return withAmount(text, amountOf(open.price))
+        case drawn.initials: return open.initials
+        default: return open.price.isEmpty ? text : withAmount(text, amountOf(open.price))
         }
     }
 

@@ -73,6 +73,13 @@ export async function tryShop({ el, text, shot }) {
   await gone(text("Gourde isotherme"));
   await el("passer-au-paiement").click();
   await text("Payer 124,80 €").waitFor();
+  // Toucher un moyen de paiement le choisit.
+  await el("choisi").waitFor();
+  await el("paiement-a-la-livraison-2").click();
+  await gone(el("choisi"));
+  await el("choisi.paiement-a-la-livraison-2").waitFor();
+  assert.equal(await text("Choisi").count(), 1);
+  await shot("paiement");
   await el("header").getByLabel("Retour").click();
   await tryKeptShop({ el, text });
 }
@@ -83,6 +90,23 @@ export async function tryKeptShop({ el, text }) {
   await text("Sable, quantité 2").waitFor();
   await text("Lampe de bureau").waitFor();
   await gone(text("Gourde isotherme"));
+}
+
+/** Le sac en noir a sa propre ligne ; une fois payé, le panier est vide. Après `tryKeptShop`. */
+export async function tryPaidShop({ el, text }) {
+  await el("tabbar").getByText("Catalogue").click();
+  await text("Sac en toile").click();
+  await el("noir").click();
+  await el("ajouter-au-panier").click();
+  await text("Noir, quantité 1").waitFor();
+  await text("Sable, quantité 2").waitFor();
+  await el("passer-au-paiement").click();
+  await text("Payer 164,70 €").click();
+  await text("Merci !").waitFor();
+  await text("164,70 €").waitFor();
+  await el("retour-a-l-accueil").click();
+  await el("tabbar").getByText("Panier").click();
+  await text("Votre panier est vide.").waitFor();
 }
 
 /** Modèle de messagerie, liste des discussions affichée. */
@@ -98,6 +122,28 @@ export async function tryChat({ el, text, shot }) {
   await field.press("Enter");
   await text("Garde-moi une place.").waitFor();
   await shot("message");
+
+  // Une autre discussion porte le nom touché, et garde ses propres messages.
+  const back = () => el("header").getByLabel("Retour").click();
+  const named = (name) => el("header").getByText(name, { exact: true }).waitFor();
+  await back();
+  await el("recherche").locator("input").fill("");
+  await text("Paul Girard").click();
+  await named("Paul Girard");
+  await gone(text("J'arrive !"));
+  await back();
+
+  // La fiche est celle de la personne, et « Écrire » mène à sa discussion.
+  await el("tabbar").getByText("Contacts").click();
+  await text("Paul Girard").click();
+  await named("Contact");
+  await text("Paul Girard").waitFor();
+  await text("PG").waitFor();
+  await text("Vu à 10 h 30").waitFor();
+  await gone(text("Zoé Lambert"));
+  await shot("contact");
+  await el("ecrire").click();
+  await named("Paul Girard");
 }
 
 /** Les messages de `tryChat`, après un départ et un retour. */

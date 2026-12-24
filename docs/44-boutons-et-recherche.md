@@ -12,6 +12,7 @@ L'application affichée par WordMobile s'utilise, et celle qu'il écrit se compo
 | --- | --- |
 | Champ de recherche | Filtre les cartes et les lignes de l'écran, sans tenir compte des accents, des majuscules ni du pluriel. Montre aussi ce qui est trouvé dans les autres pages ; un toucher l'ouvre |
 | Rangée de puces (« Tout, Mode, Maison ») | Une seule est choisie. Elle filtre si ses mots se lisent dans les cartes ; sinon c'est un simple choix (« Sable, Noir ») |
+| Lignes dont une seule est dite « Choisi » (moyens de paiement, bénéficiaires) | Toucher une ligne la choisit : le mot passe sur elle |
 | Cœur, signet | Se remplit. Dans une barre de titre, seulement sur une page qui a un retour ; ailleurs, il mène à une page |
 | Lecture, pause | S'échangent |
 | Champ suivi d'une icône d'envoi | Le message s'ajoute à la discussion, le champ se vide |
@@ -59,4 +60,5 @@ Les mêmes gestes (`e2e/live.mjs`) sont joués dans l'aperçu (`e2e/live.e2e.mjs
 - Personne ne répond à un message envoyé.
 - Des puces dont la couleur est posée à la main restent des boutons ordinaires.
 - Dans l'application écrite, un bouton sans lien ne fait rien : créez sa page avant d'exporter.
-- Pas encore essayé sur un vrai téléphone.
+- Essayé sur un téléphone Android avec Expo Go, pas encore sur un iPhone.
+- Le paiement choisi se voit sur sa page ; rien ne l'envoie à un service de paiement.

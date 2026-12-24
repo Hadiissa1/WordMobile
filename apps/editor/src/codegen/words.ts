@@ -18,13 +18,16 @@ export function unquote(literal: string): string {
     return { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f", "0": "\0" }[c] ?? c;
   });
 }
+/** Dans une fiche, `{article.show('Zoé')}` affiche un texte qui, réécrit, redevient un texte simple. */
+export const SHOWN = /(?<!=)\{article\.show\(('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*")\)\}/g;
+const shown = (code: string) => code.replace(SHOWN, (_, s: string) => (/^[^{}<>&\\'"]+$/.test(s.slice(1, -1)) ? s.slice(1, -1) : `{${s}}`));
 const quoted = (w: string) => w.length > 1 && /^['"`]/.test(w) && w.endsWith(w[0]);
 
 /** Mots qui comptent : ni virgules, ni point-virgules, ni id ; une chaîne vaut par son texte. */
 export function words(code: string): string[] {
   // `c['4xl']` et `space[3]` se lisent comme `c.primary` : d'un bloc, sans crochet qui se confonde avec un autre.
   // `styles.titre2` : le chiffre distingue deux copies, comme l'id.
-  return (withoutIds(code).replace(/(\w)\[(\d+|'[^'\]]*'|"[^"\]]*")\]/g, "$1.$2").replace(/\b(styles\.[\w$]*?[A-Za-z_$])\d+\b/g, "$1").match(WORD) ?? []).filter((w) => w !== "," && w !== ";").map((w) => (quoted(w) ? `"${unquote(w)}` : w));
+  return (shown(withoutIds(code)).replace(/(\w)\[(\d+|'[^'\]]*'|"[^"\]]*")\]/g, "$1.$2").replace(/\b(styles\.[\w$]*?[A-Za-z_$])\d+\b/g, "$1").match(WORD) ?? []).filter((w) => w !== "," && w !== ";").map((w) => (quoted(w) ? `"${unquote(w)}` : w));
 }
 export const stringsIn = (list: readonly string[]): string[] => list.filter((w) => w.length > 0 && w[0] === '"' && w !== '"').map((w) => w.slice(1));
 

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Auth, readAuthConfig } from "../src/auth/session";
 import { generateProject } from "../src/codegen";
-import { addArticle, cartOf, cartText, changeLine, linesIn, NEW_CART } from "../src/model/cart";
+import { addArticle, cartOf, cartText, changeLine, emptyCart, linesIn, NEW_CART } from "../src/model/cart";
 import { amountOf, withAmount, withQuantity } from "../src/model/money";
 import { createPages } from "../src/model/pages";
 import { TEMPLATES } from "../src/model/templates";
@@ -59,9 +59,38 @@ describe("cartOf", () => {
     expect(total(s)).toBe("0,00 €");
     expect(changeLine(cart, s, cart.lines[0].id, -1).quantities[cart.lines[0].id]).toBe(0);
   });
+
+  it("garde une ligne par couleur, et se vide une fois payé", () => {
+    const cart = cartOf(shop())!;
+    expect(cart.lines.map((l) => l.option)).toEqual(["Sable", "Bleu"]);
+    expect(cart.screens.get("product")!.options.map((c) => c.labels)).toEqual([["Sable", "Noir", "Olive"]]);
+    expect([...cart.screens.get("checkout")!.pays]).toEqual(["payer-79-70"]);
+    const bag = { title: "Sac en toile", price: "39,90 €" };
+    let s = addArticle(cart, addArticle(cart, addArticle(cart, NEW_CART, bag, "Noir"), bag, "noir"), bag, "Sable");
+    expect(linesIn(cart, s).map((l) => [l.option, l.quantity])).toEqual([["Sable", 2], ["Bleu", 2], ["Noir", 2]]);
+    s = emptyCart(cart, s);
+    // La page « Merci » garde le montant payé : 39,90 × 4 + 19,90 × 2.
+    expect(cartText(cart, s, cart.screens.get("confirmation")!, "79-70", "79,70 €")).toBe("199,40 €");
+    expect(linesIn(cart, s).every((l) => l.quantity === 0)).toBe(true);
+    expect(cartText(cart, s, cart.screens.get("cart")!, "79-70", "79,70 €")).toBe("0,00 €");
+  });
+  it("n'emporte pas des puces qui ne décrivent pas l'article", () => {
+    const d = JSON.parse(JSON.stringify(shop()).replaceAll("Sable", "Description").replaceAll("Noir", "Avis").replaceAll('"Couleur"', '"En savoir plus"').replace("Description, quantité", "Quantité")) as Design;
+    expect(cartOf(d)!.screens.get("product")!.options).toEqual([]);
+  });
 });
 
 describe("code écrit", () => {
+  it.each([
+    ["react-native", "cart.add(article, ['Sable', 'Noir', 'Olive'][filtres]);", /nav\.go\('confirmation', 'modal'\);\s+cart\.clear\(\);/],
+    ["flutter", "cart.add(sheet.open.title, sheet.open.price, ['Sable', 'Noir', 'Olive'][filtres])", /ConfirmationScreen[\s\S]*cart\.clear\(\);/],
+    ["swiftui", 'cart.add(sheet.open.title, sheet.open.price, ["Sable", "Noir", "Olive"][filtres])', /; cart\.clear\(\)/],
+    ["jetpack-compose", 'Cart.add(sheet.open.title, sheet.open.price, listOf("Sable", "Noir", "Olive")[filtres])', /; Cart\.clear\(\)/],
+  ] as const)("emporte la couleur, et vide le panier une fois payé (%s)", (target, add, pay) => {
+    const code = (id: string) => generateProject(shop(), target).files.find((f) => f.screenId === id)!.content.replace(/\s+/g, " ");
+    expect(code("product")).toContain(add);
+    expect(code("checkout")).toMatch(pay);
+  });
   it.each(["react-native", "flutter", "swiftui", "jetpack-compose"] as const)("garde un titre hostile dans une chaîne (%s)", (target) => {
     const evil = "'; boum(); //${x} $y \\\\(x)";
     const d = JSON.parse(JSON.stringify(shop()).replaceAll("Sac en toile", evil)) as Design;
@@ -84,7 +113,7 @@ describe("code écrit", () => {
     const files = generateProject(shop(), target).files;
     const of = (name: string) => files.find((f) => f.path.endsWith(`/${name}.${ext}`))?.content;
     expect(of("CatalogScreen")).toContain(link);
-    expect(of("ProductScreen")).toContain(`${cart}add(sheet.open.title, sheet.open.price); nav.open(`);
+    expect(of("ProductScreen")).toContain(`${cart}add(sheet.open.title, sheet.open.price, `);
     expect(of("ProductScreen")).toContain('sheet.saved("product/header-0")');
     for (const part of [line, `${cart}total("79,70\u00a0€")`, "CartLines()"]) expect(of("CartScreen")).toContain(part);
     expect(of("CheckoutScreen")).toContain(`${cart}total("Payer 79,70\u00a0€")`);
@@ -106,6 +135,7 @@ describe("éditeur", () => {
     fireEvent.click(view().getByText("Ajouter au panier"));
     expect(view().getByText("Baskets blanches")).toBeTruthy();
     expect(view().getAllByText("153,70 €")).toHaveLength(2);
+    expect(view().getByText("Sable, quantité 1", { selector: ".wm-cart-line *" })).toBeTruthy();
     for (const b of view().getAllByRole("button", { name: /^Retirer/ })) fireEvent.click(b);
     expect(view().getByText("Votre panier est vide.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Recommencer/ }));

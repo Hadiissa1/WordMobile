@@ -3,7 +3,13 @@ import 'money.dart';
 import 'saved.dart';
 
 class CartLine {
-  const CartLine(this.id, this.title, this.price, this.quantity);
+  const CartLine(
+    this.id,
+    this.title,
+    this.price,
+    this.quantity, [
+    this.option,
+  ]);
 
   final String id;
   final String title;
@@ -12,7 +18,10 @@ class CartLine {
   final String price;
   final int quantity;
 
-  CartLine times(int quantity) => CartLine(id, title, price, quantity);
+  /// Couleur, taille… choisie.
+  final String? option;
+
+  CartLine times(int quantity) => CartLine(id, title, price, quantity, option);
 }
 
 double _sum(List<CartLine> lines) =>
@@ -41,8 +50,9 @@ class Cart {
           'title': final String title,
           'price': final String price,
           'quantity': final int quantity,
+          'option': final String? option,
         })
-          CartLine('+$title', title, price, quantity),
+          CartLine(_id(title, option), title, price, quantity, option),
   ];
   List<CartLine> get _lines => [
     for (final l in drawn)
@@ -57,21 +67,48 @@ class Cart {
   CartLine? _line(String id) => _lines.where((l) => l.id == id).firstOrNull;
   bool has(String id) => (_line(id)?.quantity ?? 0) > 0;
 
-  void _keep(Map<String, Object?> quantities, List<CartLine> added) {
+  void _keep(
+    Map<String, Object?> quantities,
+    List<CartLine> added, [
+    double? paid,
+  ]) {
     saved[_key] = {
       'quantities': quantities,
+      'paid': paid,
       'added': [
         for (final l in added)
           if (l.quantity > 0)
-            {'title': l.title, 'price': l.price, 'quantity': l.quantity},
+            {
+              'title': l.title,
+              'price': l.price,
+              'quantity': l.quantity,
+              'option': l.option,
+            },
       ],
     };
   }
 
-  void add(String title, String price) {
-    final known = _lines.where((l) => _name(l.title) == _name(title));
+  static String _id(String title, String? option) =>
+      option == null ? '+$title' : '+$title/$option';
+
+  /// Le panier après le paiement.
+  void clear() =>
+      _keep({for (final l in drawn) l.id: 0}, [], _sum(_lines));
+
+  /// Le même article dans une autre couleur ([option]) a sa propre ligne.
+  void add(String title, String price, [String? option]) {
+    final known = _lines.where(
+      (l) =>
+          _name(l.title) == _name(title) &&
+          (option == null ||
+              l.option == null ||
+              _name(l.option!) == _name(option)),
+    );
     if (known.isNotEmpty) return change(known.first.id, 1);
-    _keep(_quantities, [...added, CartLine('+$title', title, price, 1)]);
+    _keep(_quantities, [
+      ...added,
+      CartLine(_id(title, option), title, price, 1, option),
+    ]);
   }
 
   /// [by] : un de plus, un de moins, ou 0 pour retirer la ligne.
@@ -97,6 +134,15 @@ class Cart {
       );
     }
     return withAmount(text, amountOf(line.price) * line.quantity);
+  }
+
+  /// Un texte de la page qui suit le paiement : le montant payé.
+  String paid(String text) {
+    final sum = switch (_changes['paid']) {
+      final num n => n,
+      _ => _sum(_lines),
+    };
+    return withAmount(text, amountOf(text) + sum - _sum(drawn));
   }
 
   /// Un texte qui dit le total ; les frais dessinés restent comptés.

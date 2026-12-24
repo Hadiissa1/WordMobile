@@ -4,9 +4,11 @@ import 'package:ensemble/m_ecommerce/cart.dart';
 import 'package:ensemble/m_ecommerce/saved.dart';
 import 'package:ensemble/m_ecommerce/screens/cart_screen.dart';
 import 'package:ensemble/m_ecommerce/screens/catalog_screen.dart';
+import 'package:ensemble/m_ecommerce/screens/checkout_screen.dart';
 import 'package:ensemble/m_ecommerce/screens/product_screen.dart';
 import 'package:ensemble/m_ecommerce/theme.dart' as shop;
 import 'package:ensemble/m_messaging/screens/chat_screen.dart';
+import 'package:ensemble/m_messaging/screens/contact_screen.dart';
 import 'package:ensemble/m_messaging/theme.dart' as chat;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -82,7 +84,15 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Tapis de sport'), findsOneWidget);
     expect(find.text('153,60\u00a0€'), findsNWidgets(2));
-    cart.change('+Tapis de sport', 0);
+    expect(find.text('Sable, quantité 1'), findsOneWidget);
+    cart.change('+Tapis de sport/Sable', 0);
+
+    // Une autre couleur a sa propre ligne.
+    cart.add('Sac en toile', '39,90 €', 'Noir');
+    await t.pumpAndSettle();
+    expect(find.text('Noir, quantité 1'), findsOneWidget);
+    expect(find.text('Sable, quantité 2'), findsOneWidget);
+    cart.change('+Sac en toile/Noir', 0);
 
     // Un article qui n'est pas dans le design.
     cart.add('Veste légère', '1 089,00 €');
@@ -99,8 +109,8 @@ void main() {
     await t.tap(find.byIcon(Icons.delete_outline).last);
     await t.pumpAndSettle();
     expect(find.text('Veste légère'), findsNothing);
-    cart.change('sac-en-toile-2', 0);
-    cart.change('gourde-isotherme-2', 0);
+    // Payer vide le panier.
+    cart.clear();
     await t.pumpAndSettle();
     expect(find.text('Votre panier est vide.'), findsOneWidget);
     expect(find.text('0,00\u00a0€'), findsNWidgets(2));
@@ -113,5 +123,40 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Bonjour'), findsOneWidget);
     expect(t.widget<TextField>(find.byType(TextField)).controller!.text, '');
+
+    // Une autre discussion porte son nom, et garde ses propres messages.
+    await show(
+      t,
+      chat.appTheme(Brightness.light),
+      const ChatScreen(article: 'paul-girard'),
+    );
+    expect(find.text('Paul Girard'), findsOneWidget);
+    expect(find.text('Zoé Lambert'), findsNothing);
+    expect(find.text('Bonjour'), findsNothing);
+  });
+
+  testWidgets('la fiche est celle de la personne touchée', (t) async {
+    await show(
+      t,
+      chat.appTheme(Brightness.light),
+      const ContactScreen(article: 'paul-girard'),
+    );
+    expect(find.text('Paul Girard'), findsOneWidget);
+    expect(find.text('PG'), findsOneWidget);
+    expect(find.text('Vu à 10 h 30'), findsOneWidget);
+    expect(find.text('Zoé Lambert'), findsNothing);
+    await t.tap(find.text('Écrire'));
+    await t.pumpAndSettle();
+    expect(find.byType(ChatScreen), findsOneWidget);
+    expect(find.text('Paul Girard'), findsOneWidget);
+  });
+
+  testWidgets('toucher un moyen de paiement le choisit', (t) async {
+    await show(t, shop.appTheme(Brightness.light), const CheckoutScreen());
+    expect(find.byKey(const Key('choisi')), findsOneWidget);
+    await t.tap(find.text('Paiement à la livraison'));
+    await t.pumpAndSettle();
+    expect(find.text('Choisi'), findsOneWidget);
+    expect(find.byKey(const Key('choisi')), findsNothing);
   });
 }

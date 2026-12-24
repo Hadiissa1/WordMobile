@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { matches as kitMatches, search } from "../kits/react-native/src/search";
 import { readAuthConfig, Auth } from "../src/auth/session";
 import { generateProject } from "../src/codegen";
-import { behaviorOf, elsewhere, findItems, headerToggle, matches } from "../src/model/behavior";
+import { behaviorOf, elsewhere, findItems, headerToggle, matches, withMarks } from "../src/model/behavior";
 import { missingLinks } from "../src/model/pages";
 import { TEMPLATES } from "../src/model/templates";
 import type { Design, Element, ElementOf, Screen } from "../src/model/types";
@@ -84,6 +84,20 @@ describe("ce qui vit dans un écran", () => {
     expect(only(button("1", "Pizza", "secondary", { role: "puce (chip) de filtre" }))[0]).toMatchObject({ initial: -1, words: ["Pizza"] });
   });
 
+  it("fait suivre « Choisi » à la ligne touchée", () => {
+    const row = (id: string, ...more: unknown[]) => ({ id, type: "row", children: [text(`${id}-nom`, `Moyen ${id}`), ...more] });
+    const list = (...children: unknown[]) => page({ id: "l", type: "list", children });
+    const s = list(row("a"), row("b", text("m", "Choisi")), row("c"));
+    const [choice] = behaviorOf(s).choices;
+    expect(choice).toMatchObject({ id: "l", buttons: ["a", "b", "c"], initial: 1, words: null, marks: ["m.a", "m", "m.c"] });
+    expect(JSON.stringify(withMarks(s.root, [choice])).match(/"Choisi"/g)).toHaveLength(3);
+    // Deux lignes choisies, une ligne qui mène ailleurs, ou un autre mot : la liste reste telle quelle.
+    expect(behaviorOf(list(row("a", text("n", "Choisi")), row("b", text("m", "Choisi")))).choices).toEqual([]);
+    expect(behaviorOf(list({ ...row("a"), action: { navigate: "x" } }, row("b", text("m", "Choisi")))).choices).toEqual([]);
+    expect(behaviorOf(list(row("a"), row("b", text("m", "Payé")))).choices).toEqual([]);
+    for (const [id, screen, labels] of [["ecommerce", "checkout", ["Carte bancaire", "Paiement à la livraison"]], ["banking", "transfer", ["Paul Girard", "Zoé Lambert"]]] as const) expect(behaviorOf(at(make(id), screen)).choices.map((c) => c.labels)).toEqual([labels]);
+  });
+
   it("place les résultats après le champ quand l'écran n'a rien à filtrer", () => {
     const f = behaviorOf(page({ id: "bar", type: "row", children: [find, { id: "i", type: "icon", name: "filter" }] }, text("t", "Tapez un mot"))).finder!;
     expect(f).toMatchObject({ items: [], after: "bar" });
@@ -140,6 +154,21 @@ describe("code écrit", () => {
     expect(code("ecommerce", name.replace("Home", "Catalog"))).toContain("filtres = 3");
     expect(code("social", name)).toContain("AppToggle(");
     expect(code("messaging", name.replace("Home", "Chat"))).toContain("Sent(messages)");
+  });
+});
+
+describe("lignes dont une est choisie", () => {
+  it.each([
+    ["react-native", "() => setMoyensDePaiement(1)", "moyensDePaiement === 1 && ("],
+    ["flutter", "setState(() => moyensDePaiement = 1)", "if (moyensDePaiement == 1)"],
+    ["swiftui", ".tap { moyensDePaiement = 1 }", "if moyensDePaiement == 1 {"],
+    ["jetpack-compose", ".tap { moyensDePaiement = 1 }", "if (moyensDePaiement == 1) {"],
+  ] as const)("s'écrivent en %s", (target, tap, shown) => {
+    const f = generateProject(make("ecommerce"), target).files.find((x) => x.screenId === "checkout")!;
+    expect(f.content).toContain(tap);
+    expect(f.content).toContain(shown);
+    // Chaque ligne du code appartient à un élément du design.
+    expect(f.owners!.filter((o) => o?.includes("."))).toEqual([]);
   });
 });
 

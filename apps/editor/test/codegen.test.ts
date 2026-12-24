@@ -31,6 +31,20 @@ function withButton(d: Design): Design {
   return { ...d, screens: [{ ...s, root: insertElement(s.root, s.root.id, button, 0) }, ...d.screens.slice(1)] };
 }
 
+it("garde les champs du bas au-dessus du clavier (React Native)", () => {
+  const frame = generateProject(shopyline(), "react-native").files.find((f) => f.path === "src/components/Frame.tsx")!.content;
+  // Dans la zone sûre, sinon l'espace du bas est compté deux fois.
+  expect(frame).toMatch(/<SafeAreaView[\s\S]*<KeyboardAvoidingView behavior="padding"[\s\S]*\{children\}[\s\S]*<\/SafeAreaView>/);
+});
+
+it("montre le texte tapé et les rangées de cartes sur Android (React Native)", () => {
+  const files = generateProject(tout(), "react-native").files;
+  const read = (path: string) => files.find((f) => f.path === path)!.content;
+  // Android lit une propriété `undefined` comme zéro : pas de clé du tout.
+  expect(read("src/components/Input.tsx")).not.toMatch(/lineHeight: undefined|\[font\.body/);
+  expect(read("src/screens/AccueilScreen.tsx")).toMatch(/cartes: \{ flexGrow: 0, flexShrink: 0 \}/);
+});
+
 describe.each(TARGETS)("code %s", (target) => {
   it("ajoute au code le bouton ajouté à l'écran, et rien d'autre", () => {
     const [before, after] = [shopyline(), withButton(shopyline())].map((d) => generateProject(d, target).files);

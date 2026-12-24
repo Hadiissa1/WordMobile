@@ -3,7 +3,9 @@ package com.example.app.data
 /** [src] et [alt] : sa photo, son adresse et sa description. */
 class Article(
     val title: String,
-    val price: String,
+    /** Vide pour ce qui ne se vend pas : une personne, une discussion. */
+    val price: String = "",
+    val initials: String = "",
     val detail: String = "",
     val src: String? = null,
     val alt: String? = null,
@@ -15,7 +17,7 @@ class Article(
  */
 class ArticleSheet(drawnId: String, article: String) {
     private val drawn = articles.getValue(drawnId)
-    private val id = if (article in articles) article else drawnId
+    val id = if (article in articles) article else drawnId
     private val same = id == drawnId
 
     val open: Article = articles.getValue(id)
@@ -26,7 +28,8 @@ class ArticleSheet(drawnId: String, article: String) {
         else when (text.trim().replace(Regex("""\s+"""), " ")) {
             drawn.title -> open.title
             drawn.detail -> open.detail
-            else -> withAmount(text, amountOf(open.price))
+            drawn.initials -> open.initials
+            else -> if (open.price.isEmpty()) text else withAmount(text, amountOf(open.price))
         }
 
     /** Photo de l'article, ou celle du dessin. */

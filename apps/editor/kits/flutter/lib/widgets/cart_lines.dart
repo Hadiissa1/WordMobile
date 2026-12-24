@@ -35,7 +35,9 @@ class CartLines extends StatelessWidget {
                     children: [
                       Text(l.title, style: AppText.body),
                       Text(
-                        'Quantité ${l.quantity}',
+                        l.option == null
+                            ? 'Quantité ${l.quantity}'
+                            : '${l.option}, quantité ${l.quantity}',
                         style: AppText.caption.copyWith(color: c.muted),
                       ),
                     ],

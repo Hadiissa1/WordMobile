@@ -126,7 +126,7 @@ export const music = template({
     })],
     ["playlist", "Liste", (k) => ({
       header: { title: "Concentration", back: true, actions: ["share"] },
-      body: [k.image("Pochette de la liste", 180), k.title("Concentration"), k.cap("42 titres, 2 h 35"), k.button("Tout écouter", { icon: "play", to: "player", modal: true }), k.list("titres", [k.item("Marée basse", "Les Rivages", { icon: "music", to: "player" }), k.item("Lignes claires", "Ana Sol", { icon: "music", to: "player" }), k.item("Bruit blanc", "Trio Verne", { icon: "music", to: "player" })])],
+      body: [k.image("Pochette de la liste", 180), k.title("Concentration"), k.cap("42 titres"), k.button("Tout écouter", { icon: "play", to: "player", modal: true }), k.list("titres", [k.item("Marée basse", "Les Rivages", { icon: "music", to: "player" }), k.item("Lignes claires", "Ana Sol", { icon: "music", to: "player" }), k.item("Bruit blanc", "Trio Verne", { icon: "music", to: "player" })])],
     })],
     ["search", "Chercher", (k) => {
       const genre = (name: string) => k.card("genre", [k.icon("music", { color: "primary" }), k.sub(name)], { to: "playlist", style: { bg: "color.tint" } });

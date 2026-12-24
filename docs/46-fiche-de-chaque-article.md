@@ -17,6 +17,15 @@ Une page est une fiche quand au moins deux cartes ou lignes différentes, avec u
 
 Chaque article a son propre cœur. Un résultat de recherche ouvre aussi la bonne fiche. `src/model/article.ts` lit tout cela dans les écrans dessinés : le format ne change pas.
 
+## Une personne, une discussion, un morceau
+
+Sans prix, la règle est la même pour une liste où se trouve l'article dessiné : la liste des contacts contient « Zoé Lambert », la fiche dessinée est la sienne, donc toucher « Paul Girard » ouvre celle de Paul. « Zoé vous suit », dans une liste de notifications, ne nomme pas la personne du profil : la page s'ouvre telle que dessinée.
+
+- Les initiales suivent le nom (« ZL » devient « PG »).
+- La légende vient de la liste qui dit la même chose que la fiche : « En ligne » vient des contacts, pas de « Hier, 12 min » dans les appels.
+- Un bouton d'une fiche vers une autre fiche de la même personne la garde : « Écrire » ouvre la discussion de Paul.
+- Les messages envoyés restent dans la discussion où ils sont partis.
+
 ## Dans le code écrit
 
 ```tsx
@@ -37,4 +46,5 @@ Les articles sont dans `src/articles.ts` (React Native), `lib/articles.dart` (Fl
 
 - Le reste de la fiche (description, couleurs, avis) est le même pour tous les articles. Les modèles E-commerce, Voyage et Immobilier ont donc des descriptions qui vont à tous.
 - Les pages suivantes (réservation, demande de visite) gardent leurs textes dessinés.
-- Une carte sans prix (cours, restaurant, discussion) ouvre la page telle que dessinée.
+- Les bulles dessinées dans une discussion, ou les plats d'un restaurant, sont les mêmes pour tous : seul ce que dit la liste change.
+- Une page dont le nom dessiné n'est dans aucune liste (un cours) s'ouvre telle que dessinée.

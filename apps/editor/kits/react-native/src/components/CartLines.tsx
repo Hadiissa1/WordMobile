@@ -14,7 +14,7 @@ export function CartLines() {
     <View key={l.id} style={[styles.row, { borderTopColor: c.border }]}>
       <View style={styles.texts}>
         <Text style={[font.body, { color: c.text }]}>{l.title}</Text>
-        <Text style={[font.caption, { color: c.muted }]}>{`Quantité ${l.quantity}`}</Text>
+        <Text style={[font.caption, { color: c.muted }]}>{l.option ? `${l.option}, quantité ${l.quantity}` : `Quantité ${l.quantity}`}</Text>
       </View>
       <Text style={[font.body, { color: c.text }]}>{withAmount(l.price, amountOf(l.price) * l.quantity)}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel={`Retirer ${l.title}`} hitSlop={12} onPress={() => cart.change(l.id, 0)}>

@@ -14,6 +14,7 @@ export function useArticle(drawnId: ArticleId) {
   const open: Article = articles[id];
   const same = id === drawnId;
   return {
+    id,
     title: open.title,
     price: open.price,
     show: (text: string) => {
@@ -21,7 +22,8 @@ export function useArticle(drawnId: ArticleId) {
       if (same) return text;
       if (said === drawn.title) return open.title;
       if (said === drawn.detail) return open.detail ?? '';
-      return withAmount(text, amountOf(open.price));
+      if (said === drawn.initials) return open.initials ?? '';
+      return open.price ? withAmount(text, amountOf(open.price)) : text;
     },
     /** Photo de l'article, ou celle du dessin. */
     src: (src?: string) => (same || !open.image ? src : open.image.src),

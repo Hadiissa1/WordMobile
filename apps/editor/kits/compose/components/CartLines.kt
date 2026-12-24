@@ -32,7 +32,7 @@ fun CartLines() {
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(text = line.title)
-                    Text(text = "Quantité ${line.quantity}", color = c.muted, style = AppText.caption)
+                    Text(text = if (line.option == null) "Quantité ${line.quantity}" else "${line.option}, quantité ${line.quantity}", color = c.muted, style = AppText.caption)
                 }
                 Text(text = withAmount(line.price, amountOf(line.price) * line.quantity))
                 AppIcon(

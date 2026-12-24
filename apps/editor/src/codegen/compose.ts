@@ -5,7 +5,7 @@
  * place chez son parent, son animation, son aspect, puis son espace intérieur.
  */
 import type { Action } from "@wordmobile/schema";
-import { headerToggle, type Choice } from "../model/behavior";
+import { headerToggle, type Choice, withMarks } from "../model/behavior";
 import { layoutDiagram } from "../model/diagram";
 import { articlesIn, type Article } from "../model/article";
 import { cartIn, savedName, type CartLine } from "../model/cart";
@@ -137,11 +137,17 @@ class ScreenWriter {
     const c = this.live.choices.find((x) => x.buttons.includes(id));
     return c ? { c, i: c.buttons.indexOf(id), name: this.picks.of(c.id) } : null;
   }
+  /** Le « Choisi » d'une ligne ne se montre que sur la ligne choisie. */
+  private chosen(id: string): string | undefined {
+    const mark = this.live.marks.get(id);
+    return mark && `${this.picks.of(mark.choice.id)} == ${mark.i}`;
+  }
   /** Un texte du design ; dans le panier ou une fiche, il suit les articles. */
   private words(id: string, text: string): string {
-    const { follows, totals } = this.live.cart ?? {};
+    const { follows, totals, receipts } = this.live.cart ?? {};
     const line = follows?.get(id);
     if (line !== undefined) return `Cart.line(${str(line)}, ${str(text)})`;
+    if (receipts?.has(id)) return `Cart.paid(${str(text)})`;
     if (totals?.has(id)) return `Cart.total(${str(text)})`;
     return this.live.sheet?.follows.has(id) ? `sheet.show(${str(text)})` : str(text);
   }
@@ -152,18 +158,24 @@ class ScreenWriter {
   }
   /** Ce qu'un élément fait au panier, puis son lien. */
   private run(id: string, action: Action | undefined): string | undefined {
-    const { adds, edits } = this.live.cart ?? {};
+    const { adds, edits, pays } = this.live.cart ?? {};
     const edit = edits?.get(id);
     if (edit) return `Cart.change(${str(edit.line)}, ${edit.by})`;
-    const go = this.go(action, this.live.opens.get(id));
+    const pick = this.choice(id);
+    if (pick) return `${pick.name} = ${pick.i}`;
+    const opens = this.live.opens.get(id);
+    const go = this.go(action, this.live.sheet?.carries.has(id) ? "sheet.id" : opens === undefined ? undefined : str(opens));
     const article = adds?.get(id);
+    if (go && pays?.has(id)) return `${go}; Cart.clear()`;
     if (!article) return go;
-    const add = article.title === this.live.sheet?.drawn.title ? "Cart.add(sheet.open.title, sheet.open.price)" : `Cart.add(${str(article.title)}, ${str(article.price)})`;
+    const picked = this.live.cart!.options.map((c) => `listOf(${c.labels.map(str).join(", ")})[${this.choice(c.buttons[0])!.name}]`);
+    const option = picked.length ? `, ${picked.length > 1 ? picked.join(' + ", " + ') : picked[0]}` : "";
+    const add = article.title === this.live.sheet?.drawn.title ? `Cart.add(sheet.open.title, sheet.open.price${option})` : `Cart.add(${str(article.title)}, ${str(article.price)}${option})`;
     return go ? `${add}; ${go}` : add;
   }
   private results(): Block {
     const { finder, others, owner } = this.live;
-    const list = others.map((o): Doc => block("OtherPage", [["title", str(o.title)], ["page", str(o.screenName)], ["text", str(o.text)], ["onClick", `{ ${this.go({ navigate: o.to ?? o.screenId }, o.article) ?? this.go({ navigate: o.screenId }) ?? ""} }`]]));
+    const list = others.map((o): Doc => block("OtherPage", [["title", str(o.title)], ["page", str(o.screenName)], ["text", str(o.text)], ["onClick", `{ ${this.go({ navigate: o.to ?? o.screenId }, o.article === undefined ? undefined : str(o.article)) ?? this.go({ navigate: o.screenId }) ?? ""} }`]]));
     return block("SearchResults", [["none", "found.none"], finder!.inputs.length > 0 && ["query", "query"], list.length > 0 && ["others", { items: list }]], { id: owner });
   }
   /** Ce que l'écran retient, et ce qu'il cherche. */
@@ -188,7 +200,7 @@ class ScreenWriter {
     }
     if (composer) {
       saved("draft", 'mutableStateOf("")', composer.input);
-      const name = str(savedName(this.page, composer.into));
+      const name = this.kept(composer.into);
       const send = [`val messages = Saved.texts(${name})`, "fun send() {", "    if (draft.isBlank()) return", `    Saved.add(${name}, draft.trim())`, '    draft = ""', "}"];
       out.push(...send.map((text): Line => ({ text, id: composer.input })));
     }
@@ -238,7 +250,7 @@ class ScreenWriter {
     if (!a) return undefined;
     if (a.back) return "nav.back()";
     const to = a.navigate === undefined ? undefined : this.routes.get(a.navigate);
-    return to && `nav.open(Route.${to}${a.transition && a.transition !== "push" ? `, Transition.${cap(a.transition)}` : ""}${article === undefined ? "" : `, article = ${str(article)}`})`;
+    return to && `nav.open(Route.${to}${a.transition && a.transition !== "push" ? `, Transition.${cap(a.transition)}` : ""}${article === undefined ? "" : `, article = ${article}`})`;
   }
 
   /** La place d'un élément chez son parent, et ce qui l'anime. */
@@ -311,7 +323,7 @@ class ScreenWriter {
     const own = isContainer(el) ? this.container(el, ctx, at, chain) : this.leaf(el, ctx, at, chain);
     const names = this.live.hides.get(el.id);
     const has = this.live.cart?.lines.has(el.id) ? `Cart.has(${str(el.id)})` : undefined;
-    const when = names ? block(`${has ? `${has} && ` : ""}found.shows`, names.map((n) => [null, str(n)])) : has;
+    const when = names ? block(`${has ? `${has} && ` : ""}found.shows`, names.map((n) => [null, str(n)])) : (has ?? this.chosen(el.id));
     return { ...own, id: el.id, notes: remarks(el), ...(when ? { when } : {}) };
   }
 
@@ -472,7 +484,7 @@ class ScreenWriter {
   }
 
   file(name: string, screen: Screen, dark: boolean | undefined, states: { kind: keyof typeof STATE_WORD; name: string }[]): CodeFile {
-    const root = this.element(screen.root, ROOT);
+    const root = this.element(withMarks(screen.root, this.live.choices), ROOT);
     const state = indent(this.state(), 4);
     const content = indent([...(root.notes ?? []).map((n): Line => ({ text: `// ${n}`, id: screen.root.id })), ...print(root, screen.root.id, KOTLIN.width - 8)], 8);
     const line = (text: string): Line => ({ text });
@@ -617,15 +629,15 @@ fun AppTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> U
 /* ---------- Articles et panier ---------- */
 
 const articlesFile = (list: Article[]): string => {
-  const one = ({ title, price, detail, image }: Article) => {
+  const one = ({ title, price, initials, detail, image }: Article) => {
     const src = webImage(image?.src);
-    return block("Article", [[null, str(title)], [null, str(price)], !!detail && ["detail", str(detail)], !!src && ["src", str(src)], !!image && ["alt", str(image.alt)]]);
+    return block("Article", [[null, str(title)], !!price && ["price", str(price)], !!initials && ["initials", str(initials)], !!detail && ["detail", str(detail)], !!src && ["src", str(src)], !!image && ["alt", str(image.alt)]]);
   };
   return ["package com.example.app.data", "", "/** Les articles que les écrans montrent. Remplacez-les par vos données. */", "val articles = mapOf(", ...list.flatMap((a) => indent(print(one(a), undefined, KOTLIN.width - 4, `${str(a.id)} to `, ","), 4).map((l) => l.text)), ")", ""].join("\n");
 };
 
 const cartFile = (lines: CartLine[]): string =>
-  ["package com.example.app.data", "", "/** Les lignes du panier telles que dessinées. Remplacez-les par vos données. */", "val drawn = listOf(", ...lines.map((l) => `    CartLine(${str(l.id)}, ${str(l.title)}, ${str(l.price)}, ${l.quantity}),`), ")", ""].join("\n");
+  ["package com.example.app.data", "", "/** Les lignes du panier telles que dessinées. Remplacez-les par vos données. */", "val drawn = listOf(", ...lines.map((l) => `    CartLine(${str(l.id)}, ${str(l.title)}, ${str(l.price)}, ${l.quantity}${l.option ? `, ${str(l.option)}` : ""}),`), ")", ""].join("\n");
 
 /* ---------- Projet ---------- */
 

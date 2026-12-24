@@ -18,8 +18,35 @@ describe("articlesOf", () => {
     expect([...links.get("catalog")!.values()]).toEqual(["lampe-de-bureau", "coussin-en-lin", "gourde-isotherme", "tapis-de-sport", "veste-legere", "sac-en-toile"]);
   });
 
-  it("ne touche qu'aux fiches d'articles qui ont un prix", () => {
-    expect(TEMPLATES.filter((t) => articlesOf(t.make()).sheets.size).map((t) => t.id).sort()).toEqual(["ecommerce", "real-estate", "travel"]);
+  it("trouve les fiches de chaque modèle, avec ou sans prix", () => {
+    const sheets = (id: string) => [...articlesOf(make(id)).sheets.keys()];
+    expect(TEMPLATES.filter((t) => [...articlesOf(t.make()).all.values()].some((a) => a.price)).map((t) => t.id).sort()).toEqual(["ecommerce", "real-estate", "travel"]);
+    expect(sheets("messaging")).toEqual(["chat", "contact"]);
+    expect(sheets("music")).toEqual(["player", "playlist"]);
+    // « Zoé vous suit » mène à un profil, sans nommer la personne du profil.
+    expect(sheets("social")).toEqual([]);
+  });
+
+  it("ouvre la fiche et la discussion de la personne touchée", () => {
+    const d = make("messaging");
+    const { sheets, links, all } = articlesOf(d);
+    expect([...links.get("contacts")!.values()]).toEqual(["ines-moreau", "paul-girard", "zoe-lambert"]);
+    expect([...links.get("calls")!.values()]).toEqual(["zoe-lambert", "paul-girard"]);
+    // La légende est celle des contacts, que dit la fiche, pas celle des appels.
+    expect(all.get("paul-girard")).toEqual({ id: "paul-girard", title: "Paul Girard", price: "", initials: "PG", detail: "Vu à 10 h 30" });
+    expect([...sheets.get("contact")!.carries]).toEqual(["ecrire"]);
+    const at = (id: string) => d.screens.find((s) => s.id === id)!;
+    const contact = JSON.stringify(sheetFor(d, at("contact"), "paul-girard"));
+    for (const t of ['"Contact"', '"Paul Girard"', '"PG"', '"Vu à 10 h 30"', '"24 photos"']) expect(contact).toContain(t);
+    for (const t of ['"Zoé Lambert"', '"ZL"', '"En ligne"']) expect(contact).not.toContain(t);
+    expect(JSON.stringify(sheetFor(d, at("chat"), "famille"))).toContain('"title":"Famille"');
+  });
+
+  it("garde les montants d'une fiche qui n'a pas de prix à elle", () => {
+    const d = make("saas");
+    const text = JSON.stringify(sheetFor(d, d.screens.find((s) => s.id === "customer")!, "studio-lune"));
+    expect(text).toContain("Studio Lune");
+    expect(text).toMatch(/149\s€/);
   });
 
   it("garde la barre de titre liée à l'article quand son titre est réécrit", () => {
@@ -47,6 +74,19 @@ describe("articlesOf", () => {
 });
 
 describe("code écrit", () => {
+  it.each([
+    ["react-native", "nav.go('chat', 'push', article.id)", "useSaved<string[]>(article.saved('chat/content'), [])"],
+    ["flutter", "ChatScreen(article: sheet.id)", "saved.texts(sheet.saved('chat/content'))"],
+    ["swiftui", "nav.open(.chat, article: sheet.id)", 'saved.texts(sheet.saved("chat/content"))'],
+    ["jetpack-compose", "nav.open(Route.Chat, article = sheet.id)", 'Saved.texts(sheet.saved("chat/content"))'],
+  ] as const)("« Écrire » mène à la discussion de la même personne (%s)", (target, open, messages) => {
+    const files = generateProject(make("messaging"), target).files;
+    const code = (id: string) => files.find((f) => f.screenId === id)!.content;
+    expect(code("contact")).toContain(open);
+    expect(code("chat")).toContain(messages);
+    if (target === "swiftui") expect(code("chat")).toContain("private var sheet: ArticleSheet {");
+  });
+
   it.each(["react-native", "flutter", "swiftui", "jetpack-compose"] as const)("garde un titre hostile dans une chaîne (%s)", (target) => {
     const evil = "'; boum(); //${x} $y \\\\(x)";
     const d = JSON.parse(JSON.stringify(make("ecommerce")).replaceAll("Veste légère", evil).replaceAll("Sac en toile", `${evil} sac`)) as Design;
@@ -63,6 +103,22 @@ describe("code écrit", () => {
 
 describe("éditeur", () => {
   beforeEach(() => localStorage.clear());
+  it("ouvre la discussion touchée, avec ses propres messages", async () => {
+    localStorage.setItem("wordmobile.draft.v1", JSON.stringify({ design: make("messaging"), link: null }));
+    const { container } = render(<App apiUrl="http://api.test" auth={new Auth(readAuthConfig({}))} />);
+    await screen.findByText(/Design valide/);
+    fireEvent.click(screen.getByRole("tab", { name: "Parcours" }));
+    const view = () => within(container.querySelector<HTMLElement>("[data-flow-screen]")!);
+    fireEvent.click(view().getByText("Zoé Lambert"));
+    fireEvent.change(view().getByPlaceholderText("Message"), { target: { value: "J'arrive !" } });
+    fireEvent.click(view().getByLabelText("Envoyer"));
+    expect(view().getByText("J'arrive !")).toBeTruthy();
+    fireEvent.click(view().getByLabelText("Retour"));
+    fireEvent.click(view().getByText("Paul Girard"));
+    expect(view().getByText("Paul Girard")).toBeTruthy();
+    expect(view().queryByText("Zoé Lambert")).toBeNull();
+    expect(view().queryByText("J'arrive !")).toBeNull();
+  });
   it("ouvre la fiche de la carte touchée, avec son propre cœur", async () => {
     localStorage.setItem("wordmobile.draft.v1", JSON.stringify({ design: make("ecommerce"), link: null }));
     const { container } = render(<App apiUrl="http://api.test" auth={new Auth(readAuthConfig({}))} />);

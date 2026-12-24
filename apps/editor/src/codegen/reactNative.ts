@@ -1,6 +1,6 @@
 /** Design → projet React Native (Expo) complet. Voir docs/41-code-en-direct.md. */
 import type { Action, Shape } from "@wordmobile/schema";
-import { headerToggle, type Choice } from "../model/behavior";
+import { headerToggle, type Choice, withMarks } from "../model/behavior";
 import { articlesIn, type Article } from "../model/article";
 import { cartIn, savedName, type CartLine } from "../model/cart";
 import { layoutDiagram, NODE_FONT } from "../model/diagram";
@@ -94,6 +94,10 @@ class ScreenWriter {
     this.components.add("CartLines");
     return [...own, { text: "<CartLines />", id }];
   }
+  private picked(id: string, lines: Line[]): Line[] {
+    const when = this.chosen(id);
+    return when ? [{ text: `{${when} && (`, id }, ...indent(lines), { text: ")}", id }] : lines;
+  }
   /** Un élément que la recherche peut cacher. */
   private findable(id: string, lines: Line[]): Line[] {
     const names = this.live.hides.get(id);
@@ -104,11 +108,17 @@ class ScreenWriter {
     const open = flat.length <= 100 ? [line(flat)] : [line("{found.shows("), ...list.map((n) => line(`  ${n},`)), line(") && (")];
     return [...open, ...indent(lines), line(")}")];
   }
+  /** Le « Choisi » d'une ligne ne se montre que sur la ligne choisie. */
+  private chosen(id: string): string | undefined {
+    const mark = this.live.marks.get(id);
+    return mark && `${this.picks.of(mark.choice.id)} === ${mark.i}`;
+  }
   /** Un texte du design ; dans le panier, il suit les articles. */
   private words(id: string, text: string): string {
-    const { follows, totals } = this.live.cart ?? {};
+    const { follows, totals, receipts } = this.live.cart ?? {};
     const line = follows?.get(id);
     if (line !== undefined) return `cart.line(${tsString(line)}, ${tsString(text)})`;
+    if (receipts?.has(id)) return `cart.paid(${tsString(text)})`;
     if (totals?.has(id)) return `cart.total(${tsString(text)})`;
     return this.live.sheet?.follows.has(id) ? `article.show(${tsString(text)})` : tsString(text);
   }
@@ -119,14 +129,17 @@ class ScreenWriter {
   }
   /** Ce qu'un bouton ou une icône fait au panier, puis son lien. */
   private shop(id: string, action: Action | undefined): string | undefined {
-    const { adds, edits } = this.live.cart ?? {};
+    const { adds, edits, pays } = this.live.cart ?? {};
     const article = adds?.get(id);
     const edit = edits?.get(id);
     if (edit) return `onPress={() => cart.change(${tsString(edit.line)}, ${edit.by})}`;
+    const next = this.press(action, id)?.replace("() => ", "");
+    if (next && pays?.has(id)) return `onPress={() => {\n  ${next};\n  cart.clear();\n}}`;
     if (!article) return undefined;
-    const add = article.title === this.live.sheet?.drawn.title ? "cart.add(article)" : `cart.add({ title: ${tsString(article.title)}, price: ${tsString(article.price)} })`;
-    const then = this.press(action, id)?.replace("() => ", "");
-    return then ? `onPress={() => {\n  ${add};\n  ${then};\n}}` : `onPress={() => ${add}}`;
+    const picked = this.live.cart!.options.map((c) => `[${c.labels.map(tsString).join(", ")}][${this.choice(c.buttons[0])!.name}]`);
+    const option = picked.length ? `, ${picked.join(" + ', ' + ")}` : "";
+    const add = article.title === this.live.sheet?.drawn.title ? `cart.add(article${option})` : `cart.add({ title: ${tsString(article.title)}, price: ${tsString(article.price)} }${option})`;
+    return next ? `onPress={() => {\n  ${add};\n  ${next};\n}}` : `onPress={() => ${add}}`;
   }
   private results(): Line[] {
     const { finder, others, owner } = this.live;
@@ -163,7 +176,7 @@ class ScreenWriter {
     if (composer) {
       const id = composer.input;
       line(`const [draft, setDraft] = ${use("useState")}('');`, id);
-      line(`const [messages, setMessages] = useSaved<string[]>(${tsString(savedName(this.screen, composer.into))}, []);`, id);
+      line(`const [messages, setMessages] = useSaved<string[]>(${this.kept(composer.into)}, []);`, id);
       if (this.scrolls) line(`const scroll = ${(this.rn.add("type ScrollViewInstance"), use("useRef"))}<ScrollViewInstance>(null);`, id);
       line("const send = () => {", id);
       line("  if (!draft.trim()) return;", id);
@@ -281,8 +294,9 @@ class ScreenWriter {
     if (!a) return undefined;
     if (a.back) return this.go("back()");
     if (a.navigate === undefined || !this.routes.has(a.navigate)) return undefined;
-    const article = id === undefined ? undefined : this.live.opens.get(id);
-    const how = article !== undefined || (a.transition && a.transition !== "push") ? `, ${tsString(a.transition ?? "push")}${article === undefined ? "" : `, ${tsString(article)}`}` : "";
+    const opens = id === undefined ? undefined : this.live.opens.get(id);
+    const article = id !== undefined && this.live.sheet?.carries.has(id) ? "article.id" : opens === undefined ? undefined : tsString(opens);
+    const how = article !== undefined || (a.transition && a.transition !== "push") ? `, ${tsString(a.transition ?? "push")}${article === undefined ? "" : `, ${article}`}` : "";
     return this.go(`go(${tsString(a.navigate)}${how})`);
   }
   private go(call: string): string {
@@ -459,7 +473,8 @@ class ScreenWriter {
   private container(el: Container, ctx: Ctx): Line[] {
     const dir: Dir = el.type === "row" ? "row" : "column";
     const m = this.motionAttrs(el, ctx);
-    const onPress = this.attr("onPress", this.press(el.action, el.id));
+    const pick = this.choice(el.id);
+    const onPress = this.attr("onPress", pick ? `() => ${pick.set}(${pick.i})` : this.press(el.action, el.id));
     const touch = onPress !== undefined || m.press !== undefined;
     const scroll = !!el.scroll && !touch;
     const s = el.style ?? {};
@@ -486,7 +501,7 @@ class ScreenWriter {
     const children = el.children.flatMap((child, i) => {
       const notes = remarks(child).length;
       const lines = this.element(child, { ...inside, start: stagger * i, ...(i && separator ? { separator } : {}) });
-      const drawn = [...lines.slice(0, notes), ...this.inCart(child.id, this.findable(child.id, lines.slice(notes)))];
+      const drawn = [...lines.slice(0, notes), ...this.inCart(child.id, this.findable(child.id, this.picked(child.id, lines.slice(notes))))];
       if (finder?.before === child.id) return [...this.results(), ...drawn];
       return finder?.after === child.id ? [...drawn, ...this.results()] : drawn;
     });
@@ -506,7 +521,11 @@ class ScreenWriter {
           props.delete(name);
         }
       if (inner.has("justifyContent")) inner.set("flexGrow", "1");
-      if (!props.has("flex")) props.set("flexGrow", "0");
+      if (!props.has("flex")) {
+        props.set("flexGrow", "0");
+        // Une ScrollView accepte de se réduire à rien : dans un écran trop plein, ses cartes disparaîtraient.
+        if (dir === "row" && ctx.dir !== "row") props.set("flexShrink", "0");
+      }
       const name = m.entering ? "Animated.ScrollView" : "ScrollView";
       if (m.entering) this.animated = true;
       else this.rn.add("ScrollView");
@@ -598,7 +617,7 @@ class ScreenWriter {
   /* Fichier */
 
   file(path: string, name: string, screen: Screen, states: { kind: "loading" | "empty" | "error"; name: string; file: string }[]): CodeFile {
-    const body = this.element(screen.root, { dir: null, tall: true, scrolled: false, ink: "c.text", start: 0 });
+    const body = this.element(withMarks(screen.root, this.live.choices), { dir: null, tall: true, scrolled: false, ink: "c.text", start: 0 });
     const state = this.state();
     const notes = body.filter((l) => l.text.startsWith("// "));
     const jsx = body.slice(notes.length);
@@ -610,7 +629,7 @@ class ScreenWriter {
     if (sheet) this.rn.add("StyleSheet");
     // La feuille de style suit l'ordre de l'écran : un parent avant ses enfants.
     const order = new Map<string, number>();
-    walk(screen.root, (el) => order.set(el.id, order.size));
+    walk(withMarks(screen.root, this.live.choices), (el) => order.set(el.id, order.size));
     this.styles.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
     const themed = new Set(this.theme);
     if (sheet && colored) {
@@ -739,7 +758,7 @@ function tokensFile(tokens: Tokens): string {
 
 const articlesFile = (list: Article[]): string =>
   [
-    "export type Article = { title: string; price: string; detail?: string; image?: { src?: string; alt: string } };",
+    "export type Article = { title: string; price: string; initials?: string; detail?: string; image?: { src?: string; alt: string } };",
     "",
     "/** Les articles que les écrans montrent. Remplacez-les par vos données. */",
     "export const articles = {",
@@ -749,6 +768,7 @@ const articlesFile = (list: Article[]): string =>
         `  ${tsString(a.id)}: {`,
         `    title: ${tsString(a.title)},`,
         `    price: ${tsString(a.price)},`,
+        ...(a.initials ? [`    initials: ${tsString(a.initials)},`] : []),
         ...(a.detail ? [`    detail: ${tsString(a.detail)},`] : []),
         ...(a.image ? [`    image: { ${src ? `src: ${tsString(src)}, ` : ""}alt: ${tsString(a.image.alt)} },`] : []),
         "  },",
@@ -765,7 +785,7 @@ const cartFile = (lines: CartLine[]): string =>
     "",
     "/** Le panier dessiné, à la première ouverture. Videz cette liste pour partir d'un panier vide. */",
     "export const drawn: CartLine[] = [",
-    ...lines.map((l) => `  { id: ${tsString(l.id)}, title: ${tsString(l.title)}, price: ${tsString(l.price)}, quantity: ${l.quantity} },`),
+    ...lines.map((l) => `  { id: ${tsString(l.id)}, title: ${tsString(l.title)}, price: ${tsString(l.price)}, quantity: ${l.quantity}${l.option ? `, option: ${tsString(l.option)}` : ""} },`),
     "];",
     "",
   ].join("\n");
@@ -906,8 +926,9 @@ Application React Native (Expo), écrite par WordMobile à partir du design.
 ${run.join("\n")}
 \`\`\`
 
-Scannez le QR code avec l'application **Expo Go** (Android) ou l'appareil photo
-(iPhone) : l'application s'ouvre sur votre téléphone.
+Installez l'application gratuite **Expo Go** sur votre téléphone, puis mettez-le
+sur le même Wi-Fi que l'ordinateur. Scannez le QR code avec Expo Go (Android) ou
+l'appareil photo (iPhone), et acceptez l'accès au réseau local.
 
 ## Où est quoi
 

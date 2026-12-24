@@ -4,7 +4,7 @@
  * de spécial pour cela. Tout est pur ; l'aperçu et chaque générateur partent de
  * ce même résultat. Voir docs/45-panier-et-memoire.md.
  */
-import { findItems, searchWords } from "./behavior";
+import { behaviorOf, findItems, searchWords, type Choice } from "./behavior";
 import { actionOf } from "./links";
 import { amountOf, PRICE, QUANTITY, withAmount, withQuantity } from "./money";
 import { findById as find, walk } from "./tree";
@@ -21,6 +21,8 @@ export interface CartLine extends Article {
   /** Id de la ligne dessinée. */
   id: string;
   quantity: number;
+  /** Couleur, taille… choisie : « Sable ». */
+  option?: string;
 }
 
 /** Ce que le panier change dans un écran. */
@@ -33,8 +35,14 @@ export interface ScreenCart {
   follows: Map<string, string>;
   /** Textes et boutons qui disent le total. */
   totals: Set<string>;
+  /** Textes de la page ouverte par le paiement : ils gardent le montant payé. */
+  receipts: Set<string>;
   /** Boutons qui ajoutent un article. */
   adds: Map<string, Article>;
+  /** Puces de la fiche (couleur, taille…) que l'article ajouté emporte. */
+  options: Choice[];
+  /** Boutons qui paient : leur lien suivi, le panier est vide. */
+  pays: Set<string>;
   /** Icônes et boutons d'une ligne : un de plus, un de moins, ou retirer (0). */
   edits: Map<string, { line: string; by: 1 | -1 | 0 }>;
 }
@@ -46,6 +54,8 @@ export interface Cart {
 const CART = new Set(["panier", "cart", "basket"]);
 const saysCart = (s: string) => searchWords(s).some((w) => CART.has(w));
 const ADD = /\b(ajout\w*|add)\b.*\b(panier|cart|bag|basket)\b/i;
+const PAY = /^(payer|r[ée]gler|pay|confirmer|valider|place order)\b/i;
+const OPTION = /\b(couleur|colou?r|taille|size|pointure|mati[eè]re|parfum|saveur|format)s?\b/i;
 const EDITS: Record<string, 1 | -1 | 0> = { plus: 1, add: 1, minus: -1, trash: 0, x: 0, close: 0 };
 const WORDS: Record<string, 1 | -1 | 0> = { "+": 1, "-": -1, "−": -1, retirer: 0, supprimer: 0, remove: 0 };
 
@@ -68,6 +78,20 @@ function articleOf(screen: Screen): Article | null {
   return price ? { title: title || bar || screen.name, price } : null;
 }
 
+/** Les puces d'une fiche qui décrivent l'article : nommées (« Couleur »), ou reprises par une ligne du panier. */
+function optionsOf(screen: Screen, lines: CartLine[]): Choice[] {
+  const said = new Set(lines.flatMap((l) => (l.option ? l.option.split(",").map(nameOf) : [])));
+  const named = new Set<string>();
+  walk(screen.root, (el) => {
+    if (!isContainer(el)) return;
+    el.children.forEach((c, i) => {
+      const before = el.children[i - 1];
+      if (OPTION.test(c.role ?? "") || (before?.type === "text" && OPTION.test(before.content))) named.add(c.id);
+    });
+  });
+  return behaviorOf(screen).choices.filter((c) => !c.words && c.initial >= 0 && (named.has(c.id) || c.labels.some((l) => said.has(nameOf(l)))));
+}
+
 export function cartOf(design: Design): Cart | null {
   const pages = design.screens.filter((s) => !s.state);
   const lists = pages.map((s) => ({ s, items: findItems(s.root, true).flatMap((i) => (pricesIn(find(s.root, i.id)!).length ? [i] : [])) }));
@@ -78,24 +102,28 @@ export function cartOf(design: Design): Cart | null {
   });
   if (!at) return null;
 
-  const screens = new Map<string, ScreenCart>(pages.map((s) => [s.id, { lines: new Set(), follows: new Map(), totals: new Set(), adds: new Map(), edits: new Map() }]));
+  const screens = new Map<string, ScreenCart>(pages.map((s) => [s.id, { lines: new Set(), follows: new Map(), totals: new Set(), receipts: new Set(), adds: new Map(), options: [], pays: new Set(), edits: new Map() }]));
   const own = screens.get(at.s.id)!;
   const lines = at.items.map((item): CartLine => {
     const el = find(at.s.root, item.id)!;
     const price = pricesIn(el).at(-1)!;
     let quantity = 1;
+    let option = "";
     own.lines.add(item.id);
     own.after = item.id;
     walk(el, (e) => {
       const text = textOf(e).trim();
       const n = QUANTITY.test(text) ? Number(/\d+/.exec(QUANTITY.exec(text)![0])![0]) : 0;
-      if (n > 0) quantity = n;
+      if (n > 0) {
+        quantity = n;
+        option = text.replace(QUANTITY, "").replace(/[\s,·-]+$/, "");
+      }
       if (e.type === "text" && (n > 0 || text === price)) own.follows.set(e.id, item.id);
       if (actionOf(e)) return;
       const by = e.type === "icon" ? EDITS[e.name] : e.type === "button" ? (WORDS[text.toLowerCase()] ?? (text ? undefined : EDITS[e.icon ?? ""])) : undefined;
       if (by !== undefined) own.edits.set(e.id, { line: item.id, by });
     });
-    return { id: item.id, title: item.title, price: withAmount(price, amountOf(price) / quantity), quantity };
+    return { id: item.id, title: item.title, price: withAmount(price, amountOf(price) / quantity), quantity, ...(option ? { option } : {}) };
   });
   const sum = lines.reduce((n, l) => n + amountOf(l.price) * l.quantity, 0);
   const near = (a: number, b: number) => Math.abs(a - b) < 0.01;
@@ -131,15 +159,28 @@ export function cartOf(design: Design): Cart | null {
       const short = s !== at.s && item && !actionOf(e) && (/^(ajouter|add|\+)$/i.test(label) || (!label && EDITS[e.type === "icon" ? e.name : (e.icon ?? "")] === 1));
       if (!ADD.test(label) && !short) return;
       const article = item ? { title: item.title, price: pricesIn(find(s.root, item.id)!)[0] } : sheet;
-      if (article) mine.adds.set(e.id, article);
+      if (!article) return;
+      mine.adds.set(e.id, article);
+      if (!item && !mine.options.length) mine.options = optionsOf(s, lines);
     });
     // Le même montant plus loin (« Payer 79,70 € ») suit le panier, sauf sur une fiche.
     if (s === at.s || mine.adds.size) continue;
     walk(s.root, (e) => {
       const text = textOf(e);
-      if (!inside.has(e.id) && PRICE.test(text) && near(amountOf(text), most)) mine.totals.add(e.id);
+      if (!inside.has(e.id) && PRICE.test(text) && near(amountOf(text), most)) {
+        mine.totals.add(e.id);
+        if (e.type === "button" && PAY.test(text.trim()) && actionOf(e)?.navigate) mine.pays.add(e.id);
+      }
     });
   }
+  // La page « Merci » dit ce qui a été payé, pas le panier devenu vide.
+  for (const { s } of lists)
+    for (const id of screens.get(s.id)!.pays) {
+      const next = screens.get(actionOf(find(s.root, id)!)!.navigate!);
+      if (!next || next === own || next.pays.size) continue;
+      next.receipts = new Set([...next.receipts, ...next.totals]);
+      next.totals = new Set();
+    }
   return { lines, screens };
 }
 
@@ -149,6 +190,8 @@ export function cartOf(design: Design): Cart | null {
 export interface CartState {
   quantities: Record<string, number>;
   added: CartLine[];
+  /** Somme des articles du dernier paiement. */
+  paid?: number;
 }
 export const NEW_CART: CartState = { quantities: {}, added: [] };
 
@@ -167,11 +210,19 @@ export function changeLine(cart: Cart, state: CartState, id: string, by: number)
   return { ...state, added: state.added.flatMap((l) => (l.id !== id ? [l] : quantity ? [{ ...l, quantity }] : [])) };
 }
 
-export function addArticle(cart: Cart, state: CartState, article: Article): CartState {
-  const known = linesIn(cart, state).find((l) => nameOf(l.title) === nameOf(article.title));
+/** Le même article dans une autre couleur a sa propre ligne. */
+export function addArticle(cart: Cart, state: CartState, article: Article, option = ""): CartState {
+  const known = linesIn(cart, state).find((l) => nameOf(l.title) === nameOf(article.title) && (!option || !l.option || nameOf(l.option) === nameOf(option)));
   if (known) return changeLine(cart, state, known.id, 1);
-  return { ...state, added: [...state.added, { title: article.title, price: article.price, id: `+${nameOf(article.title)}`, quantity: 1 }] };
+  return { ...state, added: [...state.added, { title: article.title, price: article.price, id: `+${nameOf(article.title)}${option && `/${nameOf(option)}`}`, quantity: 1, ...(option ? { option } : {}) }] };
 }
+
+/** Le panier après le paiement. */
+export const emptyCart = (cart: Cart, state: CartState): CartState => ({
+  quantities: Object.fromEntries(cart.lines.map((l) => [l.id, 0])),
+  added: [],
+  paid: totalOf(linesIn(cart, state)),
+});
 
 const totalOf = (lines: CartLine[]) => lines.reduce((n, l) => n + amountOf(l.price) * l.quantity, 0);
 
@@ -182,7 +233,9 @@ export function cartText(cart: Cart, state: CartState, on: ScreenCart, id: strin
     const { price, quantity } = linesIn(cart, state).find((l) => l.id === line)!;
     return QUANTITY.test(text) ? withQuantity(text, quantity) : withAmount(text, amountOf(price) * quantity);
   }
-  return on.totals.has(id) ? withAmount(text, amountOf(text) + totalOf(linesIn(cart, state)) - totalOf(cart.lines)) : text;
+  const now = totalOf(linesIn(cart, state));
+  if (on.receipts.has(id)) return withAmount(text, amountOf(text) + (state.paid ?? now) - totalOf(cart.lines));
+  return on.totals.has(id) ? withAmount(text, amountOf(text) + now - totalOf(cart.lines)) : text;
 }
 
 /** Le panier se lit dans tout le design : une fois suffit pour tous ses écrans. */

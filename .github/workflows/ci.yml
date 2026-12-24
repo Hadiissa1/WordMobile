@@ -344,6 +344,11 @@ jobs:
         env:
           EXPO_OFFLINE: "1"
           CI: "1"
+      - name: L'application qui contient tout s'assemble aussi pour iPhone
+        run: cd projets/tout && npx expo export --platform ios --output-dir dist-ios
+        env:
+          EXPO_OFFLINE: "1"
+          CI: "1"
       - run: pnpm --filter @wordmobile/editor exec playwright install --with-deps chromium
         working-directory: .
       - name: On y touche et on y tape, recherche comprise

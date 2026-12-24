@@ -2,10 +2,11 @@ import 'articles.dart';
 import 'money.dart';
 
 class Article {
-  const Article(this.title, this.price, {this.detail, this.src, this.alt});
+  const Article(this.title, this.price, {this.initials, this.detail, this.src, this.alt});
 
   final String title;
   final String price;
+  final String? initials;
   final String? detail;
 
   /// Photo de l'article : son adresse et sa description.
@@ -31,7 +32,8 @@ class Sheet {
     final said = text.replaceAll(RegExp(r'\s+'), ' ').trim();
     if (said == drawn.title) return open.title;
     if (said == drawn.detail) return open.detail ?? '';
-    return withAmount(text, amountOf(open.price));
+    if (said == drawn.initials) return open.initials ?? '';
+    return open.price.isEmpty ? text : withAmount(text, amountOf(open.price));
   }
 
   /// Photo de l'article, ou celle du dessin.

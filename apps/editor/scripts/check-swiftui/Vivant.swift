@@ -118,6 +118,12 @@ final class Boutique: Vivant {
         gone("Gourde isotherme")
         press("passer-au-paiement")
         seen("Payer 124,80\u{a0}€")
+        // Toucher un moyen de paiement le choisit.
+        let apart = { abs(self.text("Choisi").frame.midY - self.text("Paiement à la livraison").frame.midY) }
+        XCTAssertGreaterThan(apart(), 40)
+        text("Paiement à la livraison").tap()
+        seen("Choisi")
+        XCTAssertLessThan(apart(), 40)
         shot("paiement")
 
         again()
@@ -126,7 +132,20 @@ final class Boutique: Vivant {
         count("Lampe de bureau", 1)
         gone("Gourde isotherme")
         press("Retirer Lampe de bureau")
-        press("icon-trash")
+        // Le sac en noir a sa propre ligne ; une fois payé, le panier est vide.
+        press("Catalogue")
+        seen("Sac en toile")
+        text("Sac en toile").tap()
+        press("noir")
+        press("ajouter-au-panier")
+        count("Noir, quantité 1", 1)
+        count("Sable, quantité 2", 1)
+        press("passer-au-paiement")
+        press("payer-79-70")
+        seen("Merci\u{a0}!")
+        count("119,70\u{a0}€", 1)
+        press("retour-a-l-accueil")
+        press("Panier")
         seen("Votre panier est vide.")
         count("0,00\u{a0}€", 2)
     }
@@ -150,5 +169,27 @@ final class Messagerie: Vivant {
         again()
         text("Zoé Lambert").tap()
         XCTAssertTrue(app.staticTexts["Garde une place"].waitForExistence(timeout: 10))
+
+        // Une autre discussion porte le nom touché, et garde ses propres messages.
+        press("Retour")
+        seen("Paul Girard")
+        text("Paul Girard").tap()
+        XCTAssertTrue(button("Envoyer").waitForExistence(timeout: 10))
+        count("Paul Girard", 1)
+        gone("Garde une place")
+        press("Retour")
+        // La fiche est celle de la personne, et « Écrire » mène à sa discussion.
+        press("Contacts")
+        seen("Vu à 10 h 30")
+        text("Paul Girard").tap()
+        XCTAssertTrue(button("ecrire").waitForExistence(timeout: 10))
+        count("Paul Girard", 1)
+        count("PG", 1)
+        count("Vu à 10 h 30", 1)
+        gone("Zoé Lambert")
+        shot("contact")
+        press("ecrire")
+        XCTAssertTrue(button("Envoyer").waitForExistence(timeout: 10))
+        count("Paul Girard", 1)
     }
 }
