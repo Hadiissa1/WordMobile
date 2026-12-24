@@ -143,6 +143,15 @@ describe("lignes", () => {
   });
 });
 
+it("SwiftUI partage une ligne en parts inégales", () => {
+  const files = generateProject(TEMPLATES.find((t) => t.id === "banking")!.make(), "swiftui").files;
+  const budget = files.find((f) => f.path.endsWith("/BudgetScreen.swift"))!.content;
+  for (const part of ["Shares {", ".share(62)", ".share(38)"]) expect(budget).toContain(part);
+  expect(files.some((f) => f.path.endsWith("/Shares.swift"))).toBe(true);
+  // Deux parts égales restent une ligne ordinaire.
+  expect(files.find((f) => f.path.endsWith("/HomeScreen.swift"))!.content).not.toContain(".share(1)");
+});
+
 it("l'archive se lit avec un outil ordinaire", () => {
   const dir = mkdtempSync(join(tmpdir(), "wm-zip-"));
   try {

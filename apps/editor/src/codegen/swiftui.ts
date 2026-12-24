@@ -374,7 +374,13 @@ class ScreenWriter {
     const gap = resolveSize(this.tokens, el.gap) ? this.size(el.gap)! : "0";
     const separator = el.type === "list" ? (this.size(el.gap) ?? "8") : undefined;
     const stagger = el.motion?.stagger ?? 0;
-    const kids = el.children.map((k, i): Doc => this.element(k, { ...own, start: stagger * i, ...(i && separator ? { separator } : {}) }));
+    // SwiftUI ne sait partager une ligne ou une colonne qu'en parts égales.
+    const parts = el.children.map((k) => place(k, own, this.tokens).part);
+    const uneven = !scroll && new Set(parts.filter((p) => p > 0)).size > 1;
+    const kids = el.children.map((k, i): Doc => {
+      const b = this.element(k, { ...own, start: stagger * i, ...(i && separator ? { separator } : {}) });
+      return uneven && parts[i] > 0 ? { ...b, chain: [...b.chain!, `.share(${num(parts[i])})`] } : b;
+    });
     const { finder, composer } = this.live;
     const at0 = el.children.findIndex((k) => k.id === (finder?.before ?? finder?.after));
     if (finder && at0 >= 0) kids.splice(finder.before === undefined ? at0 + 1 : at0, 0, this.results());
@@ -384,13 +390,14 @@ class ScreenWriter {
     if (talks) kids.push(block("Sent", [[null, "messages"]], { id: composer!.input }));
 
     const justify = el.justify ?? "start";
-    const spread = (justify === "between" || justify === "around") && kids.length > 0;
+    const spread = (justify === "between" || justify === "around") && kids.length > 0 && !uneven;
     const spring = `Spacer(minLength: ${justify === "around" && gap !== "0" ? `${gap} / 2` : gap})`;
     const body = !spread ? kids : justify === "between" ? kids.flatMap((k, i) => (i ? [spring, k] : [k])) : ["Spacer(minLength: 0)", ...kids.flatMap((k, i) => (i ? [spring, spring, k] : [k])), "Spacer(minLength: 0)"];
     const align = el.align ?? "stretch";
     const main = justify === "center" || justify === "end" ? justify : "start";
     const where = row ? corner(X[main], Y[align]) : corner(X[align], Y[main]);
-    const stack = block(row ? "HStack" : "VStack", [row ? (align === "center" ? null : ["alignment", `.${Y[align]}`]) : align === "center" ? null : ["alignment", `.${X[align]}`], ["spacing", spread ? "0" : gap]], {
+    const cross = { start: undefined, stretch: undefined, center: ".center", end: ".end" }[align];
+    const stack = block(uneven ? "Shares" : row ? "HStack" : "VStack", uneven ? [!row && ["axis", ".vertical"], !!cross && ["align", cross], gap !== "0" && ["spacing", gap]] : [row ? (align === "center" ? null : ["alignment", `.${Y[align]}`]) : align === "center" ? null : ["alignment", `.${X[align]}`], ["spacing", spread ? "0" : gap]], {
       body: body.length ? body : ["EmptyView()"],
       chain: [
         ...(even ? [".fixedSize(horizontal: false, vertical: true)"] : []),
@@ -606,13 +613,13 @@ export function swiftuiProject(design: Design): GeneratedProject {
     return [write(name, page, states), ...states.map((s) => write(s.name, s.screen, []))];
   });
   const code = screens.map((f) => f.content.replace(/"(?:\\.|[^"\\])*"/g, '""')).join("\n");
-  const optional = ["AppButton", "AppInput", "AppPicture", "AppHeader", "AppTabBar", "AppTable", "AppToggle", "CartLines", "Chart", "CountUp", "Drawing", "Scene3D", "Search", "SearchResults", "Sent"];
+  const optional = ["AppButton", "AppInput", "AppPicture", "AppHeader", "AppTabBar", "AppTable", "AppToggle", "CartLines", "Chart", "CountUp", "Drawing", "Scene3D", "Search", "SearchResults", "Sent", "Shares"];
   const calls: Record<string, string> = { AppToggle: "(?:AppToggle|AppHeader)", Search: "search" };
   const components = Object.keys(KIT)
     .filter((p) => p.startsWith("App/Components/"))
     .filter((p) => {
       const word = p.slice(15, -6);
-      return !optional.includes(word) || new RegExp(`\\b${calls[word] ?? word}\\(`).test(code);
+      return !optional.includes(word) || new RegExp(`\\b${calls[word] ?? word}(?:\\(| \\{)`).test(code);
     });
   const { all, sheets } = articlesIn(design);
   const cart = cartIn(design);
