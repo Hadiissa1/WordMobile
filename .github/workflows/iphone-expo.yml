@@ -1,0 +1,57 @@
+name: Expo Go sur iPhone simulé
+
+# L'application React Native générée, ouverte comme chez l'utilisateur : dans
+# Expo Go. Seulement quand ce qui la concerne change, car les Mac sont rares.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - apps/editor/kits/react-native/**
+      - apps/editor/scripts/check-react-native/**
+      - apps/editor/scripts/check-ios*
+      - apps/editor/scripts/check-ios/**
+      - .github/workflows/iphone-expo.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-expo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iphone:
+    name: Expo Go, iPhone simulé
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: pnpm install --frozen-lockfile
+      - name: Installe Maestro
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - run: node apps/editor/scripts/generate.mjs react-native /tmp/projets ecommerce messaging
+      - name: Installe les deux projets comme leur README le dit
+        run: for id in ecommerce messaging; do (cd /tmp/projets/$id && npm install --no-audit --no-fund); done
+      - name: On y touche et on y tape
+        run: node apps/editor/scripts/check-ios.mjs /tmp/projets
+        env:
+          WM_IMAGES: "1"
+          MAESTRO_CLI_NO_ANALYTICS: "1"
+          EXPO_NO_TELEMETRY: "1"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecrans-expo-iphone
+          path: /tmp/projets/_iphone/*.png
+          retention-days: 7

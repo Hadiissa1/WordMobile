@@ -35,7 +35,7 @@ flowchart LR
 
 ### Sur un vrai téléphone, avec React Native
 
-L'application gratuite Expo Go ouvre le projet sans Mac et sans compte développeur Apple. Elle n'accepte que la dernière version du SDK d'Expo : le projet écrit par WordMobile doit la suivre, sinon Expo Go refuse de l'ouvrir. Quand le clavier s'ouvre, l'écran se raccourcit et les champs du bas restent visibles.
+L'application gratuite Expo Go ouvre le projet sans Mac et sans compte développeur Apple. Elle n'accepte que la dernière version du SDK d'Expo : le projet écrit par WordMobile doit la suivre, sinon Expo Go refuse de l'ouvrir. Quand le clavier s'ouvre, l'écran se raccourcit et les champs du bas restent visibles. La barre d'onglets s'efface pendant la frappe, et faire défiler la page ferme le clavier.
 
 ## Sans IA, sans réseau
 

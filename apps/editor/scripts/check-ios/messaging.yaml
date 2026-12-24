@@ -1,0 +1,34 @@
+# La messagerie, dans Expo Go sur un iPhone simulé (check-ios.mjs).
+appId: host.exp.Exponent
+---
+- extendedWaitUntil:
+    visible: { id: "conversations" }
+    timeout: 60000
+- takeScreenshot: messaging-1-accueil
+- tapOn: { id: "zoe-lambert-2" }
+- extendedWaitUntil: { visible: { id: "champ-message" }, timeout: 10000 }
+- tapOn: { id: "champ-message" }
+- inputText: "Bonjour"
+- waitForAnimationToEnd
+# Le clavier est ouvert : le champ et l'envoi doivent rester au-dessus.
+- takeScreenshot: messaging-2-clavier
+- tapOn: { id: "icon-send" }
+- assertVisible: "Bonjour"
+- takeScreenshot: messaging-3-envoye
+- tapOn: "Retour"
+- tapOn: { id: "paul-girard-2" }
+- extendedWaitUntil: { visible: { id: "champ-message" }, timeout: 10000 }
+- assertVisible: "Paul Girard"
+- assertNotVisible: "Bonjour"
+- takeScreenshot: messaging-4-paul
+- tapOn: "Retour"
+- tapOn: "Contacts"
+- tapOn: { id: "paul-girard-2" }
+- extendedWaitUntil: { visible: { id: "ecrire" }, timeout: 10000 }
+- assertVisible: "Paul Girard"
+- assertVisible: "PG"
+- assertVisible: "Vu à 10 h 30"
+- takeScreenshot: messaging-5-fiche
+- tapOn: { id: "ecrire" }
+- extendedWaitUntil: { visible: { id: "champ-message" }, timeout: 10000 }
+- assertVisible: "Paul Girard"

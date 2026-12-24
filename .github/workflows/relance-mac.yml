@@ -4,7 +4,7 @@ name: Relancer faute de Mac
 # dans la file, trois fois au plus. Un essai qui a vraiment échoué n'est pas relancé.
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [CI, Expo Go sur iPhone simulé]
     types: [completed]
 
 permissions:

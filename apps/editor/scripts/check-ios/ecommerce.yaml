@@ -1,0 +1,51 @@
+# La boutique, dans Expo Go sur un iPhone simulé (check-ios.mjs).
+appId: host.exp.Exponent
+---
+- extendedWaitUntil:
+    visible: { id: "produits" }
+    timeout: 60000
+- takeScreenshot: ecommerce-1-accueil
+- waitForAnimationToEnd
+# Juste après l'ouverture, un simulateur lent perd parfois le premier toucher.
+# Clavier ouvert, la barre d'onglets doit s'être effacée.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: { id: "recherche" }
+      - extendedWaitUntil: { notVisible: "Catalogue", timeout: 8000 }
+- takeScreenshot: ecommerce-2-clavier
+- inputText: "basket"
+- assertNotVisible: { id: "carte-produit" }
+- takeScreenshot: ecommerce-2-recherche
+# Le clavier cache les résultats : on fait défiler, il doit se fermer.
+- swipe: { start: "50%, 48%", end: "50%, 28%" }
+- waitForAnimationToEnd
+- assertVisible: "Catalogue"
+- takeScreenshot: ecommerce-2-voir
+- tapOn: { id: "carte-produit-2" }
+- extendedWaitUntil: { visible: { id: "ajouter-au-panier" }, timeout: 10000 }
+- assertVisible: "Baskets blanches"
+- tapOn: { id: "noir" }
+- takeScreenshot: ecommerce-3-fiche
+- tapOn: { id: "ajouter-au-panier" }
+- extendedWaitUntil: { visible: "Noir, quantité 1", timeout: 10000 }
+- takeScreenshot: ecommerce-4-panier
+- scrollUntilVisible: { element: { id: "passer-au-paiement" }, direction: DOWN }
+- tapOn: { id: "passer-au-paiement" }
+- extendedWaitUntil: { visible: { id: "moyens-de-paiement" }, timeout: 10000 }
+- tapOn: { id: "champ-adresse" }
+- inputText: "Lyon"
+- waitForAnimationToEnd
+- takeScreenshot: ecommerce-5-adresse
+- hideKeyboard:
+    optional: true
+- tapOn: { id: "paiement-a-la-livraison-2" }
+- assertVisible: ".*Paiement à la livraison.*Choisi.*"
+- assertNotVisible: ".*Carte bancaire.*Choisi.*"
+- takeScreenshot: ecommerce-6-paiement
+- tapOn: { id: "payer-79-70" }
+- extendedWaitUntil: { visible: "Merci.*", timeout: 10000 }
+- takeScreenshot: ecommerce-7-merci
+- tapOn: { id: "retour-a-l-accueil" }
+- tapOn: "Panier"
+- assertVisible: "Votre panier est vide."
