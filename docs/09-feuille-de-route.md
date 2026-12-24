@@ -43,7 +43,7 @@ flowchart TB
     end
     subgraph P7["Fiabilité · 19 et 20"]
         direction LR
-        S19["19 Données réelles"] ~~~ S20["20 Contrat de design"]
+        S19["19 Données réelles"] ~~~ S20["20 Contrat de design ✅"]
     end
     P1 --> P2 --> P3 --> P4 --> P5 --> P6 --> P7
 ```
@@ -107,7 +107,7 @@ Validées le 11 décembre 2026. Comme le reste de ce document, rien n'est encore
 | 17 ✅ ([document 37](37-prompt-importe.md)) | Prompt importé d'une autre plateforme | Coller un prompt de design trouvé ailleurs ; WordMobile le génère avec les tokens et composants du projet | 4, 6 | Aucun : le prompt d'origine n'est pas gardé avec l'écran |
 | 18 ✅ ([document 38](38-dictee-vocale.md)) | Dictée vocale | Décrire un écran à voix haute depuis le téléphone | 4, 11 | Aucun |
 | 19 ✅ ([document 39](39-donnees-reelles.md)) | Données réelles | Remplir les écrans avec de vraies données du projet (noms longs, prix, images manquantes) pour voir les cas limites | 2, 6 | Jeu de données lié aux éléments |
-| 20 | Contrat de design | Des tests de captures comparées pour que Claude Code ne casse jamais un écran validé | 3, 7 | Capture de référence par écran validé |
+| 20 ✅ ([document 40](40-contrat-de-design.md)) | Contrat de design | Des tests de captures comparées pour que Claude Code ne casse jamais un écran validé | 3, 7 | Capture de référence par écran validé |
 
 Les étapes 16 et 17 servent à s'inspirer, pas à copier : le résultat utilise toujours le thème et les composants du projet.
 

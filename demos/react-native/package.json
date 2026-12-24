@@ -25,6 +25,7 @@
     "@types/react": "~19.3.0",
     "jest": "^30.5.2",
     "jest-expo": "~58.0.16",
+    "playwright": "1.66.0",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -33,7 +34,10 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "test": "jest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "export:web": "expo export --platform web --output-dir dist",
+    "capture": "node scripts/capture.mjs",
+    "contract": "node wordmobile/contract/check.mjs"
   },
   "private": true,
   "jest": {

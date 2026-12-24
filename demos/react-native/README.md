@@ -55,6 +55,20 @@ Si quelqu'un modifie le design sans mettre l'écran à jour (ou l'inverse), les
 tests échouent. La CI les lance à chaque PR (job « Démo React Native »), et
 compile aussi la version web.
 
+## Contrat de design
+
+`wordmobile/contract/` contient l'image de référence de l'écran (clair et
+sombre) et le vérificateur, tels que WordMobile les donne à Claude Code
+([docs/40](../../docs/40-contrat-de-design.md)). La CI reprend les captures et
+échoue si l'écran a changé :
+
+```bash
+npm run export:web && npm run capture && npm run contract
+```
+
+Ces références servent d'exemple : elles viennent d'un projet d'essai, pas
+d'une validation par un vrai utilisateur.
+
 ## Ce que la démo a appris sur le format
 
 - **Images sans source** : le design ne donne qu'un `alt`. L'écran affiche un

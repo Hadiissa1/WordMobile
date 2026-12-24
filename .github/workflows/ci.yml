@@ -232,6 +232,7 @@ jobs:
       - run: pnpm --filter @wordmobile/editor wasm
       - run: pnpm --filter @wordmobile/editor typecheck
       - run: pnpm --filter @wordmobile/editor test
+      - run: node --test crates/server/contract/check.test.mjs
       - run: pnpm --filter @wordmobile/editor build
       - name: Serveur Rust pour l'essai de bout en bout
         run: |
@@ -280,10 +281,22 @@ jobs:
       - run: npm run typecheck
       - run: npm test -- --ci
       - name: L'application se compile (version web)
-        run: npx expo export --platform web --output-dir /tmp/demo-rn-web
+        run: npm run export:web
         env:
           EXPO_OFFLINE: "1"
           CI: "1"
+      - run: npx playwright install --with-deps chromium
+      - name: Contrat de design (écrans validés inchangés)
+        run: |
+          for f in check.mjs compare.mjs; do diff ../../crates/server/contract/$f wordmobile/contract/$f; done
+          npm run capture
+          npm run contract
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: contrat-captures
+          path: demos/react-native/wordmobile/captures
+          if-no-files-found: ignore
 
   demo-flutter:
     name: Démo Flutter (écran ShopyLine)

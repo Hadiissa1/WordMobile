@@ -15,6 +15,7 @@
 //! | `get_project_profile` | Le profil du vrai projet (thème, composants maison), s'il a été envoyé |
 //! | `push_project_profile` | Envoie le profil du vrai projet (étape 6) |
 //! | `push_sample_data` | Envoie des exemples de données réelles (étape 19) |
+//! | `get_design_contract` | Écrans validés par la personne, images de référence et vérificateur (étape 20) |
 //! | `push_implementation_screenshot` | Donne un lien pour envoyer la capture de l'écran réel (étape 7) |
 //!
 //! Une erreur « métier » (projet introuvable, droits, argument faux) est
@@ -31,6 +32,7 @@ use wordmobile_validator::Design;
 use super::brief;
 use super::{RpcError, INVALID_PARAMS};
 use crate::auth::AuthUser;
+use crate::contract;
 use crate::db::begin_as;
 use crate::error::ApiError;
 use crate::project_profile;
@@ -204,6 +206,18 @@ pub(super) fn list(modern: bool) -> Value {
             "annotations": replaces_previous(),
         },
         {
+            "name": "get_design_contract",
+            "title": "Lire le contrat de design",
+            "description": CONTRACT_DESCRIPTION,
+            "inputSchema": {
+                "type": "object",
+                "properties": { "project_id": project_id_schema() },
+                "required": ["project_id"],
+                "additionalProperties": false,
+            },
+            "annotations": read_only(),
+        },
+        {
             "name": "push_implementation_screenshot",
             "title": "Envoyer la capture de l'écran réel",
             "description": SCREENSHOT_DESCRIPTION,
@@ -276,6 +290,7 @@ pub(super) async fn call(
         "get_project_profile" => get_project_profile(state, user, args),
         "push_project_profile" => push_project_profile(state, user, args),
         "push_sample_data" => push_sample_data(state, user, args),
+        "get_design_contract" => get_contract(state, user, args),
         "push_implementation_screenshot" => push_screenshot(state, user, args),
         _ => {
             return Err(RpcError::new(
@@ -527,6 +542,7 @@ fn get_screen<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -> B
         let project_profile = read_profile(state, user, project).await?;
         // Seulement pour les mesurer : aucune valeur n'est rendue.
         let samples = read_samples(state, user, project).await?;
+        let validated = read_contract(state, user, &p).await?;
         // Sans cible demandée : celle du vrai projet, sinon la techno choisie au
         // démarrage du design. WordMobile n'a pas toujours un profil pour elle.
         let declared = project_profile
@@ -553,6 +569,7 @@ fn get_screen<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -> B
             design_notes: p.design.brief.as_deref(),
             project: project_profile.as_ref().map(|s| &s.profile),
             samples: samples.as_ref().map(|s| &s.data),
+            contract: &validated,
         });
         let device = brief::device_size(screen);
         Ok(json!({
@@ -818,6 +835,87 @@ fn push_sample_data<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value
     })
 }
 
+/// Adresse publique du serveur. Sans PUBLIC_URL (en local), Claude Code la
+/// connaît : c'est celle du serveur MCP.
+fn public_url(state: &AppState) -> &str {
+    state
+        .config
+        .public_url
+        .as_deref()
+        .unwrap_or("<adresse du serveur WordMobile>")
+}
+
+/// Les écrans validés du projet, lus avec les droits de la personne.
+async fn read_contract(
+    state: &AppState,
+    user: &AuthUser,
+    p: &Loaded,
+) -> Result<Vec<contract::Info>, ToolError> {
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    project_role(&mut tx, user.user_id, p.id, Need::Read).await?;
+    let items = contract::list(&mut tx, p.id, Some(&p.design)).await?;
+    tx.commit().await?;
+    Ok(items)
+}
+
+const CONTRACT_DESCRIPTION: &str = "Renvoie les écrans que la personne a validés, avec leurs images de référence et un vérificateur à lancer dans le vrai projet, pour qu'aucun changement ne casse un écran validé. \
+Le résultat donne une commande curl qui range tout dans wordmobile/contract/, avec un lien valable quelques minutes. \
+À appeler avant de rendre un travail qui touche à l'interface, et pour installer la vérification dans les tests du projet. \
+Une référence vient toujours d'une capture validée par la personne dans WordMobile : ne la modifiez, ne la refaites et ne la supprimez jamais.";
+
+const CONTRACT_STEPS: &str = "1. Lancez `command` à la racine du projet. Ne l'écrivez dans aucun fichier : elle contient un lien secret temporaire.\n\
+2. Chaque écran a besoin d'une capture `wordmobile/captures/<file>`, prise par un test automatique qui ouvre l'écran (voir visual_tests du profil de cible) : même appareil, même taille en pixels, même thème que la référence, données fixes, animations terminées. Si ce test n'existe pas, écrivez-le.\n\
+3. Lancez `node wordmobile/contract/check.mjs`. Il compare chaque capture à sa référence et sort en erreur si un écran a changé ; l'image .diff.png montre où.\n\
+4. Un écran a changé sans que ce soit demandé : corrigez le code. Le changement est voulu, ou design_changed vaut true : envoyez la capture avec push_implementation_screenshot et demandez à la personne de la valider, puis rappelez cet outil.\n\
+5. Gardez wordmobile/contract/ dans git, ignorez wordmobile/captures/, et ajoutez la capture et la vérification aux tests ou à la CI du projet, avec l'accord de la personne.\n\
+La première référence d'un écran doit venir de ce même test : une capture prise autrement (autre appareil, autre rendu des polices) ne serait jamais identique.";
+
+fn get_contract<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value) -> BoxFut<'a> {
+    Box::pin(async move {
+        only(args, &["project_id"])?;
+        let p = load(state, user, project_id(args)?).await?;
+        let items = read_contract(state, user, &p).await?;
+        if items.is_empty() {
+            return Ok(json!({
+                "project": { "id": p.id, "name": p.name },
+                "screens": [],
+                "notes": "Aucun écran validé pour l'instant. Envoyez la capture d'un écran avec push_implementation_screenshot, prise par un test automatique si possible : la personne le validera dans l'outil Contrat de l'éditeur WordMobile.",
+            }));
+        }
+        let mut tx = begin_as(&state.db, user.user_id).await?;
+        let link = contract::create_link(&mut tx, user, p.id).await?;
+        tx.commit().await?;
+        let base = format!("{}/v1/contract", public_url(state));
+        let names = std::iter::once("contract.json")
+            .chain(contract::SCRIPTS.iter().map(|(name, _)| *name))
+            .chain(items.iter().map(|i| i.file.as_str()));
+        // `--retry` attend quand la limite de débit est atteinte.
+        let mut command = format!(
+            "curl --fail --silent --show-error --retry 5 --create-dirs -H 'Authorization: Bearer {}'",
+            link.secret
+        );
+        for name in names {
+            command.push_str(&format!(
+                " -o '{}/{name}' '{base}/{name}'",
+                contract::FOLDER
+            ));
+        }
+        let manifest = contract::manifest(p.id, Some(&p.design), &items);
+        let mut screens = manifest["screens"].clone();
+        for (screen, item) in screens.as_array_mut().into_iter().flatten().zip(&items) {
+            screen["design_changed"] = json!(item.design_changed);
+        }
+        Ok(json!({
+            "project": { "id": p.id, "name": p.name },
+            "revision": p.revision,
+            "screens": screens,
+            "command": command,
+            "expires_at": link.expires_at,
+            "steps": CONTRACT_STEPS,
+        }))
+    })
+}
+
 const SCREENSHOT_DESCRIPTION: &str = "Prépare l'envoi d'une capture de l'écran réel, une fois le design appliqué dans l'application, pour que la personne la compare au design dans WordMobile. \
 Prenez d'abord la capture en PNG (target.screenshot de get_screen dit comment) : appareil de la taille du design si possible, écran en haut du défilement, animations terminées, thème indiqué, et des données d'exemple plutôt que des données privées. \
 Cet outil ne prend pas l'image : il renvoie une commande curl à lancer dans le terminal, avec un lien à usage unique valable quelques minutes. \
@@ -848,16 +946,11 @@ fn push_screenshot<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value)
             screen_capture::create_ticket(&mut tx, user, project, screen_id, theme, p.revision)
                 .await?;
         tx.commit().await?;
-        // Sans PUBLIC_URL (en local), Claude Code connaît l'adresse : c'est
-        // celle du serveur MCP.
-        let url = format!(
-            "{}/v1/captures",
-            state
-                .config
-                .public_url
-                .as_deref()
-                .unwrap_or("<adresse du serveur WordMobile>")
-        );
+        let validated = read_contract(state, user, &p).await?;
+        let known = validated
+            .iter()
+            .any(|c| c.screen_id == screen_id && c.theme == theme);
+        let url = format!("{}/v1/captures", public_url(state));
         let (width, height) = brief::device_size(screen);
         Ok(json!({
             "screen_id": screen_id,
@@ -877,7 +970,12 @@ fn push_screenshot<'a>(state: &'a AppState, user: &'a AuthUser, args: &'a Value)
                 "curl --fail-with-body -X POST '{url}' -H 'Authorization: Bearer {}' -H 'Content-Type: image/png' --data-binary @capture.png",
                 ticket.secret
             ),
-            "notes": "Remplacez capture.png par le chemin de la capture, puis lancez la commande. Lien à usage unique : ne l'écrivez dans aucun fichier. Ensuite, dites à la personne d'ouvrir l'onglet Comparer de l'éditeur WordMobile.",
+            "validated": known,
+            "notes": if known {
+                "Remplacez capture.png par le chemin de la capture, puis lancez la commande. Lien à usage unique : ne l'écrivez dans aucun fichier. Cet écran est déjà validé : la référence ne change pas avec cet envoi. Dites à la personne d'ouvrir l'outil Contrat de l'éditeur WordMobile, pour voir ce qui change et décider."
+            } else {
+                "Remplacez capture.png par le chemin de la capture, puis lancez la commande. Lien à usage unique : ne l'écrivez dans aucun fichier. Ensuite, dites à la personne d'ouvrir l'outil Comparer de l'éditeur WordMobile, puis l'outil Contrat pour valider l'écran s'il lui convient."
+            },
         }))
     })
 }

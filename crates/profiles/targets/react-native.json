@@ -2,7 +2,7 @@
  "format": "wordmobile-target-profile/3",
  "id": "react-native",
  "name": "React Native",
- "version": "1.4.0",
+ "version": "1.5.0",
  "language": "TypeScript (ou JavaScript si le projet n'utilise pas TypeScript)",
  "min_version": "React Native 0.71 ou plus récent (gap, rowGap, columnGap). boxShadow demande 0.76+ avec la nouvelle architecture.",
  "detect": [
@@ -177,8 +177,8 @@
   "how": "Application lancée sur l'écran voulu : xcrun simctl io booted screenshot capture.png (iOS), ou adb exec-out screencap -p > capture.png (Android). Maestro (takeScreenshot) automatise l'arrivée sur l'écran."
  },
  "visual_tests": {
-  "tool": "Maestro, ou Detox, avec comparaison d'images",
-  "how": "Un parcours par écran validé qui ouvre l'écran et prend une capture sur un appareil de la taille du design ; la capture est comparée à la référence avec une tolérance. Outil exact à confirmer à l'étape 20."
+  "tool": "Maestro (takeScreenshot), ou Playwright si le projet a une version web",
+  "how": "Un parcours par écran validé, qui ouvre l'écran avec des données fixes et range la capture dans wordmobile/captures/, sous le nom donné par get_design_contract. Avec Maestro, toujours le même simulateur, à la taille du design, avec une barre d'état figée (xcrun simctl status_bar booted override --time 9:41). Avec Playwright, une fenêtre à la taille du design et les options --font-render-hinting=none et --disable-lcd-text (chromium sans interface), sinon le lissage du texte change selon la machine. Puis node wordmobile/contract/check.mjs compare à la référence."
  },
  "limits": [
   {

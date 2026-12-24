@@ -31,6 +31,8 @@
 mod brief;
 mod tools;
 
+pub(crate) use brief::tokens_used;
+
 use axum::body::Bytes;
 use axum::extract::{Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
@@ -74,7 +76,9 @@ dans la section « Notes à appliquer » du brief et dans les limites qu'elle fi
 envoie le thème et les composants maison du vrai projet (techno, fichiers, tokens) pour que WordMobile dessine avec ; \
 n'y mettez ni secret ni contenu de fichier. push_sample_data envoie quelques exemples de données du projet \
 pour voir les cas limites, jamais de données personnelles. push_implementation_screenshot envoie la capture de l'écran réel, \
-après avoir appliqué un design, pour que la personne la compare au design.";
+après avoir appliqué un design, pour que la personne la compare au design. \
+get_design_contract donne les écrans que la personne a validés et leurs images de référence : après tout changement d'interface, \
+vérifiez-les ; un écran validé ne doit pas changer, et vous ne pouvez ni refaire ni modifier une référence.";
 
 fn server_info() -> Value {
     json!({

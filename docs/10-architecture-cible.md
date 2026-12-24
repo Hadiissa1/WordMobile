@@ -105,7 +105,7 @@ Les deux lisent et écrivent les mêmes fichiers. L'éditeur surveille le dossie
 | 17 ✅ | Prompt importé ([document 37](37-prompt-importe.md)) | editor (onglet IA) | ai, server | design |
 | 18 ✅ | Dictée vocale ([document 38](38-dictee-vocale.md)) | page `/telephone`, editor | navigateur (transcription), server, ai | design |
 | 19 ✅ | Données réelles ([document 39](39-donnees-reelles.md)) | editor | server (mcp) : Claude Code envoie | jeux de données |
-| 20 | Contrat de design | — | server (mcp), core | captures de référence |
+| 20 ✅ | Contrat de design ([document 40](40-contrat-de-design.md)) | editor (outil Contrat) | server (mcp `get_design_contract`) | captures de référence |
 
 ## Outils MCP
 
@@ -123,7 +123,7 @@ Le serveur MCP passe des outils de lecture (étape 3, ✅ six outils, voir [le s
 | `get_project_profile` ✅ | WordMobile → Claude Code | 6 | Le profil de projet enregistré |
 | `push_implementation_screenshot` ✅ | Claude Code → WordMobile | 7 | Lien à usage unique pour envoyer la capture de l'écran réel |
 | `push_sample_data` ✅ | Claude Code → WordMobile | 19 | Exemples de données réelles (produits) |
-| `get_contract` | WordMobile → Claude Code | 20 | Écrans validés et captures de référence, pour écrire les tests dans le projet |
+| `get_design_contract` ✅ | WordMobile → Claude Code | 20 | Écrans validés et captures de référence, pour écrire les tests dans le projet |
 
 Les noms sont des propositions. Tout ce qui entre par un outil `push_*` est validé avant d'être enregistré.
 

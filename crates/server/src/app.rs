@@ -149,6 +149,20 @@ pub fn router(state: AppState) -> Router {
         )
         // Étape 7 : envoi d'une capture avec un billet à usage unique (`wmu_`).
         .route("/captures", post(routes::captures::upload))
+        // Étape 20 : contrat de design (écrans validés et images de référence).
+        .route(
+            "/projects/{project_id}/contract",
+            get(routes::contract::list),
+        )
+        .route(
+            "/projects/{project_id}/contract/{screen_id}/{theme}",
+            get(routes::contract::image)
+                .put(routes::contract::validate)
+                .patch(routes::contract::update)
+                .delete(routes::contract::delete),
+        )
+        // Fichiers du contrat, avec un lien temporaire (`wmc_`).
+        .route("/contract/{file}", get(routes::contract::download))
         // Étape 11 : aperçu sur un vrai téléphone.
         .route(
             "/projects/{project_id}/phone-preview",

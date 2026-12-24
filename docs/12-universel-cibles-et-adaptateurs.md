@@ -51,7 +51,7 @@ Un profil contient aussi :
 
 - **Où vivent les tokens** dans cette techno (fichier de thème, `ThemeData`, `Color` assets, variables CSS…).
 - **Comment prendre une capture** de l'écran réel, pour l'aller-retour (étape 7).
-- **Quel outil de test visuel** utiliser pour le contrat de design (étape 20). Exemples à valider : tests « golden » en Flutter, Playwright pour le web.
+- **Quel outil de test visuel** utiliser pour le contrat de design (étape 20, ✅ [document 40](40-contrat-de-design.md)) : l'outil de la techno prend la capture, un même vérificateur la compare partout.
 - **Les limites connues** : ce que la techno ne sait pas faire directement, et le contournement conseillé.
 
 Le format réel (✅ étape 3) suit ce plan : `detect`, `units`, `tokens`, `elements` (avec les variantes), `layout`, `style`, `screenshot`, `visual_tests`, `limits`, `accessibility`, `docs`. Le détail et les règles de vérification sont dans [le serveur MCP](18-serveur-mcp.md#les-profils-de-cible) ; les fichiers sont dans `crates/profiles/targets/`.

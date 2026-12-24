@@ -5,6 +5,7 @@
  * (`credentials: "omit"`). Les erreurs du serveur gardent leur `code`
  * stable pour que l'éditeur réagisse au bon cas (conflit, design refusé...).
  */
+import type { ContractZone } from "@wordmobile/contract";
 import type { Decision } from "../model/taste";
 import type { Design } from "../model/types";
 import type { StoredProjectProfile } from "../model/project";
@@ -127,6 +128,22 @@ export interface CaptureInfo {
   size_bytes: number;
   design_revision: number;
   uploaded_at: string;
+}
+
+/** Étape 20 : un écran validé, sans son image de référence. */
+export interface ContractInfo {
+  screen_id: string;
+  theme: "light" | "dark";
+  file: string;
+  sha256: string;
+  width: number;
+  height: number;
+  /** Zones à ne pas comparer, en pixels de la référence. */
+  ignore: ContractZone[];
+  /** `uploaded_at` de la capture devenue référence. */
+  capture_at: string;
+  validated_at: string;
+  design_changed: boolean;
 }
 
 /** Étape 8 : une révision enregistrée du design. */
@@ -351,6 +368,23 @@ export class ApiClient {
   deleteCapture(projectId: string, screenId: string, theme: string) {
     return this.request<unknown>("DELETE", capturePath(projectId, screenId, theme)).then(() => undefined);
   }
+  /** Contrat de design (étape 20) : les écrans validés. */
+  contract(projectId: string) {
+    return this.request<{ items: ContractInfo[] }>("GET", `/v1/projects/${encodeURIComponent(projectId)}/contract`).then((r) => r.data.items);
+  }
+  async contractImage(projectId: string, screenId: string, theme: string): Promise<Blob> {
+    return (await this.send("GET", contractPath(projectId, screenId, theme), {})).blob();
+  }
+  /** `captureAt` : la capture regardée ; une plus récente fait échouer la validation. */
+  validateScreen(projectId: string, screenId: string, theme: string, captureAt: string) {
+    return this.request<unknown>("PUT", contractPath(projectId, screenId, theme), { body: { capture_at: captureAt } }).then(() => undefined);
+  }
+  setIgnoredZones(projectId: string, screenId: string, theme: string, ignore: ContractZone[]) {
+    return this.request<unknown>("PATCH", contractPath(projectId, screenId, theme), { body: { ignore } }).then(() => undefined);
+  }
+  deleteContract(projectId: string, screenId: string, theme: string) {
+    return this.request<unknown>("DELETE", contractPath(projectId, screenId, theme)).then(() => undefined);
+  }
   /** Ouvre un aperçu sur téléphone. `secret` n'est donné qu'ici. */
   openPreview(projectId: string, shown: PreviewShown) {
     return this.request<{ secret: string; preview: PreviewStatus }>("POST", previewPath(projectId), { body: shown }).then((r) => r.data);
@@ -426,6 +460,10 @@ function previewPath(projectId: string): string {
 
 function capturePath(projectId: string, screenId: string, theme: string): string {
   return `/v1/projects/${encodeURIComponent(projectId)}/captures/${encodeURIComponent(screenId)}/${encodeURIComponent(theme)}`;
+}
+
+function contractPath(projectId: string, screenId: string, theme: string): string {
+  return `/v1/projects/${encodeURIComponent(projectId)}/contract/${encodeURIComponent(screenId)}/${encodeURIComponent(theme)}`;
 }
 
 /** Message français lisible pour une erreur de l'API. */

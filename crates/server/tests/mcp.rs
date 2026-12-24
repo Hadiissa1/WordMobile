@@ -94,7 +94,7 @@ async fn claude_code_reads_a_screen_with_the_legacy_handshake() {
     let r = mcp(&t, Some(&a.token), &request(2, "ping", json!({})), &[]).await;
     assert_eq!(r.json["result"], json!({}));
 
-    // Dix outils dans un ordre fixe : tous en lecture seule, sauf les trois
+    // Onze outils dans un ordre fixe : tous en lecture seule, sauf les trois
     // envois (profil de projet, étape 6 ; données, étape 19 ; capture, étape 7).
     let r = mcp(
         &t,
@@ -117,6 +117,7 @@ async fn claude_code_reads_a_screen_with_the_legacy_handshake() {
             "get_project_profile",
             "push_project_profile",
             "push_sample_data",
+            "get_design_contract",
             "push_implementation_screenshot"
         ]
     );
@@ -429,7 +430,7 @@ async fn modern_requests_carry_their_version_and_matching_headers() {
     )
     .await;
     assert_eq!(r.json["result"]["ttlMs"], 300_000);
-    assert_eq!(r.json["result"]["tools"].as_array().unwrap().len(), 10);
+    assert_eq!(r.json["result"]["tools"].as_array().unwrap().len(), 11);
 
     // Méthode inconnue en moderne : 404 avec -32601.
     let unknown = request(5, "subscriptions/listen", json!({ "_meta": meta }));

@@ -2,7 +2,7 @@
  "format": "wordmobile-target-profile/3",
  "id": "flutter",
  "name": "Flutter",
- "version": "1.4.0",
+ "version": "1.5.0",
  "language": "Dart",
  "min_version": "Flutter 3.27 ou plus récent (paramètre spacing de Row et Column). Avant 3.27 : SizedBox entre les enfants.",
  "detect": [
@@ -177,8 +177,8 @@
   "how": "Appareil ou émulateur lancé avec flutter run : flutter screenshot -o capture.png. Sans appareil : un test widget avec matchesGoldenFile produit une image de l'écran."
  },
  "visual_tests": {
-  "tool": "Tests golden (flutter_test)",
-  "how": "Un test par écran validé : pumpWidget de l'écran avec la taille de l'appareil du design (393 x 852 pour iphone-15, 412 x 915 pour pixel-8), puis expectLater(find.byType(...), matchesGoldenFile('...png')). flutter test --update-goldens crée les références."
+  "tool": "Test golden (flutter_test) pour la capture, puis check.mjs pour la comparaison",
+  "how": "Un test par écran validé : tester.view à la taille de l'appareil du design (physicalSize et devicePixelRatio), polices du projet chargées avec FontLoader (sinon les textes sont des carrés), données fixes, puis expectLater(find.byType(...), matchesGoldenFile('../wordmobile/captures/<nom donné par get_design_contract>')). flutter test --update-goldens écrit la capture, puis node wordmobile/contract/check.mjs la compare à la référence avec une petite tolérance. Prenez les captures toujours sur le même système."
  },
  "limits": [
   {

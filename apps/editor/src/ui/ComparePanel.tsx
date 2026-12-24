@@ -12,24 +12,29 @@ import { ScreenView } from "../render/Renderer";
 import type { CloudLink } from "./CloudPanel";
 import type { ComparisonState } from "./useComparison";
 
-function Picture({ raster, label, marks, picked, onPick, scale }: { raster: Raster; label: string; marks: { key: string; rect: Rect; title: string }[]; picked: string | null; onPick: (key: string) => void; scale: number }) {
+/** `ratio` : pixels de l'image par point du design. `faded` : zones non comparées. */
+export function Picture({ raster, ratio = SCALE, label, marks, faded = [], picked, onPick, scale }: { raster: Raster; ratio?: number; label: string; marks: { key: string; rect: Rect; title: string }[]; faded?: Rect[]; picked: string | null; onPick: (key: string) => void; scale: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = ref.current?.getContext("2d");
     if (ctx) ctx.putImageData(raster as ImageData, 0, 0);
   }, [raster]);
-  const [w, h] = [raster.width / SCALE, raster.height / SCALE];
+  const [w, h] = [raster.width / ratio, raster.height / ratio];
+  const place = (r: Rect) => ({ left: r.x * scale, top: r.y * scale, width: r.w * scale, height: r.h * scale });
   return (
     <figure className="compare-picture">
       <figcaption>{label}</figcaption>
       <div className="compare-frame" style={{ width: w * scale, height: h * scale }}>
         <canvas ref={ref} width={raster.width} height={raster.height} role="img" aria-label={label} />
+        {faded.map((r) => (
+          <div key={`${r.x}-${r.y}-${r.w}-${r.h}`} className="compare-faded" style={place(r)} title="Zone ignorée" />
+        ))}
         {marks.map((m) => (
           <button
             key={m.key}
             type="button"
             className={m.key === picked ? "compare-mark picked" : "compare-mark"}
-            style={{ left: m.rect.x * scale, top: m.rect.y * scale, width: m.rect.w * scale, height: m.rect.h * scale }}
+            style={place(m.rect)}
             title={m.title}
             aria-label={m.title}
             onClick={() => onPick(m.key)}
