@@ -49,6 +49,8 @@ class VivantTest {
         .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState(on)))
     private fun card(title: String) = rule.onNodeWithText(title).performScrollTo().performClick()
     private fun tap(tag: String) = rule.onNodeWithTag(tag).performScrollTo().performClick()
+    /** Un bouton toujours visible, en bas de l'écran. */
+    private fun press(tag: String) = rule.onNodeWithTag(tag).assertIsDisplayed().performClick()
     private fun back() = rule.onNodeWithContentDescription("Retour").performClick()
     private fun gone(text: String) = rule.onAllNodesWithText(text).assertCountEquals(0)
 
@@ -206,14 +208,14 @@ class VivantTest {
         tap("ecrire")
         seen("Paul Girard")
         gone("Zoé Lambert")
-    
+
         // Un formulaire ajoute sa ligne à la liste ; la recherche la trouve comme les autres.
         back()
         back()
         rule.onNodeWithContentDescription("plus").performClick()
         type("Nom", "Camille Durand")
         type("Téléphone", "06 12 34 56 78")
-        tap("enregistrer-le-contact")
+        press("enregistrer-le-contact")
         seen("Camille Durand")
         seen("06 12 34 56 78")
         ask("camille")
@@ -239,13 +241,13 @@ class VivantTest {
         // Le soignant, l'heure et le motif suivent jusqu'aux rendez-vous et à l'accueil.
         card("Dr Paul Girard")
         tap("11-h-40")
-        tap("prendre-rendez-vous")
+        press("prendre-rendez-vous")
         seen("Dernière étape")
         seen("Dr Paul Girard")
         seen("Jeudi 12 juin à 11 h 40")
         type("Motif", "Mal de dents")
-        tap("confirmer")
-        tap("voir-mes-rendez-vous")
+        press("confirmer")
+        press("voir-mes-rendez-vous")
         seen("Jeudi 12 juin à 11 h 40")
         seen("Mal de dents")
         gone("Dr Inès Moreau")
