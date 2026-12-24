@@ -37,6 +37,8 @@ export interface Live {
     add: (id: string) => void;
     /** Un de plus, un de moins, ou 0 pour retirer. */
     change: (line: string, by: number) => void;
+    /** Vide le panier, une fois payé. */
+    clear: () => void;
   } | null;
   /** Carte ou ligne → article dont elle ouvre la fiche. */
   opens: ReadonlyMap<string, string>;
@@ -102,7 +104,7 @@ export function CartLines({ cart, color, font }: { cart: NonNullable<Live["cart"
     <div key={l.id} className="wm-cart-line" style={{ borderTop: `1px solid ${color("color.border", "#E5E7EB")}` }}>
       <span>
         <span style={{ ...font("font.body"), color: ink }}>{l.title}</span>
-        <span style={{ ...font("font.caption"), color: muted }}>{`Quantité ${l.quantity}`}</span>
+        <span style={{ ...font("font.caption"), color: muted }}>{l.option ? `${l.option}, quantité ${l.quantity}` : `Quantité ${l.quantity}`}</span>
       </span>
       <span style={{ ...font("font.body"), color: ink }}>{withAmount(l.price, amountOf(l.price) * l.quantity)}</span>
       <button

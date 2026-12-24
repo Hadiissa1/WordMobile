@@ -192,9 +192,10 @@ class ScreenWriter {
   }
   /** Un texte du design ; dans le panier, il suit les articles. */
   private words(id: string, text: string): string {
-    const { follows, totals } = this.live.cart ?? {};
+    const { follows, totals, receipts } = this.live.cart ?? {};
     const line = follows?.get(id);
     if (line !== undefined) return `cart.line(${dartString(line)}, ${dartString(text)})`;
+    if (receipts?.has(id)) return `cart.paid(${dartString(text)})`;
     if (totals?.has(id)) return `cart.total(${dartString(text)})`;
     return this.live.sheet?.follows.has(id) ? `sheet.show(${dartString(text)})` : dartString(text);
   }
@@ -205,14 +206,17 @@ class ScreenWriter {
   }
   /** Ce qu'un bouton ou une icône fait au panier, puis son lien. */
   private shop(id: string, action: Action | undefined): string | undefined {
-    const { adds, edits } = this.live.cart ?? {};
+    const { adds, edits, pays } = this.live.cart ?? {};
     const article = adds?.get(id);
     const edit = edits?.get(id);
     if (edit) return `() => cart.change(${dartString(edit.line)}, ${edit.by})`;
+    const next = this.tap(action, id)?.replace("() => ", "");
+    if (next && pays?.has(id)) return `() { ${next}; cart.clear(); }`;
     if (!article) return undefined;
-    const add = article.title === this.live.sheet?.drawn.title ? "cart.add(sheet.open.title, sheet.open.price)" : `cart.add(${dartString(article.title)}, ${dartString(article.price)})`;
-    const then = this.tap(action, id)?.replace("() => ", "");
-    return then ? `() { ${add}; ${then}; }` : `() => ${add}`;
+    const picked = this.live.cart!.options.map((c) => `[${c.labels.map(dartString).join(", ")}][${this.choice(c.buttons[0])!.name}]`);
+    const option = picked.length ? `, ${picked.length > 1 ? `[${picked.join(", ")}].join(', ')` : picked[0]}` : "";
+    const add = article.title === this.live.sheet?.drawn.title ? `cart.add(sheet.open.title, sheet.open.price${option})` : `cart.add(${dartString(article.title)}, ${dartString(article.price)}${option})`;
+    return next ? `() { ${add}; ${next}; }` : `() => ${add}`;
   }
   private results(): Doc {
     const { finder, others, owner } = this.live;
@@ -840,7 +844,7 @@ const cartFile = (lines: CartLine[]): string =>
     "/// Le panier dessiné, à la première ouverture. Videz cette liste pour partir",
     "/// d'un panier vide.",
     "const drawn = <CartLine>[",
-    ...lines.map((l) => `  CartLine(${dartString(l.id)}, ${dartString(l.title)}, ${dartString(l.price)}, ${l.quantity}),`),
+    ...lines.map((l) => `  CartLine(${dartString(l.id)}, ${dartString(l.title)}, ${dartString(l.price)}, ${l.quantity}${l.option ? `, ${dartString(l.option)}` : ""}),`),
     "];",
     "",
   ].join("\n");

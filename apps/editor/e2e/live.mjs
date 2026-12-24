@@ -85,6 +85,23 @@ export async function tryKeptShop({ el, text }) {
   await gone(text("Gourde isotherme"));
 }
 
+/** Le sac en noir a sa propre ligne ; une fois payé, le panier est vide. Après `tryKeptShop`. */
+export async function tryPaidShop({ el, text }) {
+  await el("tabbar").getByText("Catalogue").click();
+  await text("Sac en toile").click();
+  await el("noir").click();
+  await el("ajouter-au-panier").click();
+  await text("Noir, quantité 1").waitFor();
+  await text("Sable, quantité 2").waitFor();
+  await el("passer-au-paiement").click();
+  await text("Payer 164,70 €").click();
+  await text("Merci !").waitFor();
+  await text("164,70 €").waitFor();
+  await el("retour-a-l-accueil").click();
+  await el("tabbar").getByText("Panier").click();
+  await text("Votre panier est vide.").waitFor();
+}
+
 /** Modèle de messagerie, liste des discussions affichée. */
 export async function tryChat({ el, text, shot }) {
   await el("recherche").locator("input").fill("zoe");

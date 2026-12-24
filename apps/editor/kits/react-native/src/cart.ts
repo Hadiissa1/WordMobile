@@ -3,9 +3,10 @@ import { amountOf, QUANTITY, withAmount } from './money';
 import { useSaved } from './saved';
 
 export type Article = { title: string; price: string };
-export type CartLine = Article & { id: string; quantity: number };
+/** `option` : couleur, taille… choisie. */
+export type CartLine = Article & { id: string; quantity: number; option?: string };
 /** Ce qui a changé depuis le panier dessiné. */
-type Changes = { quantities: Record<string, number>; added: CartLine[] };
+type Changes = { quantities: Record<string, number>; added: CartLine[]; paid?: number };
 
 const sum = (lines: CartLine[]) => lines.reduce((n, l) => n + amountOf(l.price) * l.quantity, 0);
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -29,10 +30,16 @@ export function useCart() {
     empty: lines.every((l) => l.quantity === 0),
     has: (id: string) => quantity(id) > 0,
     change,
-    add: (article: Article) => {
-      const known = lines.find((l) => same(l.title, article.title));
+    /** Le panier après le paiement. */
+    clear: () => keep({ quantities: Object.fromEntries(drawn.map((l) => [l.id, 0])), added: [], paid: sum(lines) }),
+    /** Le même article dans une autre couleur (`option`) a sa propre ligne. */
+    add: (article: Article, option?: string) => {
+      const known = lines.find((l) => same(l.title, article.title) && (!option || !l.option || same(l.option, option)));
       if (known) change(known.id, 1);
-      else keep({ ...changes, added: [...added, { title: article.title, price: article.price, id: `+${article.title}`, quantity: 1 }] });
+      else {
+        const id = option ? `+${article.title}/${option}` : `+${article.title}`;
+        keep({ ...changes, added: [...added, { title: article.title, price: article.price, id, quantity: 1, option }] });
+      }
     },
     /** Un texte d'une ligne, avec sa quantité ou son prix du moment. */
     line: (id: string, text: string) => {
@@ -41,6 +48,8 @@ export function useCart() {
       if (QUANTITY.test(text)) return text.replace(QUANTITY, (_, word?: string, times?: string) => `${word ?? times}${line.quantity}`);
       return withAmount(text, amountOf(line.price) * line.quantity);
     },
+    /** Un texte de la page qui suit le paiement : le montant payé. */
+    paid: (text: string) => withAmount(text, amountOf(text) + (changes.paid ?? sum(lines)) - sum(drawn)),
     /** Un texte qui dit le total ; les frais dessinés restent comptés. */
     total: (text: string) => withAmount(text, amountOf(text) + sum(lines) - sum(drawn)),
   };

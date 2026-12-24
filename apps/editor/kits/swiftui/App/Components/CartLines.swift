@@ -20,7 +20,7 @@ struct CartLines: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: line.title).appText(AppText.body)
-                Text(verbatim: "Quantité \(line.quantity)").appText(AppText.caption).foregroundStyle(c.muted)
+                Text(verbatim: line.option.map { "\($0), quantité \(line.quantity)" } ?? "Quantité \(line.quantity)").appText(AppText.caption).foregroundStyle(c.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(verbatim: withAmount(line.price, amountOf(line.price) * Double(line.quantity))).appText(AppText.body)

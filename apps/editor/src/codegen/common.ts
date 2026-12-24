@@ -171,7 +171,7 @@ export function liveOf(design: Design, screen: Screen): Live {
     ...b,
     sheet: sheets.get(screen.id) ?? null,
     opens: links.get(screen.id) ?? new Map(),
-    cart: cart && (cart.lines.size || cart.totals.size || cart.adds.size) ? cart : null,
+    cart: cart && (cart.lines.size || cart.totals.size || cart.receipts.size || cart.adds.size) ? cart : null,
     others: f?.inputs.length ? elsewhere(design, screen).map((e) => ({ ...e, article: links.get(e.screenId)?.get(e.id) })) : [],
     hides: new Map([...(f?.items ?? []).map((i): [string, string[]] => [i.id, [i.id]]), ...(f?.zones ?? [])]),
     owner: f ? (f.inputs[0] ?? b.choices.find((c) => c.words)!.id) : undefined,

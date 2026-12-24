@@ -92,9 +92,10 @@ class ScreenWriter {
   }
   /** Un texte du design ; dans le panier ou une fiche, il suit les articles. */
   private words(id: string, text: string): string {
-    const { follows, totals } = this.live.cart ?? {};
+    const { follows, totals, receipts } = this.live.cart ?? {};
     const line = follows?.get(id);
     if (line !== undefined) return `cart.line(${str(line)}, ${str(text)})`;
+    if (receipts?.has(id)) return `cart.paid(${str(text)})`;
     if (totals?.has(id)) return `cart.total(${str(text)})`;
     return this.live.sheet?.follows.has(id) ? `sheet.show(${str(text)})` : str(text);
   }
@@ -105,13 +106,16 @@ class ScreenWriter {
   }
   /** Ce qu'un élément fait au panier, puis son lien. */
   private run(id: string, action: Action | undefined): string | undefined {
-    const { adds, edits } = this.live.cart ?? {};
+    const { adds, edits, pays } = this.live.cart ?? {};
     const edit = edits?.get(id);
     if (edit) return `cart.change(${str(edit.line)}, by: ${edit.by})`;
     const go = this.go(action, this.live.opens.get(id));
     const article = adds?.get(id);
+    if (go && pays?.has(id)) return `${go}; cart.clear()`;
     if (!article) return go;
-    const add = article.title === this.live.sheet?.drawn.title ? "cart.add(sheet.open.title, sheet.open.price)" : `cart.add(${str(article.title)}, ${str(article.price)})`;
+    const picked = this.live.cart!.options.map((c) => `[${c.labels.map(str).join(", ")}][${this.choice(c.buttons[0])!.name}]`);
+    const option = picked.length ? `, ${picked.length > 1 ? picked.join(' + ", " + ') : picked[0]}` : "";
+    const add = article.title === this.live.sheet?.drawn.title ? `cart.add(sheet.open.title, sheet.open.price${option})` : `cart.add(${str(article.title)}, ${str(article.price)}${option})`;
     return go ? `${add}; ${go}` : add;
   }
   private results(): Block {
@@ -586,7 +590,7 @@ const articlesFile = (list: Article[]): string => {
 };
 
 const cartFile = (lines: CartLine[]): string =>
-  ["/// Les lignes du panier telles que dessinées. Remplacez-les par vos données.", "let drawn: [CartLine] = [", ...lines.map((l) => `    CartLine(id: ${str(l.id)}, title: ${str(l.title)}, price: ${str(l.price)}, quantity: ${l.quantity}),`), "]", ""].join("\n");
+  ["/// Les lignes du panier telles que dessinées. Remplacez-les par vos données.", "let drawn: [CartLine] = [", ...lines.map((l) => `    CartLine(id: ${str(l.id)}, title: ${str(l.title)}, price: ${str(l.price)}, quantity: ${l.quantity}${l.option ? `, option: ${str(l.option)}` : ""}),`), "]", ""].join("\n");
 
 /* ---------- Projet ---------- */
 

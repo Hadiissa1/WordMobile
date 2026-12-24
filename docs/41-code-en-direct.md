@@ -109,7 +109,7 @@ SwiftUI se vérifie sur un Mac de GitHub, une ressource rare. L'intégration con
 
 ## Limites
 
-- Pas encore essayé sur un vrai téléphone : les applications ont été compilées et affichées en version web (React Native), dans les tests de Flutter et d'Android, et dans le simulateur d'iPhone.
+- Essayé sur un vrai téléphone Android en React Native, avec Expo Go. Le reste a été compilé et affiché dans les tests de Flutter et d'Android, et dans le simulateur d'iPhone.
 - Les données restent celles du design ; la recherche et les filtres y cherchent ([document 44](44-boutons-et-recherche.md)). Brancher une API reste le travail du projet, par exemple avec Claude Code.
 - Les icônes sont celles de Feather, de Material ou d'Apple : proches de l'aperçu, pas identiques. En Compose, ce sont celles de l'aperçu.
 - La police est téléchargée depuis Google Fonts quand elle y est connue ; sinon celle du téléphone est utilisée. En Compose et en SwiftUI, il faut poser ses fichiers dans le projet ; son `README.md` dit où.

@@ -82,7 +82,15 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Tapis de sport'), findsOneWidget);
     expect(find.text('153,60\u00a0€'), findsNWidgets(2));
-    cart.change('+Tapis de sport', 0);
+    expect(find.text('Sable, quantité 1'), findsOneWidget);
+    cart.change('+Tapis de sport/Sable', 0);
+
+    // Une autre couleur a sa propre ligne.
+    cart.add('Sac en toile', '39,90 €', 'Noir');
+    await t.pumpAndSettle();
+    expect(find.text('Noir, quantité 1'), findsOneWidget);
+    expect(find.text('Sable, quantité 2'), findsOneWidget);
+    cart.change('+Sac en toile/Noir', 0);
 
     // Un article qui n'est pas dans le design.
     cart.add('Veste légère', '1 089,00 €');
@@ -99,8 +107,8 @@ void main() {
     await t.tap(find.byIcon(Icons.delete_outline).last);
     await t.pumpAndSettle();
     expect(find.text('Veste légère'), findsNothing);
-    cart.change('sac-en-toile-2', 0);
-    cart.change('gourde-isotherme-2', 0);
+    // Payer vide le panier.
+    cart.clear();
     await t.pumpAndSettle();
     expect(find.text('Votre panier est vide.'), findsOneWidget);
     expect(find.text('0,00\u00a0€'), findsNWidgets(2));

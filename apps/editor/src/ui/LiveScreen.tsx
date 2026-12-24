@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { behaviorOf, elsewhere, matches, type Behavior } from "../model/behavior";
 import { articlesIn, sheetFor } from "../model/article";
-import { addArticle, cartIn, cartText, changeLine, linesIn, NEW_CART, savedName, type CartState } from "../model/cart";
+import { addArticle, cartIn, cartText, changeLine, emptyCart, linesIn, NEW_CART, savedName, type CartState } from "../model/cart";
 import type { Theme } from "../model/tokens";
 import type { Design, Screen } from "../model/types";
 import type { Live } from "../render/live";
@@ -88,8 +88,9 @@ export function LiveScreen({ screen: page, article, design, theme, state, spot, 
             added: now.added,
             empty: lines.every((l) => !l.quantity),
             text: (id, text) => cartText(cart, now, here, id, text),
-            add: (id) => save<CartState>("cart", NEW_CART, (s) => addArticle(cart, s, open && here.adds.get(id)!.title === sheet?.drawn.title ? open : here.adds.get(id)!)),
+            add: (id) => save<CartState>("cart", NEW_CART, (s) => addArticle(cart, s, open && here.adds.get(id)!.title === sheet?.drawn.title ? open : here.adds.get(id)!, here.options.map((c) => c.labels[picked(c)]).join(", "))),
             change: (line, by) => save<CartState>("cart", NEW_CART, (s) => changeLine(cart, s, line, by)),
+            clear: () => save<CartState>("cart", NEW_CART, (s) => emptyCart(cart, s)),
           }
         : null,
     opens: articles.links.get(page.id) ?? NO_LINKS,

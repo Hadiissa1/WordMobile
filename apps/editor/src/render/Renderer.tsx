@@ -474,6 +474,7 @@ export function renderElement(el: Element, o: RenderOptions, parentDir: Dir | nu
   const follow = () => {
     if (o.live?.cart?.on.adds.has(el.id)) o.live.cart.add(el.id);
     o.onLink!(action!.navigate ?? null, { transition: action!.transition, article: o.live?.opens.get(el.id) });
+    if (o.live?.cart?.on.pays.has(el.id)) o.live.cart.clear();
   };
   const link = action ? linkProps(follow) : {};
   const act = action || !o.live ? undefined : actOf(el, o.live);

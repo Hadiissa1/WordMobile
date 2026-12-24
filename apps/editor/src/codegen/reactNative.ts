@@ -106,9 +106,10 @@ class ScreenWriter {
   }
   /** Un texte du design ; dans le panier, il suit les articles. */
   private words(id: string, text: string): string {
-    const { follows, totals } = this.live.cart ?? {};
+    const { follows, totals, receipts } = this.live.cart ?? {};
     const line = follows?.get(id);
     if (line !== undefined) return `cart.line(${tsString(line)}, ${tsString(text)})`;
+    if (receipts?.has(id)) return `cart.paid(${tsString(text)})`;
     if (totals?.has(id)) return `cart.total(${tsString(text)})`;
     return this.live.sheet?.follows.has(id) ? `article.show(${tsString(text)})` : tsString(text);
   }
@@ -119,14 +120,17 @@ class ScreenWriter {
   }
   /** Ce qu'un bouton ou une icône fait au panier, puis son lien. */
   private shop(id: string, action: Action | undefined): string | undefined {
-    const { adds, edits } = this.live.cart ?? {};
+    const { adds, edits, pays } = this.live.cart ?? {};
     const article = adds?.get(id);
     const edit = edits?.get(id);
     if (edit) return `onPress={() => cart.change(${tsString(edit.line)}, ${edit.by})}`;
+    const next = this.press(action, id)?.replace("() => ", "");
+    if (next && pays?.has(id)) return `onPress={() => {\n  ${next};\n  cart.clear();\n}}`;
     if (!article) return undefined;
-    const add = article.title === this.live.sheet?.drawn.title ? "cart.add(article)" : `cart.add({ title: ${tsString(article.title)}, price: ${tsString(article.price)} })`;
-    const then = this.press(action, id)?.replace("() => ", "");
-    return then ? `onPress={() => {\n  ${add};\n  ${then};\n}}` : `onPress={() => ${add}}`;
+    const picked = this.live.cart!.options.map((c) => `[${c.labels.map(tsString).join(", ")}][${this.choice(c.buttons[0])!.name}]`);
+    const option = picked.length ? `, ${picked.join(" + ', ' + ")}` : "";
+    const add = article.title === this.live.sheet?.drawn.title ? `cart.add(article${option})` : `cart.add({ title: ${tsString(article.title)}, price: ${tsString(article.price)} }${option})`;
+    return next ? `onPress={() => {\n  ${add};\n  ${next};\n}}` : `onPress={() => ${add}}`;
   }
   private results(): Line[] {
     const { finder, others, owner } = this.live;
@@ -769,7 +773,7 @@ const cartFile = (lines: CartLine[]): string =>
     "",
     "/** Le panier dessiné, à la première ouverture. Videz cette liste pour partir d'un panier vide. */",
     "export const drawn: CartLine[] = [",
-    ...lines.map((l) => `  { id: ${tsString(l.id)}, title: ${tsString(l.title)}, price: ${tsString(l.price)}, quantity: ${l.quantity} },`),
+    ...lines.map((l) => `  { id: ${tsString(l.id)}, title: ${tsString(l.title)}, price: ${tsString(l.price)}, quantity: ${l.quantity}${l.option ? `, option: ${tsString(l.option)}` : ""} },`),
     "];",
     "",
   ].join("\n");
