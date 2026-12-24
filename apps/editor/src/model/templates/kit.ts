@@ -146,8 +146,11 @@ export class Kit {
     };
   }
 
+  /** Reliée, l'icône s'entoure de vide : au moins 44 points pour le doigt. */
   icon(name: string, o: Link & { color?: Color; size?: number } = {}): Element {
-    return { id: this.id(`icon-${name}`), type: "icon", name, size: o.size ?? 24, style: { color: `color.${o.color ?? "text"}` }, ...link(o) };
+    const size = o.size ?? 24;
+    const room = Math.max(0, Math.ceil((44 - size) / 2));
+    return { id: this.id(`icon-${name}`), type: "icon", name, size, style: { color: `color.${o.color ?? "text"}`, ...((o.to || o.back) && room ? { padding: room } : {}) }, ...link(o) };
   }
 
   /** Pastille : une icône, ou des initiales, sur un fond doux. */
