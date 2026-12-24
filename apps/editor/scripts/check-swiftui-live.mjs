@@ -60,13 +60,19 @@ const scheme = `<?xml version="1.0" encoding="UTF-8"?>
 const devices = JSON.parse(execFileSync("xcrun", ["simctl", "list", "devices", "available", "-j"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })).devices;
 const phone = Object.entries(devices).filter(([os]) => os.includes("iOS")).flatMap(([, d]) => d).findLast((d) => d.name.startsWith("iPhone"));
 
+if (phone.state !== "Booted") execFileSync("xcrun", ["simctl", "bootstatus", phone.udid, "-b"], { stdio: "ignore" });
+
 let failed = false;
 const asked = process.argv.slice(3).map((a) => a.split(":"));
 for (const [id, only] of asked.length ? asked : [["ecommerce", "Boutique"], ["messaging", "Messagerie"], ["health", "Sante"]]) {
   const project = join(work, id);
   cpSync(join(dir, id), project, { recursive: true, filter: (from) => from !== join(dir, id, "server") });
   const file = join(project, "MobileApp.xcodeproj/project.pbxproj");
-  writeFileSync(file, withTests(readFileSync(file, "utf8")));
+  const delivered = readFileSync(file, "utf8");
+  writeFileSync(file, withTests(delivered));
+  // Chaque essai part d'une application neuve : sinon, le panier de l'essai d'avant resterait.
+  const bundle = delivered.match(/PRODUCT_BUNDLE_IDENTIFIER = "?([\w.-]+)"?;/)[1];
+  spawnSync("xcrun", ["simctl", "uninstall", phone.udid, bundle], { stdio: "inherit" });
   mkdirSync(join(project, "MobileApp.xcodeproj/xcshareddata/xcschemes"), { recursive: true });
   writeFileSync(join(project, "MobileApp.xcodeproj/xcshareddata/xcschemes/Essais.xcscheme"), scheme);
   mkdirSync(join(project, "Essais"));
