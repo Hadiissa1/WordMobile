@@ -164,8 +164,10 @@ if (draw && ready.length) {
       execFileSync("xcrun", ["simctl", "install", phone.udid, join(work, id, "Essai.app")]);
       const { stdout, stderr } = await run("xcrun", ["simctl", "launch", "--console-pty", phone.udid, bundle], { ...big, timeout: 180_000 });
       const wanted = names(id).length * 4;
-      if (/SYMBOLE INCONNU/.test(stdout) || !stdout.includes(`DESSINES ${wanted}`)) throw new Error((stdout + stderr).split("\n").filter((l) => /SYMBOLE|rror|atal/.test(l)).slice(0, 20).join("\n") || "l'application s'est arrêtée");
       const data = execFileSync("xcrun", ["simctl", "get_app_container", phone.udid, bundle, "data"], { encoding: "utf8" }).trim();
+      // On compte les images écrites : simctl perd parfois la dernière ligne que l'application imprime.
+      const drawn = existsSync(join(data, "Documents")) ? readdirSync(join(data, "Documents")).filter((f) => f.endsWith(".png")).length : 0;
+      if (/SYMBOLE INCONNU/.test(stdout) || drawn !== wanted) throw new Error(`${drawn} images sur ${wanted}\n${(stdout + stderr).split("\n").slice(-20).join("\n")}`);
       cpSync(join(data, "Documents"), join(dir, "_ecrans", id), { recursive: true });
       console.log(`${id} : ${wanted} images`);
     } catch (e) {
