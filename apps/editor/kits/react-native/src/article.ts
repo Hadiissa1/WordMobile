@@ -3,15 +3,18 @@ import { useRoute } from '@react-navigation/native';
 import { articles, type Article, type ArticleId } from './articles';
 import { amountOf, withAmount } from './money';
 
+const find = (id: string): Article | undefined => (Object.hasOwn(articles, id) ? articles[id as ArticleId] : undefined);
+
 /**
  * L'article de cette fiche : celui qu'on a touché, sinon celui pour lequel elle
  * est dessinée (`drawn`). `show` donne un texte du dessin pour l'article ouvert.
  */
 export function useArticle(drawnId: ArticleId) {
   const asked = (useRoute().params as { article?: string } | undefined)?.article;
-  const id = asked !== undefined && Object.hasOwn(articles, asked) ? (asked as ArticleId) : drawnId;
   const drawn: Article = articles[drawnId];
-  const open: Article = articles[id];
+  const found = asked === undefined ? undefined : find(asked);
+  const id: string = found && asked !== undefined ? asked : drawnId;
+  const open: Article = found ?? drawn;
   const same = id === drawnId;
   return {
     id,

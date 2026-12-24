@@ -572,7 +572,7 @@ class ScreenWriter {
     if (last >= 0) body.splice(last + 1, 0, block("CartLines", [], { id: this.live.cart!.after }));
     for (const r of this.live.forms.receivers) {
       const end = r.into === el.id ? body.findIndex((b) => typeof b === "object" && "id" in b && b.id === r.after) : -1;
-      if (end >= 0) body.splice(end + 1, 0, block("AddedLines", [[null, this.lines(r.form)]], { id: r.after }));
+      if (end >= 0) body.splice(end + 1, 0, block("AddedLines", [[null, this.lines(r.form)], !!r.opens && ["onOpen", `{ ${this.go(r.opens, "it")} }`]], { id: r.after }));
     }
     if (composer?.into === el.id) body.push(block("Sent", [[null, "messages"]], { id: composer.input }));
 
@@ -748,6 +748,9 @@ fun AppTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> U
 
 /* ---------- Articles et panier ---------- */
 
+/** Les fiches, celles des lignes ajoutées par un formulaire comprises. */
+const withLines = (kit: string): string => kit.replace(/(private fun find\(id: String\): Article\? = .*)/, "$1 ?: addedArticle(id)");
+
 const articlesFile = (list: Article[], catalog: Catalog | null): string => {
   const one = ({ id, title, price, initials, detail, image }: Article) => {
     const src = webImage(image?.src);
@@ -784,7 +787,7 @@ export function composeProject(design: Design, only?: string): GeneratedProject 
   const slug = projectSlug(design);
   const names = new ThemeNames(fullTheme(design.tokens));
   const icons = new Icons();
-  const { adds, answers } = formUse(design);
+  const { adds, answers, opened } = formUse(design);
   if (cartIn(design) || adds) icons.of("trash");
   const online = onlineOf(design);
   const { pages, statesOf } = splitScreens(design);
@@ -825,7 +828,7 @@ export function composeProject(design: Design, only?: string): GeneratedProject 
     });
 
   const saves = !!cart || !!catalog || !!accounts || adds || answers || has("Sent") || components.includes("components/AppToggle.kt");
-  const data = [saves && "Saved", adds && "Added", answers && "Answers", (cart || sheets.size || answers || accounts) && "Money", cart && !catalog && "Cart", sheets.size && !catalog && "ArticleSheet", server && "ServerAddress", server && "Server", catalog && "Catalog", accounts && "Account", accounts && "Vault", orders && "Orders"].filter((n): n is string => !!n);
+  const data = [saves && "Saved", adds && "Added", answers && "Answers", (cart || sheets.size || answers || accounts) && "Money", cart && !catalog && "Cart", opened && "AddedArticle", server && "ServerAddress", server && "Server", catalog && "Catalog", accounts && "Account", accounts && "Vault", orders && "Orders"].filter((n): n is string => !!n);
 
   // Un mot réservé de Java ne peut pas nommer un paquet.
   const last = slug.replace(/-/g, "");
@@ -920,7 +923,7 @@ ${
       ...components.map((p) => file(`${src}/${p}`, KIT[p])),
       ...data.map((n) => file(`${src}/data/${n}.kt`, KIT[`data/${n}.kt`])),
       ...(cart ? [...(catalog ? [file(`${src}/data/Cart.kt`, onlineCart(KIT["data/Cart.kt"]))] : []), file(`${src}/data/CartItems.kt`, cartFile(cart.lines, online ? cart.fees : undefined))] : []),
-      ...(sheets.size ? [...(catalog ? [file(`${src}/data/ArticleSheet.kt`, (accounts ? withOrders : (x: string) => x)(KIT["data/ArticleSheet.online.kt"]))] : []), file(`${src}/data/Articles.kt`, articlesFile([...all.values()], catalog))] : []),
+      ...(sheets.size ? [file(`${src}/data/ArticleSheet.kt`, (opened ? withLines : String)(!catalog ? KIT["data/ArticleSheet.kt"] : accounts ? withOrders(KIT["data/ArticleSheet.online.kt"]) : KIT["data/ArticleSheet.online.kt"])), file(`${src}/data/Articles.kt`, articlesFile([...all.values()], catalog))] : []),
       file(`${src}/components/AppIcons.kt`, icons.file()),
       file(`${src}/navigation/Navigation.kt`, KIT["navigation/Navigation.kt"]),
       file(`${src}/navigation/Routes.kt`, routesFile),

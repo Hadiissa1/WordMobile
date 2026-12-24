@@ -520,7 +520,7 @@ class ScreenWriter {
     if (last >= 0) kids.splice(last + 1, 0, block("CartLines", [], { id: this.live.cart!.after }));
     for (const r of this.live.forms.receivers) {
       const end = r.into === el.id ? kids.findIndex((b) => typeof b === "object" && "id" in b && b.id === r.after) : -1;
-      if (end >= 0) kids.splice(end + 1, 0, block("AddedLines", [[null, this.lines(r.form)]], { id: r.after }));
+      if (end >= 0) kids.splice(end + 1, 0, block("AddedLines", [[null, this.lines(r.form)], !!r.opens && ["onOpen", `{ ${this.go(r.opens, "$0")} }`]], { id: r.after }));
     }
     const talks = composer?.into === el.id;
     if (talks) kids.push(block("Sent", [[null, "messages"]], { id: composer!.input }));
@@ -713,6 +713,9 @@ extension Color {
 
 /* ---------- Articles et panier ---------- */
 
+/** Les fiches, celles des lignes ajoutées par un formulaire comprises. */
+const withLines = (kit: string): string => kit.replace(/(let found = .*)/, "$1 ?? addedArticle(article)");
+
 const articlesFile = (list: Article[], catalog: Catalog | null): string => {
   const one = ({ id, title, price, initials, detail, image }: Article) => {
     const src = webImage(image?.src);
@@ -775,9 +778,9 @@ export function swiftuiProject(design: Design, only?: string): GeneratedProject 
       const word = p.slice(15, -6);
       return word === "ServerMessage" ? server : !optional.includes(word) || new RegExp(`\\b${calls[word] ?? word}(?:\\(| \\{)`).test(code);
     });
-  const { adds, answers } = formUse(design);
+  const { adds, answers, opened } = formUse(design);
   const saves = !!cart || !!catalog || !!accounts || adds || answers || /\bSent\(/.test(code) || components.includes("App/Components/AppToggle.swift");
-  const data = [saves && "Saved", adds && "Added", answers && "Answers", (cart || sheets.size || answers || accounts) && "Money", cart && !catalog && "Cart", sheets.size && !catalog && "ArticleSheet", server && "ServerAddress", server && "Server", catalog && "Catalog", accounts && "Account", accounts && "Vault", pays && "Orders"].filter((n): n is string => !!n);
+  const data = [saves && "Saved", adds && "Added", answers && "Answers", (cart || sheets.size || answers || accounts) && "Money", cart && !catalog && "Cart", opened && "AddedArticle", server && "ServerAddress", server && "Server", catalog && "Catalog", accounts && "Account", accounts && "Vault", pays && "Orders"].filter((n): n is string => !!n);
   const file = (path: string, content: string): CodeFile => ({ path, content });
   const run = ["open MobileApp.xcodeproj"];
   return {
@@ -790,7 +793,7 @@ export function swiftuiProject(design: Design, only?: string): GeneratedProject 
       ...components.map((p) => file(p, KIT[p])),
       ...data.map((n) => file(`App/Data/${n}.swift`, KIT[`App/Data/${n}.swift`])),
       ...(cart ? [...(catalog ? [file("App/Data/Cart.swift", onlineCart(KIT["App/Data/Cart.swift"]))] : []), file("App/Data/CartItems.swift", cartFile(cart.lines, online ? cart.fees : undefined))] : []),
-      ...(sheets.size ? [...(catalog ? [file("App/Data/ArticleSheet.swift", (accounts ? withOrders : (x: string) => x)(KIT["App/Data/ArticleSheet.online.swift"]))] : []), file("App/Data/Articles.swift", articlesFile([...all.values()], catalog))] : []),
+      ...(sheets.size ? [file("App/Data/ArticleSheet.swift", (opened ? withLines : String)(!catalog ? KIT["App/Data/ArticleSheet.swift"] : accounts ? withOrders(KIT["App/Data/ArticleSheet.online.swift"]) : KIT["App/Data/ArticleSheet.online.swift"])), file("App/Data/Articles.swift", articlesFile([...all.values()], catalog))] : []),
       file("App/Navigation/Navigation.swift", server ? KIT["App/Navigation/Navigation.swift"].replace(/^( *)\.fullScreenCover\(.*\n/m, "$&$1.modifier(ServerMessage(on: nav.cover == nil))\n") : KIT["App/Navigation/Navigation.swift"]),
       file(
         "App/Navigation/Route.swift",

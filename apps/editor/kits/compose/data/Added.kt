@@ -2,8 +2,8 @@ package com.example.app.data
 
 import org.json.JSONArray
 
-/** [i] : son rang parmi toutes les lignes du formulaire. */
-class AddedLine(val i: Int, val title: String, val detail: String)
+/** [i] : son rang parmi toutes les lignes du formulaire. [article] : ce que sa fiche ouvre. */
+class AddedLine(val i: Int, val title: String, val detail: String, val article: String)
 
 private val spaces = Regex("""[\s\u00a0\u202f]+""")
 private val longNumber = Regex("""\d(?:[ -]?\d){11,}""")
@@ -18,7 +18,7 @@ class Added(form: String, private val shows: (String) -> Boolean = { true }) {
 
     val lines: List<AddedLine>
         get() = Saved.texts(name).mapIndexedNotNull { i, text ->
-            if (shows(text)) AddedLine(i, text.substringBefore('\n'), text.substringAfter('\n', "")) else null
+            if (shows(text)) AddedLine(i, text.substringBefore('\n'), text.substringAfter('\n', ""), "+$text") else null
         }
 
     /** Le premier texte est le titre ; sans lui, rien n'est ajouté. */

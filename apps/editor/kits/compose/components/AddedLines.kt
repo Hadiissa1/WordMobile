@@ -14,9 +14,9 @@ import com.example.app.data.Added
 import com.example.app.theme.AppColors
 import com.example.app.theme.AppText
 
-/** Les lignes ajoutées par un formulaire, sous celles du design. */
+/** Les lignes ajoutées par un formulaire, sous celles du design. [onOpen] : ouvre la fiche de l'une d'elles. */
 @Composable
-fun AddedLines(added: Added) {
+fun AddedLines(added: Added, onOpen: ((String) -> Unit)? = null) {
     val c = AppColors.current
     val lines = added.lines
     if (lines.isEmpty()) return
@@ -27,7 +27,7 @@ fun AddedLines(added: Added) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).then(if (onOpen == null) Modifier else Modifier.tap { onOpen(line.article) })) {
                     Text(text = line.title)
                     if (line.detail.isNotEmpty()) Text(text = line.detail, color = c.muted, style = AppText.caption)
                 }

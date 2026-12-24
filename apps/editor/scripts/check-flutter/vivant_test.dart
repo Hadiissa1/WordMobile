@@ -179,6 +179,20 @@ void main() {
     expect(find.text('Camille Durand'), findsOneWidget);
     expect(find.text('06 12 34 56 78'), findsOneWidget);
 
+    // Touchée, elle ouvre sa propre fiche, puis sa propre discussion.
+    await t.tap(find.text('Camille Durand'));
+    await t.pumpAndSettle();
+    expect(find.text('CD'), findsOneWidget);
+    expect(find.text('06 12 34 56 78'), findsOneWidget);
+    expect(find.text('Zoé Lambert'), findsNothing);
+    await t.tap(find.byKey(const Key('ecrire')));
+    await t.pumpAndSettle();
+    expect(find.text('Camille Durand'), findsOneWidget);
+    for (var i = 0; i < 2; i++) {
+      await t.tap(find.bySemanticsLabel('Retour').hitTestable());
+      await t.pumpAndSettle();
+    }
+
     // La recherche la trouve comme les autres.
     await t.enterText(find.byType(TextField), 'camille');
     await t.pumpAndSettle();

@@ -685,7 +685,7 @@ class ScreenWriter {
       if (own) {
         this.components.add("AddedLines");
         const name = this.lines(own.form);
-        drawn.push(...this.tag(child.id, "AddedLines", [`lines={${name}.lines}`, `onRemove={${name}.remove}`]));
+        drawn.push(...this.tag(child.id, "AddedLines", [`lines={${name}.lines}`, own.opens && `onOpen={${this.go(`go(${tsString(own.opens.navigate!)}, ${tsString(own.opens.transition ?? "push")}, article)`).replace("()", "(article)")}}`, `onRemove={${name}.remove}`]));
       }
       if (finder?.before === child.id) return [...this.results(), ...drawn];
       return finder?.after === child.id ? [...drawn, ...this.results()] : drawn;
@@ -948,6 +948,9 @@ function tokensFile(tokens: Tokens): string {
 
 /* ---------- Articles et panier ---------- */
 
+/** Les fiches, celles des lignes ajoutées par un formulaire comprises. */
+const withLines = (kit: string): string => kit.replace("articles[id as ArticleId] : undefined", "articles[id as ArticleId] : addedArticle(id)").replace("catalog.article(asked)", "(catalog.article(asked) ?? addedArticle(asked))").replace("import { articles,", "import { addedArticle } from './addedArticle';\n$&");
+
 const articlesFile = (list: Article[], catalog: Catalog | null): string =>
   [
     `export type Article = { title: string; price: string; initials?: string; detail?: string; image?: { src?: string; alt: string }${catalog ? "; row?: string; order?: true" : ""} };`,
@@ -1035,7 +1038,7 @@ export function reactNativeProject(design: Design, only?: string): GeneratedProj
   if (["Button", "Input", "Picture", "Header", "TabBar", "SearchResults", "Toggle", "CartLines", "AddedLines"].some((c) => used.has(c))) used.add("Icon");
   const cart = cartIn(design);
   const { all, sheets } = articlesIn(design);
-  const { adds, answers } = formUse(design);
+  const { adds, answers, opened } = formUse(design);
   const saves = !!accounts || !!catalog || !!cart || used.has("Toggle") || used.has("Sent") || adds || answers;
 
   const { google, pack, faces } = fontFiles(design.tokens);
@@ -1127,7 +1130,7 @@ export function reactNativeProject(design: Design, only?: string): GeneratedProj
       ...(adds ? [file("src/added.ts", KIT["src/added.ts"])] : []),
       ...(answers ? [file("src/answers.ts", KIT["src/answers.ts"])] : []),
       ...(cart || sheets.size || answers ? [file("src/money.ts", KIT["src/money.ts"])] : []),
-      ...(sheets.size ? [file("src/article.ts", KIT[catalog ? "src/article.online.ts" : "src/article.ts"]), file("src/articles.ts", articlesFile([...all.values()], catalog))] : []),
+      ...(sheets.size ? [file("src/article.ts", (opened ? withLines : String)(KIT[catalog ? "src/article.online.ts" : "src/article.ts"])), ...(opened ? [file("src/addedArticle.ts", KIT["src/addedArticle.ts"])] : []), file("src/articles.ts", articlesFile([...all.values()], catalog))] : []),
       ...(accounts ? [file("src/account.ts", KIT["src/account.ts"])] : []),
       ...(catalog ? [file("src/catalog.ts", KIT["src/catalog.ts"])] : []),
       ...(cart ? [file("src/cart.ts", catalog ? onlineCart(KIT["src/cart.ts"]) : KIT["src/cart.ts"]), file("src/cartItems.ts", cartFile(cart.lines, design.services && cart.fees)), ...(design.services ? [file("src/api.ts", accounts ? signedApi(KIT["src/api.ts"]) : KIT["src/api.ts"])] : [])] : []),

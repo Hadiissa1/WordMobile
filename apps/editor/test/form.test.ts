@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { generateProject } from "../src/codegen";
 import { formsOf, lineOf, quoteIn, sayAnswer } from "../src/model/form";
+import { sheetFor } from "../src/model/article";
 import { TEMPLATES } from "../src/model/templates";
 import type { Design } from "../src/model/types";
 
@@ -46,6 +47,17 @@ describe("formsOf", () => {
       "health : new-document > records/documents", "music : new-list > library/ma-musique",
     ]);
   });
+  it("ouvre la fiche d'une ligne ajoutée, sauf si les lignes dessinées n'en ouvrent pas", () => {
+    const opens = TEMPLATES.flatMap((t) => [...formsOf(t.make()).values()].flatMap((f) => f.receivers.map((r) => `${r.form} > ${r.opens?.navigate ?? "rien"}`)));
+    expect(opens).toEqual([
+      "new-address > rien", "new-card > rien", "new-tool > tool", "new-customer > customer", "invite > member", "new-contact > contact",
+      "new-address > rien", "new-card > rien", "new > task", "new-project > rien", "new-document > document", "new-list > playlist",
+    ]);
+    const d = model("messaging");
+    const sheet = JSON.stringify(sheetFor(d, d.screens.find((s) => s.id === "contact")!, "+Camille Durand\n06 12 34 56 78"));
+    for (const said of ["Camille Durand", "06 12 34 56 78", '"CD"']) expect(sheet).toContain(said);
+    expect(sheet).not.toContain("Zoé Lambert");
+  });
   it("suit l'heure et le soignant jusqu'au rappel de l'accueil, sans toucher à la liste", () => {
     const forms = formsOf(model("health"));
     expect([...forms.get("doctor")!.keeps.get("prendre-rendez-vous")!.map((a) => a.name)]).toEqual(["doctor/creneaux", "doctor/title"]);
@@ -71,6 +83,8 @@ describe.each(TARGETS)("code %s", (target) => {
     const d = model("messaging");
     expect(said(d, "new-contact")).toMatch(/dded(NewContact|\(['"]new-contact['"]\))\.add\(\[?champNom, champTelephone/);
     expect(said(d, "contacts")).toMatch(/AddedLines/);
+    expect(generateProject(d, target).files.some((f) => /added_?article/i.test(f.path))).toBe(true);
+    expect(said(d, "contacts")).toMatch(/on_?open/i);
     expect(said(d, "contacts")).toMatch(/found(\.|::)fits/);
   });
   it("garde la réponse et la redit", () => {

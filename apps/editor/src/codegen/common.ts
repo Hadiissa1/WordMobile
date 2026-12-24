@@ -190,10 +190,10 @@ export function liveOf(design: Design, screen: Screen): Live {
   };
 }
 
-/** Ce que les formulaires d'un projet demandent : des lignes ajoutées, des réponses gardées. */
-export function formUse(design: Design): { adds: boolean; answers: boolean } {
+/** Ce que les formulaires d'un projet demandent : des lignes ajoutées (`opened` : qui ouvrent leur fiche), des réponses gardées. */
+export function formUse(design: Design): { adds: boolean; answers: boolean; opened: boolean } {
   const all = [...formsIn(design).values()];
-  return { adds: all.some((f) => f.adds.size > 0), answers: all.some((f) => f.keeps.size > 0) };
+  return { adds: all.some((f) => f.adds.size > 0), answers: all.some((f) => f.keeps.size > 0), opened: all.some((f) => f.receivers.some((r) => r.opens)) };
 }
 
 /* ---------- Thème ---------- */

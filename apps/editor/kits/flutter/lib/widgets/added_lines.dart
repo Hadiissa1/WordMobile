@@ -5,9 +5,12 @@ import '../theme.dart';
 
 /// Les lignes ajoutées par un formulaire, sous celles du design.
 class AddedLines extends StatelessWidget {
-  const AddedLines(this.added, {super.key});
+  const AddedLines(this.added, {super.key, this.onOpen});
 
   final Added added;
+
+  /// Ouvre la fiche d'une ligne.
+  final void Function(String article)? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -25,16 +28,23 @@ class AddedLines extends StatelessWidget {
               spacing: 12,
               children: [
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(l.title, style: AppText.body),
-                      if (l.detail.isNotEmpty)
-                        Text(
-                          l.detail,
-                          style: AppText.caption.copyWith(color: c.muted),
-                        ),
-                    ],
+                  child: Semantics(
+                    button: onOpen != null,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onOpen == null ? null : () => onOpen!(l.article),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(l.title, style: AppText.body),
+                          if (l.detail.isNotEmpty)
+                            Text(
+                              l.detail,
+                              style: AppText.caption.copyWith(color: c.muted),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
                 Semantics(

@@ -17,12 +17,14 @@ class Article {
 /// La fiche d'un article : celui qu'on a touché ([id]), dans une fiche dessinée
 /// pour un autre ([drawnId]).
 class Sheet {
-  Sheet(this.drawnId, String id) : id = articles.containsKey(id) ? id : drawnId;
+  Sheet(this.drawnId, String id) : id = _find(id) == null ? drawnId : id;
 
   final String drawnId;
   final String id;
 
-  Article get open => articles[id]!;
+  static Article? _find(String id) => articles[id];
+
+  Article get open => _find(id)!;
   bool get _same => id == drawnId;
 
   /// Un texte du dessin, pour l'article ouvert.

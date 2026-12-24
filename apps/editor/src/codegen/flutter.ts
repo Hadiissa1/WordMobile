@@ -467,7 +467,7 @@ class ScreenWriter {
     this.screens.add(to.file);
     // La même personne, dans une autre de ses pages.
     if (same) return `${to.name}(article: sheet.id)`;
-    return `${article === "item.id" ? "" : "const "}${to.name}(${article === undefined ? "" : `article: ${article}`})`;
+    return `${article === "item.id" || article === "article" ? "" : "const "}${to.name}(${article === undefined ? "" : `article: ${article}`})`;
   }
 
   /** Un élément, avec tout ce qui l'entoure, prêt à être l'enfant de son parent. */
@@ -712,7 +712,7 @@ class ScreenWriter {
       const last = r.into === el.id ? children.findIndex((d) => (d as { id?: string }).id === r.after) : -1;
       if (last < 0) continue;
       this.widgets.add("added_lines");
-      children.splice(last + 1, 0, { call: "AddedLines", args: [[null, this.lines(r.form)]], id: r.after });
+      children.splice(last + 1, 0, { call: "AddedLines", args: [[null, this.lines(r.form)], ...(r.opens ? [["onOpen", `(article) => open(context, ${this.screen(r.opens.navigate, "article")}${r.opens.transition && r.opens.transition !== "push" ? `, Transition.${r.opens.transition}` : ""})`] as Arg] : [])], id: r.after });
     }
     if (composer?.into === el.id) {
       this.widgets.add("sent");
@@ -991,6 +991,9 @@ function themeFile(tokens: Tokens, names: ThemeNames): string {
 
 /* ---------- Articles et panier ---------- */
 
+/** Les fiches, celles des lignes ajoutées par un formulaire comprises. */
+const withLines = (kit: string): string => kit.replace("_find(String id) => articles[id];", "_find(String id) => articles[id] ?? addedArticle(id);").replace(/(catalog\.article\(id(?:, account\.orders)?\));/, "$1 ?? addedArticle(id);").replace("import 'articles.dart';", "import 'added_article.dart';\n$&");
+
 const articlesFile = (list: Article[], catalog: Catalog | null = null): string =>
   [
     "import 'article.dart';",
@@ -1077,7 +1080,7 @@ export function flutterProject(design: Design, only?: string): GeneratedProject 
   if (["app_button", "app_input", "app_picture", "app_header", "app_tab_bar"].some((w) => used.has(w))) used.add("box_style");
   const cart = cartIn(design);
   const { all, sheets } = articlesIn(design);
-  const { adds, answers } = formUse(design);
+  const { adds, answers, opened } = formUse(design);
   const saves = !!cart || used.has("app_toggle") || used.has("sent") || adds || answers || !!online?.catalog || !!online?.accounts;
 
   const [catalog, accounts] = [online?.catalog ?? null, online?.accounts ?? null];
@@ -1153,7 +1156,7 @@ void main() {
       ...(adds ? [file("lib/added.dart", KIT["lib/added.dart"])] : []),
       ...(answers ? [file("lib/answers.dart", KIT["lib/answers.dart"])] : []),
       ...(cart || sheets.size || answers || accounts ? [file("lib/money.dart", KIT["lib/money.dart"])] : []),
-      ...(sheets.size ? [file("lib/article.dart", !catalog ? KIT["lib/article.dart"] : accounts ? withOrders(KIT["lib/article.online.dart"]) : KIT["lib/article.online.dart"]), file("lib/articles.dart", articlesFile([...all.values()], catalog))] : []),
+      ...(sheets.size ? [file("lib/article.dart", (opened ? withLines : String)(!catalog ? KIT["lib/article.dart"] : accounts ? withOrders(KIT["lib/article.online.dart"]) : KIT["lib/article.online.dart"])), ...(opened ? [file("lib/added_article.dart", KIT["lib/added_article.dart"])] : []), file("lib/articles.dart", articlesFile([...all.values()], catalog))] : []),
       ...(cart ? [file("lib/cart.dart", catalog ? onlineCart(KIT["lib/cart.dart"]) : KIT["lib/cart.dart"]), file("lib/cart_items.dart", cartFile(cart.lines, online ? cart.fees : undefined))] : []),
       ...(server ? [file("lib/server.dart", KIT["lib/server.dart"])] : []),
       ...(catalog ? [file("lib/catalog.dart", KIT["lib/catalog.dart"])] : []),
