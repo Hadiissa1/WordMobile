@@ -7,6 +7,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -58,7 +60,8 @@ class ServeurTest {
         try {
             rule.waitUntil(15_000) { count(text) > 0 }
         } catch (e: Throwable) {
-            throw AssertionError("« $text » n'est pas à l'écran", e)
+            val shown = rule.onAllNodesWithText("", substring = true).fetchSemanticsNodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }
+            throw AssertionError("« $text » n'est pas à l'écran, qui dit : ${shown.joinToString(" | ")}", e)
         }
     }
     private fun gone(text: String) = assertEquals("« $text » est à l'écran", 0, count(text))

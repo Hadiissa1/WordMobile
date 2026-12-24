@@ -28,7 +28,7 @@ class ArticleSheet(drawnId: String, article: String) {
     /** Un texte du dessin, pour l'article ouvert. */
     fun show(text: String): String =
         if (same) text
-        else when (text.trim().replace(Regex("""\s+"""), " ")) {
+        else when (text.trim().replace(Regex("""[\s\u00a0\u202f]+"""), " ")) {
             drawn.title -> open.title
             drawn.detail -> open.detail
             drawn.initials -> open.initials
