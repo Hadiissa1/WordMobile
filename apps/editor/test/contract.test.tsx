@@ -93,6 +93,25 @@ describe("outil Contrat", () => {
     expect(await screen.findByText("Cet écran a changé.")).toBeTruthy();
   });
 
+  it("garde la demande quand on clique dès que le bouton apparaît", async () => {
+    setup({ items: [contract()], captures: [capture(LATER)] });
+    await open();
+    const name = "Copier la demande de réparation";
+    // Le clic part juste après l'affichage, avant que React ait lancé les effets du bouton.
+    const clicked = new Promise<void>((done) => {
+      const seen = new MutationObserver(() => {
+        const target = [...document.querySelectorAll("button")].find((b) => b.textContent === name);
+        if (!target) return;
+        seen.disconnect();
+        target.click();
+        done();
+      });
+      seen.observe(document.body, { childList: true, subtree: true });
+    });
+    expect(await screen.findByRole("textbox", { name })).toBeTruthy();
+    await clicked;
+  });
+
   it("une capture identique respecte le contrat", async () => {
     setup({ items: [contract()], captures: [capture(LATER)], current: "reference" });
     await open();

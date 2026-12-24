@@ -84,14 +84,16 @@ function repairRequest(link: CloudLink, screen: Screen, theme: Theme, zones: Con
 }
 
 function CopyButton({ label, text, primary }: { label: string; text: string; primary?: boolean }) {
-  const [copied, setCopied] = useState<"yes" | "manual" | null>(null);
-  useEffect(() => setCopied(null), [text]);
+  // Le texte copié est gardé avec le résultat : si la demande change, le message disparaît,
+  // sans effet au montage qui effacerait un clic fait dès l'affichage.
+  const [last, setLast] = useState<{ text: string; how: "yes" | "manual" } | null>(null);
+  const copied = last?.text === text ? last.how : null;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopied("yes");
+      setLast({ text, how: "yes" });
     } catch {
-      setCopied("manual");
+      setLast({ text, how: "manual" });
     }
   };
   return (
