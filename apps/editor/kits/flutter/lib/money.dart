@@ -11,6 +11,9 @@ final quantityIn = RegExp(
   caseSensitive: false,
 );
 
+/// Vrai si le texte dit un prix.
+bool isPriced(String text) => _price.hasMatch(text);
+
 /// « Payer 1 299,90 € » → 1299.9
 double amountOf(String text) {
   final price = _price.firstMatch(text)?[0] ?? '0';

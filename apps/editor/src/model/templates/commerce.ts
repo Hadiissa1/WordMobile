@@ -76,7 +76,7 @@ export const ecommerce = template({
     ["confirmation", "Commande confirmée", (k) => ({
       body: [
         k.col([k.badge("check", { size: 88 }), k.title("Merci !"), k.body("Votre commande est confirmée. Vous recevrez un e-mail quand elle partira.", "muted")], { role: "confirmation", gap: 4, align: "center", style: { padding: { y: "space.7" } } }),
-        k.card("commande", [k.cap("Commande nº 1042"), k.sub("79,70 €"), k.cap("Arrivée prévue jeudi", "success")]),
+        k.card("commande", [k.cap("Commande nº 1042"), k.sub("79,70 €"), k.cap("Livraison : 12 rue des Lilas, Lyon"), k.cap("Arrivée prévue jeudi", "success")]),
         k.button("Retour à l'accueil", { to: "home" }),
       ],
     })],
@@ -268,7 +268,7 @@ export const travel = template({
       tab: 1,
       body: [
         k.sub("À venir"),
-        k.card("voyage à venir", [k.image("Photo de Marseille", 140), k.sub("Marseille"), k.cap("12 au 16 juillet, 2 voyageurs"), k.cap("Confirmé", "success")], { to: "stay" }),
+        k.card("voyage à venir", [k.image("Photo du séjour", 140), k.sub("Maison du port"), k.cap("Du 12 juillet au 16 juillet, 2 adultes"), k.cap("Confirmé", "success"), k.button("Écrire à l'hôte", { kind: "secondary", icon: "chat", to: "messages" })]),
         k.sub("Passés"),
         k.list("voyages passés", [k.item("Annecy", "Février, 3 nuits", { icon: "pin", to: "trip" }), k.item("Lisbonne", "Octobre, 5 nuits", { icon: "pin", to: "trip" })]),
       ],
@@ -330,7 +330,7 @@ export const realEstate = template({
     })],
     ["request", "Demande de visite", (k) => ({
       header: { title: "Demander une visite", back: true },
-      body: [k.sub("Choisissez un créneau"), k.chips("Mardi", "Jeudi", "Samedi"), k.field("Nom", "Votre nom"), k.field("Téléphone", "06 00 00 00 00"), k.field("Message", "Je souhaite visiter ce bien")],
+      body: [k.sub("Choisissez un créneau"), k.chips("Jeudi", "Mardi", "Samedi"), k.field("Nom", "Votre nom"), k.field("Téléphone", "06 00 00 00 00"), k.field("Message", "Je souhaite visiter ce bien")],
       footer: [k.button("Envoyer la demande", { to: "sent" })],
     })],
     ["favorites", "Favoris", (k) => ({

@@ -33,12 +33,15 @@ class Search {
   Search(List<String> queries, Map<String, String> texts)
     : _asked = queries.where((q) => q.trim().isNotEmpty).toList() {
     for (final MapEntry(key: name, value: text) in texts.entries) {
-      if (_asked.every((q) => matches(text, q))) _shown.add(name);
+      if (fits(text)) _shown.add(name);
     }
   }
 
   final List<String> _asked;
   final _shown = <String>{};
+
+  /// Vrai pour un texte que les demandes laissent.
+  bool fits(String text) => _asked.every((q) => matches(text, q));
 
   /// Vrai si l'un de ces éléments reste affiché.
   bool shows(List<String> names) => names.any(_shown.contains);

@@ -40,12 +40,26 @@ export interface Live {
     /** Vide le panier, une fois payé. */
     clear: () => void;
   } | null;
+  /** Un texte de l'écran, avec les réponses données plus tôt. */
+  say: (id: string, text: string) => string;
+  /** Bouton qui valide : garde les réponses, ou ajoute la ligne du formulaire. */
+  submit: (id: string) => void;
+  /** Lignes ajoutées par un formulaire, sous cet élément. */
+  receiver: (after: string) => { form: string; into: string; lines: Added[] } | undefined;
+  /** Retire une ligne ajoutée. */
+  removeLine: (form: string, line: number) => void;
   /** Carte ou ligne → article dont elle ouvre la fiche. */
   opens: ReadonlyMap<string, string>;
   /** Le même, pour un élément trouvé dans une autre page. */
   articleOf: (e: Elsewhere) => string | undefined;
   /** Bouton touché qui n'a ni lien ni effet. */
   inert: (label: string) => void;
+}
+
+/** Une ligne ajoutée, et son rang parmi toutes celles du formulaire. */
+export interface Added {
+  i: number;
+  text: string;
 }
 
 type Color = (ref: string, fallback: string) => string;
@@ -120,6 +134,33 @@ export function CartLines({ cart, color, font }: { cart: NonNullable<Live["cart"
       </button>
     </div>
   ));
+}
+
+/** Les lignes ajoutées par un formulaire, sous celles du design. */
+export function AddedLines({ lines, onRemove, color, font }: { lines: Added[]; onRemove: (i: number) => void; color: Color; font: (ref: string) => CSSProperties }) {
+  const muted = color("color.muted", "#6B7280");
+  return lines.map(({ i, text }) => {
+    const [title, detail] = text.split("\n");
+    return (
+      <div key={`wm-added-${i}`} className="wm-cart-line" style={{ borderTop: `1px solid ${color("color.border", "#E5E7EB")}` }}>
+        <span>
+          <span style={{ ...font("font.body"), color: color("color.text", "#111827") }}>{title}</span>
+          {detail ? <span style={{ ...font("font.caption"), color: muted }}>{detail}</span> : null}
+        </span>
+        <button
+          type="button"
+          aria-label={`Retirer ${title}`}
+          style={{ color: muted }}
+          onClick={(e) => {
+            e.stopPropagation();
+            onRemove(i);
+          }}
+        >
+          <Icon name="trash" size={20} />
+        </button>
+      </div>
+    );
+  });
 }
 
 /** Les messages envoyés pendant l'essai, à droite. */

@@ -78,5 +78,5 @@ void main() {
 `,
 );
 // On y touche et on y tape, recherche comprise.
-if (ids.includes("ecommerce") && ids.includes("messaging")) cpSync(fileURLToPath(new URL("check-flutter/vivant_test.dart", import.meta.url)), join(all, "test/vivant_test.dart"));
+if (["ecommerce", "messaging", "health", "banking"].every((id) => ids.includes(id))) cpSync(fileURLToPath(new URL("check-flutter/vivant_test.dart", import.meta.url)), join(all, "test/vivant_test.dart"));
 console.log(`${ids.length} projets, ${screens.length} écrans`);

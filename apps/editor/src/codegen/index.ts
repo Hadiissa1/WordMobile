@@ -9,22 +9,22 @@ import { swiftuiProject } from "./swiftui";
 
 export { CODE_TARGETS, type CodeFile, type CodeTarget, type GeneratedProject } from "./common";
 
-/** L'application, et son serveur dans `server/` si une base et un hébergement sont choisis. */
-export function generateProject(design: Design, target: CodeTarget): GeneratedProject {
-  const app = appProject(design, target);
-  return design.services ? { ...app, files: [...app.files, ...serverFiles(design, design.services, app)] } : app;
+/** L'application, et son serveur dans `server/` si une base et un hébergement sont choisis. `only` : le seul écran à écrire, quand le reste du projet ne sert pas (`read.ts`). */
+export function generateProject(design: Design, target: CodeTarget, only?: string): GeneratedProject {
+  const app = appProject(design, target, only);
+  return design.services && only === undefined ? { ...app, files: [...app.files, ...serverFiles(design, design.services, app)] } : app;
 }
 
-function appProject(design: Design, target: CodeTarget): GeneratedProject {
+function appProject(design: Design, target: CodeTarget, only?: string): GeneratedProject {
   switch (target) {
     case "react-native":
-      return reactNativeProject(design);
+      return reactNativeProject(design, only);
     case "flutter":
-      return flutterProject(design);
+      return flutterProject(design, only);
     case "swiftui":
-      return swiftuiProject(design);
+      return swiftuiProject(design, only);
     case "jetpack-compose":
-      return composeProject(design);
+      return composeProject(design, only);
   }
 }
 /** La techno du projet, si WordMobile sait écrire son code. Sans choix : React Native. */

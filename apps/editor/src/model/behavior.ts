@@ -176,6 +176,15 @@ const shapeOf = (el: Element): string => (isContainer(el) ? `${el.type}(${el.chi
  * l'autre. `sure` : sans les simples lignes de textes (« Sous-total, 79 € »).
  */
 export function findItems(root: Element, sure = false): Item[] {
+  const seen = sure ? sureItems : allItems;
+  let items = seen.get(root);
+  if (!items) seen.set(root, (items = readItems(root, sure)));
+  return items;
+}
+// Un design modifié garde ses autres écrans : ils ne sont pas relus.
+const allItems = new WeakMap<Element, Item[]>();
+const sureItems = new WeakMap<Element, Item[]>();
+function readItems(root: Element, sure: boolean): Item[] {
   const shapes = new Map<string, number>();
   walk(root, (el) => void ((el.type === "card" || el.type === "row") && shapes.set(shapeOf(el), (shapes.get(shapeOf(el)) ?? 0) + 1)));
   const repeated = (el: Element) => shapes.get(shapeOf(el))! > 1;
@@ -274,7 +283,13 @@ function composerOf(root: Element): Composer | null {
   return into === undefined ? null : { input, send, into };
 }
 
+const behaviors = new WeakMap<Element, Behavior>();
 export function behaviorOf(screen: Screen): Behavior {
+  let b = behaviors.get(screen.root);
+  if (!b) behaviors.set(screen.root, (b = readBehavior(screen)));
+  return b;
+}
+function readBehavior(screen: Screen): Behavior {
   const { root } = screen;
   const choices: Choice[] = [];
   const picks: Choice[] = [];

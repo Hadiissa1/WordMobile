@@ -3,6 +3,7 @@ import type { Action, Shape } from "@wordmobile/schema";
 import { headerToggle, type Choice, withMarks } from "../model/behavior";
 import { articlesIn, type Article } from "../model/article";
 import { cartIn, savedName, type CartLine } from "../model/cart";
+import type { Source } from "../model/form";
 import { layoutDiagram, NODE_FONT } from "../model/diagram";
 import { resolveColor, resolveFont, resolveSize } from "../model/tokens";
 import { iconOf } from "../model/links";
@@ -10,7 +11,7 @@ import { resolveMotion } from "../model/motion";
 import { walk } from "../model/tree";
 import { isContainer, type Container, type Design, type Element, type ElementOf, type Screen, type Tokens } from "../model/types";
 import {
-  camel, comment, fromLines, fullTheme, googleFont, indent, liveOf, Names, pascal, projectSlug, remarks, setsTop, sides, splitScreens, STATE_WORD, tsString, webImage,
+  camel, comment, fromLines, fullTheme, googleFont, indent, formUse, liveOf, Names, pascal, projectSlug, remarks, setsTop, sides, splitScreens, STATE_WORD, tsString, webImage,
   type CodeFile, type Dir, type GeneratedProject, type Line, type Live,
 } from "./common";
 import { accountsIn, type ScreenAccount } from "../model/account";
@@ -55,7 +56,7 @@ interface Ctx {
 }
 
 /** Noms déjà pris dans un fichier d'écran. */
-const TAKEN = "c el nav found query draft messages send scroll search cart article catalog added item row rowsOf account placed email password again name lastName font space radius motion enter status styles makeStyles useState useRef useNav useColors useStyles".split(" ").map((n) => n.toLowerCase());
+const TAKEN = "c el nav found query draft messages send scroll search cart answers article catalog added item row rowsOf account placed email password again name lastName font space radius motion enter status styles makeStyles useState useRef useNav useColors useStyles".split(" ").map((n) => n.toLowerCase());
 
 /** Écrit un fichier d'écran. */
 class ScreenWriter {
@@ -129,8 +130,11 @@ class ScreenWriter {
     if (!names) return there ? [{ text: `{${there}(`, id }, ...indent(lines), { text: ")}", id }] : lines;
     const list = names.map(tsString);
     const line = (text: string): Line => ({ text, id });
-    const flat = `{${there}found.shows(${list.join(", ")}) && (`;
-    const open = flat.length <= 100 ? [line(flat)] : [line(`{${there}found.shows(`), ...list.map((n) => line(`  ${n},`)), line(") && (")];
+    // Une liste reste tant qu'une ligne ajoutée s'y montre.
+    const more = this.live.keepsList(id).map((form) => ` || ${this.lines(form)}.lines.length > 0`).join("");
+    const [start, end] = more ? [`{${there}(`, `)${more}) && (`] : [`{${there}`, ") && ("];
+    const flat = `${start}found.shows(${list.join(", ")}${end}`;
+    const open = flat.length <= 100 ? [line(flat)] : [line(`${start}found.shows(`), ...list.map((n) => line(`  ${n},`)), line(end)];
     return [...open, ...indent(lines), line(")}")];
   }
   /** Le « Choisi » d'une ligne ne se montre que sur la ligne choisie. */
@@ -189,7 +193,8 @@ class ScreenWriter {
     }
     const said = this.catalog?.parts.get(id);
     if (said) return `${this.read()}.${said.part}(${tsString(said.id)}, ${tsString(text)})`;
-    return this.live.sheet?.follows.has(id) ? `article.show(${tsString(text)})` : tsString(text);
+    if (this.live.sheet?.follows.has(id)) return `article.show(${tsString(text)})`;
+    return (this.live.forms.quotes.get(id) ?? []).reduce((said, q) => `answers.say(${said}, ${tsString(q.name)}, ${tsString(q.drawn)})`, tsString(text));
   }
   /** Nom d'un favori ; dans une fiche, chaque article a le sien. */
   private kept(id: string): string {
@@ -224,6 +229,35 @@ class ScreenWriter {
     if (!f) return undefined;
     return id === f.email ? "email" : id === f.password ? "password" : id === f.again ? "again" : f.signUp && id === f.names[0] ? "name" : f.signUp && id === f.names[1] ? "lastName" : undefined;
   }
+  /** Le texte d'un champ que l'écran retient. */
+  private entry(id: string): { name: string; set: string } {
+    const name = this.formField(id) ?? this.picks.of(id);
+    return { name, set: `set${name[0].toUpperCase()}${name.slice(1)}` };
+  }
+  /** Les lignes d'un formulaire. */
+  private lines(form: string): string {
+    return this.picks.of(`added-${form}`);
+  }
+  /** Ce que dit un champ, un choix ou la fiche. */
+  private answer(from: Source): string {
+    if ("input" in from) return this.entry(from.input).name;
+    if ("article" in from) return `article.${from.article}`;
+    return `[${from.choice.labels.map(tsString).join(", ")}][${this.picks.of(from.choice.id)}]`;
+  }
+  /** Ce qu'un bouton valide avant de suivre son lien. */
+  private submit(id: string): string[] {
+    const { keeps, adds } = this.live.forms;
+    const kept = keeps.get(id);
+    const line = adds.get(id);
+    const list = (call: string, args: string[], close: string) => {
+      const flat = `${call}${close === "})" ? " " : ""}${args.join(", ")}${close === "})" ? " " : ""}${close};`;
+      return flat.length <= 90 ? flat : `${call}\n${args.map((a) => `  ${a},`).join("\n")}\n${close};`;
+    };
+    return [
+      ...(kept ? [list("answers.keep({", kept.map((a) => `${tsString(a.name)}: ${this.answer(a.source)}`), "})")] : []),
+      ...(line ? [list(`${this.lines(this.screen.id)}.add(`, line.map((s) => this.answer(s)), ")")] : []),
+    ];
+  }
   /** Ce qu'un bouton ou une icône fait au panier, puis son lien. */
   private shop(id: string, action: Action | undefined): string | undefined {
     const { adds, edits, pays } = this.live.cart ?? {};
@@ -233,15 +267,18 @@ class ScreenWriter {
     if (enters) return enters;
     if (edit) return `onPress={() => cart.change(${tsString(edit.line)}, ${edit.by})}`;
     const next = this.press(action, id)?.replace("() => ", "");
+    const first = this.submit(id);
+    const flow = (steps: string[]) => `onPress={() => {\n${steps.join("\n").replace(/^/gm, "  ")}\n}}`;
     const later = this.later();
-    if (next && pays?.has(id) && this.online) return `onPress={() =>
-  void sendOrder(cart.lines, () => {
-    ${next};
-    cart.clear();
-  }${later ? `, ${later}` : ""})
-}`;
-    if (next && pays?.has(id)) return `onPress={() => {\n  ${next};\n  cart.clear();\n}}`;
-    if (!article) return undefined;
+    if (next && pays?.has(id) && this.online) {
+      const send = `void sendOrder(cart.lines, () => {
+  ${next};
+  cart.clear();
+}${later ? `, ${later}` : ""})`;
+      return first.length ? flow([...first, `${send};`]) : `onPress={() =>\n${send.replace(/^/gm, "  ")}\n}`;
+    }
+    const steps = [...first, ...(next ? [`${next};`] : []), ...(next && pays?.has(id) ? ["cart.clear();"] : [])];
+    if (!article) return first.length || (next && pays?.has(id)) ? flow(steps) : undefined;
     const picked = this.live.cart!.options.map((c) => `[${c.labels.map(tsString).join(", ")}][${this.choice(c.buttons[0])!.name}]`);
     const option = picked.length ? `, ${picked.join(" + ', ' + ")}` : "";
     const add = this.item && article.title === this.item.title ? `cart.add(item${option})` : article.title === this.live.sheet?.drawn.title ? `cart.add(article${option})` : `cart.add({ title: ${tsString(article.title)}, price: ${tsString(article.price)} }${option})`;
@@ -255,7 +292,7 @@ class ScreenWriter {
       const say = (part: "title" | "text", text: string) => (o.article !== undefined && this.sold.has(o.article) ? `${this.read()}.${part}(${tsString(o.article)}, ${tsString(text)})` : tsString(text));
       return `  { title: ${say("title", o.title)}, page: ${tsString(o.screenName)}, text: ${say("text", o.text)}, onPress: ${go} },`;
     });
-    return this.tag(owner!, "SearchResults", [finder!.inputs.length ? "query={query}" : undefined, this.catalog?.more ? "none={found.none && !added.length}" : "none={found.none}", list.length ? `others={[\n${list.join("\n")}\n]}` : undefined]);
+    return this.tag(owner!, "SearchResults", [finder!.inputs.length ? "query={query}" : undefined, `none={found.none${this.catalog?.more ? " && !added.length" : ""}${this.live.forms.receivers.map((r) => ` && !${this.lines(r.form)}.lines.length`).join("")}}`, list.length ? `others={[\n${list.join("\n")}\n]}` : undefined]);
   }
   /** L'état de l'écran, en tête de la fonction. */
   private state(): Line[] {
@@ -296,6 +333,15 @@ class ScreenWriter {
       line(finder ? "const added = catalog.added.filter((item) => found.fits(item.text));" : "const { added } = catalog;");
     }
     if (this.reads) out.unshift({ text: "const catalog = useCatalog();" });
+    const { keeps, adds, inputs, quotes, receivers } = this.live.forms;
+    for (const id of inputs) {
+      if (this.formField(id)) continue;
+      const { name, set } = this.entry(id);
+      line(`const [${name}, ${set}] = ${use("useState")}('');`, id);
+    }
+    if (keeps.size || quotes.size) line("const answers = useAnswers();");
+    if (adds.size) line(`const ${this.lines(this.screen.id)} = useAdded(${tsString(this.screen.id)});`);
+    for (const r of receivers) line(`const ${this.lines(r.form)} = useAdded(${tsString(r.form)}${finder ? ", found.fits" : ""});`, r.into);
     if (composer) {
       const id = composer.input;
       line(`const [draft, setDraft] = ${use("useState")}('');`, id);
@@ -509,7 +555,7 @@ class ScreenWriter {
       }
       case "input": {
         const own = this.formField(el.id);
-        const typed = this.live.finder?.inputs.includes(el.id) ? ["value={query}", "onChangeText={setQuery}"] : this.live.composer?.input === el.id ? ["value={draft}", "onChangeText={setDraft}", "onSubmitEditing={send}"] : own ? [`value={${own}}`, `onChangeText={${setter(own)}}`] : [];
+        const typed = this.live.finder?.inputs.includes(el.id) ? ["value={query}", "onChangeText={setQuery}"] : this.live.composer?.input === el.id ? ["value={draft}", "onChangeText={setDraft}", "onSubmitEditing={send}"] : own ? [`value={${own}}`, `onChangeText={${setter(own)}}`] : this.live.forms.inputs.has(el.id) ? [`value={${this.entry(el.id).name}}`, `onChangeText={${this.entry(el.id).set}}`] : [];
         return this.tag(el.id, use("Input"), [
           testID, el.kind && el.kind !== "text" ? `kind="${el.kind}"` : undefined, el.label ? this.attr("label", tsString(el.label)) : undefined, el.placeholder ? this.attr("placeholder", tsString(el.placeholder)) : undefined, ...typed, m.entering, box(),
         ]);
@@ -643,6 +689,12 @@ class ScreenWriter {
         this.accountUses.add("useAccount");
         this.components.add("NoOrders");
         drawn.push({ text: "{account.orders.map((item) => (" }, ...indent(this.past), { text: "))}" }, { text: "<NoOrders />" });
+      }
+      const own = this.live.forms.receivers.find((r) => r.after === child.id && r.into === el.id);
+      if (own) {
+        this.components.add("AddedLines");
+        const name = this.lines(own.form);
+        drawn.push(...this.tag(child.id, "AddedLines", [`lines={${name}.lines}`, `onRemove={${name}.remove}`]));
       }
       if (finder?.before === child.id) return [...this.results(), ...drawn];
       return finder?.after === child.id ? [...drawn, ...this.results()] : drawn;
@@ -792,6 +844,8 @@ class ScreenWriter {
       ...[...this.components].sort().map((c) => `import { ${c} } from '../components/${c}';`),
       this.motion.size ? `import { ${list(this.motion)} } from '../components/motion';` : "",
       this.nav ? "import { useNav } from '../navigation/useNav';" : "",
+      this.live.forms.adds.size || this.live.forms.receivers.length ? "import { useAdded } from '../added';" : "",
+      this.live.forms.keeps.size || this.live.forms.quotes.size ? "import { useAnswers } from '../answers';" : "",
       this.live.sheet ? "import { useArticle } from '../article';" : "",
       this.reads ? `import { ${this.extra.length ? "rowsOf, " : ""}useCatalog } from '../catalog';` : "",
       this.live.cart ? "import { useCart } from '../cart';" : "",
@@ -957,7 +1011,7 @@ const signedApi = (kit: string): string =>
 
 /* ---------- Projet ---------- */
 
-export function reactNativeProject(design: Design): GeneratedProject {
+export function reactNativeProject(design: Design, only?: string): GeneratedProject {
   const { pages, statesOf } = splitScreens(design);
   const catalog = catalogOf(design);
   const accounts = design.services ? accountsIn(design) : null;
@@ -976,7 +1030,8 @@ export function reactNativeProject(design: Design): GeneratedProject {
       seen.add(kind);
       return [{ kind, name: `${name}${STATE_WORD[kind]}`, file: `${name}.${kind}`, screen: s }];
     });
-    const write = (file: string, fn: string, screen: Screen, own: typeof states) => {
+    const write = (file: string, fn: string, screen: Screen, own: typeof states): CodeFile => {
+      if (only !== undefined && screen.id !== only) return { path: "", content: "" };
       const w = new ScreenWriter(design.tokens, routes, liveOf(design, screen), screen, !!design.services, catalog?.screens.get(screen.id) ?? null, new Set([...(catalog?.rows.keys() ?? []), ...(catalog?.papers ?? [])]), accounts?.get(screen.id) ?? null);
       const out = w.file(`src/screens/${file}.tsx`, fn, screen, own);
       w.uses().forEach((u) => used.add(u));
@@ -986,10 +1041,11 @@ export function reactNativeProject(design: Design): GeneratedProject {
   });
   // Ce que les composants utilisent entre eux.
   if (used.has("Header")) used.add("Toggle");
-  if (["Button", "Input", "Picture", "Header", "TabBar", "SearchResults", "Toggle", "CartLines"].some((c) => used.has(c))) used.add("Icon");
+  if (["Button", "Input", "Picture", "Header", "TabBar", "SearchResults", "Toggle", "CartLines", "AddedLines"].some((c) => used.has(c))) used.add("Icon");
   const cart = cartIn(design);
   const { all, sheets } = articlesIn(design);
-  const saves = !!accounts || !!catalog || !!cart || used.has("Toggle") || used.has("Sent");
+  const { adds, answers } = formUse(design);
+  const saves = !!accounts || !!catalog || !!cart || used.has("Toggle") || used.has("Sent") || adds || answers;
 
   const { google, pack, faces } = fontFiles(design.tokens);
   const pkg = JSON.parse(KIT["package.json"]) as { name: string; dependencies: Record<string, string> };
@@ -1077,7 +1133,9 @@ export function reactNativeProject(design: Design): GeneratedProject {
       file("src/components/motion.tsx", KIT["src/components/motion.tsx"]),
       ...[...used].sort().map((c) => file(`src/components/${c}.tsx`, KIT[`src/components/${c}.tsx`])),
       ...(saves ? [file("src/saved.ts", KIT["src/saved.ts"])] : []),
-      ...(cart || sheets.size ? [file("src/money.ts", KIT["src/money.ts"])] : []),
+      ...(adds ? [file("src/added.ts", KIT["src/added.ts"])] : []),
+      ...(answers ? [file("src/answers.ts", KIT["src/answers.ts"])] : []),
+      ...(cart || sheets.size || answers ? [file("src/money.ts", KIT["src/money.ts"])] : []),
       ...(sheets.size ? [file("src/article.ts", KIT[catalog ? "src/article.online.ts" : "src/article.ts"]), file("src/articles.ts", articlesFile([...all.values()], catalog))] : []),
       ...(accounts ? [file("src/account.ts", KIT["src/account.ts"])] : []),
       ...(catalog ? [file("src/catalog.ts", KIT["src/catalog.ts"])] : []),
@@ -1116,7 +1174,7 @@ l'appareil photo (iPhone), et acceptez l'accès au réseau local.
 - \`src/components\` : bouton, champ, barre d'onglets, graphique...
 - \`src/search.ts\` : ce que font les barres de recherche et les filtres. Chaque
   écran leur donne ses textes ; remplacez-les par vos données.
-- \`src/saved.ts\` : ce qui reste sur le téléphone (favoris, messages, panier).
+- \`src/saved.ts\` : ce qui reste sur le téléphone (favoris, messages, panier, formulaires).
 - \`App.tsx\` et \`src/navigation\` : les écrans et le passage de l'un à l'autre.
 
 Un écran qui a des états les montre avec \`status\`, par exemple

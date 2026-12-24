@@ -11,13 +11,14 @@ import type { Action, Shape } from "@wordmobile/schema";
 import { headerToggle, type Choice, withMarks } from "../model/behavior";
 import { articlesIn, type Article } from "../model/article";
 import { cartIn, savedName, type CartLine } from "../model/cart";
+import type { Source } from "../model/form";
 import { layoutDiagram, NODE_FONT } from "../model/diagram";
 import { iconOf } from "../model/links";
 import { resolveMotion } from "../model/motion";
 import { resolveColor, resolveFont, resolveSize } from "../model/tokens";
 import { isContainer, type Container, type Design, type Element, type ElementOf, type Screen, type Tokens } from "../model/types";
 import {
-  camel, comment, dartString, fromLines, fullTheme, googleFont, indent, liveOf, Names, pascal, projectSlug, remarks, setsTop, sides, snake, splitScreens, STATE_WORD, webImage,
+  camel, comment, dartString, fromLines, fullTheme, googleFont, indent, formUse, liveOf, Names, pascal, projectSlug, remarks, setsTop, sides, snake, splitScreens, STATE_WORD, webImage,
   type CodeFile, type Dir, type FullTheme, type GeneratedProject, type Line, type Live,
 } from "./common";
 import { flutterKit as KIT } from "./kits";
@@ -167,7 +168,7 @@ interface Look {
 }
 
 /** Noms déjà pris dans la classe d'un écran. */
-const TAKEN = "c context widget mounted query found others draft messages send cart saved article sheet dispose build status open openTab goBack matches search setState initState createState".split(" ").map((n) => n.toLowerCase());
+const TAKEN = "c context widget mounted query found others draft messages send cart saved answers article sheet dispose build status open openTab goBack matches search setState initState createState".split(" ").map((n) => n.toLowerCase());
 
 class ScreenWriter {
   private widgets = new Set<string>();
@@ -202,12 +203,33 @@ class ScreenWriter {
     if (line !== undefined) return `cart.line(${dartString(line)}, ${dartString(text)})`;
     if (receipts?.has(id)) return `cart.paid(${dartString(text)})`;
     if (totals?.has(id)) return `cart.total(${dartString(text)})`;
-    return this.live.sheet?.follows.has(id) ? `sheet.show(${dartString(text)})` : dartString(text);
+    if (this.live.sheet?.follows.has(id)) return `sheet.show(${dartString(text)})`;
+    return (this.live.forms.quotes.get(id) ?? []).reduce((said, q) => `answers.say(${said}, ${dartString(q.name)}, ${dartString(q.drawn)})`, dartString(text));
   }
   /** Nom d'un favori ; dans une fiche, chaque article a le sien. */
   private kept(id: string): string {
     const name = dartString(savedName(this.page, id));
     return this.live.sheet ? `sheet.saved(${name})` : name;
+  }
+  /** Les lignes d'un formulaire. */
+  private lines(form: string): string {
+    return this.picks.of(`added-${form}`);
+  }
+  /** Ce que dit un champ, un choix ou la fiche. */
+  private answer(from: Source): string {
+    if ("input" in from) return this.picks.of(from.input);
+    if ("article" in from) return `sheet.open.${from.article}`;
+    return `const [${from.choice.labels.map(dartString).join(", ")}][${this.picks.of(from.choice.id)}]`;
+  }
+  /** Ce qu'un bouton valide avant de suivre son lien. */
+  private submit(id: string): string {
+    const { keeps, adds } = this.live.forms;
+    const kept = keeps.get(id);
+    const line = adds.get(id);
+    return [
+      ...(kept ? [`answers.keep({${kept.map((a) => `${dartString(a.name)}: ${this.answer(a.source)}`).join(", ")}}); `] : []),
+      ...(line ? [`const Added(${dartString(this.page.id)}).add([${line.map((s) => this.answer(s)).join(", ")}]); `] : []),
+    ].join("");
   }
   /** Ce qu'un bouton ou une icône fait au panier, puis son lien. */
   private shop(id: string, action: Action | undefined): string | undefined {
@@ -216,8 +238,9 @@ class ScreenWriter {
     const edit = edits?.get(id);
     if (edit) return `() => cart.change(${dartString(edit.line)}, ${edit.by})`;
     const next = this.tap(action, id)?.replace("() => ", "");
-    if (next && pays?.has(id)) return `() { ${next}; cart.clear(); }`;
-    if (!article) return undefined;
+    const first = this.submit(id);
+    if (next && pays?.has(id)) return `() { ${first}${next}; cart.clear(); }`;
+    if (!article) return first ? `() { ${first}${next ? `${next}; ` : ""}}` : undefined;
     const picked = this.live.cart!.options.map((c) => `[${c.labels.map(dartString).join(", ")}][${this.choice(c.buttons[0])!.name}]`);
     const option = picked.length ? `, ${picked.length > 1 ? `[${picked.join(", ")}].join(', ')` : picked[0]}` : "";
     const add = article.title === this.live.sheet?.drawn.title ? `cart.add(sheet.open.title, sheet.open.price${option})` : `cart.add(${dartString(article.title)}, ${dartString(article.price)}${option})`;
@@ -229,9 +252,10 @@ class ScreenWriter {
     const query = finder!.inputs.length > 0;
     const list = others.map((o) => call("OtherPage", [["title", dartString(o.title)], ["page", dartString(o.screenName)], ["text", dartString(o.text)], ["onTap", `() => open(context, ${this.screen(o.to, o.article === undefined ? undefined : dartString(o.article)) ?? this.screen(o.screenId)})`]]));
     // Rien à dire tant qu'on ne cherche pas : l'espace de la colonne ne change pas.
-    const speaks = list.length ? `found.none || (query.trim().isNotEmpty && others.any((o) => matches(o.text, query)))` : "found.none";
+    const none = `found.none${this.live.forms.receivers.map((r) => ` && ${this.lines(r.form)}.lines.isEmpty`).join("")}`;
+    const speaks = list.length ? `${none === "found.none" ? none : `(${none})`} || (query.trim().isNotEmpty && others.any((o) => matches(o.text, query)))` : none;
     this.lists = list.length ? { items: list } : null;
-    return { call: "SearchResults", args: [...(query ? [["query", "query"] as Arg] : []), ["none", "found.none"], ...(list.length ? [["others", "others"] as Arg] : [])], id: owner, when: speaks };
+    return { call: "SearchResults", args: [...(query ? [["query", "query"] as Arg] : []), ["none", none], ...(list.length ? [["others", "others"] as Arg] : [])], id: owner, when: speaks };
   }
   /** Les éléments des autres pages, écrits en tête de l'écran. */
   private lists: Doc | null = null;
@@ -262,6 +286,9 @@ class ScreenWriter {
       before.push({ text: "});", id: owner });
       if (this.lists) before.push(...print(this.lists, owner, WIDTH - 4, "final others = ", ";"));
     }
+    const { inputs, receivers } = this.live.forms;
+    for (const id of inputs) fields.push({ text: `String ${this.picks.of(id)} = '';`, id });
+    for (const r of receivers) before.push({ text: `${finder ? "final" : "const"} ${this.lines(r.form)} = Added(${dartString(r.form)}${finder ? ", found.fits" : ""});`, id: r.into });
     if (composer) {
       const mine = (list: Line[], ...texts: string[]) => list.push(...texts.map((text) => ({ text, id: text ? composer.input : undefined })));
       mine(fields, "final draft = TextEditingController();", `List<String> get messages => saved.texts(${this.kept(composer.into)});`);
@@ -436,7 +463,7 @@ class ScreenWriter {
         return use("app_button", "AppButton", [["label", this.words(el.id, el.label)], variant, !!el.icon && ["icon", icon(el.icon)], inkArg, this.boxArg(l), ...acts]);
       }
       case "input": {
-        const typed: Arg[] = this.live.finder?.inputs.includes(el.id) ? [["onChanged", "(text) => setState(() => query = text)"]] : this.live.composer?.input === el.id ? [["controller", "draft"], ["onSubmitted", "(_) => send()"]] : [];
+        const typed: Arg[] = this.live.finder?.inputs.includes(el.id) ? [["onChanged", "(text) => setState(() => query = text)"]] : this.live.composer?.input === el.id ? [["controller", "draft"], ["onSubmitted", "(_) => send()"]] : this.live.forms.inputs.has(el.id) ? [["onChanged", `(text) => ${this.picks.of(el.id)} = text`]] : [];
         return use("app_input", "AppInput", [el.kind && el.kind !== "text" && ["kind", `InputKind.${el.kind}`], !!el.label && ["label", dartString(el.label)], !!el.placeholder && ["placeholder", dartString(el.placeholder)], ...typed, this.boxArg(l)]);
       }
       case "image": {
@@ -549,7 +576,11 @@ class ScreenWriter {
       const has = this.live.cart?.lines.has(k.id) ? `cart.has(${dartString(k.id)})` : undefined;
       const chosen = this.chosen(k.id);
       if (!names && !has && !chosen) return d;
-      return { ...(d as Extract<Doc, { call: string }>), when: [has, chosen, names && `found.shows(const [${names.map(dartString).join(", ")}])`].filter(Boolean).join(" && ") };
+      // Une liste reste tant qu'une ligne ajoutée s'y montre.
+      const more = this.live.keepsList(k.id).map((form) => ` || ${this.lines(form)}.lines.isNotEmpty`).join("");
+      const found = names && `found.shows(const [${names.map(dartString).join(", ")}])`;
+      const shown = found && more ? `(${found}${more})` : found;
+      return { ...(d as Extract<Doc, { call: string }>), when: [has, chosen, shown].filter(Boolean).join(" && ") };
     });
     const { finder, composer } = this.live;
     const at = kids.findIndex((k) => k.id === (finder?.before ?? finder?.after));
@@ -558,6 +589,12 @@ class ScreenWriter {
     if (lastLine >= 0) {
       this.widgets.add("cart_lines");
       children.splice(lastLine + 1, 0, { call: "CartLines", args: [], id: this.live.cart!.after });
+    }
+    for (const r of this.live.forms.receivers) {
+      const last = r.into === el.id ? children.findIndex((d) => (d as { id?: string }).id === r.after) : -1;
+      if (last < 0) continue;
+      this.widgets.add("added_lines");
+      children.splice(last + 1, 0, { call: "AddedLines", args: [[null, this.lines(r.form)]], id: r.after });
     }
     if (composer?.into === el.id) {
       this.widgets.add("sent");
@@ -662,13 +699,16 @@ class ScreenWriter {
     const body = print(root, screen.root.id, WIDTH - 6, "builder: (context, c) => ", ",");
     const { fields, methods, before } = this.state();
     const lives = fields.length > 0;
-    const follows = !!this.live.cart || !!this.live.composer;
+    const { adds, keeps, quotes, receivers } = this.live.forms;
+    const follows = !!this.live.cart || !!this.live.composer || quotes.size > 0 || receivers.length > 0;
     const notes = remarks(screen.root).map((n): Line => ({ text: `// ${n}`, id: screen.root.id }));
     const line = (text: string): Line => ({ text });
     const files = [
       ...(this.navigates ? ["../navigation.dart"] : []),
       ...(body.some((l) => /\bApp(Space|Radius|Text|Motion)\./.test(l.text)) ? ["../theme.dart"] : []),
       ...(this.live.finder ? ["../search.dart"] : []),
+      ...(adds.size || receivers.length ? ["../added.dart"] : []),
+      ...(keeps.size || quotes.size ? ["../answers.dart"] : []),
       ...(this.live.sheet ? ["../article.dart"] : []),
       ...(this.live.cart ? ["../cart.dart"] : []),
       ...(follows ? ["../saved.dart"] : []),
@@ -864,7 +904,7 @@ const cartFile = (lines: CartLine[]): string =>
 
 /* ---------- Projet ---------- */
 
-export function flutterProject(design: Design): GeneratedProject {
+export function flutterProject(design: Design, only?: string): GeneratedProject {
   const { pages, statesOf } = splitScreens(design);
   const slug = projectSlug(design).replace(/-/g, "_");
   const names = new ThemeNames(fullTheme(design.tokens));
@@ -885,7 +925,8 @@ export function flutterProject(design: Design): GeneratedProject {
       seen.add(kind);
       return [{ kind, name: `${name}${STATE_WORD[kind]}`, file: `${file}_${kind}`, screen: s }];
     });
-    const write = (path: string, cls: string, screen: Screen, own: typeof states) => {
+    const write = (path: string, cls: string, screen: Screen, own: typeof states): CodeFile => {
+      if (only !== undefined && screen.id !== only) return { path: "", content: "" };
       const w = new ScreenWriter(design.tokens, names, routes, liveOf(design, screen), screen);
       const out = w.file(`lib/screens/${path}.dart`, cls, screen, page.theme, own);
       w.used().forEach((u) => used.add(u));
@@ -898,7 +939,8 @@ export function flutterProject(design: Design): GeneratedProject {
   if (["app_button", "app_input", "app_picture", "app_header", "app_tab_bar"].some((w) => used.has(w))) used.add("box_style");
   const cart = cartIn(design);
   const { all, sheets } = articlesIn(design);
-  const saves = !!cart || used.has("app_toggle") || used.has("sent");
+  const { adds, answers } = formUse(design);
+  const saves = !!cart || used.has("app_toggle") || used.has("sent") || adds || answers;
 
   const first = routes.get(pages[0].id)!;
   const main = `import 'package:material_ui/material_ui.dart';
@@ -962,7 +1004,9 @@ void main() {
       file("lib/theme.dart", themeFile(design.tokens, names)),
       file("lib/navigation.dart", KIT["lib/navigation.dart"]),
       ...(saves ? [file("lib/saved.dart", KIT["lib/saved.dart"])] : []),
-      ...(cart || sheets.size ? [file("lib/money.dart", KIT["lib/money.dart"])] : []),
+      ...(adds ? [file("lib/added.dart", KIT["lib/added.dart"])] : []),
+      ...(answers ? [file("lib/answers.dart", KIT["lib/answers.dart"])] : []),
+      ...(cart || sheets.size || answers ? [file("lib/money.dart", KIT["lib/money.dart"])] : []),
       ...(sheets.size ? [file("lib/article.dart", KIT["lib/article.dart"]), file("lib/articles.dart", articlesFile([...all.values()]))] : []),
       ...(cart ? [file("lib/cart.dart", KIT["lib/cart.dart"]), file("lib/cart_items.dart", cartFile(cart.lines))] : []),
       ...(used.has("search_results") ? [file("lib/search.dart", KIT["lib/search.dart"])] : []),
@@ -997,7 +1041,7 @@ au code ; elle ne sert qu'une fois.
 - \`lib/theme.dart\` : couleurs, espaces, arrondis, polices, rythmes.
 - \`lib/widgets\` : bouton, champ, barre d'onglets, graphique...
 - \`lib/navigation.dart\` : le passage d'un écran à l'autre.
-- \`lib/saved.dart\` : ce qui reste sur le téléphone (favoris, messages, panier).
+- \`lib/saved.dart\` : ce qui reste sur le téléphone (favoris, messages, panier, formulaires).
 - \`lib/search.dart\` : ce que font les barres de recherche et les filtres. Chaque
   écran leur donne ses textes ; remplacez-les par vos données.
 

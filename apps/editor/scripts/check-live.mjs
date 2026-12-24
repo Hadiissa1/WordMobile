@@ -1,13 +1,13 @@
 // Touche et tape dans les applications React Native générées, version web :
 // recherche, filtres, favori, panier, navigation, message, et ce qui reste après une fermeture. Les mêmes gestes que
 // e2e/live.e2e.mjs dans l'éditeur.
-//   node scripts/check-live.mjs <dossier des projets, avec ecommerce/dist, messaging/dist et food/dist>
+//   node scripts/check-live.mjs <dossier des projets, avec le dist de ecommerce, messaging, food, health et banking>
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 import { chromium } from "playwright";
-import { tryChat, tryKeptChat, tryKeptShop, tryMeals, tryPaidShop, tryShop } from "../e2e/live.mjs";
+import { tryBooking, tryChat, tryKeptBooking, tryKeptChat, tryKeptShop, tryMeals, tryPaidShop, tryShop, tryTransfer } from "../e2e/live.mjs";
 
 const dir = resolve(process.argv[2] ?? "");
 const SHOTS = process.env.WM_SCREENSHOTS;
@@ -15,7 +15,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".json": "applic
 
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 try {
-  for (const [id, run, kept, last] of [["ecommerce", tryShop, tryKeptShop, tryPaidShop], ["messaging", tryChat, tryKeptChat], ["food", tryMeals]]) {
+  for (const [id, run, kept, last] of [["ecommerce", tryShop, tryKeptShop, tryPaidShop], ["messaging", tryChat, tryKeptChat], ["food", tryMeals], ["health", tryBooking, tryKeptBooking], ["banking", tryTransfer]]) {
     const root = join(dir, id, "dist");
     const server = createServer((req, res) => {
       const path = join(root, normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)));

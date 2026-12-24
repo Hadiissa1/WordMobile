@@ -8,6 +8,9 @@ private let centsIn = #/([.,])(\d{1,2})$/#
 private let thousandsIn = #/\d([\s.,])\d{3}(?!\d)/#
 private let quantityIn = #/((?:quantit[ée]|quantity|qt[ée]|qty)\s*:?\s*)\d+|^([x×]\s?)\d+$/#.ignoresCase()
 
+/// Vrai si le texte dit un prix.
+func isPriced(_ text: String) -> Bool { text.contains(priceIn) }
+
 /// « Payer 1 299,90 € » → 1299.9
 func amountOf(_ text: String) -> Double {
     guard let price = text.firstMatch(of: priceIn), let number = price.output.firstMatch(of: numberIn)?.output else { return 0 }

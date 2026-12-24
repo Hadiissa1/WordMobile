@@ -17,7 +17,7 @@ import { headerToggle, type ToggleKind } from "../model/behavior";
 import { actionOf, iconOf, type Transition } from "../model/links";
 import { Icon } from "./icons";
 import { CountUp } from "./CountUp";
-import { CartLines, SearchResults, Sent, type Live } from "./live";
+import { AddedLines, CartLines, SearchResults, Sent, type Live } from "./live";
 import { Chart, Diagram, Drawing, Scene, Table, type Paint } from "./visuals";
 import type { DragHandlers } from "../ui/dnd";
 
@@ -216,6 +216,11 @@ function part(name: string, icon: ReactNode, key?: number): ReactNode {
   );
 }
 
+/** Un texte tel que l'essai le dit : le panier, puis les réponses données. */
+function said(o: RenderOptions, id: string, text: string): string {
+  return o.live ? o.live.say(id, o.live.cart?.text(id, text) ?? text) : text;
+}
+
 function content(el: Element, o: RenderOptions, dir: Dir | null, start = 0): { css: CSSProperties; body: ReactNode } {
   const t = o.tokens;
   switch (el.type) {
@@ -241,6 +246,8 @@ function content(el: Element, o: RenderOptions, dir: Dir | null, start = 0): { c
       const kids = el.children.flatMap((child, i) => {
         const drawn = live?.hidden.has(child.id) ? null : renderElement(child, o, d, { ...(el.type === "list" && i > 0 ? sep : {}), ...keep(child) }, stagger * i);
         const more = live?.cart?.on.after === child.id ? [<CartLines key="wm-cart" cart={live.cart} color={(ref, fallback) => c(o, ref, fallback)} font={(ref) => fontCss(o, ref)} />] : [];
+        const own = live?.receiver(child.id);
+        if (own?.into === el.id) more.push(<AddedLines key="wm-added" lines={own.lines} onRemove={(n) => live!.removeLine(own.form, n)} color={(ref, fallback) => c(o, ref, fallback)} font={(ref) => fontCss(o, ref)} />);
         if (finder?.before === child.id) return [results, drawn, ...more];
         return finder?.after === child.id ? [drawn, ...more, results] : [drawn, ...more];
       });
@@ -249,7 +256,7 @@ function content(el: Element, o: RenderOptions, dir: Dir | null, start = 0): { c
         body: el.children.length ? kids : resolveSize(t, el.style?.height) !== undefined ? null : <span className="wm-empty-container">Conteneur vide</span> };
     }
     case "text":
-      return { css: { ...fontCss(o, el.variant, "font.body"), whiteSpace: "pre-wrap", overflowWrap: "anywhere" }, body: count(el, o, start) ?? o.live?.cart?.text(el.id, el.content) ?? el.content };
+      return { css: { ...fontCss(o, el.variant, "font.body"), whiteSpace: "pre-wrap", overflowWrap: "anywhere" }, body: count(el, o, start) ?? said(o, el.id, el.content) };
     case "button": {
       const choice = o.live?.behavior.choices.find((x) => x.buttons.includes(el.id));
       const v = choice ? (o.live!.picked(choice) === choice.buttons.indexOf(el.id) ? "primary" : choice.off) : (el.variant ?? "primary");
@@ -273,7 +280,7 @@ function content(el: Element, o: RenderOptions, dir: Dir | null, start = 0): { c
         body: (
           <>
             {el.icon ? <Icon name={el.icon} size={18} /> : null}
-            <span>{o.live?.cart?.text(el.id, el.label) ?? el.label}</span>
+            <span>{said(o, el.id, el.label)}</span>
           </>
         ),
       };
@@ -365,7 +372,7 @@ function content(el: Element, o: RenderOptions, dir: Dir | null, start = 0): { c
               )
             ) : null}
             <span style={{ flex: 1, ...fontCss(o, "font.subtitle") }}>
-              <span data-wm-part="titre">{el.title}</span>
+              <span data-wm-part="titre">{said(o, el.id, el.title)}</span>
             </span>
             {(el.actions ?? []).map((a, i) => {
               const kind = o.live ? headerToggle(el, i) : undefined;
@@ -472,6 +479,7 @@ export function renderElement(el: Element, o: RenderOptions, parentDir: Dir | nu
   const action = o.onLink ? actionOf(el) : undefined;
   const follow = () => {
     if (o.live?.cart?.on.adds.has(el.id)) o.live.cart.add(el.id);
+    o.live?.submit(el.id);
     o.onLink!(action!.navigate ?? null, { transition: action!.transition, article: o.live?.opens.get(el.id) });
     if (o.live?.cart?.on.pays.has(el.id)) o.live.cart.clear();
   };

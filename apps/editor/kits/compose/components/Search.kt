@@ -22,12 +22,15 @@ fun matches(text: String, query: String): Boolean {
 }
 
 /** Ce que la recherche laisse à l'écran. */
-class Found(private val asked: Boolean, private val shown: Set<String>) {
+class Found(private val asked: List<String>, private val shown: Set<String>) {
+    /** Vrai pour un texte que les demandes laissent. */
+    fun fits(text: String): Boolean = asked.all { matches(text, it) }
+
     /** Vrai si l'un de ces éléments reste affiché. */
     fun shows(vararg names: String): Boolean = names.any { it in shown }
 
     /** On cherche, et rien ne reste. */
-    val none: Boolean get() = asked && shown.isEmpty()
+    val none: Boolean get() = asked.isNotEmpty() && shown.isEmpty()
 }
 
 /**
@@ -37,5 +40,5 @@ class Found(private val asked: Boolean, private val shown: Set<String>) {
 fun search(queries: List<String>, vararg texts: Pair<String, String>): Found {
     val asked = queries.filter { it.isNotBlank() }
     val shown = texts.filter { (_, text) -> asked.all { matches(text, it) } }.map { it.first }
-    return Found(asked.isNotEmpty(), shown.toSet())
+    return Found(asked, shown.toSet())
 }
