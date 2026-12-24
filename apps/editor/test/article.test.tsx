@@ -4,6 +4,7 @@ import { Auth, readAuthConfig } from "../src/auth/session";
 import { generateProject } from "../src/codegen";
 import { articlesOf, sheetFor } from "../src/model/article";
 import { TEMPLATES } from "../src/model/templates";
+import { walk } from "../src/model/tree";
 import type { Design } from "../src/model/types";
 import { App } from "../src/ui/App";
 
@@ -19,6 +20,16 @@ describe("articlesOf", () => {
 
   it("ne touche qu'aux fiches d'articles qui ont un prix", () => {
     expect(TEMPLATES.filter((t) => articlesOf(t.make()).sheets.size).map((t) => t.id).sort()).toEqual(["ecommerce", "real-estate", "travel"]);
+  });
+
+  it("garde la barre de titre liée à l'article quand son titre est réécrit", () => {
+    const d = JSON.parse(JSON.stringify(make("travel"))) as Design;
+    const stay = d.screens.find((s) => s.id === "stay")!;
+    walk(stay.root, (e) => {
+      if (e.type === "header") e.title = "Votre séjour";
+    });
+    expect(generateProject(d, "react-native").files.find((f) => f.screenId === "stay")!.content).toContain("title={article.show('Votre séjour')}");
+    expect(JSON.stringify(sheetFor(d, stay, "chalet-des-pins"))).toContain("Votre séjour");
   });
 
   it("donne à la fiche le nom, le prix et la photo de l'article, et rien d'autre", () => {

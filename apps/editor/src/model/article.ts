@@ -78,7 +78,9 @@ export function articlesOf(design: Design): Articles {
         follows.add(e.id);
       }
       const text = e.type === "header" ? e.title : e.type === "text" ? e.content : e.type === "button" ? e.label : "";
-      if (clean(text) === drawn.title || clean(text) === drawn.detail || (PRICE.test(text) && amountOf(text) === amountOf(drawn.price))) follows.add(e.id);
+      const priced = PRICE.test(text);
+      // La barre porte le nom de la page : elle reste liée à l'article même si son titre est réécrit.
+      if ((e.type === "header" && !priced) || clean(text) === drawn.title || clean(text) === drawn.detail || (priced && amountOf(text) === amountOf(drawn.price))) follows.add(e.id);
     });
     for (const a of mine.values()) if (!out.all.has(a.id)) out.all.set(a.id, a);
     out.sheets.set(sheet.id, { drawn: out.all.get(drawn.id)!, follows });
