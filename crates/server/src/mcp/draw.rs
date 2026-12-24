@@ -29,6 +29,7 @@ use crate::routes::access::{project_role, Need};
 use crate::routes::{designs, projects};
 use crate::validation;
 use crate::AppState;
+use wordmobile_validator::{DATABASES, HOSTINGS};
 
 /// Version du format des designs créés ici.
 const FORMAT_VERSION: &str = "0.2";
@@ -84,6 +85,16 @@ pub(super) fn tools() -> Vec<Value> {
                     "screens": { "type": "array", "minItems": 1, "items": screen, "description": "Les écrans, le premier est l'accueil." },
                     "tokens": object("Jeu de tokens complet. Facultatif."),
                     "target": target_schema(),
+                    "services": {
+                        "type": "object",
+                        "description": "Base de données et hébergement voulus par l'utilisateur : WordMobile écrit alors aussi le serveur de l'application. Facultatif.",
+                        "properties": {
+                            "database": { "type": "string", "enum": DATABASES },
+                            "hosting": { "type": "string", "enum": HOSTINGS },
+                        },
+                        "required": ["database", "hosting"],
+                        "additionalProperties": false,
+                    },
                     "org_id": { "type": "string", "format": "uuid", "description": "Équipe où créer le projet. Inutile s'il n'y en a qu'une." },
                 },
                 "required": ["name", "screens"],
@@ -339,7 +350,10 @@ pub(super) fn create_project<'a>(
     args: &'a Value,
 ) -> BoxFut<'a> {
     Box::pin(async move {
-        only(args, &["name", "screens", "tokens", "target", "org_id"])?;
+        only(
+            args,
+            &["name", "screens", "tokens", "target", "services", "org_id"],
+        )?;
         let name = clean_name(
             args.get("name").and_then(Value::as_str).unwrap_or_default(),
             "name",
@@ -366,6 +380,9 @@ pub(super) fn create_project<'a>(
         });
         if let Some(target) = text_arg(args, "target")? {
             design["target"] = json!(target);
+        }
+        if let Some(services) = args.get("services").filter(|v| !v.is_null()) {
+            design["services"] = services.clone();
         }
         let (document, size) = validated(&design).await?;
 

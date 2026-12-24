@@ -27,7 +27,9 @@ export interface Reading {
 
 const MAX_STEPS = 24;
 /** Temps donné à une lecture : au-delà, le reste est gardé comme du code à la main. */
-const BUDGET_MS = 400;
+const BUDGET_MS = 1000;
+/** Ce temps est multiplié quand la lecture avance : arrêtée en route, elle écrirait un élément en double. */
+const ADVANCING = 5;
 
 type Json = string | number | boolean | null | undefined | Json[] | { [k: string]: Json };
 type Path = (string | number)[];
@@ -371,7 +373,8 @@ export function readCode({ design, target, path, base, text, valid, before, budg
   const started = new Set<string>();
   const first = design.screens.find((s) => s.id === id);
   if (first) walk(first.root, (el) => started.add(el.id));
-  const stop = Date.now() + budget;
+  const start = Date.now();
+  const late = (advancing: boolean) => Date.now() - start > (advancing ? budget * ADVANCING : budget);
   const lines = text.split("\n");
   const old = before === undefined ? null : new Set(before.split("\n").map((l) => l.trim()));
   steps: for (let step = 0; step < MAX_STEPS && merged(best.file) !== best.file.content; step++) {
@@ -415,13 +418,18 @@ export function readCode({ design, target, path, base, text, valid, before, budg
         const elements: Element[] = [];
         const said = words(lines.slice(h.b0, h.b1).join("\n")).map(plain);
         walk(root, (el) => (near.has(el.id) || touched.has(el.id) || said.includes(plain(el.id))) && elements.push(el));
-        for (const change of [...movesAt(root, near, gone, told!.twice, t), ...elements.flatMap((el) => changesOf(el, t, best.design))]) tries.push(...apply(change).map((d) => ({ design: d, fresh: change.fresh })));
+        // L'élément des lignes changées avant ses voisins.
+        elements.sort((a, b) => Number(inside.has(b.id)) - Number(inside.has(a.id)));
+        const moves = movesAt(root, near, gone, told!.twice, t);
+        const changes = elements.flatMap((el) => changesOf(el, t, best.design));
+        // Autant de lignes qu'avant : le plus souvent un mot a changé, et rien n'a bougé.
+        for (const change of h.a1 - h.a0 === h.b1 - h.b0 ? [...changes, ...moves] : [...moves, ...changes]) tries.push(...apply(change).map((d) => ({ design: d, fresh: change.fresh })));
       } else tries.push(...themeChanges(best.design, t).map((d) => ({ design: d })));
       for (const { design: d, fresh } of tries) {
         const better = consider(d, fresh);
         if (better && (!next || better.cost < next.cost)) next = better;
         if (next && next.cost < NOTHING) break;
-        if (Date.now() > stop) {
+        if (late(!!next || best.design !== design)) {
           best = next ?? best;
           break steps;
         }

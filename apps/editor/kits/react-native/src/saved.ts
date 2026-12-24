@@ -28,16 +28,16 @@ export function useRestored(): boolean {
   return ready;
 }
 
+/** Garde une valeur, et la montre partout où elle est lue. */
+export function save(name: string, next: unknown) {
+  values = { ...values, [name]: next };
+  listeners.forEach((l) => l());
+  AsyncStorage.setItem(KEY, JSON.stringify(values)).catch(() => {});
+}
+
 /** Comme `useState`, mais la valeur reste après la fermeture de l'application. */
 export function useSaved<T>(name: string, first: T): [T, (next: T) => void] {
   const kept = useSyncExternalStore(subscribe, () => values[name], () => values[name]);
-  const keep = useCallback(
-    (next: T) => {
-      values = { ...values, [name]: next };
-      listeners.forEach((l) => l());
-      AsyncStorage.setItem(KEY, JSON.stringify(values)).catch(() => {});
-    },
-    [name],
-  );
+  const keep = useCallback((next: T) => save(name, next), [name]);
   return [kept === undefined ? first : (kept as T), keep];
 }

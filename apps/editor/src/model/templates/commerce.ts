@@ -91,7 +91,7 @@ export const ecommerce = template({
     })],
     noticesPage(["Votre commande est partie", "Il y a 2 h", "truck", "orders"], ["-30 % sur la rentrée", "Hier", "star", "catalog"]),
     sharePage(),
-    settingsPage("settings", "Réglages", [["Alertes", ["Toutes", "Commandes", "Aucune"]], ["Langue", ["Français", "Anglais", "Arabe"]]]),
+    settingsPage("settings", "Réglages", [["Alertes", ["Toutes", "Commandes", "Aucune"]], ["Langue", ["Français", "Anglais", "Arabe"]]], (k) => [k.button("Supprimer mon compte", { kind: "ghost", to: "login" })]),
     ["orders", "Mes commandes", (k) => ({
       header: { title: "Mes commandes", back: true },
       body: [k.list("commandes", [k.item("Commande nº 1041", "En route", { icon: "truck", right: "64,90 €", to: "order" }), k.item("Commande nº 1036", "Livrée le 3 juin", { icon: "check", right: "119,00 €", to: "order" })])],
@@ -116,7 +116,11 @@ export const ecommerce = template({
     })],
     formPage("new-card", "Nouvelle carte", [["Numéro de carte", "0000 0000 0000 0000", "number"], ["Expiration", "MM/AA"]], "Enregistrer la carte"),
     ["login", "Connexion", (k) => ({
-      body: [k.title("À bientôt !"), k.body("Reconnectez-vous pour retrouver vos commandes.", "muted"), k.field("E-mail", "vous@exemple.com", "email"), k.field("Mot de passe", "8 caractères au moins", "password"), k.button("Se connecter", { to: "home" })],
+      body: [k.title("À bientôt !"), k.body("Reconnectez-vous pour retrouver vos commandes.", "muted"), k.field("E-mail", "vous@exemple.com", "email"), k.field("Mot de passe", "8 caractères au moins", "password"), k.button("Se connecter", { to: "home" }), k.button("Créer un compte", { kind: "ghost", to: "signup" })],
+    })],
+    ["signup", "Créer un compte", (k) => ({
+      header: { title: "Créer un compte", back: true },
+      body: [k.body("Pour suivre vos commandes et les retrouver.", "muted"), k.field("Nom complet", "Camille Martin"), k.field("E-mail", "vous@exemple.com", "email"), k.field("Mot de passe", "8 caractères au moins", "password"), k.button("Créer mon compte", { to: "home" })],
     })],
   ],
 });

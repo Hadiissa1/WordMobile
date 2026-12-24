@@ -1,0 +1,32 @@
+# Le serveur et sa base PostgreSQL, sur votre ordinateur ou sur votre serveur.
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    ports: ["3000:3000"]
+    environment:
+      DATABASE_URL: postgresql://app:${POSTGRES_PASSWORD:?mettez-le dans .env}@db:5432/app
+      ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+    depends_on:
+      db: { condition: service_healthy }
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_DB: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?mettez-le dans .env}
+    # Visible depuis cette machine seulement.
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - data:/var/lib/postgresql/data
+      # Lus au premier démarrage : les tables, puis les articles.
+      - ./db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 3s
+      retries: 20
+volumes:
+  data:

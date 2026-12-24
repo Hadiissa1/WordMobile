@@ -71,7 +71,11 @@ async fn create(t: &TestApp, token: &str) -> Uuid {
         t,
         token,
         "create_project",
-        json!({ "name": "Café", "screens": two_screens() }),
+        json!({
+            "name": "Café",
+            "screens": two_screens(),
+            "services": { "database": "neon", "hosting": "cloudflare" },
+        }),
     )
     .await;
     r["project_id"].as_str().unwrap().parse().unwrap()
@@ -195,6 +199,15 @@ async fn an_app_is_created_then_changed_from_a_conversation() {
 async fn a_bad_drawing_is_refused_with_the_reasons_and_nothing_is_saved() {
     let t = TestApp::new().await;
     let a = t.user("Hadi").await;
+
+    let e = refused(
+        &t,
+        &a.token,
+        "create_project",
+        json!({ "name": "Base", "screens": two_screens(), "services": { "database": "oracle", "hosting": "vercel" } }),
+    )
+    .await;
+    assert!(e.contains("services.database"), "{e}");
 
     let broken = json!([screen(
         "accueil",

@@ -1,0 +1,149 @@
+// Un client dans l'application React Native générée (version web), avec le vrai
+// serveur généré et sa base : il s'inscrit, renonce à payer, paie (faux Stripe), retrouve sa commande, se
+// déconnecte, se trompe de mot de passe, se reconnecte et efface son compte.
+//   DATABASE_URL=postgresql://... node scripts/check-account.mjs <dossier du projet ecommerce>
+// Le projet vient de generate.mjs avec SERVICES=postgresql,render. Sa version web
+// est assemblée avec EXPO_PUBLIC_API_URL=http://127.0.0.1:4390. La base donnée est remplie.
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { extname, join, normalize, resolve } from "node:path";
+import { chromium } from "playwright";
+import { plans } from "../e2e/touch.mjs";
+import { fakeStripe, KEYS } from "./fake-stripe.mjs";
+
+const { DATABASE_URL: url, ...env } = process.env;
+const project = resolve(process.argv[2] ?? "");
+const root = join(project, "dist");
+const cwd = join(project, "server");
+if (!url || !existsSync(root)) {
+  console.error("usage : DATABASE_URL=postgresql://... node scripts/check-account.mjs <dossier du projet, déjà assemblé>");
+  process.exit(2);
+}
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".ttf": "font/ttf" };
+const site = createServer((req, res) => {
+  const path = join(root, normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)));
+  const file = existsSync(path) && statSync(path).isFile() ? path : join(root, "index.html");
+  res.writeHead(200, { "Content-Type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
+});
+await new Promise((ok) => site.listen(0, "127.0.0.1", ok));
+const home = `http://127.0.0.1:${site.address().port}`;
+
+writeFileSync(join(cwd, ".env"), `DATABASE_URL=${url}\nALLOWED_ORIGIN=${home}\n${Object.entries(KEYS).map(([k, v]) => `${k}=${v}\n`).join("")}`);
+const stripe = await fakeStripe();
+const npm = (...args) => execFileSync("npm", args, { cwd, env, stdio: "pipe" });
+if (!existsSync(join(cwd, "node_modules"))) npm("install", "--no-audit", "--no-fund");
+npm("run", "db:setup");
+npm("run", "build");
+const server = spawn("node", ["--env-file=.env", "dist/index.js"], { cwd, env: { ...env, ...stripe.env, PORT: "4390" }, stdio: "inherit" });
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+try {
+  const until = Date.now() + 20_000;
+  while (!(await fetch("http://127.0.0.1:4390/health").then((r) => r.ok, () => false))) {
+    assert.ok(Date.now() < until, "le serveur ne répond pas");
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  const page = await (await browser.newContext({ viewport: { width: 393, height: 852 }, reducedMotion: "reduce" })).newPage();
+  page.setDefaultTimeout(10_000);
+  const said = [];
+  page.on("dialog", (d) => (said.push(d.message()), void d.accept()));
+  const plan = (await plans()).find((p) => p.id === "ecommerce");
+  const at = (id) => page.locator(`[data-testid="${id}"]:visible`).first();
+  const open = async (id) => {
+    await page.goto(home);
+    for (const o of plan.screens.find((s) => s.id === id).path)
+      await (o.tab ? at(o.bar).getByText(o.tab, { exact: true }) : o.header ? at(o.header).getByLabel(o.icon, { exact: true }).first() : at(o.id)).click();
+  };
+  const see = (text) => page.getByText(text).locator("visible=true").last().waitFor();
+  const press = (text) => page.getByText(text, { exact: true }).locator("visible=true").last().click();
+  const type = (label, text) => page.getByLabel(label, { exact: true }).locator("visible=true").last().fill(text);
+  const answer = async (n) => {
+    while (said.length <= n) await page.waitForTimeout(50);
+    return said[n];
+  };
+
+  // Personne n'est connecté : aucun nom ni aucune commande d'exemple.
+  await open("orders");
+  await see("Connectez-vous pour voir vos commandes.");
+  assert.equal(await page.getByText("Commande nº 1041").locator("visible=true").count(), 0);
+  await open("account");
+  await see("Non connecté");
+
+  const email = `client-${Date.now()}@exemple.com`;
+  await press("Se connecter");
+  await press("Créer un compte");
+  await type("Nom complet", "Lina Haddad");
+  await type("E-mail", email);
+  await type("Mot de passe", "court");
+  await press("Créer mon compte");
+  assert.match(await answer(0), /8 caractères/);
+  await type("Mot de passe", "un bon mot de passe");
+  await press("Créer mon compte");
+  await at("tabbar").waitFor();
+  await open("account");
+  await see("Lina Haddad");
+  await see(email);
+  await see("0 commande");
+
+  await open("checkout");
+  await page.getByText(/^Payer/).locator("visible=true").last().click();
+  // Il renonce : le panier reste, et la commande n'est pas dans les siennes.
+  await page.getByText("7970 eur").waitFor();
+  await page.getByText("Annuler").click();
+  await at("tabbar").waitFor();
+  await open("account");
+  await see("0 commande");
+  await open("checkout");
+  await page.getByText("Payer 79,70 €").locator("visible=true").last().click();
+  await page.getByText("Payer", { exact: true }).click();
+  const thanks = await answer(1);
+  assert.match(thanks, /Merci/);
+  const number = /\d+/.exec(thanks)[0];
+  await open("cart");
+  await see("Votre panier est vide.");
+  await open("orders");
+  await see(`Commande nº ${number}`);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await press(`Commande nº ${number}`);
+  await see(/^Payée, passée le/);
+  await see("79,70 €");
+
+  await open("account");
+  await see("1 commande");
+  await press("Se déconnecter");
+  await at("se-connecter").waitFor();
+  await type("E-mail", email);
+  await type("Mot de passe", "pas le bon mot");
+  await at("se-connecter").click();
+  assert.match(await answer(2), /incorrect/);
+  await type("Mot de passe", "un bon mot de passe");
+  await at("se-connecter").click();
+  await at("tabbar").waitFor();
+  await open("orders");
+  await see(`Commande nº ${number}`);
+
+  // À la livraison : pas de page de paiement.
+  await open("catalog");
+  await press("Coussin en lin");
+  await press("Ajouter au panier");
+  await page.waitForTimeout(300);
+  await open("checkout");
+  await press("Paiement à la livraison");
+  await page.getByText(/^Payer/).locator("visible=true").last().click();
+  await see(/merci/i);
+  await see("Commande nº " + (Number(number) + 1));
+
+  await open("settings");
+  await press("Supprimer mon compte");
+  assert.match(await answer(3), /définitive/);
+  await at("se-connecter").waitFor();
+  await open("account");
+  await see("Non connecté");
+  console.log("compte : inscription, paiement abandonné, payé, à la livraison, mes commandes, déconnexion, mauvais mot de passe, connexion, effacement");
+} finally {
+  await browser.close();
+  server.kill();
+  stripe.close();
+  site.close();
+}

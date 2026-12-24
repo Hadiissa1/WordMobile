@@ -20,6 +20,16 @@ pub struct Design {
     /// l'id d'un profil de cible (`react-native`, `flutter`, `swiftui`...).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<String>,
+    /// Base de données et hébergement du serveur de l'application (format 0.2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub services: Option<Services>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Services {
+    pub database: String,
+    pub hosting: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

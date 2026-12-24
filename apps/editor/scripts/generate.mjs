@@ -1,5 +1,6 @@
 // Écrit sur le disque le code que l'éditeur génère, pour le compiler vraiment.
 //   node scripts/generate.mjs <react-native|flutter|swiftui|jetpack-compose> <dossier> [modèle...]
+// SERVICES=postgresql,docker : ajoute le serveur, avec cette base et cet hébergement.
 // Modèles : ceux de la page de démarrage, `shopyline` et `tout` (tous les
 // éléments et réglages du format). Sans modèle : tous, un dossier chacun.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -23,9 +24,10 @@ try {
     shopyline: read("../../../examples/shopyline.wordmobile.json"),
     tout: read("../test/tout.wordmobile.json"),
   };
+  const [database, hosting] = (process.env.SERVICES ?? "").split(",");
   for (const id of wanted.length ? wanted : Object.keys(designs)) {
     if (!designs[id]) throw new Error(`modèle inconnu : ${id} (${Object.keys(designs).join(", ")})`);
-    const project = generateProject(designs[id], target);
+    const project = generateProject(hosting ? { ...designs[id], services: { database, hosting } } : designs[id], target);
     for (const f of project.files) {
       const path = join(resolve(out), id, f.path);
       mkdirSync(dirname(path), { recursive: true });

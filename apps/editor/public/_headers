@@ -1,0 +1,5 @@
+# Lu par Cloudflare ; les mêmes en-têtes sont dans vercel.json.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer

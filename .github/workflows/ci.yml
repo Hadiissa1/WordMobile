@@ -55,6 +55,41 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test -p wordmobile-server
 
+  app-server:
+    name: Serveur des applications (Vercel, Cloudflare, Render, Docker)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: for h in vercel cloudflare render docker; do SERVICES=postgresql,$h node apps/editor/scripts/generate.mjs react-native "/tmp/serveurs/$h" ecommerce; done
+      - run: node apps/editor/scripts/check-server.mjs /tmp/serveurs
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5433/postgres
+      - name: Docker lance le serveur avec sa base
+        run: |
+          cd /tmp/serveurs/docker/ecommerce/server
+          echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" > .env
+          docker compose up -d --build
+          for i in $(seq 60); do curl -fsS localhost:3000/health && break; sleep 1; done
+          curl -fsS localhost:3000/articles | grep -q "Sac en toile" || { docker compose logs; exit 1; }
+
   deps:
     name: Audit des dépendances (cargo-deny)
     runs-on: ubuntu-latest
@@ -320,6 +355,18 @@ jobs:
   code-react-native:
     name: Code généré, React Native
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: apps/editor/scripts/check-react-native
@@ -357,6 +404,20 @@ jobs:
         run: node ../check-live.mjs projets
       - name: Chaque bouton de chaque modèle répond
         run: node ../check-touch.mjs projets
+      - name: L'application suit sa base, les commandes partent, les comptes marchent
+        run: |
+          SERVICES=postgresql,render node ../generate.mjs react-native projets-serveur ecommerce food
+          for dir in projets-serveur/*/; do ln -s ../../node_modules "$dir/node_modules"; done
+          (cd projets-serveur/food && npx tsc --noEmit -p .)
+          (cd projets-serveur/ecommerce && npx tsc --noEmit -p . && npx expo export --platform web)
+          node ../check-catalog.mjs projets-serveur/ecommerce/dist
+          node ../check-order.mjs projets-serveur/ecommerce/dist
+          node ../check-account.mjs projets-serveur/ecommerce
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5433/postgres
+          EXPO_PUBLIC_API_URL: http://127.0.0.1:4390
+          EXPO_OFFLINE: "1"
+          CI: "1"
 
   code-flutter:
     name: Code généré, Flutter

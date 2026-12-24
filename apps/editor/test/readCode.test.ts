@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { CODE_TARGETS, generateProject, type CodeFile, type CodeTarget } from "../src/codegen";
 import { diff } from "../src/codegen/diff";
 import { editedCode, keepCode, mergeFile, mergeProject } from "../src/codegen/merge";
@@ -164,6 +164,20 @@ describe.each(CODE_TARGETS.map((t) => t.id))("du code %s à l'écran", (target) 
       expect(r.complete, said).toBe(true);
       expect(JSON.stringify(r.design.screens.find((s) => s.id === "contact"))).toContain('"Nouveau texte"');
     }
+  });
+
+  it("finit une lecture qui avance, même sur une machine lente", () => {
+    const f = file();
+    // Trois textes changés d'un coup : ils se lisent l'un après l'autre.
+    const text = f.content.replace("Bonjour", "Bonsoir").replace("Une phrase", "Deux phrases").replace("Acheter", "Payer");
+    let now = 0;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => (now += 1));
+    const read = (budget: number) => ((now = 0), readCode({ design: DESIGN, target, path: f.path, base: f, text, valid, budget }));
+    read(BUDGET);
+    const all = now;
+    const r = read(Math.ceil(all / 2));
+    clock.mockRestore();
+    expect(r.complete).toBe(true);
   });
 
   it("change les textes de chaque modèle, vite", () => {

@@ -51,7 +51,7 @@ Pourquoi le **mode session** : Render n'a pas d'IPv6 en sortie, et la connexion 
 - [ ] Renseigner les valeurs demandées (une seule fois) :
   - `DATABASE_URL` : la chaîne du pooler, **avec** `?sslmode=verify-full&sslrootcert=/etc/secrets/supabase-ca.crt` à la fin ;
   - `OIDC_ISSUER` : `https://<ref>.supabase.co/auth/v1` ;
-  - `CORS_ALLOWED_ORIGINS` : l'adresse de l'éditeur une fois en ligne (voir [l'éditeur](17-editeur.md#ce-qui-nest-pas-encore-fait)) ; vide en attendant ;
+  - `CORS_ALLOWED_ORIGINS` : l'adresse de l'éditeur une fois en ligne (partie 2 bis) ; vide en attendant ;
   - `PUBLIC_URL` : l'adresse du service, `https://<service>.onrender.com` (étape 3 : annonce le serveur MCP à Claude Code, voir la partie 7) ;
   - `OTEL_EXPORTER_OTLP_ENDPOINT` et `OTEL_EXPORTER_OTLP_HEADERS` : laisser vides pour l'instant (étape 5).
 - [ ] Dans *wordmobile-api → Environment → Secret Files*, ajouter le certificat Supabase sous le nom `supabase-ca.crt` (Render le place dans `/etc/secrets/`).
@@ -60,6 +60,32 @@ Pourquoi le **mode session** : Render n'a pas d'IPv6 en sortie, et la connexion 
 Si `/ready` échoue avec une erreur de certificat dans les journaux Render, remplacer `verify-full&sslrootcert=...` par `sslmode=require` : la connexion reste chiffrée, mais le certificat n'est plus vérifié. C'est un pis-aller à signaler.
 
 Déploiements : `autoDeployTrigger: checksPass` fait que Render ne déploie un commit de `main` que **si la CI est verte**. Le service gratuit s'endort après 15 minutes sans trafic et met environ une minute à se réveiller ([Render, offre gratuite](https://render.com/docs/free)).
+
+### 2 bis. L'éditeur (Vercel ou Cloudflare)
+
+L'éditeur est un site de fichiers. `scripts/build-editor.sh` le construit, et installe Rust chez l'hébergeur s'il manque. Il refuse de construire si un réglage manque ou si une clé secrète est donnée à la place de la clé publique.
+
+| Réglage | Valeur |
+| --- | --- |
+| `VITE_API_URL` | `https://<service>.onrender.com` (partie 2) |
+| `VITE_SUPABASE_URL` | `https://<ref>.supabase.co` |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | *Supabase → Project Settings → API Keys* : la clé **publique** `sb_publishable_...` |
+
+**Avec Vercel** (`vercel.json`) :
+
+- [ ] *Add New → Project*, importer `Hadiissa1/WordMobile`, laisser **Root Directory** à la racine, ajouter les trois réglages, puis **Deploy**. Seule la branche `main` est ensuite mise en ligne.
+
+**Ou avec Cloudflare** (`apps/editor/wrangler.jsonc`) :
+
+- [ ] *Workers & Pages → Create → Import a repository*, puis **Build command** `sh scripts/build-editor.sh`, **Deploy command** `npx wrangler deploy --config apps/editor/wrangler.jsonc`, et les trois réglages dans les **Build variables**.
+
+Ensuite, avec l'adresse obtenue :
+
+- [ ] Sur Render, `CORS_ALLOWED_ORIGINS` = `https://<éditeur>`, sans `/` à la fin.
+- [ ] Sur Supabase, *Authentication → URL Configuration* : **Site URL** = `https://<éditeur>`, et `https://<éditeur>/**` dans **Redirect URLs**.
+- [ ] Vérifier : ouvrir l'éditeur, **Se connecter** par e-mail, puis enregistrer un design en ligne.
+
+La construction est essayée sur une machine sans Rust ; pas encore chez Vercel ni chez Cloudflare.
 
 ### 3. Vérifier l'adresse des clients (limites par IP)
 
@@ -126,7 +152,7 @@ Jamais envoyé : jetons, corps de requête, contenu des designs, adresses e-mail
 
 Sans cette partie, Claude Code se branche déjà avec un jeton `wm_` (voir [le serveur MCP](18-serveur-mcp.md#1-avec-un-jeton-dapi-marche-dès-aujourdhui)). Elle permet la connexion sans jeton à copier : `/mcp` dans Claude Code ouvre le navigateur.
 
-- [ ] L'éditeur doit être en ligne (son adresse est la page de consentement). Son hébergeur doit servir `index.html` pour `/oauth/consent`, `/telephone`, `/langage`, `/modeles`, `/catalogue` et `/scenario` (réécriture « SPA »).
+- [ ] L'éditeur doit être en ligne (son adresse est la page de consentement). Vercel et Cloudflare sont déjà réglés (partie 2 bis) ; un autre hébergeur doit servir `index.html` pour `/oauth/consent`, `/telephone`, `/langage`, `/modeles`, `/catalogue` et `/scenario` (réécriture « SPA »).
 - [ ] *Authentication → URL Configuration* : **Site URL** = l'adresse de l'éditeur ; dans **Redirect URLs**, ajouter `https://<éditeur>/**` (pour revenir sur la demande après la connexion par e-mail).
 - [ ] *Authentication → OAuth Server* : activer le serveur OAuth 2.1, **Authorization Path** = `/oauth/consent`, et activer l'**inscription automatique des clients** (Dynamic Client Registration) : Claude Code s'inscrit seul ([Supabase, MCP](https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication)).
 - [ ] Sur Render : `PUBLIC_URL` réglé (partie 2), `OIDC_ISSUER` déjà réglé.

@@ -14,7 +14,10 @@ import {
   camel, comment, fromLines, fullTheme, googleFont, indent, formUse, liveOf, Names, pascal, projectSlug, remarks, setsTop, sides, splitScreens, STATE_WORD, tsString, webImage,
   type CodeFile, type Dir, type GeneratedProject, type Line, type Live,
 } from "./common";
+import { accountsIn, type ScreenAccount } from "../model/account";
+import { catalogOf, partOf, type Catalog, type More, type ScreenCatalog } from "./catalog";
 import { reactNativeKit as KIT } from "./kits";
+import { PAPER } from "./server";
 
 /* ---------- Références aux tokens ---------- */
 
@@ -53,7 +56,7 @@ interface Ctx {
 }
 
 /** Noms déjà pris dans un fichier d'écran. */
-const TAKEN = "c el nav found query draft messages send scroll search cart answers article font space radius motion enter status styles makeStyles useState useRef useNav useColors useStyles".split(" ").map((n) => n.toLowerCase());
+const TAKEN = "c el nav found query draft messages send scroll search cart answers article catalog added item row rowsOf account placed email password again name lastName font space radius motion enter status styles makeStyles useState useRef useNav useColors useStyles".split(" ").map((n) => n.toLowerCase());
 
 /** Écrit un fichier d'écran. */
 class ScreenWriter {
@@ -74,7 +77,27 @@ class ScreenWriter {
     private routes: ReadonlySet<string>,
     private live: Live,
     private screen: Screen,
+    /** L'application a un serveur : payer lui envoie la commande. */
+    private online: boolean,
+    /** Les articles de cet écran que la base peut changer. */
+    private catalog: ScreenCatalog | null,
+    /** Les articles dessinés que la base connaît. */
+    private sold: ReadonlySet<string>,
+    /** Ce qui parle du client connecté dans cet écran. */
+    private account: ScreenAccount | null,
   ) {}
+  /** Ce que l'écran prend dans `account.ts`. */
+  private accountUses = new Set<string>();
+  /** L'écran dit le numéro de la commande qui vient de partir. */
+  private placed = false;
+  /** `catalog` est lu dans l'écran. */
+  private reads = false;
+  /** On dessine la carte des articles ajoutés (`item`), et non un élément du design. */
+  private item: More["article"] | null = null;
+  /** Les cartes d'une grille, à poser sous leur rangée. */
+  private extra: Line[] = [];
+  /** La carte d'une vraie commande. */
+  private past: Line[] = [];
   private picks = new Names(camel, "choix", TAKEN);
   private react = new Set<string>();
 
@@ -102,12 +125,14 @@ class ScreenWriter {
   /** Un élément que la recherche peut cacher. */
   private findable(id: string, lines: Line[]): Line[] {
     const names = this.live.hides.get(id);
-    if (!names) return lines;
+    const sold = this.catalog?.cards.get(id);
+    const there = sold === undefined ? "" : `${this.read()}.has(${tsString(sold)}) && `;
+    if (!names) return there ? [{ text: `{${there}(`, id }, ...indent(lines), { text: ")}", id }] : lines;
     const list = names.map(tsString);
     const line = (text: string): Line => ({ text, id });
     // Une liste reste tant qu'une ligne ajoutée s'y montre.
     const more = this.live.keepsList(id).map((form) => ` || ${this.lines(form)}.lines.length > 0`).join("");
-    const [start, end] = more ? ["{(", `)${more}) && (`] : ["{", ") && ("];
+    const [start, end] = more ? [`{${there}(`, `)${more}) && (`] : [`{${there}`, ") && ("];
     const flat = `${start}found.shows(${list.join(", ")}${end}`;
     const open = flat.length <= 100 ? [line(flat)] : [line(`${start}found.shows(`), ...list.map((n) => line(`  ${n},`)), line(end)];
     return [...open, ...indent(lines), line(")}")];
@@ -117,24 +142,96 @@ class ScreenWriter {
     const mark = this.live.marks.get(id);
     return mark && `${this.picks.of(mark.choice.id)} === ${mark.i}`;
   }
+  private read(): string {
+    this.reads = true;
+    return "catalog";
+  }
+  /** La carte d'un article ajouté dans la base : le même dessin, avec `item`. */
+  private added(card: Element, ctx: Ctx, more: More): Line[] {
+    const known = this.styles.length;
+    this.item = more.article;
+    const [first, ...rest] = this.draw(card, { ...ctx, start: 0 });
+    this.item = null;
+    // Le style est celui de la carte du design, déjà écrit.
+    this.styles.length = known;
+    this.read();
+    const named = /^<[\w.]+$/.test(first.text) ? [first, { text: "  key={item.id}" }] : [{ text: first.text.replace(/^<[\w.]+/, "$& key={item.id}") }];
+    return [...named, ...rest].map(({ text }) => ({ text }));
+  }
+  private addedRows(lines: Line[], { id, size }: NonNullable<More["row"]>): Line[] {
+    this.rn.add("View");
+    return [
+      { text: `{rowsOf(added, ${size}).map((row) => (` },
+      { text: `  <View key={row[0].id} style={styles.${this.names.of(id)}}>` },
+      { text: "    {row.map((item) => (" },
+      ...indent(lines, 6),
+      { text: "    ))}" },
+      ...(size > 1 ? [{ text: `    {row.length < ${size} && <View style={{ flex: ${size} - row.length }} />}` }] : []),
+      { text: "  </View>" },
+      { text: "))}" },
+    ];
+  }
   /** Un texte du design ; dans le panier, il suit les articles. */
   private words(id: string, text: string): string {
+    if (this.item) {
+      const part = partOf({ id, type: "text", content: text }, this.item);
+      return part ? `item.${part}` : tsString(text);
+    }
     const { follows, totals, receipts } = this.live.cart ?? {};
     const line = follows?.get(id);
     if (line !== undefined) return `cart.line(${tsString(line)}, ${tsString(text)})`;
     if (receipts?.has(id)) return `cart.paid(${tsString(text)})`;
     if (totals?.has(id)) return `cart.total(${tsString(text)})`;
+    const own = this.account?.says.get(id);
+    if (own) {
+      this.accountUses.add("useAccount");
+      return `account.${own}(${tsString(text)})`;
+    }
+    if (this.online && this.live.cart?.receipts.size && PAPER.test(text)) {
+      this.placed = true;
+      return `placed(${tsString(text)})`;
+    }
+    const said = this.catalog?.parts.get(id);
+    if (said) return `${this.read()}.${said.part}(${tsString(said.id)}, ${tsString(text)})`;
     if (this.live.sheet?.follows.has(id)) return `article.show(${tsString(text)})`;
     return (this.live.forms.quotes.get(id) ?? []).reduce((said, q) => `answers.say(${said}, ${tsString(q.name)}, ${tsString(q.drawn)})`, tsString(text));
   }
   /** Nom d'un favori ; dans une fiche, chaque article a le sien. */
   private kept(id: string): string {
     const name = tsString(savedName(this.screen, id));
+    if (this.item) return `${name} + '/' + item.id`;
     return this.live.sheet ? `article.saved(${name})` : name;
+  }
+  /** Le choix « Paiement à la livraison » de l'écran, s'il en a un. */
+  private later(): string | undefined {
+    for (const c of this.live.choices) {
+      const at = c.labels.flatMap((l, i) => (/livraison|esp[èe]ces|sur place|cash|on delivery/i.test(l) ? [i] : []));
+      if (at.length && at.length < c.labels.length) return at.map((i) => `${this.choice(c.buttons[0])!.name} === ${i}`).join(" || ");
+    }
+    return undefined;
+  }
+  /** Connecter, inscrire, déconnecter ou effacer le compte, puis le lien. */
+  private enter(id: string, action: Action | undefined): string | undefined {
+    if (!this.account) return undefined;
+    const { form, exits, removes } = this.account;
+    const next = this.press(action, id);
+    const use = (name: string) => (this.accountUses.add(name), name);
+    if (form?.submit === id) {
+      const name = form.names.length > 1 ? ", name: `${name} ${lastName}`" : form.names.length ? ", name" : "";
+      return `onPress={() => void ${use(form.signUp ? "signUp" : "signIn")}({ email, password${form.again ? ", again" : ""}${form.signUp ? name : ""} }${next ? `, ${next}` : ""})}`;
+    }
+    const run = exits.has(id) ? use("signOut") : removes.has(id) ? use("removeAccount") : undefined;
+    return run && `onPress={() => void ${run}(${next ?? ""})}`;
+  }
+  /** Le champ du formulaire de connexion que tient l'écran. */
+  private formField(id: string): string | undefined {
+    const f = this.account?.form;
+    if (!f) return undefined;
+    return id === f.email ? "email" : id === f.password ? "password" : id === f.again ? "again" : f.signUp && id === f.names[0] ? "name" : f.signUp && id === f.names[1] ? "lastName" : undefined;
   }
   /** Le texte d'un champ que l'écran retient. */
   private entry(id: string): { name: string; set: string } {
-    const name = this.picks.of(id);
+    const name = this.formField(id) ?? this.picks.of(id);
     return { name, set: `set${name[0].toUpperCase()}${name.slice(1)}` };
   }
   /** Les lignes d'un formulaire. */
@@ -166,14 +263,25 @@ class ScreenWriter {
     const { adds, edits, pays } = this.live.cart ?? {};
     const article = adds?.get(id);
     const edit = edits?.get(id);
+    const enters = this.enter(id, action);
+    if (enters) return enters;
     if (edit) return `onPress={() => cart.change(${tsString(edit.line)}, ${edit.by})}`;
     const next = this.press(action, id)?.replace("() => ", "");
     const first = this.submit(id);
+    const flow = (steps: string[]) => `onPress={() => {\n${steps.join("\n").replace(/^/gm, "  ")}\n}}`;
+    const later = this.later();
+    if (next && pays?.has(id) && this.online) {
+      const send = `void sendOrder(cart.lines, () => {
+  ${next};
+  cart.clear();
+}${later ? `, ${later}` : ""})`;
+      return first.length ? flow([...first, `${send};`]) : `onPress={() =>\n${send.replace(/^/gm, "  ")}\n}`;
+    }
     const steps = [...first, ...(next ? [`${next};`] : []), ...(next && pays?.has(id) ? ["cart.clear();"] : [])];
-    if (!article) return first.length || pays?.has(id) ? `onPress={() => {\n${steps.join("\n").replace(/^/gm, "  ")}\n}}` : undefined;
+    if (!article) return first.length || (next && pays?.has(id)) ? flow(steps) : undefined;
     const picked = this.live.cart!.options.map((c) => `[${c.labels.map(tsString).join(", ")}][${this.choice(c.buttons[0])!.name}]`);
     const option = picked.length ? `, ${picked.join(" + ', ' + ")}` : "";
-    const add = article.title === this.live.sheet?.drawn.title ? `cart.add(article${option})` : `cart.add({ title: ${tsString(article.title)}, price: ${tsString(article.price)} }${option})`;
+    const add = this.item && article.title === this.item.title ? `cart.add(item${option})` : article.title === this.live.sheet?.drawn.title ? `cart.add(article${option})` : `cart.add({ title: ${tsString(article.title)}, price: ${tsString(article.price)} }${option})`;
     return next ? `onPress={() => {\n  ${add};\n  ${next};\n}}` : `onPress={() => ${add}}`;
   }
   private results(): Line[] {
@@ -181,9 +289,10 @@ class ScreenWriter {
     this.components.add("SearchResults");
     const list = others.map((o) => {
       const go = this.go(`go(${tsString(o.to && this.routes.has(o.to) ? o.to : o.screenId)}${o.article === undefined ? "" : `, 'push', ${tsString(o.article)}`})`);
-      return `  { title: ${tsString(o.title)}, page: ${tsString(o.screenName)}, text: ${tsString(o.text)}, onPress: ${go} },`;
+      const say = (part: "title" | "text", text: string) => (o.article !== undefined && this.sold.has(o.article) ? `${this.read()}.${part}(${tsString(o.article)}, ${tsString(text)})` : tsString(text));
+      return `  { title: ${say("title", o.title)}, page: ${tsString(o.screenName)}, text: ${say("text", o.text)}, onPress: ${go} },`;
     });
-    return this.tag(owner!, "SearchResults", [finder!.inputs.length ? "query={query}" : undefined, `none={found.none${this.live.forms.receivers.map((r) => ` && !${this.lines(r.form)}.lines.length`).join("")}}`, list.length ? `others={[\n${list.join("\n")}\n]}` : undefined]);
+    return this.tag(owner!, "SearchResults", [finder!.inputs.length ? "query={query}" : undefined, `none={found.none${this.catalog?.more ? " && !added.length" : ""}${this.live.forms.receivers.map((r) => ` && !${this.lines(r.form)}.lines.length`).join("")}}`, list.length ? `others={[\n${list.join("\n")}\n]}` : undefined]);
   }
   /** L'état de l'écran, en tête de la fonction. */
   private state(): Line[] {
@@ -193,6 +302,14 @@ class ScreenWriter {
     const use = (name: string) => (this.react.add(name), name);
     if (this.live.sheet) line(`const article = useArticle(${tsString(this.live.sheet.drawn.id)});`);
     if (this.live.cart) line("const cart = useCart();");
+    if (this.accountUses.has("useAccount")) line("const account = useAccount();");
+    if (this.placed) line("const placed = usePlaced();");
+    const form = this.account?.form;
+    if (form)
+      for (const id of [...form.names, form.email, form.password, form.again]) {
+        const name = id && this.formField(id);
+        if (name) line(`const [${name}, ${setter(name)}] = ${use("useState")}('');`, id);
+      }
     if (finder?.inputs.length) line(`const [query, setQuery] = ${use("useState")}('');`, finder.inputs[0]);
     for (const c of choices) {
       const { name, set } = this.choice(c.buttons[0])!;
@@ -205,11 +322,20 @@ class ScreenWriter {
       ];
       line("// Où chercher : les textes de chaque élément.", owner);
       line(`const found = search([${asked.join(", ")}], {`, owner);
-      for (const i of finder.items) line(`  ${key(i.id)}: ${tsString(i.text)},`, i.id);
+      for (const i of finder.items) {
+        const sold = this.catalog?.cards.get(i.id);
+        line(`  ${key(i.id)}: ${sold === undefined ? tsString(i.text) : `${this.read()}.text(${tsString(sold)}, ${tsString(i.text)})`},`, i.id);
+      }
       line("});", owner);
     }
+    if (this.catalog?.more) {
+      line("// Les articles mis dans la base après le dessin.");
+      line(finder ? "const added = catalog.added.filter((item) => found.fits(item.text));" : "const { added } = catalog;");
+    }
+    if (this.reads) out.unshift({ text: "const catalog = useCatalog();" });
     const { keeps, adds, inputs, quotes, receivers } = this.live.forms;
     for (const id of inputs) {
+      if (this.formField(id)) continue;
       const { name, set } = this.entry(id);
       line(`const [${name}, ${set}] = ${use("useState")}('');`, id);
     }
@@ -338,7 +464,7 @@ class ScreenWriter {
     if (a.back) return this.go("back()");
     if (a.navigate === undefined || !this.routes.has(a.navigate)) return undefined;
     const opens = id === undefined ? undefined : this.live.opens.get(id);
-    const article = id !== undefined && this.live.sheet?.carries.has(id) ? "article.id" : opens === undefined ? undefined : tsString(opens);
+    const article = this.item && opens !== undefined ? "item.id" : id !== undefined && this.live.sheet?.carries.has(id) ? "article.id" : opens === undefined ? undefined : tsString(opens);
     const how = article !== undefined || (a.transition && a.transition !== "push") ? `, ${tsString(a.transition ?? "push")}${article === undefined ? "" : `, ${article}`}` : "";
     return this.go(`go(${tsString(a.navigate)}${how})`);
   }
@@ -377,7 +503,7 @@ class ScreenWriter {
     return [...open, ...indent(children), line(`</${name}>`)];
   }
   private attr(name: string, value: string | undefined): string | undefined {
-    if (value === undefined) return undefined;
+    if (value === undefined || (name === "testID" && this.item)) return undefined;
     // Un texte simple s'écrit sans accolades, comme à la main.
     return /^(['"])[^"\\{}&<>]*\1$/.test(value.replace(/^"|"$/g, "'")) ? `${name}="${value.slice(1, -1)}"` : `${name}={${value}}`;
   }
@@ -400,6 +526,8 @@ class ScreenWriter {
     const use = (name: string) => (this.components.add(name), name);
     switch (el.type) {
       case "text": {
+        // Une note ou un avis dessinés ne valent pas pour un autre article.
+        if (this.item && !partOf(el, this.item)) return [];
         const props = this.box(el, ctx);
         if (el.content === "") return this.tag(el.id, this.view(!!m.entering), [testID, m.entering, this.style(el, props)]);
         const all: Props = new Map([["...", this.font(el.variant)], ["color", this.color(el.style?.color) ?? "c.text"], ...props]);
@@ -426,7 +554,8 @@ class ScreenWriter {
         ]);
       }
       case "input": {
-        const typed = this.live.finder?.inputs.includes(el.id) ? ["value={query}", "onChangeText={setQuery}"] : this.live.composer?.input === el.id ? ["value={draft}", "onChangeText={setDraft}", "onSubmitEditing={send}"] : this.live.forms.inputs.has(el.id) ? [`value={${this.entry(el.id).name}}`, `onChangeText={${this.entry(el.id).set}}`] : [];
+        const own = this.formField(el.id);
+        const typed = this.live.finder?.inputs.includes(el.id) ? ["value={query}", "onChangeText={setQuery}"] : this.live.composer?.input === el.id ? ["value={draft}", "onChangeText={setDraft}", "onSubmitEditing={send}"] : own ? [`value={${own}}`, `onChangeText={${setter(own)}}`] : this.live.forms.inputs.has(el.id) ? [`value={${this.entry(el.id).name}}`, `onChangeText={${this.entry(el.id).set}}`] : [];
         return this.tag(el.id, use("Input"), [
           testID, el.kind && el.kind !== "text" ? `kind="${el.kind}"` : undefined, el.label ? this.attr("label", tsString(el.label)) : undefined, el.placeholder ? this.attr("placeholder", tsString(el.placeholder)) : undefined, ...typed, m.entering, box(),
         ]);
@@ -434,6 +563,9 @@ class ScreenWriter {
       case "image": {
         const props = this.box(el, ctx, ctx.dir === "column" && !el.style?.width ? [["alignSelf", "'stretch'"]] : []);
         const src = webImage(el.src);
+        const said = this.catalog?.parts.get(el.id);
+        if (this.item || said)
+          return this.tag(el.id, use("Picture"), [testID, this.item ? "src={item.src}" : `src={${this.read()}.src(${tsString(said!.id)}${src ? `, ${tsString(src)}` : ""})}`, this.item ? "alt={item.title}" : this.attr("alt", tsString(el.alt)), el.fit === "contain" ? 'fit="contain"' : undefined, this.attr("color", ink()), onPress, m.press, m.entering, this.style(el, props)]);
         return this.tag(el.id, use("Picture"), [testID, this.live.sheet?.follows.has(el.id) ? `src={article.src(${src ? tsString(src) : ""})}` : src ? this.attr("src", tsString(src)) : undefined, this.live.sheet?.follows.has(el.id) ? `alt={article.alt(${tsString(el.alt)})}` : this.attr("alt", tsString(el.alt)), el.fit === "contain" ? 'fit="contain"' : undefined, this.attr("color", ink()), onPress, m.press, m.entering, this.style(el, props)]);
       }
       case "icon": {
@@ -517,7 +649,7 @@ class ScreenWriter {
     const dir: Dir = el.type === "row" ? "row" : "column";
     const m = this.motionAttrs(el, ctx);
     const pick = this.choice(el.id);
-    const onPress = this.attr("onPress", pick ? `() => ${pick.set}(${pick.i})` : this.press(el.action, el.id));
+    const onPress = this.enter(el.id, el.action) ?? this.attr("onPress", pick ? `() => ${pick.set}(${pick.i})` : this.press(el.action, el.id));
     const touch = onPress !== undefined || m.press !== undefined;
     const scroll = !!el.scroll && !touch;
     const s = el.style ?? {};
@@ -545,6 +677,19 @@ class ScreenWriter {
       const notes = remarks(child).length;
       const lines = this.element(child, { ...inside, start: stagger * i, ...(i && separator ? { separator } : {}) });
       const drawn = [...lines.slice(0, notes), ...this.inCart(child.id, this.findable(child.id, this.picked(child.id, lines.slice(notes))))];
+      const more = this.item ? null : this.catalog?.more;
+      if (more?.card === child.id) {
+        const lines = this.added(child, { ...inside, ...(i && separator ? { separator } : {}) }, more);
+        if (more.row) this.extra = this.addedRows(lines, more.row);
+        else drawn.push({ text: "{added.map((item) => (" }, ...indent(lines), { text: "))}" });
+      } else if (more?.row?.id === child.id) drawn.push(...this.extra);
+      const orders = this.item ? null : this.catalog?.orders;
+      if (orders?.first.card === child.id) this.past = this.added(child, inside, orders.first);
+      if (orders?.last === child.id) {
+        this.accountUses.add("useAccount");
+        this.components.add("NoOrders");
+        drawn.push({ text: "{account.orders.map((item) => (" }, ...indent(this.past), { text: "))}" }, { text: "<NoOrders />" });
+      }
       const own = this.live.forms.receivers.find((r) => r.after === child.id && r.into === el.id);
       if (own) {
         this.components.add("AddedLines");
@@ -692,13 +837,17 @@ class ScreenWriter {
       this.animated ? "import Animated from 'react-native-reanimated';" : "",
       this.svg.size ? `import Svg${svg.length ? `, { ${svg.join(", ")} }` : ""} from 'react-native-svg';` : "",
     ].filter(Boolean);
+    const pays = this.online && this.live.cart?.pays.size;
     const local = [
+      this.accountUses.size ? `import { ${list(this.accountUses)} } from '../account';` : "",
+      pays || this.placed ? `import { ${[pays ? "sendOrder" : "", this.placed ? "usePlaced" : ""].filter(Boolean).join(", ")} } from '../api';` : "",
       ...[...this.components].sort().map((c) => `import { ${c} } from '../components/${c}';`),
       this.motion.size ? `import { ${list(this.motion)} } from '../components/motion';` : "",
       this.nav ? "import { useNav } from '../navigation/useNav';" : "",
       this.live.forms.adds.size || this.live.forms.receivers.length ? "import { useAdded } from '../added';" : "",
       this.live.forms.keeps.size || this.live.forms.quotes.size ? "import { useAnswers } from '../answers';" : "",
       this.live.sheet ? "import { useArticle } from '../article';" : "",
+      this.reads ? `import { ${this.extra.length ? "rowsOf, " : ""}useCatalog } from '../catalog';` : "",
       this.live.cart ? "import { useCart } from '../cart';" : "",
       this.live.composer ? "import { useSaved } from '../saved';" : "",
       this.live.finder ? "import { search } from '../search';" : "",
@@ -743,6 +892,7 @@ class ScreenWriter {
   }
 }
 
+const setter = (name: string): string => `set${name[0].toUpperCase()}${name.slice(1)}`;
 const num = (n: number): string => String(Math.round(n * 100) / 100);
 
 /* ---------- Thème ---------- */
@@ -807,11 +957,11 @@ function tokensFile(tokens: Tokens): string {
 
 /* ---------- Articles et panier ---------- */
 
-const articlesFile = (list: Article[]): string =>
+const articlesFile = (list: Article[], catalog: Catalog | null): string =>
   [
-    "export type Article = { title: string; price: string; initials?: string; detail?: string; image?: { src?: string; alt: string } };",
+    `export type Article = { title: string; price: string; initials?: string; detail?: string; image?: { src?: string; alt: string }${catalog ? "; row?: string; order?: true" : ""} };`,
     "",
-    "/** Les articles que les écrans montrent. Remplacez-les par vos données. */",
+    catalog ? "/** Les articles dessinés, en attendant ceux de la base. `row` : leur identifiant dans la table `articles` ; `order` : une commande d'exemple. */" : "/** Les articles que les écrans montrent. Remplacez-les par vos données. */",
     "export const articles = {",
     ...list.flatMap((a) => {
       const src = webImage(a.image?.src);
@@ -822,6 +972,8 @@ const articlesFile = (list: Article[]): string =>
         ...(a.initials ? [`    initials: ${tsString(a.initials)},`] : []),
         ...(a.detail ? [`    detail: ${tsString(a.detail)},`] : []),
         ...(a.image ? [`    image: { ${src ? `src: ${tsString(src)}, ` : ""}alt: ${tsString(a.image.alt)} },`] : []),
+        ...(catalog?.rows.has(a.id) ? [`    row: ${tsString(catalog.rows.get(a.id)!)},`] : []),
+        ...(catalog?.papers.has(a.id) ? ["    order: true,"] : []),
         "  },",
       ];
     }),
@@ -830,7 +982,7 @@ const articlesFile = (list: Article[]): string =>
     "",
   ].join("\n");
 
-const cartFile = (lines: CartLine[]): string =>
+const cartFile = (lines: CartLine[], fees?: number): string =>
   [
     "import type { CartLine } from './cart';",
     "",
@@ -838,13 +990,31 @@ const cartFile = (lines: CartLine[]): string =>
     "export const drawn: CartLine[] = [",
     ...lines.map((l) => `  { id: ${tsString(l.id)}, title: ${tsString(l.title)}, price: ${tsString(l.price)}, quantity: ${l.quantity}${l.option ? `, option: ${tsString(l.option)}` : ""} },`),
     "];",
+    ...(fees === undefined ? [] : ["", "/** Ce que le total compte en plus des articles (livraison, service). Le serveur a le même montant, table `fees`. */", `export const fees = ${fees};`]),
     "",
   ].join("\n");
+
+/** Le même panier, au prix de la base. */
+const onlineCart = (kit: string): string =>
+  kit
+    .replace("import { drawn } from './cartItems';", "$&\nimport { useCatalog } from './catalog';")
+    .replace("  const { quantities, added } = changes;", "  const { line } = useCatalog();\n  const { quantities } = changes;\n  const added = changes.added.map(line);")
+    .replace("drawn.map((l) => ({ ...l, quantity: quantities[l.id] ?? l.quantity }))", "drawn.map((l) => line({ ...l, quantity: quantities[l.id] ?? l.quantity }))");
+
+/** La même commande, au nom du client connecté. */
+const signedApi = (kit: string): string =>
+  kit
+    .replace("import type { CartLine }", "import { forget, refreshAccount, signedHeaders } from './account';\n$&")
+    .replace("headers: { 'Content-Type': 'application/json' }", "headers: { 'Content-Type': 'application/json', ...(await signedHeaders()) }")
+    .replace("    if (!answer.ok) {", "    if (answer.status === 401) await forget();\n$&")
+    .replace("    done();\n  } catch", "    void refreshAccount();\n$&");
 
 /* ---------- Projet ---------- */
 
 export function reactNativeProject(design: Design, only?: string): GeneratedProject {
   const { pages, statesOf } = splitScreens(design);
+  const catalog = catalogOf(design);
+  const accounts = design.services ? accountsIn(design) : null;
   const routes = new Set(pages.map((s) => s.id));
   const slug = projectSlug(design);
   const names = new Names(pascal, "Page");
@@ -862,7 +1032,7 @@ export function reactNativeProject(design: Design, only?: string): GeneratedProj
     });
     const write = (file: string, fn: string, screen: Screen, own: typeof states): CodeFile => {
       if (only !== undefined && screen.id !== only) return { path: "", content: "" };
-      const w = new ScreenWriter(design.tokens, routes, liveOf(design, screen), screen);
+      const w = new ScreenWriter(design.tokens, routes, liveOf(design, screen), screen, !!design.services, catalog?.screens.get(screen.id) ?? null, new Set([...(catalog?.rows.keys() ?? []), ...(catalog?.papers ?? [])]), accounts?.get(screen.id) ?? null);
       const out = w.file(`src/screens/${file}.tsx`, fn, screen, own);
       w.uses().forEach((u) => used.add(u));
       return out;
@@ -875,12 +1045,15 @@ export function reactNativeProject(design: Design, only?: string): GeneratedProj
   const cart = cartIn(design);
   const { all, sheets } = articlesIn(design);
   const { adds, answers } = formUse(design);
-  const saves = !!cart || used.has("Toggle") || used.has("Sent") || adds || answers;
+  const saves = !!accounts || !!catalog || !!cart || used.has("Toggle") || used.has("Sent") || adds || answers;
 
   const { google, pack, faces } = fontFiles(design.tokens);
   const pkg = JSON.parse(KIT["package.json"]) as { name: string; dependencies: Record<string, string> };
   pkg.name = slug;
   if (!saves) delete pkg.dependencies["@react-native-async-storage/async-storage"];
+  const pays = !!design.services && !!cart;
+  if (!pays) for (const name of ["expo-linking", "expo-web-browser"]) delete pkg.dependencies[name];
+  if (!accounts) delete pkg.dependencies["expo-secure-store"];
   if (!used.has("Scene")) delete pkg.dependencies["expo-gl"];
   if (pack) pkg.dependencies[pack] = "^0.4.1";
   pkg.dependencies = Object.fromEntries(Object.entries(pkg.dependencies).sort(([a], [b]) => (a < b ? -1 : 1)));
@@ -896,6 +1069,9 @@ export function reactNativeProject(design: Design, only?: string): GeneratedProj
     "import type { Routes } from './src/navigation/routes';",
     "import { ANIMATIONS } from './src/navigation/useNav';",
     ...pages.map((s) => `import { ${fileOf.get(s.id)} } from './src/screens/${fileOf.get(s.id)}';`),
+    ...(pays ? ["import { usePaying } from './src/api';"] : []),
+    ...(accounts ? ["import { useAccountRefresh } from './src/account';"] : []),
+    ...(catalog ? ["import { useRefresh } from './src/catalog';"] : []),
     ...(saves ? ["import { useRestored } from './src/saved';"] : []),
     "import { useColors, useScheme } from './src/theme';",
     "",
@@ -904,6 +1080,9 @@ export function reactNativeProject(design: Design, only?: string): GeneratedProj
     "export default function App() {",
     ...(google ? [`  const [ready, failed] = useFonts({ ${faces.map((f) => f.name).join(", ")} });`] : []),
     ...(saves ? ["  const restored = useRestored();"] : []),
+    ...(catalog ? ["  useRefresh(restored);"] : []),
+    ...(accounts ? ["  useAccountRefresh(restored);"] : []),
+    ...(pays ? ["  usePaying(restored);"] : []),
     "  const c = useColors();",
     "  const base = useScheme() === 'dark' ? DarkTheme : DefaultTheme;",
     ...(google ? ["  if (!ready && !failed) return null;"] : []),
@@ -936,7 +1115,7 @@ export function reactNativeProject(design: Design, only?: string): GeneratedProj
     "export type Routes = Record<ScreenId, { transition?: 'push' | 'modal' | 'fade' | 'none'; article?: string } | undefined>;",
     "",
   ].join("\n");
-  const appJson = { expo: { name: design.project, slug, version: "1.0.0", orientation: "portrait", userInterfaceStyle: "automatic", ios: { supportsTablet: true }, web: { bundler: "metro" }, plugins: ["expo-font"] } };
+  const appJson = { expo: { name: design.project, slug, version: "1.0.0", ...(pays ? { scheme: slug } : {}), orientation: "portrait", userInterfaceStyle: "automatic", ios: { supportsTablet: true }, web: { bundler: "metro" }, plugins: ["expo-font", ...(accounts ? ["expo-secure-store"] : []), ...(pays ? ["expo-web-browser"] : [])] } };
   const file = (path: string, content: string): CodeFile => ({ path, content });
   const run = ["npm install", "npx expo start"];
   return {
@@ -957,13 +1136,15 @@ export function reactNativeProject(design: Design, only?: string): GeneratedProj
       ...(adds ? [file("src/added.ts", KIT["src/added.ts"])] : []),
       ...(answers ? [file("src/answers.ts", KIT["src/answers.ts"])] : []),
       ...(cart || sheets.size || answers ? [file("src/money.ts", KIT["src/money.ts"])] : []),
-      ...(sheets.size ? [file("src/article.ts", KIT["src/article.ts"]), file("src/articles.ts", articlesFile([...all.values()]))] : []),
-      ...(cart ? [file("src/cart.ts", KIT["src/cart.ts"]), file("src/cartItems.ts", cartFile(cart.lines))] : []),
+      ...(sheets.size ? [file("src/article.ts", KIT[catalog ? "src/article.online.ts" : "src/article.ts"]), file("src/articles.ts", articlesFile([...all.values()], catalog))] : []),
+      ...(accounts ? [file("src/account.ts", KIT["src/account.ts"])] : []),
+      ...(catalog ? [file("src/catalog.ts", KIT["src/catalog.ts"])] : []),
+      ...(cart ? [file("src/cart.ts", catalog ? onlineCart(KIT["src/cart.ts"]) : KIT["src/cart.ts"]), file("src/cartItems.ts", cartFile(cart.lines, design.services && cart.fees)), ...(design.services ? [file("src/api.ts", accounts ? signedApi(KIT["src/api.ts"]) : KIT["src/api.ts"])] : [])] : []),
       ...(used.has("SearchResults") ? [file("src/search.ts", KIT["src/search.ts"])] : []),
       file("index.ts", KIT["index.ts"]),
       file("package.json", `${JSON.stringify(pkg, null, 2)}\n`),
       file("app.json", `${JSON.stringify(appJson, null, 2)}\n`),
-      file("tsconfig.json", KIT["tsconfig.kit.json"]),
+      file("tsconfig.json", design.services ? KIT["tsconfig.kit.json"].replace(/\n}\s*$/, ',\n  "exclude": ["node_modules", "server"]\n}\n') : KIT["tsconfig.kit.json"]),
       file(".gitignore", KIT["gitignore"]),
       file("README.md", readme(design, run)),
     ],

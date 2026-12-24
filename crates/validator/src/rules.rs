@@ -9,10 +9,10 @@ use std::collections::HashSet;
 use serde_json::{Map, Value};
 
 use crate::{
-    bind_fields, has_action, is_bind_name, motion_fields, Code, Issue, Limits, COUNT_UP, DEVICES,
-    EASINGS, ELEMENT_TYPES, ENTER_EFFECTS, LOOP_EFFECTS, MAX_BIND_CHARS, MAX_MOTION_MS, MAX_NOTES,
-    MAX_NOTE_CHARS, MAX_STAGGER_MS, PRESS_EFFECTS, SCHEMA_VERSION, STATE_KINDS, SUPPORTED_VERSIONS,
-    TRANSITIONS, VISUAL_TYPES,
+    bind_fields, has_action, is_bind_name, motion_fields, Code, Issue, Limits, COUNT_UP, DATABASES,
+    DEVICES, EASINGS, ELEMENT_TYPES, ENTER_EFFECTS, HOSTINGS, LOOP_EFFECTS, MAX_BIND_CHARS,
+    MAX_MOTION_MS, MAX_NOTES, MAX_NOTE_CHARS, MAX_STAGGER_MS, PRESS_EFFECTS, SCHEMA_VERSION,
+    STATE_KINDS, SUPPORTED_VERSIONS, TRANSITIONS, VISUAL_TYPES,
 };
 
 pub(crate) const ROOT: &str = "(racine)";
@@ -1281,11 +1281,33 @@ impl Checker<'_> {
         }
     }
 
+    /// Base de données et hébergement de l'application.
+    fn services(&mut self, v: &Value) {
+        if !self.v2 {
+            self.push(
+                "services",
+                Code::UnknownField,
+                "champ inconnu : \"services\" (la base et l'hébergement arrivent avec le format 0.2)",
+            );
+            return;
+        }
+        let Some(map) = self.object(v, "services", &["database", "hosting"]) else {
+            return;
+        };
+        for (key, allowed) in [("database", DATABASES), ("hosting", HOSTINGS)] {
+            if let Some(value) = self.required(map, key, "services") {
+                self.one_of(value, &join("services", key), allowed);
+            }
+        }
+    }
+
     fn design(&mut self, v: &Value, resolve_links: bool) {
         let Some(map) = self.object(
             v,
             ROOT,
-            &["version", "project", "tokens", "screens", "brief", "target"],
+            &[
+                "version", "project", "tokens", "screens", "brief", "target", "services",
+            ],
         ) else {
             return;
         };
@@ -1351,6 +1373,9 @@ impl Checker<'_> {
         }
         if let Some(target) = map.get("target") {
             self.target(target);
+        }
+        if let Some(services) = map.get("services") {
+            self.services(services);
         }
     }
 }
