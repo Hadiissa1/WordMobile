@@ -506,7 +506,11 @@ class ScreenWriter {
           props.delete(name);
         }
       if (inner.has("justifyContent")) inner.set("flexGrow", "1");
-      if (!props.has("flex")) props.set("flexGrow", "0");
+      if (!props.has("flex")) {
+        props.set("flexGrow", "0");
+        // Une ScrollView accepte de se réduire à rien : dans un écran trop plein, ses cartes disparaîtraient.
+        if (dir === "row" && ctx.dir !== "row") props.set("flexShrink", "0");
+      }
       const name = m.entering ? "Animated.ScrollView" : "ScrollView";
       if (m.entering) this.animated = true;
       else this.rn.add("ScrollView");

@@ -14,6 +14,10 @@ const KINDS = {
   search: { returnKeyType: 'search', clearButtonMode: 'while-editing' },
 } satisfies Record<string, TextInputProps>;
 
+// Une hauteur de ligne fixe coupe le texte d'un champ sur iOS. Elle est retirée, pas mise à
+// `undefined` : Android la lirait comme zéro et le texte tapé serait invisible.
+const { lineHeight: _, ...typing } = font.body;
+
 type Props = Pick<TextInputProps, 'value' | 'onChangeText' | 'onSubmitEditing' | 'placeholder'> & {
   kind?: keyof typeof KINDS;
   label?: string;
@@ -42,7 +46,7 @@ export function Input({ kind = 'text', label, placeholder, value, onChangeText, 
           value={value ?? typed}
           onChangeText={onChangeText ?? setTyped}
           onSubmitEditing={onSubmitEditing}
-          style={[font.body, styles.input, { color: c.text }]}
+          style={[typing, styles.input, { color: c.text }]}
         />
       </View>
     </Animated.View>
@@ -52,6 +56,5 @@ export function Input({ kind = 'text', label, placeholder, value, onChangeText, 
 const styles = StyleSheet.create({
   field: { gap: 6 },
   box: { minHeight: 44, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1 },
-  // Une hauteur de ligne fixe coupe le texte d'un champ sur iOS.
-  input: { flex: 1, minWidth: 0, paddingVertical: 10, lineHeight: undefined },
+  input: { flex: 1, minWidth: 0, paddingVertical: 10 },
 });
