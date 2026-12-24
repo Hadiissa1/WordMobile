@@ -17,7 +17,7 @@ import { validateDesign } from "../src/validator";
 import { shopyline } from "./helpers";
 
 const tout = (): Design => JSON.parse(readFileSync(resolve(__dirname, "tout.wordmobile.json"), "utf8")) as Design;
-const TARGETS: CodeTarget[] = ["react-native", "flutter"];
+const TARGETS: CodeTarget[] = ["react-native", "flutter", "swiftui", "jetpack-compose"];
 const HOSTILE = ["'; process.exit(1); '", "${process.env}", "$x ${y}", "\\", "\\'", "*/ boum(); /*", "`${1}`", "</Text>{boum()}", "a\nb\r\u2028c", "\"'", "{", "é😀"];
 
 beforeAll(() => {
@@ -38,12 +38,12 @@ describe.each(TARGETS)("code %s", (target) => {
     expect(changed.map((f) => f.screenId)).toEqual(["home"]);
     const lines = changed[0].content.split("\n");
     const mine = lines.filter((_, i) => changed[0].owners![i] === "nouveau").join("\n");
-    expect(mine).toMatch(target === "flutter" ? /AppButton\([^]*'Mon bouton'/ : /<Button[^]*Mon bouton/);
+    expect(mine).toMatch(target === "react-native" ? /<Button[^]*Mon bouton/ : /AppButton\([^]*["']Mon bouton["']/);
     const old = before.find((f) => f.path === changed[0].path)!.content.split("\n");
     const fresh = newLines(old, lines);
     expect(fresh.size).toBeGreaterThan(0);
     // Au plus un import en dehors de l'élément.
-    expect([...fresh].filter((i) => changed[0].owners![i] !== "nouveau" && !lines[i].startsWith("import")).length).toBeLessThanOrEqual(target === "flutter" ? 0 : 4);
+    expect([...fresh].filter((i) => changed[0].owners![i] !== "nouveau" && !lines[i].startsWith("import")).length).toBeLessThanOrEqual(target === "react-native" ? 4 : 0);
   });
 
   it("donne le même code pour le même design, sans deux fois le même fichier", () => {
@@ -114,7 +114,7 @@ describe("textes et noms", () => {
     expect(names).not.toContain("class");
   });
   it("sait quelles technos ont du code", () => {
-    expect([undefined, "react-native", "flutter", "swiftui", "constructor"].map(codeTargetOf)).toEqual(["react-native", "react-native", "flutter", null, null]);
+    expect([undefined, "react-native", "flutter", "swiftui", "jetpack-compose", "ionic", "constructor"].map(codeTargetOf)).toEqual(["react-native", "react-native", "flutter", "swiftui", "jetpack-compose", null, null]);
   });
   it("le design d'essai complet est valide", () => {
     expect(validateDesign(tout()).issues).toEqual([]);

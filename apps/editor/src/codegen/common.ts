@@ -1,12 +1,12 @@
 /**
  * Le code de l'application, écrit pendant qu'on dessine. Un générateur par
- * techno (`reactNative.ts`, `flutter.ts`) transforme le design en fichiers de
+ * techno (`reactNative.ts`, `flutter.ts`, `swiftui.ts`, `compose.ts`) transforme le design en fichiers de
  * projet. Tout est pur, sans IA et sans réseau : le même design donne toujours
  * le même code, à chaque modification.
  *
  * Les textes du design viennent parfois d'un inconnu (design partagé, prompt
- * importé). Ils ne sortent d'ici que par `tsString`, `dartString`, `comment`
- * ou `Names` : un texte ne peut pas devenir du code.
+ * importé). Ils ne sortent d'ici que par `tsString`, `dartString`, `kotlinString`,
+ * `swiftString`, `appTitle`, `comment` ou `Names` : un texte ne peut pas devenir du code.
  */
 import { behaviorOf, elsewhere, type Behavior, type Elsewhere } from "../model/behavior";
 import { articlesIn, type Sheet } from "../model/article";
@@ -37,10 +37,12 @@ export interface GeneratedProject {
   run: string[];
 }
 
-export type CodeTarget = "react-native" | "flutter";
+export type CodeTarget = "react-native" | "flutter" | "swiftui" | "jetpack-compose";
 export const CODE_TARGETS: { id: CodeTarget; name: string }[] = [
   { id: "react-native", name: "React Native" },
   { id: "flutter", name: "Flutter" },
+  { id: "swiftui", name: "SwiftUI" },
+  { id: "jetpack-compose", name: "Jetpack Compose" },
 ];
 
 export function fromLines(path: string, lines: Line[], screenId?: string): CodeFile {
@@ -62,6 +64,26 @@ export function dartString(s: string): string {
   // eslint-disable-next-line no-control-regex
   const safe = s.replace(/[\\'$]/g, "\\$&").replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t").replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, (c) => `\\u{${c.charCodeAt(0).toString(16)}}`);
   return `'${safe}'`;
+}
+
+/** Chaîne Kotlin ; `$` y lancerait une expression. */
+export function kotlinString(s: string): string {
+  // eslint-disable-next-line no-control-regex
+  const safe = s.replace(/[\\"$]/g, "\\$&").replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t").replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+  return `"${safe}"`;
+}
+
+/** Chaîne Swift ; la barre oblique inverse y lancerait une expression. */
+export function swiftString(s: string): string {
+  // eslint-disable-next-line no-control-regex
+  const safe = s.replace(/[\\"]/g, "\\$&").replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t").replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, (c) => `\\u{${c.charCodeAt(0).toString(16)}}`);
+  return `"${safe}"`;
+}
+
+/** Nom affiché sous l'icône : il va dans des fichiers XML et Xcode, donc sans signe spécial. */
+export function appTitle(project: string): string {
+  const t = project.replace(/['’]/g, "’").replace(/[^\p{L}\p{N} .,’-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 40).trim();
+  return /[\p{L}\p{N}]/u.test(t) ? t : "Mon application";
 }
 
 /** Texte d'un commentaire : une ligne, sans fin de commentaire. */
@@ -104,6 +126,8 @@ export class Names {
     private shape: (s: string) => string,
     private prefix: string,
     taken: Iterable<string> = [],
+    /** Mots réservés de la techno, en plus de ceux de TypeScript et de Dart. */
+    private words: ReadonlySet<string> = new Set(),
   ) {
     this.taken = new Set(taken);
   }
@@ -111,7 +135,7 @@ export class Names {
     const known = this.byKey.get(key);
     if (known) return known;
     let base = this.shape(key);
-    if (!/^[A-Za-z]/.test(base) || RESERVED.has(base)) base = this.shape(`${this.prefix} ${key}`);
+    if (!/^[A-Za-z]/.test(base) || RESERVED.has(base) || this.words.has(base)) base = this.shape(`${this.prefix} ${key}`);
     let name = base;
     for (let i = 2; this.taken.has(name.toLowerCase()); i++) name = `${base}${i}`;
     // Deux fichiers qui ne diffèrent que par la casse seraient le même sur Mac et Windows.

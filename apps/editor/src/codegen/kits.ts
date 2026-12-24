@@ -9,3 +9,5 @@ export const reactNativeKit = read(
   "kits/react-native/",
 );
 export const flutterKit = read(import.meta.glob(["../../kits/flutter/**/*", "!**/pubspec.lock"], { query: "?raw", import: "default", eager: true }), "kits/flutter/");
+export const composeKit = read(import.meta.glob("../../kits/compose/**/*", { query: "?raw", import: "default", eager: true }), "kits/compose/");
+export const swiftuiKit = read(import.meta.glob("../../kits/swiftui/**/*", { query: "?raw", import: "default", eager: true }), "kits/swiftui/");

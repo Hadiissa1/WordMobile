@@ -1,5 +1,5 @@
 // Écrit sur le disque le code que l'éditeur génère, pour le compiler vraiment.
-//   node scripts/generate.mjs <react-native|flutter> <dossier> [modèle...]
+//   node scripts/generate.mjs <react-native|flutter|swiftui|jetpack-compose> <dossier> [modèle...]
 // Modèles : ceux de la page de démarrage, `shopyline` et `tout` (tous les
 // éléments et réglages du format). Sans modèle : tous, un dossier chacun.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -9,8 +9,8 @@ import { createServer } from "vite";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const [target, out, ...wanted] = process.argv.slice(2);
-if (!["react-native", "flutter"].includes(target) || !out) {
-  console.error("usage : node scripts/generate.mjs <react-native|flutter> <dossier> [modèle...]");
+if (!["react-native", "flutter", "swiftui", "jetpack-compose"].includes(target) || !out) {
+  console.error("usage : node scripts/generate.mjs <react-native|flutter|swiftui|jetpack-compose> <dossier> [modèle...]");
   process.exit(2);
 }
 const vite = await createServer({ root, configFile: false, server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true } });
@@ -32,6 +32,11 @@ try {
       writeFileSync(path, f.content);
     }
     console.log(`${id} : ${project.files.length} fichiers`);
+  }
+  // Pour vérifier sur un Mac que chaque icône existe chez Apple.
+  if (target === "swiftui") {
+    const { SYMBOLS } = await vite.ssrLoadModule("/src/codegen/swiftui.ts");
+    writeFileSync(join(resolve(out), "_symboles.json"), JSON.stringify([...new Set(Object.values(SYMBOLS)), "circle"]));
   }
 } finally {
   await vite.close();
