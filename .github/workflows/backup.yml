@@ -87,7 +87,7 @@ jobs:
           rm -rf backup
           echo "ARCHIVE=$RUNNER_TEMP/$name.tar.age" >> "$GITHUB_ENV"
           ls -l "$name.tar.age"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: steps.ready.outputs.go == 'true'
         with:
           name: sauvegarde-chiffree
