@@ -63,7 +63,8 @@ final class Achat: Vivant {
         gone("Coussin en lin")
         gone("Aucun résultat")
         press("carte-produit-6/bougie")
-        seen("12 €")
+        // Une seule fois : le catalogue, qui dit aussi ce prix, est parti.
+        count("12 €", 1)
         press("ajouter-au-panier")
         count("91,70\u{a0}€", 2)
 

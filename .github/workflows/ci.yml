@@ -591,13 +591,6 @@ jobs:
           SERVICES: postgresql,render
       - name: Les projets avec un serveur se compilent
         run: node apps/editor/scripts/check-swiftui.mjs /tmp/projets/_en-ligne --compiler
-      - name: Compile les 16 projets, puis dessine chaque écran
-        run: node apps/editor/scripts/check-swiftui.mjs /tmp/projets
-      - name: Place de chaque élément
-        if: always()
-        run: cd /tmp/projets/_ecrans && grep -H . */*-grand-clair.txt
-      - name: On y touche et on y tape, recherche comprise
-        run: node apps/editor/scripts/check-swiftui-live.mjs /tmp/projets
       - name: Une base pour l'achat
         run: |
           brew list postgresql@17 >/dev/null 2>&1 || brew install postgresql@17
@@ -610,6 +603,13 @@ jobs:
         run: node apps/editor/scripts/shop-server.mjs /tmp/projets/_en-ligne/ecommerce node "$PWD/apps/editor/scripts/check-swiftui-live.mjs" /tmp/projets/_en-ligne ecommerce:Achat
         env:
           DATABASE_URL: postgresql://postgres@localhost:5433/postgres
+      - name: Compile les 16 projets, puis dessine chaque écran
+        run: node apps/editor/scripts/check-swiftui.mjs /tmp/projets
+      - name: Place de chaque élément
+        if: always()
+        run: cd /tmp/projets/_ecrans && grep -H . */*-grand-clair.txt
+      - name: On y touche et on y tape, recherche comprise
+        run: node apps/editor/scripts/check-swiftui-live.mjs /tmp/projets
       - name: Le projet Xcode se compile tel qu'il est livré
         working-directory: /tmp/projets/tout
         run: xcodebuild -project MobileApp.xcodeproj -scheme MobileApp -destination 'generic/platform=iOS Simulator' -quiet build

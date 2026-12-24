@@ -36,11 +36,11 @@ class Vivant: XCTestCase {
     }
     func count(_ t: String, _ times: Int, line: UInt = #line) {
         let all = app.staticTexts.matching(NSPredicate(format: "label == %@", t))
-        XCTAssertTrue(all.firstMatch.waitForExistence(timeout: 10), "absent : \(t)", line: line)
+        XCTAssertTrue(all.firstMatch.waitForExistence(timeout: 10), "absent : \(t)\(shown)", line: line)
         // Pendant qu'une page arrive, celle d'avant est encore là.
         let end = Date.now.addingTimeInterval(10)
         while all.count != times, Date.now < end { RunLoop.current.run(until: .now + 0.2) }
-        XCTAssertEqual(all.count, times, t, line: line)
+        XCTAssertEqual(all.count, times, "\(t)\(shown)", line: line)
     }
     /// Les textes visibles seulement : sous une page montée du bas, celle qu'elle couvre compte encore.
     func visible(_ t: String, _ times: Int, line: UInt = #line) {
