@@ -906,8 +906,9 @@ Application React Native (Expo), écrite par WordMobile à partir du design.
 ${run.join("\n")}
 \`\`\`
 
-Scannez le QR code avec l'application **Expo Go** (Android) ou l'appareil photo
-(iPhone) : l'application s'ouvre sur votre téléphone.
+Installez l'application gratuite **Expo Go** sur votre téléphone, puis mettez-le
+sur le même Wi-Fi que l'ordinateur. Scannez le QR code avec Expo Go (Android) ou
+l'appareil photo (iPhone), et acceptez l'accès au réseau local.
 
 ## Où est quoi
 

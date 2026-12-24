@@ -33,6 +33,10 @@ flowchart LR
 | SwiftUI (iPhone, iPad) | ✅ iOS 17 ou plus, projet Xcode 16 ou plus, sans dépendance |
 | Kotlin Multiplatform, .NET MAUI, Ionic | 🔜 le panneau le dit, et propose de voir l'écran dans une des quatre autres |
 
+### Sur un vrai téléphone, avec React Native
+
+L'application gratuite Expo Go ouvre le projet sans Mac et sans compte développeur Apple. Elle n'accepte que la dernière version du SDK d'Expo : le projet écrit par WordMobile doit la suivre, sinon Expo Go refuse de l'ouvrir. Quand le clavier s'ouvre, l'écran se raccourcit et les champs du bas restent visibles.
+
 ## Sans IA, sans réseau
 
 Le code vient directement du design, par des règles. Le même design donne toujours le même code, en quelques millisecondes, sans clé et sans rien envoyer. L'IA change le design ; le code suit, comme pour une modification à la main. Un changement de l'IA encore à relire n'est pas dans le design, donc pas dans le code.
@@ -85,7 +89,7 @@ Ajouter une techno : un fichier dans `src/codegen`, un dossier dans `kits`, une 
 
 `scripts/generate.mjs` écrit sur le disque les 14 modèles, l'exemple ShopyLine et `test/tout.wordmobile.json`, un design qui utilise tous les éléments. L'intégration continue compile ensuite ces 16 projets :
 
-- React Native : types stricts sur tous les projets, et deux applications assemblées par Expo (version web) ;
+- React Native : types stricts sur tous les projets, trois applications assemblées par Expo (version web), et celle qui contient tous les éléments assemblée aussi pour iPhone ;
 - Flutter : analyse sans remarque, puis chaque écran dessiné en 393 × 852 et 320 × 568, clair et sombre. Un seul débordement fait échouer ;
 - Jetpack Compose : les mêmes dessins, avec Robolectric, puis le projet complet assemblé en APK. Un élément qui dépasse ou un texte écrasé fait échouer ;
 - SwiftUI, sur un Mac : compilation, les mêmes dessins dans le simulateur, icônes d'Apple vérifiées une à une, puis le projet Xcode construit tel qu'il est livré.

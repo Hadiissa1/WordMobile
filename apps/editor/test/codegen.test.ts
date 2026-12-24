@@ -31,6 +31,12 @@ function withButton(d: Design): Design {
   return { ...d, screens: [{ ...s, root: insertElement(s.root, s.root.id, button, 0) }, ...d.screens.slice(1)] };
 }
 
+it("garde les champs du bas au-dessus du clavier (React Native)", () => {
+  const frame = generateProject(shopyline(), "react-native").files.find((f) => f.path === "src/components/Frame.tsx")!.content;
+  // Dans la zone sûre, sinon l'espace du bas est compté deux fois.
+  expect(frame).toMatch(/<SafeAreaView[\s\S]*<KeyboardAvoidingView behavior="padding"[\s\S]*\{children\}[\s\S]*<\/SafeAreaView>/);
+});
+
 describe.each(TARGETS)("code %s", (target) => {
   it("ajoute au code le bouton ajouté à l'écran, et rien d'autre", () => {
     const [before, after] = [shopyline(), withButton(shopyline())].map((d) => generateProject(d, target).files);
