@@ -335,15 +335,19 @@ jobs:
       - run: node ../generate.mjs react-native projets
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
-      - name: Deux applications se compilent (version web)
+      - name: Trois applications se compilent (version web)
         run: |
-          for id in tout ecommerce; do
+          for id in tout ecommerce messaging; do
             ln -s ../../node_modules projets/$id/node_modules
             (cd projets/$id && npx expo export --platform web)
           done
         env:
           EXPO_OFFLINE: "1"
           CI: "1"
+      - run: pnpm --filter @wordmobile/editor exec playwright install --with-deps chromium
+        working-directory: .
+      - name: On y touche et on y tape, recherche comprise
+        run: node ../check-live.mjs projets
 
   code-flutter:
     name: Code généré, Flutter

@@ -1,5 +1,6 @@
 /** Aperçu plein écran : le parcours se teste au toucher, sur l'appareil choisi. */
 import { useEffect, useMemo, useState } from "react";
+import { missingLinks } from "../model/pages";
 import type { Theme } from "../model/tokens";
 import { DEVICES, type Design, type DeviceId, type Screen } from "../model/types";
 import { Brand, UiIcon } from "./Brand";
@@ -7,7 +8,7 @@ import { FlowLayers } from "./FlowLayers";
 import { useFlow } from "./useFlow";
 import { usePhoneScale } from "./usePhoneScale";
 
-export function PreviewPage({ design, screen, theme, onTheme, onVisit, onPhone, onExport, onClose }: {
+export function PreviewPage({ design, screen, theme, onTheme, onVisit, onCreatePages, onPhone, onExport, onClose }: {
   design: Design;
   /** Écran de départ : celui ouvert dans l'éditeur. */
   screen: Screen;
@@ -15,6 +16,8 @@ export function PreviewPage({ design, screen, theme, onTheme, onVisit, onPhone, 
   onTheme: (t: Theme) => void;
   /** Écran affiché, à chaque changement. */
   onVisit: (screenId: string) => void;
+  /** Crée les pages des boutons qui n'en ont pas. */
+  onCreatePages: () => void;
   onPhone: () => void;
   onExport: () => void;
   onClose: () => void;
@@ -25,6 +28,7 @@ export function PreviewPage({ design, screen, theme, onTheme, onVisit, onPhone, 
   const state = useFlow(shown, screen, true);
   const { box, scale } = usePhoneScale(DEVICES[device]);
   const current = state.current;
+  const missing = useMemo(() => missingLinks(design).length, [design]);
   useEffect(() => onVisit(current.id), [current.id, onVisit]);
 
   return (
@@ -56,7 +60,7 @@ export function PreviewPage({ design, screen, theme, onTheme, onVisit, onPhone, 
         <div className="preview-text">
           <Brand />
           <h1>{design.project}</h1>
-          <p>Touchez les boutons du téléphone : les liens entre les écrans marchent.</p>
+          <p>Essayez l'application : touchez les boutons, tapez dans la recherche, choisissez un filtre.</p>
           <div className="row-fields">
             <button type="button" className="night" disabled={state.flow.stack.length < 2} onClick={() => state.follow(null, {})}>
               ← Écran précédent
@@ -66,6 +70,11 @@ export function PreviewPage({ design, screen, theme, onTheme, onVisit, onPhone, 
             </button>
           </div>
           <p role="status">{state.message ?? ""}</p>
+          {missing ? (
+            <button type="button" className="night" onClick={onCreatePages} title="Chacun reçoit une page selon son libellé. Annulable d'un coup dans le studio.">
+              ＋ Créer les pages manquantes ({missing})
+            </button>
+          ) : null}
         </div>
         <div className="preview-stage" ref={box}>
           <div className={`phone flow-phone${state.hint ? " flow-hint" : ""}`} data-theme={theme} style={{ width: DEVICES[device].width, height: DEVICES[device].height, transform: `scale(${scale})` }} onClick={state.miss}>

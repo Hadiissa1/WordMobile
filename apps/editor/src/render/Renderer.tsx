@@ -13,9 +13,11 @@ import { resolveColor, resolveFont, resolveSize, type Theme } from "../model/tok
 import { cssEasing, resolveMotion } from "../model/motion";
 import { openNotes } from "../model/notes";
 import type { ChangeKind } from "../model/history";
+import { headerToggle, type ToggleKind } from "../model/behavior";
 import { actionOf, iconOf, type Transition } from "../model/links";
 import { Icon } from "./icons";
 import { CountUp } from "./CountUp";
+import { SearchResults, Sent, type Live } from "./live";
 import { Chart, Diagram, Drawing, Scene, Table, type Paint } from "./visuals";
 import type { DragHandlers } from "../ui/dnd";
 
@@ -37,6 +39,8 @@ export interface RenderOptions {
   dnd?: DragHandlers;
   /** Parcours : les liens marchent. `to` : id de l'écran à ouvrir, `null` pour revenir. */
   onLink?: (to: string | null, how: { transition?: Transition; tab?: boolean }) => void;
+  /** Essai de l'application : on tape, on filtre, un cœur s'allume (`LiveScreen`). */
+  live?: Live;
   /** Scénario : ce qui va être touché, éclairé (`spotOf` d'un lien). */
   spot?: string | null;
   /** Jouer les animations du design (sinon l'écran s'affiche directement). */
@@ -193,6 +197,16 @@ function linkProps(run: () => void) {
   };
 }
 
+/** Bouton qui agit dans l'écran, au doigt comme au clavier. */
+const tapProps = (run: () => void) => ({ ...linkProps(run), role: "button" });
+
+/** Icône qui bascule : pleine et dans la couleur principale quand elle est allumée ; lecture et pause s'échangent. */
+function toggled(o: RenderOptions, key: string, kind: ToggleKind, name: string, size?: number): ReactNode {
+  const on = o.live!.on.has(key);
+  if (kind === "play" || kind === "pause") return <Icon name={on ? (kind === "play" ? "pause" : "play") : name} size={size} />;
+  return <Icon name={name} size={size} filled={on} color={on ? c(o, "color.primary", "#2563EB") : undefined} />;
+}
+
 /** Icône d'une barre : repérée à part par la comparaison avec l'écran réel. */
 function part(name: string, icon: ReactNode, key?: number): ReactNode {
   return (
@@ -221,14 +235,23 @@ function content(el: Element, o: RenderOptions, dir: Dir | null, start = 0): { c
       const stagger = el.motion && "stagger" in el.motion ? (el.motion.stagger ?? 0) : 0;
       // Dans une zone qui défile, un enfant garde sa taille au lieu de s'écraser (comme dans une ScrollView).
       const keep = (child: Element): CSSProperties => (el.scroll && child.style?.flex === undefined ? { flexShrink: 0 } : {});
-      const kids = el.children.map((child, i) => renderElement(child, o, d, { ...(el.type === "list" && i > 0 ? sep : {}), ...keep(child) }, stagger * i));
+      const live = o.live;
+      const finder = live?.behavior.finder;
+      const results = finder ? <SearchResults key="wm-results" live={live!} color={(ref, fallback) => c(o, ref, fallback)} font={(ref) => fontCss(o, ref)} onOpen={(to) => o.onLink?.(to, {})} /> : null;
+      const kids = el.children.flatMap((child, i) => {
+        const drawn = live?.hidden.has(child.id) ? null : renderElement(child, o, d, { ...(el.type === "list" && i > 0 ? sep : {}), ...keep(child) }, stagger * i);
+        if (finder?.before === child.id) return [results, drawn];
+        return finder?.after === child.id ? [drawn, results] : [drawn];
+      });
+      if (live?.behavior.composer?.into === el.id) kids.push(<Sent key="wm-sent" messages={live.sent} color={(ref, fallback) => c(o, ref, fallback)} font={fontCss(o, "font.body")} />);
       return { css, // Un conteneur vide qui a une hauteur est un bloc de couleur (écran de chargement), pas un oubli.
         body: el.children.length ? kids : resolveSize(t, el.style?.height) !== undefined ? null : <span className="wm-empty-container">Conteneur vide</span> };
     }
     case "text":
       return { css: { ...fontCss(o, el.variant, "font.body"), whiteSpace: "pre-wrap", overflowWrap: "anywhere" }, body: count(el, o, start) ?? el.content };
     case "button": {
-      const v = el.variant ?? "primary";
+      const choice = o.live?.behavior.choices.find((x) => x.buttons.includes(el.id));
+      const v = choice ? (o.live!.picked(choice) === choice.buttons.indexOf(el.id) ? "primary" : choice.off) : (el.variant ?? "primary");
       const css: CSSProperties = {
         display: "flex",
         alignItems: "center",
@@ -274,7 +297,28 @@ function content(el: Element, o: RenderOptions, dir: Dir | null, start = 0): { c
             {el.label ? <span style={{ ...fontCss(o, "font.caption"), color: c(o, "color.text", "#111827"), background: "transparent" }}>{el.label}</span> : null}
             <span style={box}>
               {el.kind === "search" ? <Icon name="search" size={18} /> : null}
-              <span>{el.placeholder ?? ""}</span>
+              {o.live ? (
+                <input
+                  className="wm-input"
+                  type={el.kind === "password" ? "password" : "text"}
+                  inputMode={el.kind === "email" ? "email" : el.kind === "number" ? "decimal" : el.kind === "search" ? "search" : undefined}
+                  autoComplete="off"
+                  aria-label={el.label ?? el.placeholder ?? el.id}
+                  placeholder={el.placeholder}
+                  style={{ color: c(o, "color.text", "#111827") }}
+                  value={o.live.typed(el.id)}
+                  onChange={(e) => o.live!.type(el.id, e.target.value)}
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter") return;
+                    if (o.live!.behavior.composer?.input === el.id) o.live!.send();
+                    // Le clavier du téléphone se ferme.
+                    else e.currentTarget.blur();
+                  }}
+                />
+              ) : (
+                <span>{el.placeholder ?? ""}</span>
+              )}
             </span>
           </>
         ),
@@ -302,7 +346,8 @@ function content(el: Element, o: RenderOptions, dir: Dir | null, start = 0): { c
       };
     case "icon": {
       const size = resolveSize(t, el.size) ?? 24;
-      return { css: { display: "inline-flex", lineHeight: 0 }, body: <Icon name={el.name} size={size} /> };
+      const kind = o.live?.behavior.toggles.get(el.id);
+      return { css: { display: "inline-flex", lineHeight: 0 }, body: kind ? toggled(o, el.id, kind, el.name, size) : <Icon name={el.name} size={size} /> };
     }
     case "header":
       return {
@@ -322,6 +367,15 @@ function content(el: Element, o: RenderOptions, dir: Dir | null, start = 0): { c
               <span data-wm-part="titre">{el.title}</span>
             </span>
             {(el.actions ?? []).map((a, i) => {
+              const kind = o.live ? headerToggle(el, i) : undefined;
+              if (kind) {
+                const key = `${el.id}#${i}`;
+                return (
+                  <span key={i} className="wm-tap" aria-label={iconOf(a)} aria-pressed={o.live!.on.has(key)} style={{ display: "inline-flex" }} {...tapProps(() => o.live!.toggle(key))}>
+                    {toggled(o, key, kind, iconOf(a))}
+                  </span>
+                );
+              }
               const icon = part(iconOf(a), <Icon name={iconOf(a)} />, i);
               if (!o.onLink || typeof a === "string") return icon;
               const { navigate, transition } = a.action;
@@ -359,6 +413,17 @@ function content(el: Element, o: RenderOptions, dir: Dir | null, start = 0): { c
       // Type inconnu (fichier invalide) : on l'affiche sans planter.
       return { css: { padding: 8, border: "1px dashed #DC2626", color: "#DC2626" }, body: `type inconnu : ${String((el as { type?: unknown }).type)}` };
   }
+}
+
+/** Ce que fait un élément sans lien, pendant l'essai. */
+function actOf(el: Element, live: Live) {
+  if (el.type === "icon" && live.behavior.toggles.has(el.id)) return { ...tapProps(() => live.toggle(el.id)), "aria-pressed": live.on.has(el.id), "aria-label": el.role ?? el.name };
+  if (live.behavior.composer?.send === el.id) return { ...tapProps(live.send), "aria-label": "Envoyer" };
+  if (el.type !== "button") return undefined;
+  const choice = live.behavior.choices.find((x) => x.buttons.includes(el.id));
+  if (!choice) return tapProps(() => live.inert(el.label));
+  const i = choice.buttons.indexOf(el.id);
+  return { ...tapProps(() => live.pick(choice, i)), "aria-pressed": live.picked(choice) === i };
 }
 
 export function renderElement(el: Element, o: RenderOptions, parentDir: Dir | null = null, extra?: CSSProperties, start = 0): ReactNode {
@@ -403,11 +468,13 @@ export function renderElement(el: Element, o: RenderOptions, parentDir: Dir | nu
     : undefined;
   const action = o.onLink ? actionOf(el) : undefined;
   const link = action ? linkProps(() => o.onLink!(action.navigate ?? null, { transition: action.transition })) : {};
+  const act = action || !o.live ? undefined : actOf(el, o.live);
   if (action) classes.push("wm-link");
+  if (act) classes.push("wm-tap");
   if (action && o.spot === el.id) classes.push("wm-spot");
   const notes = o.onNotes ? openNotes(el) : [];
   return (
-    <div key={el.id} data-wm-id={el.id} data-wm-type={el.type} className={classes.join(" ")} style={style} onClick={onClick} {...dragProps} {...link} title={o.onLink ? undefined : el.role ? `${el.id} · ${el.role}` : el.id}>
+    <div key={el.id} data-wm-id={el.id} data-wm-type={el.type} className={classes.join(" ")} style={style} onClick={onClick} {...dragProps} {...link} {...act} title={o.onLink ? undefined : el.role ? `${el.id} · ${el.role}` : el.id}>
       {body}
       {notes.length ? (
         <button

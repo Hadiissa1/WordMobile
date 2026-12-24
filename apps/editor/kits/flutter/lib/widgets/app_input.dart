@@ -13,6 +13,7 @@ class AppInput extends StatelessWidget {
     this.placeholder,
     this.controller,
     this.onChanged,
+    this.onSubmitted,
     this.box = const BoxStyle(),
   });
 
@@ -21,6 +22,7 @@ class AppInput extends StatelessWidget {
   final String? placeholder;
   final TextEditingController? controller;
   final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
   final BoxStyle box;
 
   @override
@@ -51,6 +53,7 @@ class AppInput extends StatelessWidget {
           TextField(
             controller: controller,
             onChanged: onChanged,
+            onSubmitted: onSubmitted,
             obscureText: kind == InputKind.password,
             keyboardType: switch (kind) {
               InputKind.email => TextInputType.emailAddress,
