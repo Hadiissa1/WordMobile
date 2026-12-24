@@ -76,7 +76,7 @@ function hexColor(hex: string): string {
 
 /* ---------- Icônes ---------- */
 
-const ICONS: Record<string, string> = {
+export const ICONS: Record<string, string> = {
   home: "home_outlined", search: "search", user: "person_outline", profile: "person_outline", account: "person_outline", cart: "shopping_cart_outlined", "shopping-cart": "shopping_cart_outlined", bag: "shopping_bag_outlined",
   heart: "favorite_border", favorite: "favorite_border", bell: "notifications_none", notifications: "notifications_none", settings: "settings_outlined", gear: "settings_outlined", menu: "menu", back: "chevron_left",
   "chevron-left": "chevron_left", "arrow-left": "arrow_back", "arrow-right": "arrow_forward", "arrow-up": "arrow_upward", "arrow-down": "arrow_downward", "chevron-right": "chevron_right", "chevron-down": "expand_more", "chevron-up": "expand_less",

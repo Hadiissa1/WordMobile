@@ -5,6 +5,7 @@
  * gardé dans `past`. Des frappes successives dans le même champ
  * (même `mergeKey`) ne font qu'une seule étape d'annulation.
  */
+import type { EditedCode } from "../codegen/merge";
 import { upgradeDesign } from "./motion";
 import type { Review } from "./review";
 import type { Decision } from "./taste";
@@ -17,6 +18,8 @@ export interface Step {
   design: Design;
   /** Changements proposés par l'IA, pas encore acceptés ni refusés (un par écran au plus). */
   reviews: Review[];
+  /** Code écrit à la main que l'écran ne sait pas montrer. */
+  code: EditedCode;
   /** Le clic de relecture qui a mené à cette étape : l'annuler le fait oublier (étape 15). */
   decision?: Decision;
 }
@@ -30,19 +33,19 @@ export interface EditorState extends Step {
 }
 
 export type Action =
-  | { type: "edit"; design: Design; reviews?: Review[]; decision?: Decision; mergeKey?: string; select?: string | null; screen?: number }
-  | { type: "load"; design: Design }
+  | { type: "edit"; design: Design; reviews?: Review[]; code?: EditedCode; decision?: Decision; mergeKey?: string; select?: string | null; screen?: number }
+  | { type: "load"; design: Design; code?: EditedCode }
   | { type: "select"; id: string | null; screen?: number }
   | { type: "screen"; index: number }
   | { type: "undo" }
   | { type: "redo" };
 
 /** Un design ouvert (fichier, brouillon, serveur) passe d'abord en version actuelle. */
-export function initialState(design: Design, reviews: Review[] = []): EditorState {
-  return { design: upgradeDesign(design), reviews, screen: 0, selected: null, past: [], future: [], lastMergeKey: null };
+export function initialState(design: Design, reviews: Review[] = [], code: EditedCode = {}): EditorState {
+  return { design: upgradeDesign(design), reviews, code, screen: 0, selected: null, past: [], future: [], lastMergeKey: null };
 }
 
-const stepOf = ({ design, reviews, decision }: EditorState): Step => ({ design, reviews, decision });
+const stepOf = ({ design, reviews, code, decision }: EditorState): Step => ({ design, reviews, code, decision });
 
 function clampScreen(design: Design, i: number): number {
   return Math.max(0, Math.min(i, design.screens.length - 1));
@@ -52,7 +55,8 @@ export function reducer(state: EditorState, action: Action): EditorState {
   switch (action.type) {
     case "edit": {
       const asked = action.reviews ?? state.reviews;
-      if (action.design === state.design && asked === state.reviews) return state;
+      const code = action.code ?? state.code;
+      if (action.design === state.design && asked === state.reviews && code === state.code) return state;
       // Un écran supprimé emporte ses changements à relire.
       const orphan = asked.some((r) => !action.design.screens.some((s) => s.id === r.screenId));
       const reviews = orphan ? asked.filter((r) => action.design.screens.some((s) => s.id === r.screenId)) : asked;
@@ -62,6 +66,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
       return {
         design: action.design,
         reviews,
+        code,
         decision: action.decision,
         screen,
         selected: action.select !== undefined ? action.select : state.selected,
@@ -71,7 +76,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
       };
     }
     case "load":
-      return initialState(action.design);
+      return initialState(action.design, [], action.code);
     case "select":
       return {
         ...state,

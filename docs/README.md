@@ -53,6 +53,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 40 | [Contrat de design](40-contrat-de-design.md) | Étape 20 : valider un écran et empêcher le code de le casser (✅) |
 | 41 | [Le code en direct](41-code-en-direct.md) | Le projet React Native ou Flutter s'écrit pendant qu'on dessine : panneau Code, téléchargement, dossier relié (✅) |
 | 42 | [Catalogue de technos](42-catalogue-de-technos.md) | Étape 21 : les sept guides et leur statut, ajouter le guide de sa techno, proposer un guide (✅) |
+| 43 | [Modifier le code](43-modifier-le-code.md) | Le panneau Code s'écrit, et l'écran suit ; ce que l'écran ne montre pas est gardé (✅) |
 
 ## En une phrase
 

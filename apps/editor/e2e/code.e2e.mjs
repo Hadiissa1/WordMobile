@@ -23,6 +23,8 @@ async function openShop(browser, language) {
   await p.waitForSelector(".badge.ok");
   return { p, problems, pane: p.getByRole("region", { name: "Code de l'application" }) };
 }
+/** Le champ où l'on écrit est posé sur les lignes : on clique à travers. */
+const OVER = { force: true };
 const file = (pane) => pane.getByLabel("Fichier").inputValue();
 /** Ajoute un bouton après la bannière, avec la palette. */
 async function addButton(p) {
@@ -54,7 +56,7 @@ test("un bouton ajouté à l'écran est ajouté au code", { timeout: 90_000 }, a
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/code-en-direct.png` });
 
     // Dans l'autre sens : une ligne de code choisit l'élément.
-    await pane.locator(".code-line", { hasText: "'Voir les offres'" }).click();
+    await pane.locator(".code-line", { hasText: "'Voir les offres'" }).click(OVER);
     await p.locator('.canvas [data-wm-id="voir-les-offres"].wm-selected').waitFor();
 
     // Annuler retire le bouton du code.
@@ -79,7 +81,7 @@ test("un bouton ajouté à l'écran est ajouté au code", { timeout: 90_000 }, a
     assert.equal(await phone.count(), 0);
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/vue-code.png` });
     // Le code seul se modifie aussi : une ligne choisie, un réglage changé.
-    await pane.locator(".code-line", { hasText: "'Voir les offres'" }).click();
+    await pane.locator(".code-line", { hasText: "'Voir les offres'" }).click(OVER);
     await p.getByLabel("Libellé").fill("Tout voir ici");
     await pane.locator(".code-line", { hasText: "'Tout voir ici'" }).waitFor();
     await see("Les deux");
@@ -152,3 +154,86 @@ test("sans générateur pour la techno, l'éditeur le dit et montre les deux aut
     await browser.close();
   }
 });
+
+/** Remplace un texte dans le champ du code, comme au clavier. */
+async function retype(p, pane, from, to) {
+  await pane.locator("textarea").evaluate((el, was) => {
+    const at = el.value.indexOf(was);
+    if (at < 0) throw new Error(`absent du code : ${was}`);
+    el.focus();
+    el.setSelectionRange(at, at + was.length);
+  }, from);
+  if (to) await p.keyboard.insertText(to);
+  else await p.keyboard.press("Delete");
+}
+
+for (const [language, words] of [
+  ["Flutter", { add: "AppButton(label: 'Mon bouton'),\n", before: "AppButton(\n", own: "import 'dart:math';\n", first: "import '../navigation.dart';\n", color: "0xFF" }],
+  ["React Native", { add: '<Button label="Mon bouton" />\n', before: "<Button\n", own: "// Ma note\n", first: "/** Écran", color: "primary: '#" }],
+]) {
+  test(`le code se modifie et l'écran suit, ${language}`, { timeout: 90_000 }, async () => {
+    const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+    try {
+      const { p, problems, pane } = await openShop(browser, language);
+      const phone = p.locator('.canvas [data-wm-id="page"]');
+      const said = pane.locator(".code-said");
+      const undo = p.getByRole("button", { name: "Annuler (Ctrl+Z)" });
+
+      // Un texte.
+      await retype(p, pane, "Voir les offres", "Tout voir");
+      await phone.getByText("Tout voir", { exact: true }).waitFor();
+      await said.getByText("L'écran suit votre code").waitFor();
+
+      // Un bouton de plus, écrit à la main.
+      const buttons = await phone.locator("[data-wm-id]").count();
+      await retype(p, pane, words.before, words.add + words.before);
+      await phone.getByText("Mon bouton", { exact: true }).waitFor();
+      assert.equal(await phone.locator("[data-wm-id]").count(), buttons + 1);
+      await phone.getByText("Mon bouton", { exact: true }).click();
+      await pane.locator(".code-line.picked", { hasText: "Mon bouton" }).waitFor();
+      if (SHOTS) await p.screenshot({ path: `${SHOTS}/modifier-le-code-${language === "Flutter" ? "flutter" : "react-native"}.png` });
+
+      // Une parenthèse en moins : l'écran attend, rien ne disparaît.
+      await retype(p, pane, "Mon bouton", "Mon joli bouton");
+      await phone.getByText("Mon joli bouton", { exact: true }).waitFor();
+      const [whole, cut] = language === "Flutter" ? ["Mon joli bouton')", "Mon joli bouton'"] : ['Mon joli bouton" />', 'Mon joli bouton" /'];
+      const typedAs = await pane.locator("textarea").inputValue();
+      const there = typedAs.includes(whole) ? [whole, cut] : ["Mon joli bouton'", "Mon joli bouton"];
+      await retype(p, pane, there[0], there[1]);
+      await said.getByText("l'écran attend").waitFor();
+      assert.equal(await phone.getByText("Mon joli bouton", { exact: true }).count(), 1);
+      await retype(p, pane, there[1], there[0]);
+      await said.getByText("L'écran suit votre code").waitFor();
+
+      // Ce que l'écran ne montre pas est gardé, même quand l'écran change après.
+      await retype(p, pane, words.first, words.own + words.first);
+      await said.getByText("1 ligne à vous").waitFor();
+      await phone.getByText("Mon joli bouton", { exact: true }).click();
+      await p.getByLabel("Libellé").fill("Depuis l'écran");
+      await pane.locator(".code-line", { hasText: /Depuis l/ }).waitFor();
+      assert.ok((await pane.locator("textarea").inputValue()).includes(words.own));
+      await pane.locator(".code-line.own").waitFor();
+      if (SHOTS) await p.screenshot({ path: `${SHOTS}/code-garde.png` });
+
+      // Et retrouvé quand on rouvre la page.
+      await p.waitForTimeout(600);
+      await p.reload();
+      await p.waitForSelector(".badge.ok");
+      await pane.locator(".code-line.own").waitFor();
+      await pane.getByRole("button", { name: "Reprendre l'écran" }).click();
+      await p.waitForFunction((own) => !document.querySelector(".code-pane textarea").value.includes(own), words.own);
+      await undo.click();
+      await pane.locator(".code-line.own").waitFor();
+
+      // Le thème aussi : une couleur change partout.
+      await pane.getByLabel("Fichier").selectOption({ label: language === "Flutter" ? "lib/theme.dart" : "src/theme/tokens.ts" });
+      const theme = await pane.locator("textarea").inputValue();
+      const primary = theme.match(language === "Flutter" ? /primary: Color\(0xFF([0-9A-F]{6})/i : /primary: '#([0-9A-F]{6})/i)[1];
+      await retype(p, pane, primary, "0A7D55");
+      await p.waitForFunction(() => [...document.querySelectorAll(".canvas [data-wm-id]")].some((el) => getComputedStyle(el).backgroundColor === "rgb(10, 125, 85)"));
+      assert.deepEqual(problems, []);
+    } finally {
+      await browser.close();
+    }
+  });
+}

@@ -3,8 +3,11 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { codeTargetOf, generateProject, type CodeTarget, type GeneratedProject } from "../codegen";
 import { FolderError, placeProject, syncFolder } from "../codegen/folder";
 import { zip } from "../codegen/zip";
+import { keepCode, mergeFile, mergeProject, type EditedCode, type MergedProject } from "../codegen/merge";
+import { readCode } from "../codegen/read";
 import type { Design } from "../model/types";
 import { findTarget } from "../model/targets";
+import { validateDesign } from "../validator";
 
 const VIEW_KEY = "wordmobile.view";
 /** En dessous, le téléphone et le code sont à l'étroit côte à côte. */
@@ -40,7 +43,14 @@ export interface FolderState {
 export interface CodeState {
   view: StudioView;
   setView: (view: StudioView) => void;
-  project: GeneratedProject | null;
+  /** Le projet, avec ce que la personne y a écrit. */
+  project: MergedProject | null;
+  /** Vrai quand `project` dit le design d'aujourd'hui, et pas celui d'il y a un instant. */
+  current: boolean;
+  /** Le code vient d'être changé : l'écran suit. `false` : il manque une parenthèse ou un guillemet, rien n'est changé. */
+  write: (path: string, text: string, asIs?: boolean) => Design | false;
+  /** Oublie ce qui a été écrit à la main dans ce fichier. */
+  reset: (path: string) => void;
   /** Le design a un problème : le code montré est celui d'avant. */
   stale: boolean;
   /** Techno choisie, si WordMobile n'écrit pas encore son code. */
@@ -73,7 +83,7 @@ function useProject(design: Design, valid: boolean, target: CodeTarget | null, n
   }, [design, valid, target, needed]);
 }
 
-export function useCode({ design, valid, exporting }: { design: Design; valid: boolean; exporting: boolean }): CodeState {
+export function useCode({ design, valid, exporting, edits, onEdit }: { design: Design; valid: boolean; exporting: boolean; edits: EditedCode; onEdit: (design: Design, code: EditedCode, mergeKey?: string) => void }): CodeState {
   const [view, show] = useState(firstView);
   const [other, setOther] = useState<CodeTarget | null>(null);
   const [folder, setFolder] = useState<FolderState | null>(null);
@@ -82,8 +92,26 @@ export function useCode({ design, valid, exporting }: { design: Design; valid: b
   const own = codeTargetOf(design.target);
   const target = own ?? other;
   // Le téléphone se redessine d'abord ; le code suit dès que le navigateur respire.
-  const later = useDeferredValue(useMemo(() => ({ design, valid }), [design, valid]));
-  const { project, stale } = useProject(later.design, later.valid, target, view !== "phone" || exporting || !!folder);
+  const later = useDeferredValue(useMemo(() => ({ design, valid, edits }), [design, valid, edits]));
+  const { project: written, stale } = useProject(later.design, later.valid, target, view !== "phone" || exporting || !!folder);
+  const project = useMemo(() => written && mergeProject(written, later.edits[written.target]), [written, later.edits]);
+
+  const write = (path: string, text: string, asIs = false): Design | false => {
+    const file = target && valid ? generateProject(design, target).files.find((f) => f.path === path) : undefined;
+    if (!file || !target) return design;
+    const before = project?.files.find((f) => f.path === path)?.content;
+    const r = readCode({ design, target, path, base: file, text, before, valid: (d) => validateDesign(d).ok });
+    if (r.unfinished && !asIs) return false;
+    const now = r.design === design ? file : (generateProject(r.design, target).files.find((f) => (file.screenId ? f.screenId === file.screenId : f.path === path)) ?? file);
+    // Seul ce que l'écran ne dit pas est gardé : le reste reprend la mise en forme de l'application.
+    const mine = r.complete ? now.content : mergeFile({ base: now.content, mine: text }, now).file.content;
+    onEdit(r.design, keepCode(edits, target, now, mine === now.content ? null : { base: now.content, mine }), `code ${path}`);
+    return r.design;
+  };
+  const reset = (path: string) => {
+    const file = project?.files.find((f) => f.path === path) ?? { path, content: "" };
+    if (target) onEdit(design, keepCode(edits, target, file, null));
+  };
 
   const setView = (next: StudioView) => {
     show(next);
@@ -173,9 +201,10 @@ export function useCode({ design, valid, exporting }: { design: Design; valid: b
   };
 
   return {
-    view, setView, project, stale, download, folder, link, unlink, error,
+    view, setView, project, stale, write, reset, download, folder, link, unlink, error,
     unwritten: own ? null : (findTarget(design.target)?.name ?? design.target ?? null),
     showAs: setOther,
+    current: later.design === design && later.edits === edits && !stale,
     canLink: !!pick,
   };
 }
