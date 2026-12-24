@@ -89,7 +89,7 @@ Ajouter une techno : un fichier dans `src/codegen`, un dossier dans `kits`, une 
 
 `scripts/generate.mjs` écrit sur le disque les 14 modèles, l'exemple ShopyLine et `test/tout.wordmobile.json`, un design qui utilise tous les éléments. L'intégration continue compile ensuite ces 16 projets :
 
-- React Native : types stricts sur tous les projets, trois applications assemblées par Expo (version web), et celle qui contient tous les éléments assemblée aussi pour iPhone ;
+- React Native : types stricts sur tous les projets, les applications des modèles assemblées par Expo (version web) et touchées bouton par bouton, et celle qui contient tous les éléments assemblée aussi pour iPhone ;
 - Flutter : analyse sans remarque, puis chaque écran dessiné en 393 × 852 et 320 × 568, clair et sombre. Un seul débordement fait échouer ;
 - Jetpack Compose : les mêmes dessins, avec Robolectric, puis le projet complet assemblé en APK. Un élément qui dépasse ou un texte écrasé fait échouer ;
 - SwiftUI, sur un Mac : compilation, les mêmes dessins dans le simulateur, icônes d'Apple vérifiées une à une, puis le projet Xcode construit tel qu'il est livré.

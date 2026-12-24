@@ -14,17 +14,23 @@ describe("articlesOf", () => {
   it("relie chaque carte à la fiche de son article", () => {
     const { all, sheets, links } = articlesOf(make("ecommerce"));
     expect(sheets.get("product")!.drawn.title).toBe("Sac en toile");
-    expect(all.size).toBe(9);
+    expect(all.size).toBe(11);
     expect([...links.get("catalog")!.values()]).toEqual(["lampe-de-bureau", "coussin-en-lin", "gourde-isotherme", "tapis-de-sport", "veste-legere", "sac-en-toile"]);
   });
 
   it("trouve les fiches de chaque modèle, avec ou sans prix", () => {
     const sheets = (id: string) => [...articlesOf(make(id)).sheets.keys()];
-    expect(TEMPLATES.filter((t) => [...articlesOf(t.make()).all.values()].some((a) => a.price)).map((t) => t.id).sort()).toEqual(["ecommerce", "real-estate", "travel"]);
-    expect(sheets("messaging")).toEqual(["chat", "contact"]);
-    expect(sheets("music")).toEqual(["player", "playlist"]);
-    // « Zoé vous suit » mène à un profil, sans nommer la personne du profil.
-    expect(sheets("social")).toEqual([]);
+    expect(TEMPLATES.filter((t) => [...articlesOf(t.make()).all.values()].some((a) => a.price)).map((t) => t.id).sort()).toEqual(["banking", "ecommerce", "real-estate", "saas", "travel"]);
+    expect(sheets("messaging")).toEqual(["chat", "contact", "call"]);
+    expect(sheets("music")).toEqual(["player", "playlist", "genre"]);
+    expect(sheets("social")).toEqual(["person"]);
+    // Une page de réglages n'est pas la fiche des lignes qui y mènent.
+    expect(sheets("banking")).toEqual(["operation", "category"]);
+  });
+
+  it("lit une grille de deux colonnes comme une seule liste", () => {
+    const { links } = articlesOf(make("music"));
+    expect([...links.get("search")!.values()]).toEqual(["jazz", "pop", "classique", "rap", "podcasts", "rock"]);
   });
 
   it("ouvre la fiche et la discussion de la personne touchée", () => {
@@ -34,10 +40,10 @@ describe("articlesOf", () => {
     expect([...links.get("calls")!.values()]).toEqual(["zoe-lambert", "paul-girard"]);
     // La légende est celle des contacts, que dit la fiche, pas celle des appels.
     expect(all.get("paul-girard")).toEqual({ id: "paul-girard", title: "Paul Girard", price: "", initials: "PG", detail: "Vu à 10 h 30" });
-    expect([...sheets.get("contact")!.carries]).toEqual(["ecrire"]);
+    expect([...sheets.get("contact")!.carries]).toEqual(["ecrire", "appeler"]);
     const at = (id: string) => d.screens.find((s) => s.id === id)!;
     const contact = JSON.stringify(sheetFor(d, at("contact"), "paul-girard"));
-    for (const t of ['"Contact"', '"Paul Girard"', '"PG"', '"Vu à 10 h 30"', '"24 photos"']) expect(contact).toContain(t);
+    for (const t of ['"Contact"', '"Paul Girard"', '"PG"', '"Vu à 10 h 30"', '"6 photos"']) expect(contact).toContain(t);
     for (const t of ['"Zoé Lambert"', '"ZL"', '"En ligne"']) expect(contact).not.toContain(t);
     expect(JSON.stringify(sheetFor(d, at("chat"), "famille"))).toContain('"title":"Famille"');
   });

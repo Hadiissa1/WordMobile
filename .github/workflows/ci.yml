@@ -335,12 +335,14 @@ jobs:
       - run: node ../generate.mjs react-native projets
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
-      - name: Trois applications se compilent (version web)
+      - name: Les applications se compilent (version web)
         run: |
-          for id in tout ecommerce messaging; do
-            ln -s ../../node_modules projets/$id/node_modules
-            (cd projets/$id && npx expo export --platform web)
-          done
+          for dir in projets/*/; do ln -s ../../node_modules "$dir/node_modules"; done
+          export_web() { cd "projets/$1" && npx expo export --platform web; }
+          export -f export_web
+          # La première remplit le cache, les autres vont deux par deux.
+          (export_web tout)
+          ls projets | grep -vx -e tout -e shopyline | xargs -P 2 -I{} bash -c 'export_web {}'
         env:
           EXPO_OFFLINE: "1"
           CI: "1"
@@ -353,6 +355,8 @@ jobs:
         working-directory: .
       - name: On y touche et on y tape, recherche comprise
         run: node ../check-live.mjs projets
+      - name: Chaque bouton de chaque modèle répond
+        run: node ../check-touch.mjs projets
 
   code-flutter:
     name: Code généré, Flutter

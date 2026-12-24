@@ -70,15 +70,16 @@ E-commerce, agent IA, SaaS, réseau social, messagerie, livraison de repas,
 banque, tâches, sport, voyage, éducation, santé, musique, immobilier. Et
 l'exemple blanc.
 
-Chaque modèle est un design ordinaire : 4 à 7 écrans déjà
-[reliés](26-parcours.md), un thème clair et sombre, des textes d'exemple. Tout
+Chaque modèle est un design ordinaire : 7 à 19 écrans déjà
+[reliés](26-parcours.md), où [tout ce qui se touche répond](47-modeles-complets.md), un thème clair et sombre, des textes d'exemple. Tout
 se modifie. Les photos sont des emplacements, avec leur description.
 
 ### Ajouter un modèle
 
 1. L'écrire avec `template({ … })` dans `apps/editor/src/model/templates/`. Le
    `Kit` fournit cartes, listes, champs, barres de graphique et bulles, avec
-   des ids lisibles et uniques.
+   des ids lisibles et uniques ; `pages.ts` fournit les pages courantes
+   (partage, notifications, réglages, formulaire, discussion).
 2. L'ajouter à `TEMPLATES` dans `index.ts`.
 3. Lancer `pnpm --filter @wordmobile/editor test`.
 
@@ -86,7 +87,7 @@ se modifie. Les photos sont des emplacements, avec leur description.
 
 | Tests | Ce qui est vérifié |
 | --- | --- |
-| `test/templates.test.ts` | Pour chaque modèle : accepté par le validateur Rust, tous les écrans atteints et sans impasse, icônes dessinées, contraste d'au moins 4,5 en clair et en sombre |
+| `test/templates.test.ts` | Pour chaque modèle : accepté par le validateur Rust, tous les écrans atteints et sans impasse, rien qui se touche sans effet, icônes dessinées, contraste d'au moins 4,5 en clair et en sombre |
 | `test/start.test.tsx` | Langage obligatoire, modèle, exemple blanc, « Nouveau » puis retour, projet en ligne vide |
 | Conformance (6 cas) | `target` permis et refusé, en Rust, WebAssembly et Zod |
 | `crates/server/tests/mcp.rs` | `get_screen` suit le langage choisi ; l'argument `target` passe avant |

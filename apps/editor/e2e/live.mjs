@@ -109,6 +109,31 @@ export async function tryPaidShop({ el, text }) {
   await text("Votre panier est vide.").waitFor();
 }
 
+/** Modèle de livraison de repas, liste des restaurants affichée : un « + » ajoute le plat, les totaux suivent, payer vide le panier. */
+export async function tryMeals({ el, text, shot }) {
+  await text("Le Four à Bois").click();
+  await el("desserts").click();
+  await gone(text("Burrata"));
+  await el("tout").click();
+  await el("icon-plus").click();
+  await el("icon-plus-4").click();
+  await text("Voir le panier, 40,90 €").waitFor();
+  await shot("plats");
+  await text("Voir le panier, 40,90 €").click();
+  await text("Quantité 2").waitFor();
+  await text("Burrata").waitFor();
+  await text("40,90 €").waitFor();
+  await el("icon-trash-2").click();
+  await gone(text("Quatre fromages"));
+  await text("28,90 €").waitFor();
+  await shot("panier-repas");
+  await el("passer-la-commande").click();
+  await text("Payer 28,90 €").click();
+  await text("Arrivée dans 18 min").waitFor();
+  await el("tabbar").getByText("Panier").click();
+  await text("Votre panier est vide.").waitFor();
+}
+
 /** Modèle de messagerie, liste des discussions affichée. */
 export async function tryChat({ el, text, shot }) {
   await el("recherche").locator("input").fill("zoe");

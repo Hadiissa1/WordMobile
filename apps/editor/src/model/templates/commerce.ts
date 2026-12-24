@@ -1,5 +1,6 @@
 /** Modèles : boutique, livraison de repas, voyage, immobilier. */
 import { template, type Kit } from "./kit";
+import { callPage, chatPage, donePage, formPage, noticesPage, settingsPage, sharePage } from "./pages";
 
 /** Le rayon se lit sur la carte : la recherche et les filtres s'en servent. */
 const product = (k: Kit, name: string, shelf: string, price: string) =>
@@ -14,7 +15,7 @@ export const ecommerce = template({
   tabs: [["Accueil", "home", "home"], ["Catalogue", "search", "catalog"], ["Panier", "cart", "cart"], ["Compte", "user", "account"]],
   screens: [
     ["home", "Accueil", (k) => ({
-      header: { title: "Ma boutique", actions: ["bell"] },
+      header: { title: "Ma boutique", actions: [["bell", "notifications"]] },
       tab: 0,
       body: [
         k.search("Chercher un article"),
@@ -25,26 +26,25 @@ export const ecommerce = template({
       ],
     })],
     ["catalog", "Catalogue", (k) => ({
-      header: { title: "Catalogue", actions: ["filter"] },
+      header: { title: "Catalogue" },
       tab: 1,
       body: [
         k.search("Chercher un article"),
         k.chips("Tout", "Mode", "Maison", "Sport"),
-        k.cap("48 articles"),
         k.split([product(k, "Lampe de bureau", "Maison", "45,00 €"), product(k, "Coussin en lin", "Maison", "24,90 €")], "produits"),
         k.split([product(k, "Gourde isotherme", "Sport", "19,90 €"), product(k, "Tapis de sport", "Sport", "34,00 €")], "produits"),
         k.split([product(k, "Veste légère", "Mode", "89,00 €"), product(k, "Sac en toile", "Mode", "39,90 €")], "produits"),
       ],
     })],
     ["product", "Fiche produit", (k) => ({
-      header: { title: "Sac en toile", back: true, actions: ["heart", "share"] },
+      header: { title: "Sac en toile", back: true, actions: ["heart", ["share", "share", "modal"]] },
       body: [
         k.image("Photo du sac en toile", 280),
         k.row([k.title("39,90 €", "primary"), k.row([k.icon("star", { color: "primary", size: 18 }), k.cap("4,7 (128 avis)")], { role: "note", gap: 1 })], { role: "prix et note", justify: "between" }),
         k.body("Choisi pour durer, vérifié avant chaque envoi. Une question ? Notre équipe vous répond en moins de 24 heures."),
         k.sub("Couleur"),
         k.chips("Sable", "Noir", "Olive"),
-        k.list("livraison", [k.item("Livraison offerte", "Chez vous sous 3 jours", { icon: "truck" }), k.item("Retour gratuit", "Pendant 30 jours", { icon: "refresh" })]),
+        k.list("livraison", [k.item("Livraison offerte", "Chez vous sous 3 jours", { icon: "truck", info: true }), k.item("Retour gratuit", "Pendant 30 jours", { icon: "refresh", info: true })]),
       ],
       footer: [k.button("Ajouter au panier", { icon: "cart", to: "cart" })],
     })],
@@ -81,26 +81,55 @@ export const ecommerce = template({
       ],
     })],
     ["account", "Compte", (k) => ({
-      header: { title: "Mon compte", actions: ["settings"] },
+      header: { title: "Mon compte", actions: [["settings", "settings"]] },
       tab: 3,
       body: [
         k.row([k.badge("CM", { initials: true, size: 64 }), k.col([k.sub("Camille Martin"), k.cap("camille@exemple.com")])], { role: "identité", gap: 3 }),
-        k.list("menu du compte", [k.item("Mes commandes", "2 en cours", { icon: "truck" }), k.item("Mes favoris", "14 articles", { icon: "heart" }), k.item("Mes adresses", "Maison et bureau", { icon: "pin" }), k.item("Mes cartes", "1 carte enregistrée", { icon: "card" })]),
-        k.button("Se déconnecter", { kind: "secondary" }),
+        k.list("menu du compte", [k.item("Mes commandes", "2 commandes", { icon: "truck", to: "orders" }), k.item("Mes favoris", "3 articles", { icon: "heart", to: "favorites" }), k.item("Mes adresses", "Maison et bureau", { icon: "pin", to: "addresses" }), k.item("Mes cartes", "2 cartes enregistrées", { icon: "card", to: "cards" })]),
+        k.button("Se déconnecter", { kind: "secondary", to: "login" }),
       ],
+    })],
+    noticesPage(["Votre commande est partie", "Il y a 2 h", "truck", "orders"], ["-30 % sur la rentrée", "Hier", "star", "catalog"]),
+    sharePage(),
+    settingsPage("settings", "Réglages", [["Alertes", ["Toutes", "Commandes", "Aucune"]], ["Langue", ["Français", "Anglais", "Arabe"]]]),
+    ["orders", "Mes commandes", (k) => ({
+      header: { title: "Mes commandes", back: true },
+      body: [k.list("commandes", [k.item("Commande nº 1041", "En route", { icon: "truck", right: "64,90 €", to: "order" }), k.item("Commande nº 1036", "Livrée le 3 juin", { icon: "check", right: "119,00 €", to: "order" })])],
+    })],
+    ["order", "Détail de la commande", (k) => ({
+      header: { title: "Commande nº 1041", back: true },
+      body: [k.card("commande passée", [k.cap("Montant payé"), k.title("64,90 €"), k.cap("En route", "success")]), k.list("suivi", [k.item("Adresse", "12 rue des Lilas, Lyon", { icon: "pin", info: true }), k.item("Une question ?", "Écrire au service client", { icon: "chat", to: "help" })])],
+    })],
+    chatPage("help", "Service client", "Service client", "Bonjour ! Comment pouvons-nous vous aider ?"),
+    ["favorites", "Mes favoris", (k) => ({
+      header: { title: "Mes favoris", back: true },
+      body: [k.list("articles favoris", [k.item("Sac en toile", "Mode", { icon: "bag", right: "39,90 €", to: "product" }), k.item("Lampe de bureau", "Maison", { icon: "home", right: "45,00 €", to: "product" }), k.item("Veste légère", "Mode", { icon: "bag", right: "89,00 €", to: "product" })])],
+    })],
+    ["addresses", "Mes adresses", (k) => ({
+      header: { title: "Mes adresses", back: true },
+      body: [k.body("Touchez l'adresse à utiliser.", "muted"), k.list("adresses", [k.item("Maison", "12 rue des Lilas, Lyon", { icon: "home", right: "Choisie", rightColor: "primary" }), k.item("Bureau", "4 place Bellecour, Lyon", { icon: "pin" })]), k.button("Ajouter une adresse", { kind: "secondary", icon: "plus", to: "new-address", modal: true })],
+    })],
+    formPage("new-address", "Nouvelle adresse", [["Nom", "Maison"], ["Rue", "12 rue des Lilas"], ["Ville", "Lyon"]], "Enregistrer l'adresse"),
+    ["cards", "Mes cartes", (k) => ({
+      header: { title: "Mes cartes", back: true },
+      body: [k.body("Touchez la carte à utiliser.", "muted"), k.list("cartes", [k.item("Carte personnelle", "Se termine par 4242", { icon: "card", right: "Choisie", rightColor: "primary" }), k.item("Carte du bureau", "Se termine par 1881", { icon: "card" })]), k.button("Ajouter une carte", { kind: "secondary", icon: "plus", to: "new-card", modal: true })],
+    })],
+    formPage("new-card", "Nouvelle carte", [["Numéro de carte", "0000 0000 0000 0000", "number"], ["Expiration", "MM/AA"]], "Enregistrer la carte"),
+    ["login", "Connexion", (k) => ({
+      body: [k.title("À bientôt !"), k.body("Reconnectez-vous pour retrouver vos commandes.", "muted"), k.field("E-mail", "vous@exemple.com", "email"), k.field("Mot de passe", "8 caractères au moins", "password"), k.button("Se connecter", { to: "home" })],
     })],
   ],
 });
 
-const dish = (k: Kit, name: string, detail: string, price: string) => k.item(name, detail, { icon: "food", right: price });
+const dish = (k: Kit, name: string, detail: string, price: string, o: { add?: boolean; remove?: boolean }) => k.item(name, detail, { icon: "food", right: price, ...o });
 
 export const food = template({
   id: "food",
   name: "Livraison de repas",
-  description: "Restaurants, menu, commande et suivi du livreur.",
+  description: "Restaurants, menu, panier, paiement et suivi du livreur.",
   project: "À table",
   theme: { primary: "#B4232C", onPrimary: "#FFFFFF", tint: "#FDE9E7", background: "#FBF8F5", font: "Nunito", radius: 18, dark: { primary: "#FF9C94", onPrimary: "#33070A", tint: "#3B1B1C" } },
-  tabs: [["Accueil", "home", "home"], ["Commandes", "truck", "tracking"], ["Profil", "user", "profile"]],
+  tabs: [["Accueil", "home", "home"], ["Panier", "cart", "cart"], ["Suivi", "truck", "tracking"], ["Profil", "user", "profile"]],
   screens: [
     ["home", "Restaurants", (k) => {
       const place = (name: string, detail: string) => k.card("carte restaurant", [k.image(`Photo : ${name}`, 130), k.sub(name), k.cap(detail)], { to: "restaurant", gap: 1, style: { padding: "space.3" } });
@@ -123,41 +152,68 @@ export const food = template({
       body: [
         k.image("Photo du restaurant", 160),
         k.row([k.icon("star", { color: "primary", size: 18 }), k.body("4,8"), k.cap("Ouvert jusqu'à 22 h 30")], { role: "note et horaires" }),
-        k.chips("Pizzas", "Entrées", "Desserts"),
-        k.list("plats", [dish(k, "Margherita", "Tomate, mozzarella, basilic", "9,50 €"), dish(k, "Quatre fromages", "Crème, quatre fromages italiens", "12,00 €"), dish(k, "Végétarienne", "Légumes grillés, roquette", "11,50 €"), dish(k, "Tiramisu", "Fait maison", "5,00 €")]),
+        k.chips("Tout", "Pizzas", "Entrées", "Desserts"),
+        k.list("plats", [dish(k, "Margherita", "Pizza, tomate et basilic", "9,50 €", { add: true }), dish(k, "Quatre fromages", "Pizza, crème et fromages", "12,00 €", { add: true }), dish(k, "Végétarienne", "Pizza, légumes grillés", "11,50 €", { add: true }), dish(k, "Burrata", "Entrée à partager", "8,00 €", { add: true }), dish(k, "Tiramisu", "Dessert fait maison", "5,00 €", { add: true })]),
       ],
-      footer: [k.button("Voir la commande, 21,50 €", { to: "order" })],
+      footer: [k.button("Voir le panier, 23,40 €", { icon: "cart", to: "cart" })],
     })],
-    ["order", "Ma commande", (k) => ({
-      header: { title: "Ma commande", back: true },
+    ["cart", "Panier", (k) => ({
+      header: { title: "Panier" },
+      tab: 1,
       body: [
-        k.list("plats commandés", [dish(k, "Margherita", "Quantité 1", "9,50 €"), dish(k, "Quatre fromages", "Quantité 1", "12,00 €")]),
+        k.list("plats commandés", [dish(k, "Margherita", "Quantité 1", "9,50 €", { remove: true }), dish(k, "Quatre fromages", "Quantité 1", "12,00 €", { remove: true })]),
         k.field("Note pour le restaurant", "Sans olives, merci"),
         k.card("total", [
           k.row([k.body("Livraison", "muted"), k.body("1,90 €")], { role: "frais", justify: "between" }),
           k.row([k.sub("Total"), k.sub("23,40 €")], { role: "total", justify: "between" }),
         ]),
+        k.button("Passer la commande", { to: "checkout" }),
+        k.button("Ajouter un plat", { kind: "ghost", to: "restaurant" }),
       ],
-      footer: [k.button("Commander", { to: "tracking", modal: true })],
+    })],
+    ["checkout", "Paiement", (k) => ({
+      header: { title: "Paiement", back: true },
+      body: [
+        k.sub("Livrer à"),
+        k.list("adresses de livraison", [k.item("Maison", "12 rue des Lilas", { icon: "home", right: "Choisie", rightColor: "primary" }), k.item("Bureau", "4 place Bellecour", { icon: "pin" })]),
+        k.sub("Moyen de paiement"),
+        k.list("moyens de paiement", [k.item("Carte bancaire", "Se termine par 4242", { icon: "card", right: "Choisi", rightColor: "primary" }), k.item("À la livraison", "En espèces ou par carte", { icon: "truck" })]),
+      ],
+      footer: [k.button("Payer 23,40 €", { icon: "lock", to: "tracking", modal: true })],
     })],
     ["tracking", "Suivi", (k) => ({
       header: { title: "Suivi de la commande" },
-      tab: 1,
+      tab: 2,
       body: [
         k.image("Carte avec la position du livreur", 240),
         k.title("Arrivée dans 18 min"),
         k.progress("avancement de la livraison", 65),
-        k.list("étapes", [k.item("Commande acceptée", "19 h 02", { icon: "check" }), k.item("Repas préparé", "19 h 15", { icon: "check" }), k.item("En route", "Samir arrive à vélo", { icon: "truck" })]),
-        k.button("Appeler le livreur", { kind: "secondary", icon: "phone" }),
+        k.list("étapes", [k.item("Commande acceptée", "19 h 02", { icon: "check", info: true }), k.item("Repas préparé", "19 h 15", { icon: "check", info: true }), k.item("En route", "Samir arrive à vélo", { icon: "truck", info: true })]),
+        k.button("Appeler le livreur", { kind: "secondary", icon: "phone", to: "call", modal: true }),
       ],
     })],
     ["profile", "Profil", (k) => ({
       header: { title: "Profil" },
-      tab: 2,
+      tab: 3,
       body: [
         k.row([k.badge("LB", { initials: true, size: 64 }), k.col([k.sub("Lina Benali"), k.cap("lina@exemple.com")])], { role: "identité", gap: 3 }),
-        k.list("menu du profil", [k.item("Mes adresses", "Maison, bureau", { icon: "pin" }), k.item("Moyens de paiement", "1 carte", { icon: "card" }), k.item("Restaurants favoris", "5 adresses", { icon: "heart" })]),
+        k.list("menu du profil", [k.item("Mes adresses", "Maison, bureau", { icon: "pin", to: "addresses" }), k.item("Moyens de paiement", "2 cartes", { icon: "card", to: "cards" }), k.item("Restaurants favoris", "2 adresses", { icon: "heart", to: "favorites" })]),
       ],
+    })],
+    callPage("Samir, livreur"),
+    ["addresses", "Mes adresses", (k) => ({
+      header: { title: "Mes adresses", back: true },
+      body: [k.list("adresses", [k.item("Maison", "12 rue des Lilas", { icon: "home", right: "Choisie", rightColor: "primary" }), k.item("Bureau", "4 place Bellecour", { icon: "pin" })]), k.button("Ajouter une adresse", { kind: "secondary", icon: "plus", to: "new-address", modal: true })],
+    })],
+    formPage("new-address", "Nouvelle adresse", [["Rue", "12 rue des Lilas"], ["Ville", "Lyon"], ["Consigne pour le livreur", "Code, étage"]], "Enregistrer l'adresse"),
+    ["cards", "Moyens de paiement", (k) => ({
+      header: { title: "Moyens de paiement", back: true },
+      body: [k.list("cartes", [k.item("Carte personnelle", "Se termine par 4242", { icon: "card", right: "Choisie", rightColor: "primary" }), k.item("Titres-restaurant", "Se termine par 7310", { icon: "food" })]), k.button("Ajouter une carte", { kind: "secondary", icon: "plus", to: "new-card", modal: true })],
+    })],
+    formPage("new-card", "Nouvelle carte", [["Numéro de carte", "0000 0000 0000 0000", "number"], ["Expiration", "MM/AA"]], "Enregistrer la carte"),
+    ["favorites", "Restaurants favoris", (k) => ({
+      header: { title: "Restaurants favoris", back: true },
+      body: [k.list("favoris", [k.item("Le Four à Bois", "Pizza, 20 à 30 min", { icon: "food", to: "restaurant" }), k.item("Maki Maison", "Sushi, 25 à 35 min", { icon: "food", to: "restaurant" })])],
     })],
   ],
 });
@@ -174,18 +230,18 @@ export const travel = template({
       const stay = (name: string, place: string, price: string) => k.card("carte logement", [k.image(`Photo : ${name}`, 170), k.row([k.sub(name), k.body(price, "primary")], { role: "nom et prix", justify: "between" }), k.cap(place)], { to: "stay", gap: 1, style: { padding: "space.3" } });
       return {
         tab: 0,
-        body: [k.title("Où partez-vous ?"), k.search("Ville, région, pays"), k.chips("Mer", "Montagne", "Ville", "Nature"), stay("Maison du port", "Marseille, 4 voyageurs", "110 € / nuit"), stay("Chalet des pins", "Annecy, 6 voyageurs", "165 € / nuit")],
+        body: [k.title("Où partez-vous ?"), k.search("Ville, région, pays"), k.chips("Tout", "Mer", "Montagne", "Ville"), stay("Maison du port", "Mer, Marseille, 4 voyageurs", "110 € / nuit"), stay("Chalet des pins", "Montagne, Annecy, 6 voyageurs", "165 € / nuit"), stay("Loft des quais", "Ville, Lyon, 2 voyageurs", "95 € / nuit")],
       };
     }],
     ["stay", "Logement", (k) => ({
-      header: { title: "Maison du port", back: true, actions: ["heart", "share"] },
+      header: { title: "Maison du port", back: true, actions: ["heart", ["share", "share", "modal"]] },
       body: [
         k.image("Photo du logement", 240),
         k.title("Maison du port"),
-        k.row([k.icon("pin", { color: "muted", size: 18 }), k.body("Marseille, 4 voyageurs", "muted")], { role: "lieu", gap: 1 }),
+        k.row([k.icon("pin", { color: "muted", size: 18 }), k.body("Mer, Marseille, 4 voyageurs", "muted")], { role: "lieu", gap: 1 }),
         k.body("Un logement lumineux et calme, avec tout le nécessaire pour un court ou un long séjour."),
         k.split([k.stat("Chambres", "3"), k.stat("Lits", "4"), k.stat("Note", "4,9")], "chiffres du logement"),
-        k.list("équipements", [k.item("Wi-Fi rapide", "Fibre dans toute la maison", { icon: "check" }), k.item("Cuisine équipée", "Four, lave-vaisselle", { icon: "check" })]),
+        k.list("équipements", [k.item("Wi-Fi rapide", "Fibre partout", { icon: "check", info: true }), k.item("Cuisine équipée", "Four, lave-vaisselle", { icon: "check", info: true })]),
       ],
       footer: [k.button("Réserver, 110 € / nuit", { to: "booking", modal: true })],
     })],
@@ -210,17 +266,36 @@ export const travel = template({
         k.sub("À venir"),
         k.card("voyage à venir", [k.image("Photo de Marseille", 140), k.sub("Marseille"), k.cap("12 au 16 juillet, 2 voyageurs"), k.cap("Confirmé", "success")], { to: "stay" }),
         k.sub("Passés"),
-        k.list("voyages passés", [k.item("Annecy", "Février, 3 nuits", { icon: "pin" }), k.item("Lisbonne", "Octobre, 5 nuits", { icon: "pin" })]),
+        k.list("voyages passés", [k.item("Annecy", "Février, 3 nuits", { icon: "pin", to: "trip" }), k.item("Lisbonne", "Octobre, 5 nuits", { icon: "pin", to: "trip" })]),
       ],
     })],
     ["profile", "Profil", (k) => ({
-      header: { title: "Profil", actions: ["settings"] },
+      header: { title: "Profil", actions: [["settings", "settings"]] },
       tab: 2,
       body: [
         k.row([k.badge("NR", { initials: true, size: 64 }), k.col([k.sub("Noah Rossi"), k.cap("Membre depuis 2024")])], { role: "identité", gap: 3 }),
-        k.list("menu du profil", [k.item("Mes favoris", "8 logements", { icon: "heart" }), k.item("Paiements", "Cartes et reçus", { icon: "card" }), k.item("Messages", "Échanges avec les hôtes", { icon: "chat" })]),
+        k.list("menu du profil", [k.item("Mes favoris", "2 logements", { icon: "heart", to: "favorites" }), k.item("Paiements", "Cartes et reçus", { icon: "card", to: "payments" }), k.item("Messages", "Échanges avec les hôtes", { icon: "chat", to: "messages" })]),
       ],
     })],
+    sharePage(),
+    ["trip", "Voyage passé", (k) => ({
+      header: { title: "Annecy", back: true },
+      body: [k.image("Photo du voyage", 200), k.title("Annecy"), k.cap("Février, 3 nuits"), k.body("Ce voyage est terminé. Envie d'y retourner ?", "muted"), k.button("Chercher un séjour", { to: "home" })],
+    })],
+    ["favorites", "Mes favoris", (k) => ({
+      header: { title: "Mes favoris", back: true },
+      body: [k.list("logements favoris", [k.item("Maison du port", "Mer, Marseille, 4 voyageurs", { icon: "heart", right: "110 €", to: "stay" }), k.item("Loft des quais", "Ville, Lyon, 2 voyageurs", { icon: "heart", right: "95 €", to: "stay" })])],
+    })],
+    ["payments", "Paiements", (k) => ({
+      header: { title: "Paiements", back: true },
+      body: [k.sub("Carte à utiliser"), k.list("cartes", [k.item("Carte personnelle", "Se termine par 4242", { icon: "card", right: "Choisie", rightColor: "primary" }), k.item("Carte du bureau", "Se termine par 1881", { icon: "card" })]), k.sub("Reçus"), k.list("reçus", [k.item("Séjour à Annecy", "Payé le 2 février", { icon: "check", info: true }), k.item("Séjour à Lisbonne", "Payé le 9 octobre", { icon: "check", info: true })])],
+    })],
+    ["messages", "Messages", (k) => ({
+      header: { title: "Messages", back: true },
+      body: [k.list("discussions", [k.item("Hélène, Maison du port", "Les clés sont chez le gardien", { icon: "user", to: "chat" }), k.item("Marc, Chalet des pins", "Merci de votre visite", { icon: "user", to: "chat" })])],
+    })],
+    chatPage("chat", "Discussion", "Hélène, Maison du port", "Bonjour ! Une question sur votre séjour ?"),
+    settingsPage("settings", "Réglages", [["Alertes", ["Toutes", "Voyages", "Aucune"]], ["Monnaie", ["Euro", "Dollar", "Dinar"]]]),
   ],
 });
 
@@ -234,10 +309,10 @@ export const realEstate = template({
   screens: [
     ["home", "Annonces", (k) => {
       const ad = (name: string, detail: string, price: string) => k.card("carte annonce", [k.image(`Photo : ${name}`, 160), k.text(price, "subtitle", "primary"), k.body(name), k.cap(detail)], { to: "listing", gap: 1, style: { padding: "space.3" } });
-      return { header: { title: "Annonces", actions: ["filter"] }, tab: 0, body: [k.search("Ville ou code postal"), k.chips("Acheter", "Louer", "Neuf"), ad("Appartement avec balcon", "Nantes, 3 pièces, 68 m²", "285 000 €"), ad("Maison avec jardin", "Rezé, 5 pièces, 112 m²", "398 000 €")] };
+      return { header: { title: "Annonces" }, tab: 0, body: [k.search("Ville ou type de bien"), k.chips("Tout", "Appartement", "Maison", "Neuf"), ad("Appartement avec balcon", "Nantes, 3 pièces, 68 m²", "285 000 €"), ad("Maison avec jardin", "Rezé, 5 pièces, 112 m²", "398 000 €"), ad("Appartement en résidence", "Neuf, Saint-Herblain, 2 pièces", "219 000 €")] };
     }],
     ["listing", "Fiche du bien", (k) => ({
-      header: { title: "Fiche du bien", back: true, actions: ["heart", "share"] },
+      header: { title: "Fiche du bien", back: true, actions: ["heart", ["share", "share", "modal"]] },
       body: [
         k.image("Photo du séjour", 240),
         k.title("285 000 €", "primary"),
@@ -245,14 +320,14 @@ export const realEstate = template({
         k.cap("Nantes, 3 pièces, 68 m²"),
         k.split([k.stat("Énergie", "B"), k.stat("Cave", "Oui"), k.stat("Vélos", "2")], "chiffres du bien"),
         k.body("Séjour lumineux, cuisine ouverte et chambres au calme. Cave et place de vélo comprises.", "muted"),
-        k.list("autour", [k.item("Tramway", "À 3 minutes à pied", { icon: "pin" }), k.item("École", "À 6 minutes à pied", { icon: "book" })]),
+        k.list("autour", [k.item("Tramway", "À 3 minutes à pied", { icon: "pin", info: true }), k.item("École", "À 6 minutes à pied", { icon: "book", info: true })]),
       ],
       footer: [k.button("Demander une visite", { icon: "calendar", to: "request", modal: true })],
     })],
     ["request", "Demande de visite", (k) => ({
       header: { title: "Demander une visite", back: true },
       body: [k.sub("Choisissez un créneau"), k.chips("Mardi", "Jeudi", "Samedi"), k.field("Nom", "Votre nom"), k.field("Téléphone", "06 00 00 00 00"), k.field("Message", "Je souhaite visiter ce bien")],
-      footer: [k.button("Envoyer la demande", { to: "visits" })],
+      footer: [k.button("Envoyer la demande", { to: "sent" })],
     })],
     ["favorites", "Favoris", (k) => ({
       header: { title: "Favoris" },
@@ -262,7 +337,9 @@ export const realEstate = template({
     ["visits", "Visites", (k) => ({
       header: { title: "Mes visites" },
       tab: 2,
-      body: [k.card("prochaine visite", [k.cap("Prochaine visite", "primary"), k.sub("Jeudi à 17 h 30"), k.body("Appartement avec balcon, Nantes")], { to: "listing" }), k.list("visites passées", [k.item("Studio rénové", "Visité le 3 juin", { icon: "calendar" })])],
+      body: [k.card("prochaine visite", [k.cap("Prochaine visite", "primary"), k.sub("Jeudi à 17 h 30"), k.body("Appartement avec balcon, Nantes")], { to: "listing" }), k.list("visites passées", [k.item("Studio rénové", "Visité le 3 juin", { icon: "calendar", info: true })])],
     })],
+    sharePage(),
+    donePage("sent", "Demande envoyée", "Demande envoyée", "L'agence vous répond dans la journée.", ["Voir mes visites", "visits"]),
   ],
 });
