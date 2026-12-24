@@ -21,6 +21,7 @@ flowchart LR
 
 - **Voir le code s'écrire.** Au-dessus du téléphone, trois vues : **Téléphone**, **Les deux** (d'office sur un écran large) ou **Code**. Le choix est gardé. Dans une petite fenêtre, « Les deux » met le code sous le téléphone. Les lignes qui viennent de changer s'allument.
 - **Passer de l'écran au code et retour.** Choisir un élément montre ses lignes ; cliquer une ligne choisit l'élément.
+- **Écrire dans le code** : l'écran change en même temps ([document 43](43-modifier-le-code.md)).
 - **Télécharger le projet**, depuis le panneau ou la page Exporter. Le `README.md` du projet donne les commandes.
 - **Relier un dossier** (Chrome ou Edge sur ordinateur). Chaque changement y est écrit. Si l'application tourne depuis ce dossier avec Expo ou Flutter, elle se met à jour toute seule ; avec Android Studio ou Xcode, il faut relancer. Après un rechargement de la page, il faut choisir le dossier à nouveau.
 
@@ -109,4 +110,4 @@ cd /tmp/projets/_ensemble && flutter pub get && flutter analyze && flutter test
 - En Flutter et en Compose, deux objets 3D qui se traversent peuvent être mal superposés.
 - En SwiftUI, le geste « glisser pour revenir » n'existe pas : le bouton retour, si.
 - En Compose et en SwiftUI, une bordure est dessinée sur l'espace intérieur, au lieu de s'y ajouter : un point d'écart.
-- Le code changé à la main ne revient pas dans le design.
+- Le code se change dans le panneau, et l'écran suit ([document 43](43-modifier-le-code.md)). Changé dans le dossier avec un autre éditeur, il ne revient pas dans le design.
