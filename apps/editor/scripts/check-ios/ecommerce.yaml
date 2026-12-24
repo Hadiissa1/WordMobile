@@ -9,6 +9,12 @@ appId: host.exp.Exponent
 - inputText: "basket"
 - assertNotVisible: { id: "carte-produit" }
 - takeScreenshot: ecommerce-2-recherche
+# Le clavier cache les résultats : on fait défiler, il doit se fermer.
+- assertNotVisible: "Catalogue"
+- swipe: { start: "50%, 48%", end: "50%, 28%" }
+- waitForAnimationToEnd
+- assertVisible: "Catalogue"
+- takeScreenshot: ecommerce-2-resultats
 - tapOn: { id: "carte-produit-2" }
 - extendedWaitUntil: { visible: { id: "ajouter-au-panier" }, timeout: 10000 }
 - assertVisible: "Baskets blanches"

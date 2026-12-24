@@ -532,7 +532,7 @@ class ScreenWriter {
       const content = this.style(el, inner, "-content")?.replace("style=", "contentContainerStyle=");
       this.scrolls ||= talks && !m.entering;
       const follow = talks && !m.entering ? ["ref={scroll}", "onContentSizeChange={() => messages.length > 0 && scroll.current?.scrollToEnd()}"] : [];
-      return this.tag(el.id, name, [testID, ...follow, dir === "row" ? "horizontal" : undefined, dir === "row" ? "showsHorizontalScrollIndicator={false}" : 'keyboardShouldPersistTaps="handled"', m.entering, this.style(el, props), content], children);
+      return this.tag(el.id, name, [testID, ...follow, dir === "row" ? "horizontal" : undefined, dir === "row" ? "showsHorizontalScrollIndicator={false}" : 'keyboardShouldPersistTaps="handled"', dir === "row" ? undefined : 'keyboardDismissMode="on-drag"', m.entering, this.style(el, props), content], children);
     }
     const style = this.style(el, props);
     if (touch) {
