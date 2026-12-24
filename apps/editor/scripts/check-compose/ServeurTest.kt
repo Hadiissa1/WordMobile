@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -63,6 +64,11 @@ class ServeurTest {
             val shown = rule.onAllNodesWithText("", substring = true).fetchSemanticsNodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }
             throw AssertionError("« $text » n'est pas à l'écran, qui dit : ${shown.joinToString(" | ")}", e)
         }
+    }
+    /** Attend une page de paiement. Sans `waitForIdle`, Robolectric garde la réponse du serveur en attente. */
+    private fun paged(count: Int) = rule.waitUntil(15_000) {
+        rule.waitForIdle()
+        pages.size == count
     }
     private fun gone(text: String) = assertEquals("« $text » est à l'écran", 0, count(text))
     private fun go(route: Route) {
@@ -143,12 +149,12 @@ class ServeurTest {
         // Il ouvre la page de paiement, revient sans payer, puis la rouvre : la même.
         go(Route.Checkout)
         tap("payer-79-70")
-        rule.waitUntil(15_000) { pages.size == 1 }
+        paged(1)
         rule.runOnIdle { Server.refresh() }
         rule.waitForIdle()
         rule.runOnIdle { assertFalse(Cart.isEmpty) }
         tap("payer-79-70")
-        rule.waitUntil(15_000) { pages.size == 2 }
+        paged(2)
         assertEquals(1, pages.toSet().size)
         // Il paie, puis revient dans l'application.
         URL("${pages.first()}?do=pay").readText().let { assertTrue(it, "com.example.maboutique://paid" in it) }
@@ -188,7 +194,7 @@ class ServeurTest {
         go(Route.Settings)
         tap("supprimer-mon-compte")
         see("Cette action est définitive.")
-        press("Supprimer")
+        rule.onNode(hasText("Supprimer") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitUntil(15_000) { rule.onAllNodes(hasTestTag("se-connecter")).fetchSemanticsNodes().isNotEmpty() }
         go(Route.Account)
         see("Non connecté")
