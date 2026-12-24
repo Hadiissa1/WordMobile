@@ -9,6 +9,7 @@
  * barre d'onglets du design, et tous leurs boutons mènent quelque part aussi.
  */
 import { fold, TokenPicker } from "./catalog";
+import { choiceOf, headerToggle } from "./behavior";
 import { actionOf, iconOf, type Action } from "./links";
 import { findById, walk } from "./tree";
 import { isContainer, type Design, type Element, type ElementOf, type Screen } from "./types";
@@ -51,10 +52,11 @@ function isTouchBlock(el: Element): boolean {
 function missingIn(screen: Screen): Missing[] {
   const out: Missing[] = [];
   const visit = (el: Element) => {
-    if (actionOf(el)) return;
+    // Des filtres et un cœur de fiche marchent sans page (behavior.ts).
+    if (actionOf(el) || choiceOf(el)) return;
     if (el.type === "button") out.push({ screen, el, label: el.label || el.icon || el.id });
     else if (el.type === "tabbar") el.tabs.forEach((t, tab) => t.action || out.push({ screen, el, tab, label: t.label }));
-    else if (el.type === "header") el.actions?.forEach((a, icon) => typeof a === "string" && a && out.push({ screen, el, icon, label: a }));
+    else if (el.type === "header") el.actions?.forEach((a, icon) => typeof a === "string" && a && !headerToggle(el, icon) && out.push({ screen, el, icon, label: a }));
     else if (el.type === "icon" || el.type === "image") {
       if (pressed(el) || /^(bouton|button)\b/.test(fold(el.role ?? ""))) out.push({ screen, el, label: el.type === "icon" ? el.name : el.alt });
     } else if (isTouchBlock(el)) out.push({ screen, el, label: textsOf(el)[0] ?? el.id });

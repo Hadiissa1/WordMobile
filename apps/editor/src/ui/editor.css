@@ -158,7 +158,8 @@ h3 { font-size: 15px; font-weight: 700; margin: 0; }
 .screens button.active { background: var(--accent-soft); color: var(--accent); }
 .add-element { width: 100%; min-height: 42px; margin-top: 12px; flex-shrink: 0; }
 button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-start; }
-.canvas { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; min-height: 0; }
+/* `clip` : un champ où l'on tape ne fait pas défiler le cadre du téléphone. */
+.canvas { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; overflow: clip; min-height: 0; }
 .canvas.zoomed { overflow: auto; align-items: safe center; justify-content: safe center; padding: 16px; }
 /* La place que prend le téléphone une fois à l'échelle : sans elle, le zoom ne défilerait pas. */
 .phone-room { flex-shrink: 0; }
@@ -403,6 +404,17 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 .flow-layer { position: absolute; inset: 0; background: #fff; }
 .flow-layer .wm-el:hover { outline: none; }
 .flow-layer .wm-link { cursor: pointer; }
+.flow-layer .wm-tap { cursor: pointer; }
+.flow-layer .wm-tap:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.flow-layer .wm-input { flex: 1; min-width: 0; width: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; font: inherit; outline: none; box-shadow: none; }
+.flow-layer .wm-input::placeholder { color: inherit; opacity: 0.62; }
+/* Safari agrandit la page quand un champ a moins de 16 px. */
+@supports (-webkit-touch-callout: none) { .phone-page .wm-input { font-size: 16px; } }
+.wm-results { display: flex; flex-direction: column; gap: 8px; }
+.wm-result { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-top: 8px; }
+.wm-result > span:first-child { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wm-sent { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.wm-sent > span { max-width: 82%; padding: 12px 16px; border-radius: 18px; overflow-wrap: anywhere; }
 .flow-layer .wm-link:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
 .flow-hint .wm-link, .flow-hint .wm-el.wm-link:hover { outline: 3px solid var(--accent); outline-offset: -3px; }
 .flow-hidden { visibility: hidden; }
@@ -690,7 +702,7 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 .preview-text h1 { font-size: 30px; letter-spacing: -0.02em; margin: 26px 0 8px; }
 .preview-text p { color: #c9cbe0; font-size: 14px; line-height: 1.5; }
 .preview-text .row-fields { flex-wrap: wrap; }
-.preview-stage { display: flex; align-items: center; justify-content: center; overflow: hidden; min-height: 0; }
+.preview-stage { display: flex; align-items: center; justify-content: center; overflow: clip; min-height: 0; }
 .preview .phone { border-color: #303247; box-shadow: none; }
 .preview-screens { align-self: center; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
 .preview-screens button { background: #242638; border-color: #242638; color: #fff; text-align: left; flex-shrink: 0; }

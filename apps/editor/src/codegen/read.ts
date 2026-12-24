@@ -143,7 +143,7 @@ const OWN: Partial<Record<Element["type"], Record<string, Kind>>> = {
 };
 
 function iconsFor(t: Typed): string[] {
-  const named = Object.keys(ICONS).filter((k) => t.names.includes(plain(ICONS[k])));
+  const named = Object.keys(ICONS).filter((k) => t.names.includes(plain(ICONS[k])) || t.names.includes(plain(k)));
   return [...new Set([...named, ...t.strings.filter((s) => /^[\w-]{1,40}$/.test(s))])].slice(0, 12);
 }
 
@@ -218,7 +218,7 @@ const MAKERS: [RegExp, (t: Typed, id: string) => Element[]][] = [
   [/^text$/, (t, id) => t.strings.slice(0, 3).map((content) => ({ id, type: "text", content }))],
   [/input$|textfield$/, (t, id) => [...t.strings.slice(0, 2).flatMap((s): Element[] => [{ id, type: "input", placeholder: s }, { id, type: "input", label: s }]), { id, type: "input" }]],
   [/picture$|image$/, (t, id) => (t.strings.length ? t.strings.slice(0, 2) : ["Photo"]).map((alt) => ({ id, type: "image", alt }))],
-  [/^icon$|^image$/, (t, id) => iconsFor(t).slice(0, 4).map((name) => ({ id, type: "icon", name }))],
+  [/^icon$|^image$|toggle$/, (t, id) => iconsFor(t).slice(0, 4).map((name) => ({ id, type: "icon", name }))],
   [/^row$|^hstack$/, (_, id) => [{ id, type: "row", children: [] }]],
   [/^column$|^vstack$|^view$/, (_, id) => [{ id, type: "column", children: [] }]],
 ];

@@ -4,8 +4,9 @@ import Animated from 'react-native-reanimated';
 import { font, useColors } from '../theme';
 import { Icon } from './Icon';
 import type { Entering } from './motion';
+import { Toggle } from './Toggle';
 
-type Action = { icon: string; label: string; onPress?: () => void };
+type Action = { icon: string; label: string; onPress?: () => void } | { toggle: 'heart' | 'bookmark'; label: string };
 type Props = {
   title: string;
   onBack?: () => void;
@@ -29,11 +30,15 @@ export function Header({ title, onBack, actions = [], color, testID, entering, s
       <Text accessibilityRole="header" numberOfLines={1} style={[font.subtitle, styles.title, { color: ink }]}>
         {title}
       </Text>
-      {actions.map((a, i) => (
-        <Pressable key={i} accessibilityRole="button" accessibilityLabel={a.label} hitSlop={10} onPress={a.onPress}>
-          <Icon name={a.icon} color={ink} />
-        </Pressable>
-      ))}
+      {actions.map((a, i) =>
+        'toggle' in a ? (
+          <Toggle key={i} icon={a.toggle} label={a.label} color={ink} />
+        ) : (
+          <Pressable key={i} accessibilityRole="button" accessibilityLabel={a.label} hitSlop={10} onPress={a.onPress}>
+            <Icon name={a.icon} color={ink} />
+          </Pressable>
+        ),
+      )}
     </Animated.View>
   );
 }

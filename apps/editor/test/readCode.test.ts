@@ -23,6 +23,8 @@ function type(design: Design, target: CodeTarget, base: CodeFile, change: (text:
   expect(text, "le test doit changer le code").not.toBe(base.content);
   return { text, ...readCode({ design, target, path: base.path, base, text, valid }) };
 }
+/** Lignes de la recherche (document 44) : elles répètent le texte des éléments, sans être leur texte. */
+const DERIVED = /^\s*('[\w-]+': |\w+\d: |\{ title: |(title|page|text): )|\]\[\w+\]/;
 const rootOf = (d: Design, i = 0) => d.screens[i].root;
 
 const DESIGN: Design = {
@@ -141,7 +143,7 @@ describe.each(CODE_TARGETS.map((t) => t.id))("du code %s à l'écran", (target) 
   it("change les textes de chaque modèle, vite", () => {
     for (const d of [...TEMPLATES.map((t) => t.make()), tout()]) {
       for (const f of generateProject(d, target).files.filter((x) => x.screenId).slice(0, 2)) {
-        const at = f.content.split("\n").findIndex((l, i) => f.owners![i] && /['">][A-ZÀ-Ü][a-zà-ü]{3,}/.test(l) && !/^\s*(\/\/|\{\/\*)/.test(l));
+        const at = f.content.split("\n").findIndex((l, i) => f.owners![i] && /['">][A-ZÀ-Ü][a-zà-ü]{3,}/.test(l) && !/^\s*(\/\/|\{\/\*)/.test(l) && !DERIVED.test(l));
         if (at < 0) continue;
         const lines = f.content.split("\n");
         lines[at] = lines[at].replace(/(['">])([A-ZÀ-Ü][a-zà-ü]{3,})/, "$1Nouveau$2");

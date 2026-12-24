@@ -24,7 +24,7 @@ export function FlowView({ state, scenario, design, theme }: { state: FlowState;
         <FlowLayers state={state} design={design} theme={theme} spot={scenario.spot} />
       </div>
       <div className="canvas-caption" role="status">
-        {scenario.caption ?? state.message ?? `Parcours : touchez l'écran « ${current.name} »`}
+        {scenario.caption ?? state.message ?? `Parcours : essayez l'écran « ${current.name} »`}
       </div>
     </div>
   );

@@ -1340,7 +1340,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
       </main>
 
       {page === "preview" ? (
-        <PreviewPage design={previewDesign} screen={previewDesign.screens[screenIndex]} theme={theme} onTheme={setTheme} onVisit={setPreviewed} onPhone={() => setPhoneOpen(true)} onExport={() => setPage("export")} onClose={() => setPage(null)} />
+        <PreviewPage design={previewDesign} screen={previewDesign.screens[screenIndex]} theme={theme} onTheme={setTheme} onVisit={setPreviewed} onCreatePages={() => addPages()} onPhone={() => setPhoneOpen(true)} onExport={() => setPage("export")} onClose={() => setPage(null)} />
       ) : null}
       {page === "export" ? (
         <ExportPage

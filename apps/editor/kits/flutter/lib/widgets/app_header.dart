@@ -1,12 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
+import 'app_toggle.dart';
 import 'box_style.dart';
 
 class HeaderAction {
-  const HeaderAction(this.icon, this.label, [this.onTap]);
+  const HeaderAction(IconData this.icon, this.label, [this.onTap])
+    : toggle = null;
 
-  final IconData icon;
+  /// Une icône qui s'allume et s'éteint.
+  const HeaderAction.toggle(ToggleKind this.toggle, this.label)
+    : icon = null,
+      onTap = null;
+
+  final IconData? icon;
+  final ToggleKind? toggle;
   final String label;
   final VoidCallback? onTap;
 }
@@ -70,7 +78,14 @@ class AppHeader extends StatelessWidget {
               ),
             ),
           ),
-          for (final a in actions) button(a.icon, a.label, a.onTap),
+          for (final a in actions)
+            if (a.toggle case final kind?)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: AppToggle(kind, label: a.label, ink: color),
+              )
+            else
+              button(a.icon!, a.label, a.onTap),
         ],
       ),
     );

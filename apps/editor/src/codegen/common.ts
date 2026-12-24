@@ -8,6 +8,7 @@
  * importé). Ils ne sortent d'ici que par `tsString`, `dartString`, `comment`
  * ou `Names` : un texte ne peut pas devenir du code.
  */
+import { behaviorOf, elsewhere, type Behavior, type Elsewhere } from "../model/behavior";
 import type { Design, Element, Screen, Style, Tokens } from "../model/types";
 
 /** Une ligne de code, et l'élément du design qui l'a écrite. */
@@ -116,6 +117,28 @@ export class Names {
     this.byKey.set(key, name);
     return name;
   }
+}
+
+/* ---------- Ce qui vit dans l'écran ---------- */
+
+/** Ce qu'un écran sait faire (model/behavior.ts), prêt à être écrit. */
+export interface Live extends Behavior {
+  /** Ce que la recherche trouve dans les autres pages. */
+  others: Elsewhere[];
+  /** Éléments que la recherche cache → éléments qui les gardent affichés. */
+  hides: Map<string, string[]>;
+  /** Champ ou filtre à qui appartiennent les lignes de la recherche. */
+  owner?: string;
+}
+export function liveOf(design: Design, screen: Screen): Live {
+  const b = behaviorOf(screen);
+  const f = b.finder;
+  return {
+    ...b,
+    others: f?.inputs.length ? elsewhere(design, screen) : [],
+    hides: new Map([...(f?.items ?? []).map((i): [string, string[]] => [i.id, [i.id]]), ...(f?.zones ?? [])]),
+    owner: f ? (f.inputs[0] ?? b.choices.find((c) => c.words)!.id) : undefined,
+  };
 }
 
 /* ---------- Thème ---------- */
