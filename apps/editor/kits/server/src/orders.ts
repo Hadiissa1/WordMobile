@@ -26,7 +26,7 @@ export function readOrder(body: unknown): Order {
   };
 }
 
-export async function placeOrder(db: ClientBase, { key, lines }: Order): Promise<PlacedOrder> {
+export async function placeOrder(db: ClientBase, { key, lines }: Order, customer?: string): Promise<PlacedOrder> {
   await db.query('begin');
   try {
     const { rows } = await db.query<{ id: string; title: string; price_cents: number; currency: string }>(
@@ -45,9 +45,9 @@ export async function placeOrder(db: ClientBase, { key, lines }: Order): Promise
     const total = bought.reduce((n, l) => n + l.article.price_cents * l.quantity, 0);
 
     const placed = await db.query<PlacedOrder>(
-      `insert into orders (request_key, total_cents, currency) values ($1, $2, $3)
+      `insert into orders (request_key, total_cents, currency, customer_id) values ($1, $2, $3, $4)
        on conflict (request_key) do nothing returning id, status, total_cents, currency`,
-      [key, total, currency],
+      [key, total, currency, customer ?? null],
     );
     let order = placed.rows[0];
     if (order) {

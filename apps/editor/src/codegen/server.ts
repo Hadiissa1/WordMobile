@@ -188,6 +188,8 @@ function readme(design: Design, s: Services, rows: Row[], app: GeneratedProject)
 | \`GET /health\` | Le serveur et la base répondent |
 | \`GET /articles\`, \`GET /articles/:id\` | Les articles en vente |
 | \`POST /orders\` | Enregistre une commande, avec les prix de la base |
+| \`POST /account\`, \`GET /account\`, \`DELETE /account\` | Crée un compte, le lit avec ses commandes, l'efface |
+| \`POST /session\`, \`DELETE /session\` | Connecte, déconnecte |
 
 ## 1. La base
 
@@ -225,11 +227,14 @@ Sans cette adresse, l'application marche seule, comme dans WordMobile.`
 
 ## À savoir
 
-- Les commandes sont dans les tables \`orders\` et \`order_lines\`. Aucune adresse ne les montre.
+- Les commandes sont dans les tables \`orders\` et \`order_lines\`. Un client connecté ne voit que les siennes.
 - Une commande est enregistrée « pending » : **aucun argent n'est encaissé**. Le paiement,
-  les comptes des clients, l'envoi de fichiers et les e-mails restent à brancher.
+  l'envoi de fichiers et les e-mails restent à brancher.
+- Les mots de passe sont gardés en empreinte (scrypt). Dix essais ratés bloquent un
+  compte un quart d'heure. **Un mot de passe oublié ne se remplace pas encore** : il faut
+  l'envoi d'e-mails.
 - Le total d'une commande compte les articles, pas la livraison ni une remise dessinées.
-- \`POST /orders\` est ouvert à tous : ajoutez une limite de demandes chez votre hébergeur
+- \`POST /orders\`, \`/account\` et \`/session\` sont ouverts à tous : ajoutez une limite de demandes chez votre hébergeur
   avant de publier l'application.
 `;
 }
@@ -251,6 +256,7 @@ export function serverFiles(design: Design, s: Services, app: GeneratedProject):
     file("db/seed.sql", seed(rows)),
     file("scripts/setup.ts", KIT["scripts/setup.ts"]),
     file("src/app.ts", KIT["src/app.ts"]),
+    file("src/accounts.ts", KIT["src/accounts.ts"]),
     file("src/orders.ts", KIT["src/orders.ts"]),
     file("src/pool.ts", KIT["src/pool.ts"]),
     file("src/db.ts", hosting === "cloudflare" ? KIT["cloudflare/db.ts"] : KIT["node/db.ts"].replace("__MAX__", hosting === "vercel" ? "3" : "10")),

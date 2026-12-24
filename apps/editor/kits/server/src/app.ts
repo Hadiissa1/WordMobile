@@ -3,6 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
 
+import { customerOf, deleteAccount, mustSignIn, readAccount, signIn, signOut, signUp } from './accounts.js';
 import { withDb, type Env } from './db.js';
 import { placeOrder, readOrder } from './orders.js';
 
@@ -32,10 +33,32 @@ app.get('/articles/:id', async (c) => {
   return c.json(rows[0]);
 });
 
-/** Enregistre une commande. Les prix viennent de la base, jamais du téléphone. */
+const small = bodyLimit({ maxSize: 4 * 1024 });
+
+/** Crée un compte : { email, password, name }. */
+app.post('/account', small, async (c) => {
+  const body: unknown = await c.req.json().catch(() => null);
+  return c.json(await withDb(c.env, (db) => signUp(db, body)), 201);
+});
+/** Connecte : { email, password }. La clé reçue va dans l'en-tête Authorization des demandes suivantes. */
+app.post('/session', small, async (c) => {
+  const body: unknown = await c.req.json().catch(() => null);
+  return c.json(await withDb(c.env, (db) => signIn(db, body)));
+});
+app.delete('/session', async (c) => {
+  await withDb(c.env, (db) => signOut(db, c.req.header('Authorization')));
+  return c.body(null, 204);
+});
+app.get('/account', async (c) => c.json(await withDb(c.env, async (db) => readAccount(db, await mustSignIn(db, c.req.header('Authorization'))))));
+app.delete('/account', async (c) => {
+  await withDb(c.env, async (db) => deleteAccount(db, await mustSignIn(db, c.req.header('Authorization'))));
+  return c.body(null, 204);
+});
+
+/** Enregistre une commande, au nom du client s'il est connecté. Les prix viennent de la base, jamais du téléphone. */
 app.post('/orders', bodyLimit({ maxSize: 32 * 1024 }), async (c) => {
   const order = readOrder(await c.req.json().catch(() => null));
-  return c.json(await withDb(c.env, (db) => placeOrder(db, order)), 201);
+  return c.json(await withDb(c.env, async (db) => placeOrder(db, order, await customerOf(db, c.req.header('Authorization')))), 201);
 });
 
 app.notFound((c) => c.json({ error: 'Adresse inconnue.' }, 404));

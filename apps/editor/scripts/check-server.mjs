@@ -95,12 +95,46 @@ async function check(hosting, index) {
       assert.equal((await post(body)).status, status, JSON.stringify(body).slice(0, 80));
     assert.equal((await fetch(`${api}/orders`)).status, 404, "les commandes ne se lisent pas");
 
+    // Les comptes : chacun ne voit que ses commandes.
+    const call = async (method, path, token, body) => {
+      const r = await fetch(`${api}${path}`, { method, headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+      return { status: r.status, body: r.status === 204 ? null : await r.json() };
+    };
+    const camille = { email: "Camille@exemple.com", password: "mot de passe", name: "Camille" };
+    const made = await call("POST", "/account", null, camille);
+    assert.equal(made.status, 201, JSON.stringify(made.body));
+    assert.deepEqual(made.body.account, { email: "camille@exemple.com", name: "Camille" });
+    assert.equal((await call("POST", "/account", null, camille)).status, 409);
+    assert.equal((await call("POST", "/account", null, { ...camille, email: "b@exemple.com", password: "court" })).status, 400);
+    const other = (await call("POST", "/account", null, { ...camille, email: "b@exemple.com" })).body.token;
+    assert.equal((await call("POST", "/session", null, { ...camille, password: "pas le bon" })).status, 401);
+    const { token } = (await call("POST", "/session", null, camille)).body;
+    const mine = await call("POST", "/orders", token, { key: "cle-de-mon-essai-0004", lines: [{ title: a.title, quantity: 1 }] });
+    assert.equal(mine.status, 201);
+    const { orders: seen } = (await call("GET", "/account", token)).body;
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].total_cents, a.price_cents);
+    assert.ok(Number(seen[0].number) > 1000);
+    assert.deepEqual((await call("GET", "/account", other)).body.orders, []);
+    assert.equal((await call("GET", "/account")).status, 401);
+    assert.equal((await call("GET", "/account", "x".repeat(43))).status, 401);
+    assert.equal((await call("POST", "/orders", "x".repeat(43), { key: "cle-de-mon-essai-0005", lines: [{ title: a.title, quantity: 1 }] })).status, 401);
+    assert.equal((await call("DELETE", "/session", token)).status, 204);
+    assert.equal((await call("GET", "/account", token)).status, 401, "une session fermée ne sert plus");
+    const guesses = await Promise.all(Array.from({ length: 14 }, () => call("POST", "/session", null, { ...camille, email: "b@exemple.com", password: "au hasard" })));
+    assert.equal(guesses.filter((g) => g.status === 401).length, 10, "dix essais, puis il faut attendre");
+    assert.equal((await call("POST", "/session", null, { ...camille, email: "b@exemple.com" })).status, 429);
+    assert.equal((await call("DELETE", "/account", made.body.token)).status, 204);
+    assert.equal((await call("POST", "/session", null, camille)).status, 401);
+    const [{ safe }] = await query(url, "select not exists (select 1 from customers where password like '%mot de passe%') and not exists (select 1 from sessions where length(token_hash) <> 64) as safe");
+    assert.ok(safe);
+
     const cors = (origin) => fetch(`${api}/articles`, { headers: { Origin: origin } }).then((r) => r.headers.get("access-control-allow-origin"));
     assert.equal(await cors("https://ailleurs.example"), null);
     if (hosting !== "cloudflare") assert.equal(await cors(site), site);
 
     const [{ orders, lines }] = await query(url, "select (select count(*)::int from orders) as orders, (select count(*)::int from order_lines) as lines");
-    assert.deepEqual({ orders, lines }, { orders: 2, lines: 4 });
+    assert.deepEqual({ orders, lines }, { orders: 3, lines: 5 });
     const open = await query(url, "select relname from pg_class where relkind = 'r' and relnamespace = 'public'::regnamespace and not relrowsecurity");
     assert.deepEqual(open, [], "chaque table est fermée à l'API de l'hébergeur");
     console.log(`✓ ${hosting}`);
