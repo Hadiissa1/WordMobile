@@ -110,7 +110,7 @@ class ServeurTest {
         gone("Coussin en lin")
         gone("Aucun résultat")
         tap("carte-produit-6/bougie")
-        see("12\u00a0€")
+        see("12 €")
         tap("ajouter-au-panier")
         rule.runOnIdle { assertEquals("Bougie", Cart.added.single().title) }
 
