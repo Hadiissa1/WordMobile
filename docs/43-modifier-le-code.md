@@ -76,7 +76,7 @@ Côté serveur : `crates/server/src/routes/project_code.rs` et `migrations/0018_
 
 ## Limites
 
-- Une lecture s'arrête après 0,4 seconde. Une grande modification d'un coup peut rester en partie en code gardé.
+- Une lecture s'arrête après 1 seconde, ou 4 de plus tant qu'elle avance. Une grande modification d'un coup peut rester en partie en code gardé.
 - Les listes de la recherche ([document 44](44-boutons-et-recherche.md)) répètent le texte des éléments. Changées dans le code, elles sont gardées telles quelles : le texte de l'écran se change à l'endroit de l'élément.
 - WordMobile vérifie les parenthèses et les guillemets, pas que le code compile : c'est Expo ou Flutter qui le dit.
 - Un élément entouré à la main d'un composant inconnu garde son dessin ; le composant n'apparaît que dans l'application.

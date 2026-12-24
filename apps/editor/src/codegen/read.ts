@@ -416,7 +416,12 @@ export function readCode({ design, target, path, base, text, valid, before, budg
         const elements: Element[] = [];
         const said = words(lines.slice(h.b0, h.b1).join("\n")).map(plain);
         walk(root, (el) => (near.has(el.id) || touched.has(el.id) || said.includes(plain(el.id))) && elements.push(el));
-        for (const change of [...movesAt(root, near, gone, told!.twice, t), ...elements.flatMap((el) => changesOf(el, t, best.design))]) tries.push(...apply(change).map((d) => ({ design: d, fresh: change.fresh })));
+        // L'élément des lignes changées avant ses voisins.
+        elements.sort((a, b) => Number(inside.has(b.id)) - Number(inside.has(a.id)));
+        const moves = movesAt(root, near, gone, told!.twice, t);
+        const changes = elements.flatMap((el) => changesOf(el, t, best.design));
+        // Autant de lignes qu'avant : le plus souvent un mot a changé, et rien n'a bougé.
+        for (const change of h.a1 - h.a0 === h.b1 - h.b0 ? [...changes, ...moves] : [...moves, ...changes]) tries.push(...apply(change).map((d) => ({ design: d, fresh: change.fresh })));
       } else tries.push(...themeChanges(best.design, t).map((d) => ({ design: d })));
       for (const { design: d, fresh } of tries) {
         const better = consider(d, fresh);
