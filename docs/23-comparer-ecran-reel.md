@@ -195,4 +195,4 @@ déplacer vers S3 avant d'avoir de vrais utilisateurs.
 - **Haut de l'écran seulement** : pas de capture de tout le défilement.
 - **La demande est copiée à la main** : Claude Code ne lit pas encore la liste
   des écarts par MCP.
-- **Tests automatiques d'images** dans le projet : étape 20 (contrat de design).
+- **Tests automatiques d'images** dans le projet : ✅ [contrat de design](40-contrat-de-design.md).

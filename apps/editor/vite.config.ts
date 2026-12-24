@@ -6,6 +6,9 @@ import react from "@vitejs/plugin-react";
 
 const wasmEntry = fileURLToPath(new URL("../../crates/validator-wasm/pkg/wordmobile_validator_wasm.js", import.meta.url));
 
+/** Comparaison du contrat de design, la même que dans le vrai projet (étape 20). */
+const contractEntry = fileURLToPath(new URL("../../crates/server/contract/compare.mjs", import.meta.url));
+
 if (!existsSync(wasmEntry)) {
   throw new Error(
     "Le validateur WebAssembly n'est pas compilé.\n" +
@@ -57,7 +60,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
   return {
     plugins: [react(), contentSecurityPolicy(env)],
-    resolve: { alias: { "@wordmobile/validator-wasm": wasmEntry } },
+    resolve: { alias: { "@wordmobile/validator-wasm": wasmEntry, "@wordmobile/contract": contractEntry } },
     server: { port: 5173, strictPort: true },
     build: { target: "es2022", sourcemap: true },
     test: {

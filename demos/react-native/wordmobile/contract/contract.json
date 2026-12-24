@@ -1,0 +1,28 @@
+{
+  "format": "wordmobile-contract/1",
+  "project_id": "0ae6d7ee-97ed-4d7d-873d-8b2e101fe9da",
+  "screens": [
+    {
+      "file": "home.dark.png",
+      "height": 1704,
+      "ignore": [],
+      "name": "Accueil",
+      "screen": "home",
+      "sha256": "3de68dd7b41ba42bf0b730433ad2e5f81300a6c10bf28401f67ec5a4c706f54e",
+      "theme": "dark",
+      "validated_at": "2026-12-24T01:59:56.154580Z",
+      "width": 786
+    },
+    {
+      "file": "home.light.png",
+      "height": 1704,
+      "ignore": [],
+      "name": "Accueil",
+      "screen": "home",
+      "sha256": "f98065cd9f301789ed7f19a5e8a4d1b8effb47c3f83fc9febd393f4d9953471d",
+      "theme": "light",
+      "validated_at": "2026-12-24T01:59:56.128431Z",
+      "width": 786
+    }
+  ]
+}

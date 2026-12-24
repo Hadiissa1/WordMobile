@@ -74,7 +74,7 @@ Le bouton ne dit pas « orange #FF6B00 » : il dit `color.primary`. Claude Code 
 | 17 | Prompt importé d'une autre plateforme, généré avec ton thème | ✅ Existe | `apps/editor/src/ui/ImportedPrompt.tsx`, `crates/server/src/ai/task.rs` (voir [prompt importé](37-prompt-importe.md)) |
 | 18 | Dictée vocale depuis le téléphone | ✅ Existe | `apps/editor/src/ui/PhoneAsk.tsx`, `apps/editor/src/ui/Dictation.tsx` (voir [dictée vocale](38-dictee-vocale.md)) |
 | 19 | Données réelles du projet pour voir les cas limites | ✅ Existe | `apps/editor/src/ui/DataPanel.tsx`, `crates/server/src/sample_data.rs` (voir [données réelles](39-donnees-reelles.md)) |
-| 20 | Contrat de design : tests de captures pour protéger les écrans validés | 🔜 Prévu | — |
+| 20 | Contrat de design : tests de captures pour protéger les écrans validés | ✅ Existe | `apps/editor/src/ui/ContractPanel.tsx`, `crates/server/src/contract.rs` (voir [contrat de design](40-contrat-de-design.md)) |
 | 21 | Catalogue ouvert de profils de cible : ajouter d'autres technos | 🔜 Prévu | — |
 
 Les étapes 1 à 5 forment le prototype ; les étapes 6 à 20 sont détaillées dans la [feuille de route](09-feuille-de-route.md). Le serveur MCP passe avant l'IA : c'est la connexion avec Claude Code qui distingue WordMobile d'un outil de maquette classique.

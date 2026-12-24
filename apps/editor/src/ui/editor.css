@@ -339,6 +339,11 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 .compare-mark { position: absolute; padding: 0; border: 2px solid var(--danger); border-radius: 4px; background: rgba(189, 66, 52, 0.06); }
 .compare-mark:hover:not(:disabled) { border-color: var(--danger); background: rgba(189, 66, 52, 0.16); }
 .compare-mark.picked { border-color: var(--accent); background: rgba(98, 69, 231, 0.16); z-index: 1; }
+.compare-faded { position: absolute; background: repeating-linear-gradient(45deg, rgba(90, 90, 110, 0.42) 0 5px, rgba(255, 255, 255, 0.5) 5px 10px); }
+.contract-broken { border-color: var(--danger); }
+.compare-panel section { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 8px; }
+.compare-panel section > ul { align-self: stretch; }
+.contract-all .small { color: var(--muted); }
 .compare-panel { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
 .compare-panel p { margin: 0; }
 .compare-panel .row-fields { flex-wrap: wrap; }

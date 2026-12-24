@@ -31,6 +31,8 @@ import { fitTo, placeIndex, placeNear, type Place, type Zone } from "../model/zo
 import { AiPanel, type AiAsk, type AiMode } from "./AiPanel";
 import { ComparePanel, CompareView } from "./ComparePanel";
 import { useComparison } from "./useComparison";
+import { ContractPanel, ContractView } from "./ContractPanel";
+import { useContract } from "./useContract";
 import { HistoryPanel, HistoryView } from "./HistoryPanel";
 import { useHistory } from "./useHistory";
 import { restoreScreen, variantDocument, type Snapshot } from "../model/history";
@@ -118,7 +120,7 @@ function loadDraft(): Draft | null {
   }
 }
 
-type RightTab = "props" | "tokens" | "motion" | "ai" | "flow" | "states" | "notes" | "check" | "review" | "project" | "data" | "compare" | "history";
+type RightTab = "props" | "tokens" | "motion" | "ai" | "flow" | "states" | "notes" | "check" | "review" | "project" | "data" | "compare" | "contract" | "history";
 
 /** Les outils, dans la barre d'icônes de droite. Style, Thème et Animation sont au-dessus du panneau. */
 const TOOLS: { id: RightTab; label: string; icon: UiIconName }[] = [
@@ -131,6 +133,7 @@ const TOOLS: { id: RightTab; label: string; icon: UiIconName }[] = [
   { id: "project", label: "Projet", icon: "project" },
   { id: "data", label: "Données", icon: "data" },
   { id: "compare", label: "Comparer", icon: "compare" },
+  { id: "contract", label: "Contrat", icon: "contract" },
   { id: "history", label: "Historique", icon: "history" },
 ];
 
@@ -195,6 +198,11 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     // `top#3` : partie de l'élément `top`.
     dispatch({ type: "select", id: key.split("#")[0] });
   }, []);
+
+  // Étape 20 : l'écran ouvert face à sa référence validée.
+  const contract = useContract({ api, active: rightTab === "contract", signedIn: !!session, link, screenId: screen?.id ?? "", theme });
+  const [change, setChange] = useState<number | null>(null);
+  useEffect(() => setChange(null), [contract.result]);
 
   // Étape 8 : anciennes versions et variantes de l'écran ouvert.
   const history = useHistory({ api, active: rightTab === "history", signedIn: !!session, link, design, screen });
@@ -755,7 +763,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     } else if (mod && e.key.toLowerCase() === "y") {
       e.preventDefault();
       redo();
-    } else if (!selected || rightTab === "compare" || rightTab === "history" || rightTab === "flow" || rightTab === "check" || rightTab === "review" || showsData) {
+    } else if (!selected || rightTab === "compare" || rightTab === "contract" || rightTab === "history" || rightTab === "flow" || rightTab === "check" || rightTab === "review" || showsData) {
       return;
     } else if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
@@ -1011,6 +1019,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           </div>
           {rightTab === "compare" ? (
             <CompareView state={comparison} screen={screen} tokens={design.tokens} theme={theme} picked={picked} onPick={pick} />
+          ) : rightTab === "contract" ? (
+            <ContractView state={contract} screen={screen} picked={change} onPick={setChange} />
           ) : rightTab === "flow" ? (
             <FlowView state={flow} scenario={scenario} design={design} theme={theme} />
           ) : rightTab === "check" ? (
@@ -1171,6 +1181,25 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           ) : null}
           {rightTab === "compare" ? (
             <ComparePanel state={comparison} signedIn={!!session} link={link} screen={screen} tokens={design.tokens} theme={theme} picked={picked} onPick={pick} />
+          ) : null}
+          {rightTab === "contract" ? (
+            <ContractPanel
+              state={contract}
+              signedIn={!!session}
+              link={link}
+              screens={design.screens}
+              screen={screen}
+              theme={theme}
+              picked={change}
+              onPick={setChange}
+              onOpen={(id, t) => {
+                dispatch({ type: "screen", index: design.screens.findIndex((s) => s.id === id) });
+                setTheme(t);
+              }}
+              onOpenCloud={() => setCloudOpen(true)}
+              onConfirm={(message, confirmLabel, run) => setConfirm({ message, confirmLabel, run })}
+              onDone={(text) => setToast({ kind: "ok", text })}
+            />
           ) : null}
           {rightTab === "history" ? (
             <HistoryPanel

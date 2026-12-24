@@ -61,8 +61,8 @@ copie :
 - les images portent la description (`alt`) du design.
 
 Si le design change sans que l'écran suive, la CI échoue. Les tests ne
-vérifient pas encore le rendu au pixel près : la comparaison de captures est
-prévue avec le contrat de design (étape 20).
+vérifient pas le rendu. La démo React Native le fait avec le
+[contrat de design](40-contrat-de-design.md), pas encore la démo Flutter.
 
 ## Démo React Native ✅
 

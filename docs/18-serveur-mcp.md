@@ -93,6 +93,7 @@ Tous les outils sont en **lecture seule** (`readOnlyHint: true`), sauf `push_pro
 | `get_project_profile` | `project_id` | Le profil du vrai projet envoyé par Claude Code, ou `null` ([document 22](22-import-projet.md)) |
 | `push_project_profile` | `project_id`, `profile` | Envoie le profil du vrai projet (techno, thème, composants maison), vérifié puis enregistré ; rôle « éditeur », journalisé ([document 22](22-import-projet.md)) |
 | `push_sample_data` | `project_id`, `data` | Envoie des exemples de données du projet, sans données personnelles ; remplace les précédents ; rôle « éditeur », journalisé ([document 39](39-donnees-reelles.md)) |
+| `get_design_contract` | `project_id` | Écrans validés, et la commande `curl` qui télécharge leurs références et le vérificateur ([document 40](40-contrat-de-design.md)) |
 | `push_implementation_screenshot` | `project_id`, `screen_id`, `theme` (facultatif) | Un lien à usage unique et la commande `curl` pour envoyer la capture de l'écran réel ; rôle « éditeur » ([document 23](23-comparer-ecran-reel.md)) |
 
 Chaque résultat est donné deux fois : en JSON structuré (`structuredContent`) et en texte (le même JSON), pour les clients qui ne lisent que le texte. Une erreur « métier » (projet sans design, écran inconnu, argument faux) revient comme résultat d'outil avec `isError: true` et un message qui dit quoi faire (par exemple la liste des écrans), pour que le modèle corrige son appel.

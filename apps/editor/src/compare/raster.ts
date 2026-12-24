@@ -65,14 +65,31 @@ export async function rasterizeDesign(screen: HTMLElement): Promise<Raster> {
   }
 }
 
-/** Ouvre une capture et la ramène à la largeur du design. */
-export async function rasterizeCapture(blob: Blob, width: number): Promise<Raster> {
-  let bmp: ImageBitmap;
+async function openImage(blob: Blob): Promise<ImageBitmap> {
   try {
-    bmp = await createImageBitmap(blob);
+    return await createImageBitmap(blob);
   } catch {
     throw new RasterError("Image illisible : choisissez une capture d'écran PNG ou JPEG.");
   }
+}
+
+/** Les pixels d'une image, à sa taille. */
+export async function decodeImage(blob: Blob): Promise<Raster> {
+  const bmp = await openImage(blob);
+  try {
+    const ctx = canvas(bmp.width, bmp.height);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, bmp.width, bmp.height);
+    ctx.drawImage(bmp, 0, 0);
+    return ctx.getImageData(0, 0, bmp.width, bmp.height);
+  } finally {
+    bmp.close();
+  }
+}
+
+/** Ouvre une capture et la ramène à la largeur du design. */
+export async function rasterizeCapture(blob: Blob, width: number): Promise<Raster> {
+  const bmp = await openImage(blob);
   try {
     if (bmp.height < bmp.width || bmp.height > bmp.width * MAX_RATIO) {
       throw new RasterError("Cette image n'a pas la forme d'un écran de téléphone en portrait.");

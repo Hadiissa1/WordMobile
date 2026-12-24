@@ -36,7 +36,8 @@ Fondations F1 à F5 terminées, **prototype complet (étapes 1 à 5 sur 21)** : 
 | 17 | Créer un écran depuis un prompt trouvé ailleurs, avec le style du projet (voir [prompt importé](docs/37-prompt-importe.md)) | ✅ |
 | 18 | Dicter un changement depuis le téléphone, et le voir arriver (voir [dictée vocale](docs/38-dictee-vocale.md)) | ✅ |
 | 19 | Remplir ses écrans avec les données du projet, et voir ce qui casse (voir [données réelles](docs/39-donnees-reelles.md)) | ✅ |
-| 20 et 21 | Contrat de design (voir [feuille de route](docs/09-feuille-de-route.md)) | à venir |
+| 20 | Contrat de design : valider un écran, et savoir si le code l'a cassé (voir [contrat de design](docs/40-contrat-de-design.md)) | ✅ |
+| 21 | Catalogue ouvert de technos (voir [feuille de route](docs/09-feuille-de-route.md)) | à venir |
 
 ## Le format
 
