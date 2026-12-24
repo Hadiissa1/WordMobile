@@ -4,7 +4,7 @@
  * se retrouvent sur les pages d'après. Lu dans les écrans déjà dessinés : la
  * page d'après cite la réponse du dessin (« Jeudi 12 juin à 9 h 15 »), la
  * réponse donnée prend sa place. Tout est pur ; l'aperçu et chaque générateur
- * partent de ce même résultat. Voir docs/48-formulaires.md.
+ * partent de ce même résultat. Voir docs/49-formulaires.md.
  */
 import { articlesIn } from "./article";
 import { behaviorOf, findItems, searchWords, type Choice } from "./behavior";

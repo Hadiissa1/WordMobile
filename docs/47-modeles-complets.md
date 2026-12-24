@@ -27,6 +27,6 @@ Flutter, SwiftUI et Compose sont compilés et chaque écran y est dessiné ; les
 
 ## Limites
 
-- La réservation d'un séjour garde le prix dessiné. Les formulaires et les choix suivent depuis le [document 48](48-formulaires.md).
+- La réservation d'un séjour garde le prix dessiné. Les formulaires et les choix suivent depuis le [document 49](49-formulaires.md).
 - Les réglages choisis ne sont pas gardés après une fermeture.
 - Tous les restaurants ont le même menu.
