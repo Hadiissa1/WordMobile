@@ -74,6 +74,8 @@ for (const [id, only] of [["ecommerce", "Boutique"], ["messaging", "Messagerie"]
     { cwd: project, stdio: "inherit" },
   );
   console.log(`${id} : ${status === 0 ? "tout répond" : "ERREUR"}`);
+  // Avec -quiet, xcodebuild tait la raison de l'échec.
+  if (status !== 0) spawnSync("xcrun", ["xcresulttool", "get", "test-results", "tests", "--path", join(work, `${id}.xcresult`)], { stdio: "inherit" });
   failed ||= status !== 0;
 }
 process.exit(failed ? 1 : 0);
