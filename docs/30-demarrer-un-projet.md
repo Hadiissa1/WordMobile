@@ -70,7 +70,7 @@ E-commerce, agent IA, SaaS, réseau social, messagerie, livraison de repas,
 banque, tâches, sport, voyage, éducation, santé, musique, immobilier. Et
 l'exemple blanc.
 
-Chaque modèle est un design ordinaire : 7 à 19 écrans déjà
+Chaque modèle est un design ordinaire : 7 à 20 écrans déjà
 [reliés](26-parcours.md), où [tout ce qui se touche répond](47-modeles-complets.md), un thème clair et sombre, des textes d'exemple. Tout
 se modifie. Les photos sont des emplacements, avec leur description.
 
