@@ -192,6 +192,19 @@ Pour la version Android à publier, ajoutez aussi l'accès à Internet dans
     orders: "lib/orders.dart",
     fees: "lib/cart_items.dart",
   },
+  "jetpack-compose": {
+    how: `Dans l'application, écrivez l'adresse du serveur dans \`data/ServerAddress.kt\`, puis relancez-la :
+
+\`\`\`kotlin
+const val SERVER_ADDRESS = "https://votre-serveur"
+\`\`\`
+
+Pendant le travail, l'émulateur Android joint le serveur de votre ordinateur à
+\`http://10.0.2.2:3000\`. L'application publiée n'accepte que \`https://\`.`,
+    catalog: "data/Catalog.kt",
+    orders: "data/Orders.kt",
+    fees: "data/CartItems.kt",
+  },
 };
 
 /** Ce que l'application demande au serveur une fois reliée. */

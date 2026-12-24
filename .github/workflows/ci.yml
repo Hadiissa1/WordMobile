@@ -479,6 +479,18 @@ jobs:
   code-compose:
     name: Code généré, Jetpack Compose
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -505,6 +517,15 @@ jobs:
       - name: Le projet complet se compile tel qu'il est livré
         working-directory: /tmp/projets/tout
         run: gradle assembleDebug --console=plain
+      - name: Avec une base de données, tout se compile, se dessine, et un achat va jusqu'au bout
+        run: |
+          SERVICES=postgresql,render node apps/editor/scripts/generate.mjs jetpack-compose /tmp/en-ligne
+          node apps/editor/scripts/check-compose.mjs /tmp/en-ligne
+          mv /tmp/en-ligne/ecommerce/server /tmp/en-ligne/_ensemble/server
+          node apps/editor/scripts/shop-server.mjs /tmp/en-ligne/_ensemble gradle testDebugUnitTest --rerun --tests GrandClair --tests ServeurTest --console=plain
+          cd /tmp/en-ligne/ecommerce && gradle assembleDebug --console=plain
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5433/postgres
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -512,6 +533,7 @@ jobs:
           path: |
             /tmp/projets/_ensemble/app/build/ecrans
             /tmp/projets/_ensemble/app/build/reports/tests
+            /tmp/en-ligne/_ensemble/app/build/reports/tests
           retention-days: 7
 
   # Les Mac de GitHub sont rares. On n'en demande un que si le code Swift écrit,

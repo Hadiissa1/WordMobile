@@ -5,7 +5,7 @@
 // L'essai dessine chaque écran sur un grand et un petit téléphone, en clair et en
 // sombre, garde l'image, et échoue si un élément dépasse sur le côté ou si un
 // texte est écrasé.
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -141,4 +141,6 @@ ${screens.join("\n")}
 );
 // Les gestes ne se jouent que si les modèles qu'ils utilisent sont là.
 if (["ecommerce", "messaging", "health", "banking"].every((id) => ids.includes(id))) cpSync(fileURLToPath(new URL("check-compose/VivantTest.kt", import.meta.url)), join(test, "VivantTest.kt"));
+// Avec un serveur : un achat complet, lancé par shop-server.mjs.
+if (existsSync(join(dir, "ecommerce/server"))) cpSync(fileURLToPath(new URL("check-compose/ServeurTest.kt", import.meta.url)), join(test, "ServeurTest.kt"));
 console.log(`${ids.length} projets, ${screens.length} écrans`);

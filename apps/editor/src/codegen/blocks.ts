@@ -20,6 +20,8 @@ export interface Block {
   notes?: string[];
   /** Dans un bloc : affiché seulement si c'est vrai. */
   when?: Doc;
+  /** Dans un bloc : répété, par `for (item in items) {` ou `ForEach(items) { item in`. */
+  loop?: string;
 }
 /** Un morceau simple, un appel, ou une liste. */
 export type Doc = string | Block | { items: Doc[] };
@@ -97,8 +99,9 @@ export function printer(s: Syntax) {
       for (const child of body) {
         const named = typeof child === "object" && !isItems(child) ? child : undefined;
         const mine = named?.id ?? own;
-        const deep = named?.when === undefined ? STEP : 2 * STEP;
+        const deep = named?.when === undefined && !named?.loop ? STEP : 2 * STEP;
         if (named?.when !== undefined) lines.push(...indent(print(named.when, mine, room - STEP, s.test[0], s.test[1]), STEP));
+        else if (named?.loop) lines.push({ text: `${" ".repeat(STEP)}${named.loop}`, id: mine });
         lines.push(...(named?.notes ?? []).map((n): Line => ({ text: `${" ".repeat(deep)}// ${n}`, id: mine })));
         lines.push(...indent(print(child, own, room - deep), deep));
         if (deep > STEP) lines.push({ text: `${" ".repeat(STEP)}}`, id: mine });
