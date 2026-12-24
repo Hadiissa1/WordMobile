@@ -48,7 +48,7 @@ flowchart LR
 | Vérifier le sombre, les tailles et l'accessibilité | Onglet **Vérifier** : l'écran sur cinq téléphones, ou en clair et en sombre, problèmes encadrés et corrections en un clic. Détails : [vérifier](31-verifier.md) |
 | Annuler, rétablir | Boutons ou `Ctrl+Z`, `Ctrl+Maj+Z` / `Ctrl+Y`. Les frappes dans un même champ comptent pour une seule étape |
 | Vérifier en continu | Badge en haut à droite : le **validateur Rust** (le même que celui du serveur) vérifie le design à chaque modification. Les problèmes sont listés sous le téléphone ; un clic sélectionne l'élément fautif, encadré en rouge |
-| Ne rien perdre | Le brouillon est gardé dans le navigateur à chaque modification |
+| Ne rien perdre | Le brouillon est gardé dans le navigateur à chaque modification, même si la page se ferme aussitôt |
 | Fichiers | « Ouvrir… » un `.wordmobile.json` (vérifié avant d'être ouvert ; une version `0.1` passe en `0.2`) ; « Exporter » ouvre la page du brief, de l'accès MCP et du fichier à télécharger ([doc 33](33-interface-studio.md)) |
 | Enregistrer en ligne | « Se connecter », puis « Projets en ligne » : choisir l'équipe, ouvrir un projet, ou créer un projet avec le design en cours. « Enregistrer » (`Ctrl+S`) envoie une nouvelle révision |
 | Travailler à plusieurs sans s'écraser | Si quelqu'un a enregistré entre-temps, rien n'est écrasé : un bandeau propose de charger sa version ou de garder la sienne |
