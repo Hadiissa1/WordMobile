@@ -191,6 +191,33 @@
     "target": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]{1,39}$"
+    },
+    "services": {
+      "type": "object",
+      "properties": {
+        "database": {
+          "type": "string",
+          "enum": [
+            "postgresql",
+            "supabase",
+            "neon"
+          ]
+        },
+        "hosting": {
+          "type": "string",
+          "enum": [
+            "docker",
+            "vercel",
+            "cloudflare",
+            "render"
+          ]
+        }
+      },
+      "required": [
+        "database",
+        "hosting"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
