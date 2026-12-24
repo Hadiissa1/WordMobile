@@ -1,6 +1,6 @@
 # Le code en direct
 
-> État : ✅ construit pour React Native et Flutter. Demandé par Hadi le 24 décembre 2026 : « on ajoute un bouton dans l'écran, en même temps il est ajouté dans un code ».
+> État : ✅ construit pour React Native, Flutter, Jetpack Compose et SwiftUI. Demandé par Hadi le 24 décembre 2026 : « on ajoute un bouton dans l'écran, en même temps il est ajouté dans un code ».
 
 WordMobile ne fait pas des images d'applications. Pendant qu'on dessine, il écrit le projet mobile : mêmes écrans, même thème, même navigation. Ce projet se télécharge et se lance.
 
@@ -12,7 +12,7 @@ flowchart LR
   G --> P["Panneau Code"]
   G --> Z["Projet .zip"]
   G --> F["Dossier relié"]
-  F --> A["Expo ou Flutter<br/>recharge l'application"]
+  F --> A["Expo, Flutter, Android Studio<br/>ou Xcode"]
 ```
 
 ![La vue « Les deux » : l'écran, et les lignes du bouton choisi](captures/code-en-direct.png)
@@ -22,13 +22,15 @@ flowchart LR
 - **Voir le code s'écrire.** Au-dessus du téléphone, trois vues : **Téléphone**, **Les deux** (d'office sur un écran large) ou **Code**. Le choix est gardé. Dans une petite fenêtre, « Les deux » met le code sous le téléphone. Les lignes qui viennent de changer s'allument.
 - **Passer de l'écran au code et retour.** Choisir un élément montre ses lignes ; cliquer une ligne choisit l'élément.
 - **Télécharger le projet**, depuis le panneau ou la page Exporter. Le `README.md` du projet donne les commandes.
-- **Relier un dossier** (Chrome ou Edge sur ordinateur). Chaque changement y est écrit. Si l'application tourne depuis ce dossier, elle se met à jour toute seule. Après un rechargement de la page, il faut choisir le dossier à nouveau.
+- **Relier un dossier** (Chrome ou Edge sur ordinateur). Chaque changement y est écrit. Si l'application tourne depuis ce dossier avec Expo ou Flutter, elle se met à jour toute seule ; avec Android Studio ou Xcode, il faut relancer. Après un rechargement de la page, il faut choisir le dossier à nouveau.
 
 | Techno choisie | Code |
 | --- | --- |
 | React Native, ou rien de choisi | ✅ Expo SDK 58, React Navigation, Reanimated |
 | Flutter | ✅ Flutter 3.47 ou plus, `material_ui` |
-| Jetpack Compose, SwiftUI, Kotlin Multiplatform, .NET MAUI, Ionic | 🔜 le panneau le dit, et propose de voir l'écran en React Native ou en Flutter |
+| Jetpack Compose (Android) | ✅ Kotlin 2.4, Material 3, Navigation Compose, Android 8 ou plus |
+| SwiftUI (iPhone, iPad) | ✅ iOS 17 ou plus, projet Xcode 16 ou plus, sans dépendance |
+| Kotlin Multiplatform, .NET MAUI, Ionic | 🔜 le panneau le dit, et propose de voir l'écran dans une des quatre autres |
 
 ## Sans IA, sans réseau
 
@@ -38,14 +40,16 @@ Si le design a un problème de format, le panneau garde le dernier code correct 
 
 ## Le projet écrit
 
-| | React Native | Flutter |
-| --- | --- | --- |
-| Écrans, un fichier chacun | `src/screens` | `lib/screens` |
-| Thème (clair et sombre) | `src/theme/tokens.ts` | `lib/theme.dart` |
-| Bouton, champ, graphique… | `src/components` | `lib/widgets` |
-| Navigation | `src/navigation` | `lib/navigation.dart` |
+| | React Native | Flutter | Jetpack Compose | SwiftUI |
+| --- | --- | --- | --- | --- |
+| Écrans, un fichier chacun | `src/screens` | `lib/screens` | `…/screens` | `App/Screens` |
+| Thème (clair et sombre) | `src/theme/tokens.ts` | `lib/theme.dart` | `…/theme` | `App/Theme` |
+| Bouton, champ, graphique… | `src/components` | `lib/widgets` | `…/components` | `App/Components` |
+| Navigation | `src/navigation` | `lib/navigation.dart` | `…/navigation` | `App/Navigation` |
 
-- L'id d'un élément devient son `testID` ou sa `Key` : un test du projet retrouve l'élément du design.
+`…` est le dossier du paquet Kotlin : `app/src/main/kotlin/com/example/<nom>`.
+
+- L'id d'un élément devient son `testID` (React Native), sa `Key` (Flutter), son `testTag` (Compose) ou son `accessibilityIdentifier` (SwiftUI) : un test du projet retrouve l'élément du design.
 - Les états d'un écran ([document 34](34-etats.md)) deviennent un réglage `status` de cet écran.
 - Une note ouverte devient un commentaire « À faire » ; une donnée reliée ([document 39](39-donnees-reelles.md)) un commentaire « Donnée ».
 - Seuls les composants utilisés sont écrits. Ils viennent de vrais fichiers, dans `apps/editor/kits`.
@@ -61,17 +65,18 @@ WordMobile ne touche qu'à ce qu'il a écrit. `wordmobile.generated.json` garde 
 
 ## Sécurité
 
-Un design peut venir d'un inconnu. Ses textes ne deviennent jamais du code : ils passent par `tsString`, `dartString`, `comment` ou `Names` (`src/codegen/common.ts`), et les tests essaient des textes piégés. Seules les images en `https` sont reprises. Les chemins qui sortent du dossier sont refusés, même s'ils viennent du manifeste.
+Un design peut venir d'un inconnu. Ses textes ne deviennent jamais du code : ils passent par `tsString`, `dartString`, `kotlinString`, `swiftString`, `comment` ou `Names` (`src/codegen/common.ts`), et les tests essaient des textes piégés. Seules les images en `https` sont reprises. Les chemins qui sortent du dossier sont refusés, même s'ils viennent du manifeste.
 
 ## Organisation du code
 
 | Fichier (`apps/editor`) | Rôle |
 | --- | --- |
-| `src/codegen/reactNative.ts`, `flutter.ts` | Un générateur par techno |
-| `src/codegen/common.ts` | Textes, noms, thème complet, ce que les deux partagent |
+| `src/codegen/reactNative.ts`, `flutter.ts`, `compose.ts`, `swiftui.ts` | Un générateur par techno |
+| `src/codegen/blocks.ts`, `flex.ts`, `shapes.ts` | Ce que Compose et SwiftUI partagent : écriture du code, mise en page, dessins |
+| `src/codegen/common.ts` | Textes, noms, thème complet, ce que tous partagent |
 | `src/codegen/folder.ts`, `zip.ts`, `lines.ts` | Dossier relié, archive, lignes nouvelles et couleurs |
 | `src/ui/CodePane.tsx`, `useCode.ts` | Le panneau |
-| `kits/react-native`, `kits/flutter` | Les composants livrés avec le projet |
+| `kits/` : `react-native`, `flutter`, `compose`, `swiftui` | Les composants livrés avec le projet |
 
 Ajouter une techno : un fichier dans `src/codegen`, un dossier dans `kits`, une ligne dans `CODE_TARGETS`, `codeTargetOf` et `generateProject`.
 
