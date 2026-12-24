@@ -23,6 +23,14 @@ describe("éditeur", () => {
     expect(screen.getByText("Conteneur vide")).toBeTruthy();
   });
 
+  it("garde le dernier changement quand la page se ferme aussitôt", async () => {
+    setup();
+    await screen.findByText(/Design valide/);
+    fireEvent.click(screen.getByRole("button", { name: /^Titre\s*Heading/ }));
+    window.dispatchEvent(new Event("pagehide"));
+    expect(localStorage.getItem("wordmobile.draft.v1")).toContain(`"id":"title"`);
+  });
+
   it("ajoute un élément, le modifie, puis annule", async () => {
     setup();
     await screen.findByText(/Design valide/);

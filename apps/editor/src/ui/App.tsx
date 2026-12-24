@@ -291,14 +291,23 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const nothingYet = starting?.first ?? false;
   useEffect(() => {
     if (nothingYet) return;
-    const t = setTimeout(() => {
+    const save = () => {
       try {
         localStorage.setItem(DRAFT_KEY, JSON.stringify({ design, link, ...(Object.keys(edits).length ? { code: edits } : {}), ...(reviews.length ? { reviews } : {}), ...(samples.local ? { samples: samples.local } : {}) } satisfies Draft));
       } catch {
         /* stockage plein ou interdit : l'export de fichier reste possible */
       }
+    };
+    const t = setTimeout(() => {
+      window.removeEventListener("pagehide", save);
+      save();
     }, 300);
-    return () => clearTimeout(t);
+    // Page rechargée ou fermée avant ce délai : le dernier changement est gardé quand même.
+    window.addEventListener("pagehide", save);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("pagehide", save);
+    };
   }, [design, link, reviews, edits, samples.local, nothingYet]);
 
   useEffect(() => {
