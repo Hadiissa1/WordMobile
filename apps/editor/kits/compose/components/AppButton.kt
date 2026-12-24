@@ -53,7 +53,6 @@ fun AppButton(
         if (icon != null) AppIcon(icon, size = 18.dp, color = color)
         Text(
             text = label,
-            modifier = Modifier.weight(1f, fill = false),
             color = color,
             textAlign = TextAlign.Center,
             style = AppText.button,

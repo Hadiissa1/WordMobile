@@ -18,6 +18,8 @@ export interface Ctx {
   tall: boolean;
   /** Zone qui défile sur le côté : pas de largeur maximale. */
   endless: boolean;
+  /** Quelque part dans une telle zone, sans largeur donnée : rien à partager. */
+  loose: boolean;
   /** Les enfants d'une ligne ont tous la hauteur du plus grand. */
   even: boolean;
   /** Couleur des icônes, en code. */
@@ -27,7 +29,7 @@ export interface Ctx {
   /** Écart avec l'élément d'avant dans une liste, en code. */
   separator?: string;
 }
-export const ROOT: Ctx = { dir: null, stretch: true, shrink: false, tall: true, endless: false, even: false, ink: "c.text", start: 0 };
+export const ROOT: Ctx = { dir: null, stretch: true, shrink: false, tall: true, endless: false, loose: false, even: false, ink: "c.text", start: 0 };
 
 /** Types qui prennent toute la largeur qu'on leur laisse. */
 const HUNGRY = new Set(["input", "chart", "table", "scene", "drawing", "diagram", "header", "tabbar"]);
@@ -68,7 +70,7 @@ export function place(el: Element, ctx: Ctx, tokens: Tokens): Place {
   const fixedWidth = sized(el) && !fill;
   const fixedHeight = s.height !== undefined && s.height !== "fill" && s.height !== "hug" && resolveSize(tokens, s.height) !== undefined;
   const capped = ctx.endless && hungry(el);
-  const free = ctx.dir === "row" && !ctx.endless && !fixedWidth;
+  const free = ctx.dir === "row" && !ctx.loose && !fixedWidth;
   const part = free ? (s.flex ?? (fill || hungry(el) ? 1 : 0)) : ctx.dir === "column" && ctx.tall ? (s.flex ?? (s.height === "fill" ? 1 : 0)) : 0;
   const block = isContainer(el) || boxy(el);
   const wide = ctx.dir === null || (!fixedWidth && !capped && s.width !== "hug" && (ctx.dir === "row" ? part > 0 && !ctx.shrink : fill || hungry(el) || (ctx.stretch && block)));
@@ -88,9 +90,10 @@ export function inside(el: Container, ctx: Ctx, tokens: Tokens) {
   const stretch = !row && align === "stretch" && (!ctx.shrink || measure || kids.some(hungry));
   const fixed = el.style?.height !== undefined && resolveSize(tokens, el.style.height) !== undefined;
   const even = row && align === "stretch" && !scroll && (fixed || filled || (kids.length > 1 && kids.some(boxy)));
+  const loose = (row && scroll) || (ctx.loose && !(ctx.endless && hungry(el)) && (!sized(el) || el.style?.width === "fill"));
   // Une ligne ne coupe pas ses textes toute seule : celui qui peut être long devient souple.
-  const longest = row && !scroll && !kids.some((k) => shares(k) || hungry(k)) ? kids.reduce<Element | null>((a, k) => (reach(k) > Math.max(12, a ? reach(a) : 0) ? k : a), null) : null;
-  const own: Ctx = { dir: row ? "row" : "column", stretch, shrink: row ? ctx.shrink : !stretch, tall: filled, endless: row && scroll, even, ink: ctx.ink, start: 0 };
+  const longest = row && !loose && !kids.some((k) => shares(k) || hungry(k)) ? kids.reduce<Element | null>((a, k) => (reach(k) > Math.max(12, a ? reach(a) : 0) ? k : a), null) : null;
+  const own: Ctx = { dir: row ? "row" : "column", stretch, shrink: row ? ctx.shrink : !stretch, tall: filled, endless: row && scroll, loose, even, ink: ctx.ink, start: 0 };
   /** La ligne doit d'abord mesurer le plus haut. */
   return { own, measure, longest, even: even && !fixed && !filled };
 }

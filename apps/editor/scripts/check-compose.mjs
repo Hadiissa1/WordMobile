@@ -3,7 +3,8 @@
 //   node scripts/generate.mjs jetpack-compose <dossier>
 //   node scripts/check-compose.mjs <dossier> && cd <dossier>/_ensemble && gradle testDebugUnitTest
 // L'essai dessine chaque écran sur un grand et un petit téléphone, en clair et en
-// sombre, garde l'image, et échoue si un élément dépasse sur le côté.
+// sombre, garde l'image, et échoue si un élément dépasse sur le côté ou si un
+// texte est écrasé.
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -89,7 +90,7 @@ abstract class Ecrans(private val case: Case) {
         file.parentFile!!.mkdirs()
         file.outputStream().use { root.captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
         File(file.path.replace(".png", ".txt")).writeText(places.toString())
-        assertEquals("ils dépassent", emptyList<String>(), out)
+        assertEquals("ils dépassent ou sont écrasés", emptyList<String>(), out)
         assertTrue(node.children.isNotEmpty())
     }
 
@@ -106,6 +107,10 @@ abstract class Ecrans(private val case: Case) {
         val left = node.positionInRoot.x
         if (left < -1 || left + node.size.width > width + 1) {
             out += node.config.getOrNull(SemanticsProperties.TestTag) ?: node.config.toString()
+        }
+        // Un texte écrasé s'écrit une lettre par ligne.
+        if (SemanticsProperties.Text in node.config && node.size.height > 48 && node.size.height > 3 * node.size.width) {
+            out += "écrasé : \${node.config[SemanticsProperties.Text]}"
         }
         // Ce qui défile sur le côté a le droit de dépasser.
         if (SemanticsProperties.HorizontalScrollAxisRange !in node.config) {
