@@ -10,7 +10,7 @@ export interface FlowState {
   flow: Flow;
   /** Écran affiché. */
   current: Screen;
-  follow: (to: string | null, how: { transition?: Link["transition"]; tab?: boolean }) => void;
+  follow: (to: string | null, how: { transition?: Link["transition"]; tab?: boolean; article?: string }) => void;
   restart: () => void;
   /** Pose le parcours à un moment d'un scénario. */
   place: (stack: { screenId: string; transition: Link["transition"] }[]) => void;
@@ -66,9 +66,9 @@ export function useFlow(design: Design, screen: Screen | undefined, active: bool
   return {
     flow,
     current: design.screens.find((s) => s.id === flow.stack.at(-1)!.screenId) ?? design.screens[0],
-    follow: (to, { transition = "push", tab }) => {
+    follow: (to, { transition = "push", tab, article }) => {
       setMessage(to === null && flow.stack.length < 2 ? "Rien avant cet écran : c'est le départ du parcours." : null);
-      setFlow(to === null ? goBack(flow) : tab ? openTab(flow, to) : openScreen(flow, to, transition));
+      setFlow(to === null ? goBack(flow) : tab ? openTab(flow, to) : openScreen(flow, to, transition, article));
     },
     restart,
     place: (stack) => {

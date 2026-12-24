@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../cart.dart';
+import '../money.dart';
 import '../theme.dart';
 
 /// Les articles ajoutés depuis l'application, sous ceux du design.

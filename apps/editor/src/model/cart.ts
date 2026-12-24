@@ -6,37 +6,9 @@
  */
 import { findItems, searchWords } from "./behavior";
 import { actionOf } from "./links";
+import { amountOf, PRICE, QUANTITY, withAmount, withQuantity } from "./money";
 import { findById as find, walk } from "./tree";
 import { isContainer, type Design, type Element, type Screen } from "./types";
-
-/* ---------- Montants. Mêmes règles dans les projets générés (kits). ---------- */
-
-const PRICE = /[€$£]\s?\d(?:[\d.,]*\d)?|\d(?:[\d\s.,]*\d)?\s?(?:€|\$|£|(?:eur|usd|da|dh|mad|dzd|tnd|fcfa)\b)/i;
-const NUMBER = /\d(?:[\d\s.,]*\d)?/;
-const QUANTITY = /((?:quantit[ée]|quantity|qt[ée]|qty)\s*:?\s*)\d+|^([x×]\s?)\d+$/i;
-
-/** Montant écrit dans un texte : « Payer 1 299,90 € » → 1299.9. */
-export function amountOf(text: string): number {
-  const number = (PRICE.exec(text)?.[0].match(NUMBER)?.[0] ?? "0").replace(/\s/g, "");
-  const cents = /[.,](\d{1,2})$/.exec(number)?.[1] ?? "";
-  return Number(`${number.slice(0, cents ? -cents.length - 1 : undefined).replace(/[.,]/g, "")}.${cents || 0}`);
-}
-
-/** Le même texte avec un autre montant, écrit de la même façon. */
-export function withAmount(text: string, amount: number): string {
-  return text.replace(PRICE, (price) =>
-    price.replace(NUMBER, (number) => {
-      const decimals = /([.,])\d{1,2}$/.exec(number);
-      const mark = decimals?.[1] ?? ",";
-      const digits = decimals || !Number.isInteger(Math.round(amount * 100) / 100) ? 2 : 0;
-      const [whole, cents] = amount.toFixed(digits).split(".");
-      const between = /\d([\s.,])\d{3}(?!\d)/.exec(number)?.[1] ?? (mark === "," ? "\u00a0" : ",");
-      return whole.replace(/\B(?=(\d{3})+$)/g, between) + (cents ? mark + cents : "");
-    }),
-  );
-}
-
-export const withQuantity = (text: string, quantity: number): string => text.replace(QUANTITY, (_, word?: string, times?: string) => `${word ?? times}${quantity}`);
 
 /* ---------- Lire le design ---------- */
 
@@ -198,7 +170,7 @@ export function changeLine(cart: Cart, state: CartState, id: string, by: number)
 export function addArticle(cart: Cart, state: CartState, article: Article): CartState {
   const known = linesIn(cart, state).find((l) => nameOf(l.title) === nameOf(article.title));
   if (known) return changeLine(cart, state, known.id, 1);
-  return { ...state, added: [...state.added, { ...article, id: `+${nameOf(article.title)}`, quantity: 1 }] };
+  return { ...state, added: [...state.added, { title: article.title, price: article.price, id: `+${nameOf(article.title)}`, quantity: 1 }] };
 }
 
 const totalOf = (lines: CartLine[]) => lines.reduce((n, l) => n + amountOf(l.price) * l.quantity, 0);

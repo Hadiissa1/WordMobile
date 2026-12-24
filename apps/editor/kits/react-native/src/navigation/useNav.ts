@@ -16,9 +16,9 @@ export const ANIMATIONS = {
 export function useNav() {
   const navigation = useNavigation<NavigationProp<Routes>>();
   return {
-    /** Ouvre un écran par-dessus celui-ci. */
-    go: (name: ScreenId, transition: Transition = 'push') =>
-      navigation.dispatch(StackActions.push(name, { transition })),
+    /** Ouvre un écran par-dessus celui-ci ; `article` : celui dont la fiche s'ouvre. */
+    go: (name: ScreenId, transition: Transition = 'push', article?: string) =>
+      navigation.dispatch(StackActions.push(name, { transition, article })),
     back: () => {
       if (navigation.canGoBack()) navigation.goBack();
     },

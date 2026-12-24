@@ -5,7 +5,8 @@
  */
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from "react";
 import { matches, type Behavior, type Choice, type Elsewhere } from "../model/behavior";
-import { amountOf, withAmount, type CartLine, type ScreenCart } from "../model/cart";
+import type { CartLine, ScreenCart } from "../model/cart";
+import { amountOf, withAmount } from "../model/money";
 import { Icon } from "./icons";
 
 export interface Live {
@@ -37,6 +38,10 @@ export interface Live {
     /** Un de plus, un de moins, ou 0 pour retirer. */
     change: (line: string, by: number) => void;
   } | null;
+  /** Carte ou ligne → article dont elle ouvre la fiche. */
+  opens: ReadonlyMap<string, string>;
+  /** Le même, pour un élément trouvé dans une autre page. */
+  articleOf: (e: Elsewhere) => string | undefined;
   /** Bouton touché qui n'a ni lien ni effet. */
   inert: (label: string) => void;
 }
@@ -46,7 +51,7 @@ type Color = (ref: string, fallback: string) => string;
 /** Au-delà, on précise sa recherche. */
 const MAX_SHOWN = 5;
 
-export function SearchResults({ live, color, font, onOpen }: { live: Live; color: Color; font: (ref: string) => CSSProperties; onOpen: (screenId: string) => void }) {
+export function SearchResults({ live, color, font, onOpen }: { live: Live; color: Color; font: (ref: string) => CSSProperties; onOpen: (screenId: string, article?: string) => void }) {
   const query = live.query.trim();
   const found = query ? live.elsewhere.filter((e) => matches(e.text, query)).slice(0, MAX_SHOWN) : [];
   if (!live.none && !found.length) return null;
@@ -56,7 +61,7 @@ export function SearchResults({ live, color, font, onOpen }: { live: Live; color
       {live.none ? <span style={{ ...font("font.body"), color: muted }}>{query ? `Aucun résultat ici pour « ${query} ».` : "Aucun résultat."}</span> : null}
       {found.length ? <span style={{ ...font("font.caption"), color: muted }}>Dans les autres pages</span> : null}
       {found.map((e) => {
-        const open = () => onOpen(e.to ?? e.screenId);
+        const open = () => onOpen(e.to ?? e.screenId, live.articleOf(e));
         return (
           <div
             key={`${e.screenId}-${e.id}`}

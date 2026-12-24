@@ -170,6 +170,8 @@ export interface Step {
   screenId: string;
   /** Comment l'écran est arrivé ; le retour joue la même transition à l'envers. */
   transition: Transition;
+  /** Article dont la fiche s'ouvre (model/article.ts). */
+  article?: string;
 }
 
 export interface Flow {
@@ -189,8 +191,8 @@ export function startFlow(screenId: string, key = 0): Flow {
   return { stack: [{ key, screenId, transition: "none" }], arriving: null, leaving: null, next: key + 1 };
 }
 
-export function openScreen(f: Flow, screenId: string, transition: Transition): Flow {
-  const step = { key: f.next, screenId, transition };
+export function openScreen(f: Flow, screenId: string, transition: Transition, article?: string): Flow {
+  const step = { key: f.next, screenId, transition, ...(article === undefined ? {} : { article }) };
   return { stack: [...f.stack, step].slice(-MAX_STACK), arriving: step.key, leaving: null, next: f.next + 1 };
 }
 

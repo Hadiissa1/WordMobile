@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { amountOf, useCart, withAmount } from '../cart';
+import { useCart } from '../cart';
+import { amountOf, withAmount } from '../money';
 import { font, useColors } from '../theme';
 import { Icon } from './Icon';
 

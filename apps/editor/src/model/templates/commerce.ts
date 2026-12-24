@@ -41,7 +41,7 @@ export const ecommerce = template({
       body: [
         k.image("Photo du sac en toile", 280),
         k.row([k.title("39,90 €", "primary"), k.row([k.icon("star", { color: "primary", size: 18 }), k.cap("4,7 (128 avis)")], { role: "note", gap: 1 })], { role: "prix et note", justify: "between" }),
-        k.body("Toile de coton épaisse, deux poches intérieures et une anse réglable. Contient un ordinateur de 14 pouces."),
+        k.body("Choisi pour durer, vérifié avant chaque envoi. Une question ? Notre équipe vous répond en moins de 24 heures."),
         k.sub("Couleur"),
         k.chips("Sable", "Noir", "Olive"),
         k.list("livraison", [k.item("Livraison offerte", "Chez vous sous 3 jours", { icon: "truck" }), k.item("Retour gratuit", "Pendant 30 jours", { icon: "refresh" })]),
@@ -180,10 +180,10 @@ export const travel = template({
     ["stay", "Logement", (k) => ({
       header: { title: "Maison du port", back: true, actions: ["heart", "share"] },
       body: [
-        k.image("Vue de la terrasse sur le port", 240),
+        k.image("Photo du logement", 240),
         k.title("Maison du port"),
-        k.row([k.icon("pin", { color: "muted", size: 18 }), k.body("Marseille, France", "muted")], { role: "lieu", gap: 1 }),
-        k.body("Une maison lumineuse à deux minutes du port, avec une terrasse et trois chambres."),
+        k.row([k.icon("pin", { color: "muted", size: 18 }), k.body("Marseille, 4 voyageurs", "muted")], { role: "lieu", gap: 1 }),
+        k.body("Un logement lumineux et calme, avec tout le nécessaire pour un court ou un long séjour."),
         k.split([k.stat("Chambres", "3"), k.stat("Lits", "4"), k.stat("Note", "4,9")], "chiffres du logement"),
         k.list("équipements", [k.item("Wi-Fi rapide", "Fibre dans toute la maison", { icon: "check" }), k.item("Cuisine équipée", "Four, lave-vaisselle", { icon: "check" })]),
       ],
@@ -237,13 +237,14 @@ export const realEstate = template({
       return { header: { title: "Annonces", actions: ["filter"] }, tab: 0, body: [k.search("Ville ou code postal"), k.chips("Acheter", "Louer", "Neuf"), ad("Appartement avec balcon", "Nantes, 3 pièces, 68 m²", "285 000 €"), ad("Maison avec jardin", "Rezé, 5 pièces, 112 m²", "398 000 €")] };
     }],
     ["listing", "Fiche du bien", (k) => ({
-      header: { title: "Appartement", back: true, actions: ["heart", "share"] },
+      header: { title: "Fiche du bien", back: true, actions: ["heart", "share"] },
       body: [
         k.image("Photo du séjour", 240),
         k.title("285 000 €", "primary"),
-        k.body("Appartement avec balcon, Nantes centre"),
-        k.split([k.stat("Surface", "68 m²"), k.stat("Pièces", "3"), k.stat("Étage", "2")], "chiffres du bien"),
-        k.body("Séjour plein sud, cuisine ouverte et deux chambres au calme. Cave et place de vélo comprises.", "muted"),
+        k.sub("Appartement avec balcon"),
+        k.cap("Nantes, 3 pièces, 68 m²"),
+        k.split([k.stat("Énergie", "B"), k.stat("Cave", "Oui"), k.stat("Vélos", "2")], "chiffres du bien"),
+        k.body("Séjour lumineux, cuisine ouverte et chambres au calme. Cave et place de vélo comprises.", "muted"),
         k.list("autour", [k.item("Tramway", "À 3 minutes à pied", { icon: "pin" }), k.item("École", "À 6 minutes à pied", { icon: "book" })]),
       ],
       footer: [k.button("Demander une visite", { icon: "calendar", to: "request", modal: true })],
