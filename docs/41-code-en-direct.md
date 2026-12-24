@@ -15,11 +15,11 @@ flowchart LR
   F --> A["Expo ou Flutter<br/>recharge l'application"]
 ```
 
-![Le bouton « J'achète » ajouté à l'écran, et ses lignes dans le code](captures/code-en-direct.png)
+![La vue « Les deux » : l'écran, et les lignes du bouton choisi](captures/code-en-direct.png)
 
 ## Ce qu'on peut faire
 
-- **Voir le code s'écrire.** Le panneau Code est à droite du téléphone (bouton « Code », ouvert d'office sur un écran large). Les lignes qui viennent de changer s'allument.
+- **Voir le code s'écrire.** Au-dessus du téléphone, trois vues : **Téléphone**, **Les deux** (d'office sur un écran large) ou **Code**. Le choix est gardé. Dans une petite fenêtre, « Les deux » met le code sous le téléphone. Les lignes qui viennent de changer s'allument.
 - **Passer de l'écran au code et retour.** Choisir un élément montre ses lignes ; cliquer une ligne choisit l'élément.
 - **Télécharger le projet**, depuis le panneau ou la page Exporter. Le `README.md` du projet donne les commandes.
 - **Relier un dossier** (Chrome ou Edge sur ordinateur). Chaque changement y est écrit. Si l'application tourne depuis ce dossier, elle se met à jour toute seule. Après un rechargement de la page, il faut choisir le dossier à nouveau.
