@@ -39,13 +39,24 @@ Une ligne que l'écran ne sait pas montrer porte une barre orange. Elle va dans 
 
 Si l'écran est supprimé, son code reste dans la liste des fichiers, sous « Sans écran », mais ne va plus dans l'application.
 
-Ce code est rangé dans **ce navigateur** : avec le brouillon, et par projet en ligne. Il n'est ni dans le fichier `.wordmobile.json`, ni sur le serveur, ni dans les versions de l'historique. Sur un autre ordinateur, on ne le retrouve pas : l'archive ou le dossier relié sont les bons moyens de l'emporter.
+Ce code s'enregistre **avec le projet en ligne**, par le même bouton que le design : on le retrouve sur un autre ordinateur. Toute l'équipe le voit, et il va dans l'application de chacun ; un éditeur peut le changer, un lecteur non. Si quelqu'un a enregistré entre-temps, l'éditeur demande quoi garder, comme pour le design. Sans projet en ligne, il reste dans le brouillon de ce navigateur.
+
+Une version plus ancienne de l'historique ne ramène pas son code, le fichier `.wordmobile.json` ne le contient pas, et Claude Code ne le reçoit pas par MCP.
+
+### Sur le serveur
+
+| Route | Rôle |
+| --- | --- |
+| `GET /v1/projects/{id}/code` | Lecteur. Le code du projet, un objet vide s'il n'y en a pas |
+| `PUT /v1/projects/{id}/code` | Éditeur. `If-Match` porte la révision du design avec laquelle ce code va : sans elle 428, dépassée 412. Un objet vide l'efface |
+
+La forme est `{techno: {fichier: {base, mine, screenId?}}}` : le code généré d'alors et celui de la personne. Le serveur accepte 1 Mo, 300 fichiers et des chemins qui restent dans le projet ; il range ce code sans jamais l'exécuter. Le journal d'audit note l'action et le nombre de fichiers, jamais leur contenu.
 
 ## Pourquoi essayer au lieu d'analyser
 
 Un analyseur par techno serait à refaire pour chaque nouvelle techno. WordMobile sait déjà écrire le code d'un design : il essaie donc de petits changements, génère leur code, et garde ceux qui rapprochent du texte tapé. Un changement n'est accepté que s'il explique ce qui est écrit, et si le design reste valide. Une nouvelle techno marche sans rien ajouter ici, sauf la forme de ses id (`ID_FORMS`).
 
-Tout se passe dans le navigateur, sans IA et sans réseau. Le code tapé n'est jamais exécuté.
+La lecture se fait dans le navigateur, sans IA et sans réseau. Le code tapé n'est jamais exécuté.
 
 | Fichier (`apps/editor/src`) | Rôle |
 | --- | --- |
@@ -55,10 +66,13 @@ Tout se passe dans le navigateur, sans IA et sans réseau. Le code tapé n'est j
 | `codegen/merge.ts` | Code gardé, réuni au code généré |
 | `ui/CodePane.tsx`, `ui/useCode.ts` | Le champ, l'attente de 350 ms, l'état affiché |
 
+Côté serveur : `crates/server/src/routes/project_code.rs` et `migrations/0018_project_code.sql`.
+
 ## Vérifications
 
 - `test/readCode.test.ts` : dans chaque techno, chaque type de changement fait l'aller-retour (design, code tapé, design), et un texte est changé dans chaque modèle.
-- `e2e/code.e2e.mjs` : on tape dans l'éditeur, dans les quatre technos, et l'écran change.
+- `e2e/code.e2e.mjs` : on tape dans l'éditeur, dans les quatre technos, et l'écran change ; une ligne à soi, enregistrée en ligne, revient dans un autre navigateur.
+- `crates/server/tests/project_code.rs` : aller-retour, conflit, formes refusées, rôles et équipes.
 
 ## Limites
 

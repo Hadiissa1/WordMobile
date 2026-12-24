@@ -135,6 +135,7 @@ Toutes les routes métier sont sous `/v1` et demandent un jeton dans `Authorizat
 | `PUT /v1/projects/{id}/phone-preview/{aperçu}/requests`, `PUT .../requests/{demande}` | éditeur, pour son propre lien | Étape 18 : accepter les demandes du téléphone, en prendre une et dire comment elle a fini, voir [la dictée](38-dictee-vocale.md) |
 | `POST /v1/phone-preview/requests` | lien d'aperçu `wmp_...`, si l'éditeur l'accepte | Étape 18 : déposer une demande |
 | `GET`, `PUT`, `DELETE /v1/projects/{id}/sample-data` | lecteur / éditeur / éditeur | Étape 19 : exemples de données du projet, voir [les données réelles](39-donnees-reelles.md) |
+| `GET`, `PUT /v1/projects/{id}/code` | lecteur / éditeur | Code écrit à la main, voir [modifier le code](43-modifier-le-code.md#sur-le-serveur) |
 | `GET /v1/projects/{id}/contract`, `GET`, `PUT`, `PATCH`, `DELETE .../contract/{écran}/{thème}`, `GET /v1/contract/{fichier}` | lecteur / éditeur pour écrire / lien `wmc_...` | Étape 20 : écrans validés, voir [le contrat de design](40-contrat-de-design.md) |
 | `GET`, `PUT`, `DELETE /v1/orgs/{id}/targets[/{techno}]` | lecteur / propriétaire / propriétaire | Étape 21 : guides de techno d'une équipe, voir [le catalogue](42-catalogue-de-technos.md) |
 | `POST /mcp` | lecteur | Serveur MCP pour Claude Code, lecture seule sauf l'envoi du profil de projet, des exemples de données et des captures (étapes 3, 6, 7 et 19, voir [le serveur MCP](18-serveur-mcp.md)) |
@@ -323,6 +324,7 @@ Les actions sensibles laissent une trace dans la table `audit_log` :
 | `member.role_changed`, `member.removed`, `member.left` | Rôle changé (ancien et nouveau), membre retiré, départ volontaire |
 | `invitation.created`, `invitation.revoked`, `invitation.accepted` | Cycle de vie d'une invitation |
 | `project.created`, `project.renamed`, `project.deleted` | Projets |
+| `project_code.saved` | Code écrit à la main enregistré : révision et nombre de fichiers, jamais le code |
 
 Les enregistrements de design ne sont pas dans le journal : ils ont déjà leur propre historique (révisions, auteur, date).
 
@@ -498,6 +500,7 @@ La CI (`.github/workflows/ci.yml`, job « Serveur Rust + PostgreSQL + Redis ») 
 | `src/sample_data.rs`, `src/routes/sample_data.rs`, `migrations/0015_sample_data.sql` | Exemples de données (étape 19, voir [les données réelles](39-donnees-reelles.md)) |
 | `src/contract.rs`, `src/routes/contract.rs`, `contract/`, `migrations/0016_screen_contracts.sql` | Contrat de design (étape 20, voir [le contrat de design](40-contrat-de-design.md)) |
 | `src/team_targets.rs`, `src/routes/team_targets.rs`, `migrations/0017_team_targets.sql` | Guides de techno d'une équipe (étape 21, voir [le catalogue](42-catalogue-de-technos.md)) |
+| `src/routes/project_code.rs`, `migrations/0018_project_code.sql` | Code écrit à la main (voir [modifier le code](43-modifier-le-code.md)) |
 | `src/style_memory.rs`, `src/routes/style_memory.rs`, `migrations/0011_style_memory.sql` | Mémoire du style (étape 15, voir [le document 35](35-memoire-du-style.md)) |
 | `src/routes/variants.rs`, `migrations/0008_history_variants.sql` | Versions nommées et variantes (étape 8, voir [l'historique](24-historique-et-variantes.md)) |
 | `migrations/` | Schéma SQL versionné ; `0002` : comptes, invitations, règles par ligne ; `0003` : journal d'audit |

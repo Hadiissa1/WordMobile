@@ -87,7 +87,7 @@ const DRAFT_KEY = "wordmobile.draft.v1";
 
 interface Draft {
   design: Design;
-  /** Code écrit à la main : gardé ici, pas encore en ligne. */
+  /** Code écrit à la main : à côté du design, comme en ligne. */
   code?: EditedCode;
   link: CloudLink | null;
   /** Changements de l'IA à relire : hors du design, donc jamais envoyés en ligne. */
@@ -116,18 +116,15 @@ function draftSamples(d: Draft | null): SampleData | null {
   return s?.format === SAMPLE_FORMAT && Array.isArray(s.collections) && s.collections.every((c) => c && Array.isArray(c.fields) && Array.isArray(c.items)) ? s : null;
 }
 
-/** Le code écrit à la main dans un projet en ligne reste dans ce navigateur : le rouvrir le retrouve. */
-const codeKey = (projectId: string) => `wordmobile.code.${projectId}`;
-function codeOnline(projectId: string): EditedCode {
+/** Avant l'enregistrement en ligne, ce code restait dans ce navigateur : il est repris une dernière fois. */
+const oldCodeKey = (projectId: string) => `wordmobile.code.${projectId}`;
+function codeLeftHere(projectId: string): EditedCode | null {
   try {
-    return editedCode(JSON.parse(localStorage.getItem(codeKey(projectId)) ?? "null"));
+    const code = editedCode(JSON.parse(localStorage.getItem(oldCodeKey(projectId)) ?? "null"));
+    return Object.keys(code).length ? code : null;
   } catch {
-    return {};
+    return null;
   }
-}
-function keepOnline(projectId: string, code: EditedCode) {
-  if (Object.keys(code).length) localStorage.setItem(codeKey(projectId), JSON.stringify(code));
-  else localStorage.removeItem(codeKey(projectId));
 }
 
 function loadDraft(): Draft | null {
@@ -173,6 +170,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const [link, setLink] = useState<CloudLink | null>(draft?.link ?? null);
   // Dernier design enregistré en ligne (pour savoir s'il y a des changements).
   const savedDesign = useRef<Design | null>(null);
+  const savedCode = useRef<EditedCode | null>(null);
   const [serverIssues, setServerIssues] = useState<Issue[] | null>(null);
   const [theme, setTheme] = useState<Theme>(screen?.theme ?? "light");
   const [leftTab, setLeftTab] = useState<"add" | "layers">("add");
@@ -296,7 +294,6 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     const t = setTimeout(() => {
       try {
         localStorage.setItem(DRAFT_KEY, JSON.stringify({ design, link, ...(Object.keys(edits).length ? { code: edits } : {}), ...(reviews.length ? { reviews } : {}), ...(samples.local ? { samples: samples.local } : {}) } satisfies Draft));
-        if (link) keepOnline(link.projectId, edits);
       } catch {
         /* stockage plein ou interdit : l'export de fichier reste possible */
       }
@@ -310,7 +307,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     return () => clearTimeout(t);
   }, [toast]);
 
-  const dirty = link ? savedDesign.current !== design : false;
+  const dirty = link ? savedDesign.current !== design || savedCode.current !== edits : false;
 
   // Problèmes à afficher : ceux du serveur s'il vient de refuser, sinon ceux du validateur local.
   const issues = serverIssues ?? report?.issues ?? [];
@@ -620,8 +617,11 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
 
   /* ---------- Fichiers ---------- */
 
-  const replaceDesign = (d: Design, newLink: CloudLink | null) => {
-    dispatch({ type: "load", design: d, code: newLink ? codeOnline(newLink.projectId) : undefined });
+  /** `online` : le code écrit à la main, enregistré avec ce projet. */
+  const replaceDesign = (d: Design, newLink: CloudLink | null, online: EditedCode = {}) => {
+    const code = (newLink && !Object.keys(online).length && codeLeftHere(newLink.projectId)) || online;
+    dispatch({ type: "load", design: d, code });
+    savedCode.current = newLink ? online : null;
     // Les exemples ouverts ici allaient avec l'ancien design.
     if (!newLink || newLink.projectId !== link?.projectId) samples.open(null);
     setLink(newLink);
@@ -697,12 +697,12 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
 
   const openProject = async (p: Project) => {
     try {
-      const stored = await api.getDesign(p.id);
+      const [stored, online] = await Promise.all([api.getDesign(p.id), api.getCode(p.id)]);
       const run = () => {
         if (stored) {
           const r = validateDesign(stored.document);
           if (!canOpen(r)) return setToast({ kind: "error", text: "Le design en ligne est illisible par cet éditeur." });
-          replaceDesign(stored.document, { orgId: p.org_id, projectId: p.id, projectName: p.name, revision: stored.revision });
+          replaceDesign(stored.document, { orgId: p.org_id, projectId: p.id, projectName: p.name, revision: stored.revision }, online);
         } else if (starting) {
           setStarting({ ...starting, into: { orgId: p.org_id, projectId: p.id, projectName: p.name, revision: null } });
         } else {
@@ -720,6 +720,19 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     }
   };
 
+  /** Le code écrit à la main va avec la révision du design qui vient d'être enregistrée. */
+  const saveCode = async (projectId: string, revision: number, overwrite = false) => {
+    // Première révision et rien d'écrit à la main : il n'y a rien à ranger.
+    const nothing = revision === 1 && Object.keys(edits).length === 0;
+    if (overwrite || (savedCode.current !== edits && !nothing)) await api.saveCode(projectId, edits, revision);
+    savedCode.current = edits;
+    try {
+      localStorage.removeItem(oldCodeKey(projectId));
+    } catch {
+      // Stockage refusé : il n'y avait rien à reprendre.
+    }
+  };
+
   const save = async (overwriteRevision?: number) => {
     if (!link || saving) return;
     if (report && !report.ok) return setToast({ kind: "error", text: "Corrigez d'abord les problèmes listés : le serveur refuserait ce design." });
@@ -728,6 +741,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
       const saved = await api.saveDesign(link.projectId, design, overwriteRevision ?? link.revision);
       setLink({ ...link, revision: saved.revision });
       savedDesign.current = design;
+      await saveCode(link.projectId, saved.revision, overwriteRevision !== undefined);
       setConflict(null);
       setServerIssues(null);
       const waiting = review.total ? ` ${review.total} changement${review.total > 1 ? "s" : ""} à relire : pas encore dans le design.` : "";
@@ -745,8 +759,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const reloadFromServer = async () => {
     if (!link) return;
     try {
-      const stored = await api.getDesign(link.projectId);
-      if (stored) replaceDesign(stored.document, { ...link, revision: stored.revision });
+      const [stored, online] = await Promise.all([api.getDesign(link.projectId), api.getCode(link.projectId)]);
+      if (stored) replaceDesign(stored.document, { ...link, revision: stored.revision }, online);
       setToast({ kind: "ok", text: "Version du serveur chargée." });
     } catch (e) {
       setToast({ kind: "error", text: explain(e) });
@@ -761,6 +775,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     });
     setLink({ orgId, projectId: p.id, projectName: p.name, revision: saved.revision });
     savedDesign.current = design;
+    await saveCode(p.id, saved.revision);
     setCloudOpen(false);
     setToast({ kind: "ok", text: `Projet « ${p.name} » créé et enregistré (révision ${saved.revision}).` });
   };

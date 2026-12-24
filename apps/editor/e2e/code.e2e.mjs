@@ -2,6 +2,7 @@
 // dans le code au même moment, et dans le dossier relié. Voir
 // docs/41-code-en-direct.md.
 //
+//   WM_TOKEN : jeton wm_ d'un compte, pour l'essai en ligne
 //   WM_EDITOR_URL, CHROMIUM_PATH, WM_SCREENSHOTS : comme editor.e2e.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -10,6 +11,7 @@ import { chromium } from "playwright";
 
 const EDITOR = process.env.WM_EDITOR_URL ?? "http://localhost:4173";
 const SHOTS = process.env.WM_SCREENSHOTS;
+const TOKEN = process.env.WM_TOKEN;
 
 async function openShop(browser, language) {
   const p = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 });
@@ -257,3 +259,55 @@ for (const [language, words] of [
     }
   });
 }
+
+async function connect(p) {
+  await p.getByRole("button", { name: "Se connecter" }).click();
+  await p.getByLabel("Jeton wm_…").fill(TOKEN);
+  await p.getByRole("button", { name: "Utiliser ce jeton" }).click();
+  await p.getByText("Connecté").waitFor();
+}
+
+test("le code écrit à la main s'enregistre en ligne et revient dans un autre navigateur", { timeout: 90_000 }, async () => {
+  assert.ok(TOKEN, "WM_TOKEN manquant");
+  const name = `Code ${Date.now()}`;
+  const note = "// Remise de fidélité\n";
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+  try {
+    const { p, problems, pane } = await openShop(browser, "Flutter");
+    await connect(p);
+    await p.getByLabel("Nom du nouveau projet").fill(name);
+    await p.getByRole("button", { name: "Créer avec le design actuel" }).click();
+    await p.locator(".toast", { hasText: "révision 1" }).waitFor();
+
+    // Seul le code change : il y a quand même quelque chose à enregistrer.
+    await retype(p, pane, "import '../navigation.dart';\n", `${note}import '../navigation.dart';\n`);
+    await pane.getByText("1 ligne à vous").waitFor();
+    await p.keyboard.press("Control+s");
+    await p.locator(".toast", { hasText: "révision 2" }).waitFor();
+
+    // Un autre ordinateur : rien n'est gardé dans ce navigateur-là.
+    const other = await openShop(browser, "Flutter");
+    await connect(other.p);
+    await other.p.locator(`[data-open="${name}"]`).click();
+    const replace = other.p.getByRole("button", { name: "Continuer", exact: true });
+    await replace.or(other.p.locator(".toast", { hasText: "ouvert" })).first().waitFor();
+    if (await replace.count()) await replace.click();
+    await other.pane.locator(".code-line.own", { hasText: "Remise de fidélité" }).waitFor();
+    if (SHOTS) await other.p.screenshot({ path: `${SHOTS}/code-en-ligne.png` });
+
+    // Oublié là-bas, il l'est aussi ici.
+    await other.pane.getByRole("button", { name: "Reprendre l'écran" }).click();
+    await other.p.keyboard.press("Control+s");
+    await other.p.locator(".toast", { hasText: "révision 3" }).waitFor();
+
+    // Ici, on n'écrase pas ce qui a été enregistré là-bas.
+    await retype(p, pane, note, "// Autre note\n");
+    await p.keyboard.press("Control+s");
+    await p.getByRole("button", { name: /Charger la version en ligne/ }).click();
+    await p.waitForFunction(() => !/fidélité|Autre note/.test(document.querySelector(".code-pane textarea").value));
+    assert.deepEqual(problems.filter((m) => !m.startsWith("Failed to load resource")), []);
+    assert.deepEqual(other.problems, []);
+  } finally {
+    await browser.close();
+  }
+});

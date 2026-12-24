@@ -77,7 +77,7 @@ pub async fn get(
 }
 
 /// Lit `If-Match`. Accepte `"3"`, `W/"3"` ou `3`.
-fn if_match(headers: &HeaderMap) -> Result<Option<i64>, ApiError> {
+pub(super) fn if_match(headers: &HeaderMap) -> Result<Option<i64>, ApiError> {
     let Some(v) = headers.get(header::IF_MATCH) else {
         return Ok(None);
     };
@@ -90,7 +90,7 @@ fn if_match(headers: &HeaderMap) -> Result<Option<i64>, ApiError> {
         .ok_or_else(|| ApiError::bad_request("If-Match : révision attendue, par exemple \"3\""))
 }
 
-fn stale(current: Option<i64>) -> ApiError {
+pub(super) fn stale(current: Option<i64>) -> ApiError {
     let mut e = ApiError::new(
         StatusCode::PRECONDITION_FAILED,
         "revision_conflict",
