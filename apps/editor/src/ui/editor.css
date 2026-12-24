@@ -660,6 +660,11 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 .page-row div { min-width: 0; }
 .page-row code { display: block; margin-top: 8px; font-size: 12px; overflow-wrap: anywhere; }
 .page-row button { flex-shrink: 0; min-height: 42px; }
+.github-send { flex-wrap: wrap; }
+.github-send > div:first-child { flex: 1; }
+.github-send form { flex-basis: 100%; display: grid; gap: 12px; }
+.github-send .field input { width: min(420px, 100%); min-height: 42px; }
+.github-send form button { justify-self: start; }
 .page-card details { padding: 0 18px; }
 .page-card summary { cursor: pointer; color: var(--accent); font-weight: 600; }
 .page-card pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--field); border-radius: 12px; padding: 14px; font-size: 12px; line-height: 1.5; max-height: 300px; overflow-y: auto; }

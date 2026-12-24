@@ -7,6 +7,7 @@ import type { Design, Screen } from "../model/types";
 import { Brand } from "./Brand";
 import type { CloudLink } from "./CloudPanel";
 import type { CodeState } from "./useCode";
+import { GitHubSend } from "./GitHubSend";
 import { Thumb } from "./StartPage";
 
 export function ExportPage({ design, screen, link, dirty, problems, apiUrl, code, onDownload, onCheck, onOpenCloud, onClose }: {
@@ -86,9 +87,11 @@ export function ExportPage({ design, screen, link, dirty, problems, apiUrl, code
               ) : null}
             </section>
 
+            {code.project ? <GitHubSend project={code.project} name={design.project} ready={code.current} /> : null}
+
             <section className="page-row">
               <div>
-                <h2>2. Le brief</h2>
+                <h2>3. Le brief</h2>
                 <p>{online ? `Dit à Claude Code de lire « ${online.projectName} » en ligne et comment l'appliquer.` : "À donner à Claude Code avec le fichier du design."}</p>
               </div>
               <button type="button" onClick={() => copy("brief", brief)}>
@@ -102,7 +105,7 @@ export function ExportPage({ design, screen, link, dirty, problems, apiUrl, code
 
             <section className="page-row">
               <div>
-                <h2>3. L'accès de Claude Code</h2>
+                <h2>4. L'accès de Claude Code</h2>
                 <p>{online ? "À lancer une fois dans votre terminal, puis /mcp dans Claude Code pour vous connecter." : "Demande un projet en ligne : Claude Code lit alors les écrans sans fichier."}</p>
                 {online ? <code>{command}</code> : null}
               </div>
@@ -119,7 +122,7 @@ export function ExportPage({ design, screen, link, dirty, problems, apiUrl, code
 
             <section className="page-row">
               <div>
-                <h2>4. Le fichier</h2>
+                <h2>5. Le fichier</h2>
                 <p>
                   {fileName(design)} : écrans, thème, liens et notes. Il se rouvre dans WordMobile.
                 </p>
