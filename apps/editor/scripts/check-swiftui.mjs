@@ -27,7 +27,7 @@ import UIKit
 private let screens: [(String, () -> AnyView)] = [
 ${names.map((n) => `    ("${n}", { AnyView(${n}()) }),`).join("\n")}
 ]
-private let symbols = ${JSON.stringify(symbols)}
+private let symbols: [String] = ${JSON.stringify(symbols)}
 
 /// Place de chaque élément : identifiant, gauche, haut, largeur, hauteur.
 @MainActor
@@ -36,10 +36,17 @@ private func list(_ item: NSObject, _ screen: UIView, _ out: inout String) {
         let f = screen.convert(item.accessibilityFrame, from: nil)
         out += "\\(id) \\(Int(f.minX)) \\(Int(f.minY)) \\(Int(f.width)) \\(Int(f.height))\\n"
     }
-    for child in item.accessibilityElements ?? [] {
-        if let child = child as? NSObject { list(child, screen, &out) }
+    let count = item.accessibilityElementCount()
+    for i in 0..<(count == NSNotFound ? 0 : count) {
+        if let child = item.accessibilityElement(at: i) as? NSObject, !(child is UIView) { list(child, screen, &out) }
     }
     if let view = item as? UIView { view.subviews.forEach { list($0, screen, &out) } }
+}
+
+/// SwiftUI ne nomme ses éléments que si un outil d'accessibilité écoute : on fait comme les tests d'interface.
+private func listen() {
+    guard let library = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW), let call = dlsym(library, "_AXSSetAutomationEnabled") else { return }
+    unsafeBitCast(call, to: (@convention(c) (Int32) -> Void).self)(1)
 }
 
 @main
@@ -47,6 +54,7 @@ final class Harness: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ app: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        listen()
         let window = UIWindow(frame: UIScreen.main.bounds)
         let root = UIViewController()
         window.rootViewController = root
