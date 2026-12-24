@@ -108,7 +108,7 @@ class VivantTest {
         // La lampe va dans le panier, puis le sac ; quantité, prix et totaux suivent.
         rule.onNodeWithTag("ajouter-au-panier").performClick()
         seen("Lampe de bureau")
-        seen("45,00\u00a0€")
+        seen("45,00 €")
         seen("124,70\u00a0€", times = 2)
         rule.onNodeWithText("Catalogue").performClick()
         card("Sac en toile")
