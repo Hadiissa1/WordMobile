@@ -160,6 +160,19 @@ impl Problem {
     }
 }
 
+impl From<wordmobile_validator::Issue> for Problem {
+    fn from(i: wordmobile_validator::Issue) -> Self {
+        Problem {
+            path: i.path,
+            code: serde_json::to_value(i.code)
+                .ok()
+                .and_then(|v| v.as_str().map(str::to_owned))
+                .unwrap_or_else(|| "invalid".into()),
+            message: i.message,
+        }
+    }
+}
+
 /// Une explication d'une ligne : quel élément, pourquoi.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Change {
@@ -350,6 +363,25 @@ fn keep_team_fields(el: &mut Value, original: &Value) {
                 keep_team_fields(c, original);
             }
         }
+    }
+}
+
+/// La description du format et les règles de design, sans le rôle ni la forme
+/// de réponse : ce que lit une IA qui dessine par le serveur MCP.
+pub fn format_guide() -> &'static str {
+    let start = SYSTEM.find("# Le format WordMobile").unwrap_or(0);
+    let end = SYSTEM.find("# Sécurité").unwrap_or(SYSTEM.len());
+    SYSTEM[start..end].trim_end()
+}
+
+/// Ajoute à un design des tokens **nouveaux** ; un token existant ne change pas.
+pub fn merge_tokens(design: &mut Value, patch: Option<&Value>) -> Result<(), Vec<Problem>> {
+    let mut problems = Vec::new();
+    add_tokens(&mut design["tokens"], patch, &mut problems);
+    if problems.is_empty() {
+        Ok(())
+    } else {
+        Err(problems)
     }
 }
 
@@ -740,7 +772,7 @@ pub fn find_element<'a>(el: &'a Value, id: &str) -> Option<&'a Value> {
 }
 
 /// Remplace l'élément `id` par `new`. Renvoie vrai s'il a été trouvé.
-fn replace_element(el: &mut Value, id: &str, new: &Value) -> bool {
+pub fn replace_element(el: &mut Value, id: &str, new: &Value) -> bool {
     if el["id"].as_str() == Some(id) {
         *el = new.clone();
         return true;
@@ -831,18 +863,7 @@ fn is_container(el: &Value) -> bool {
 fn validator_problems(design: &Value) -> Vec<Problem> {
     // Un seul écran est envoyé : ses liens mènent aux autres.
     let report = wordmobile_validator::validate_excerpt(design);
-    report
-        .issues
-        .into_iter()
-        .map(|i| Problem {
-            path: i.path,
-            code: serde_json::to_value(i.code)
-                .ok()
-                .and_then(|v| v.as_str().map(str::to_owned))
-                .unwrap_or_else(|| "invalid".into()),
-            message: i.message,
-        })
-        .collect()
+    report.issues.into_iter().map(Problem::from).collect()
 }
 
 /// Vérifie la réponse de l'IA et en tire une proposition, ou la liste des

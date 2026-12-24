@@ -76,7 +76,7 @@ async fn claude_code_reads_a_screen_with_the_legacy_handshake() {
     assert!(r.json["result"]["instructions"]
         .as_str()
         .unwrap()
-        .contains("Trois écritures possibles"));
+        .contains("get_design_guide une fois"));
     // Aucune session n'est créée : chaque requête se suffit.
     assert!(r.headers.get("mcp-session-id").is_none());
     assert!(r.result_type_absent());
@@ -94,8 +94,8 @@ async fn claude_code_reads_a_screen_with_the_legacy_handshake() {
     let r = mcp(&t, Some(&a.token), &request(2, "ping", json!({})), &[]).await;
     assert_eq!(r.json["result"], json!({}));
 
-    // Onze outils dans un ordre fixe : tous en lecture seule, sauf les trois
-    // envois (profil de projet, étape 6 ; données, étape 19 ; capture, étape 7).
+    // Dix-sept outils dans un ordre fixe. Ceux qui écrivent le disent, et ceux
+    // qui remplacent quelque chose aussi : l'application demande alors l'accord.
     let r = mcp(
         &t,
         Some(&a.token),
@@ -118,13 +118,21 @@ async fn claude_code_reads_a_screen_with_the_legacy_handshake() {
             "push_project_profile",
             "push_sample_data",
             "get_design_contract",
-            "push_implementation_screenshot"
+            "push_implementation_screenshot",
+            "get_design_guide",
+            "create_project",
+            "add_screen",
+            "insert_element",
+            "update_element",
+            "link_element"
         ]
     );
     for tool in tools {
-        let writes = tool["name"].as_str().unwrap().starts_with("push_");
-        assert_eq!(tool["annotations"]["readOnlyHint"], !writes, "{tool}");
-        assert_eq!(tool["annotations"]["destructiveHint"], false, "{tool}");
+        let name = tool["name"].as_str().unwrap();
+        let reads = name.starts_with("get_") || name.starts_with("list_");
+        let replaces = matches!(name, "update_element" | "link_element");
+        assert_eq!(tool["annotations"]["readOnlyHint"], reads, "{tool}");
+        assert_eq!(tool["annotations"]["destructiveHint"], replaces, "{tool}");
         assert_eq!(tool["inputSchema"]["additionalProperties"], false);
     }
 
@@ -442,7 +450,7 @@ async fn modern_requests_carry_their_version_and_matching_headers() {
     )
     .await;
     assert_eq!(r.json["result"]["ttlMs"], 300_000);
-    assert_eq!(r.json["result"]["tools"].as_array().unwrap().len(), 11);
+    assert_eq!(r.json["result"]["tools"].as_array().unwrap().len(), 17);
 
     // Méthode inconnue en moderne : 404 avec -32601.
     let unknown = request(5, "subscriptions/listen", json!({ "_meta": meta }));

@@ -1,11 +1,11 @@
 /**
  * Page de consentement OAuth (`/oauth/consent`), étape 3.
  *
- * Quand Claude Code se connecte au serveur MCP (`/mcp` dans Claude Code),
+ * Quand Claude, ChatGPT ou Claude Code se connecte au serveur MCP,
  * Supabase Auth envoie la personne ici avec `?authorization_id=...`. La page
  * montre **qui** demande l'accès et **où** la personne sera renvoyée, puis
  * transmet son choix à Supabase. Le jeton obtenu par l'application n'ouvre
- * que le serveur MCP, en lecture (voir docs/18).
+ * que le serveur MCP : lire, créer et modifier des écrans (voir docs/18).
  *
  * Le nom et le site de l'application sont déclarés par l'application
  * elle-même (inscription automatique) : on les affiche comme tels, sans
@@ -43,9 +43,14 @@ function isLocal(url: string): boolean {
   }
 }
 
-/** Ce qu'un accès permet, en mots simples (le serveur MCP est en lecture seule). */
-const CAN = ["Lire la liste de vos projets et équipes", "Lire les écrans et les tokens de vos designs"];
-const CANNOT = ["Modifier, supprimer ou partager quoi que ce soit", "Voir votre mot de passe"];
+/** Ce qu'un accès permet, en mots simples (voir crates/server/src/mcp). */
+const CAN = [
+  "Lire la liste de vos projets et équipes",
+  "Lire les écrans et les tokens de vos designs",
+  "Créer des projets, et ajouter ou modifier des écrans là où vous êtes éditeur (l'Historique garde la version d'avant)",
+  "Envoyer le profil, des exemples de données et des captures de votre vrai projet",
+];
+const CANNOT = ["Supprimer un projet ou un écran, inviter ou partager", "Changer un écran que vous avez validé", "Voir votre mot de passe"];
 
 const goTo = (url: string) => window.location.assign(url);
 
@@ -62,7 +67,7 @@ export function ConsentPage({ auth, search = window.location.search, href = wind
       return off;
     }
     if (!ID_PATTERN.test(id)) {
-      setState({ kind: "error", text: "Lien incomplet : relancez la connexion depuis Claude Code (commande /mcp)." });
+      setState({ kind: "error", text: "Lien incomplet : relancez la connexion depuis l'application (Claude, ChatGPT ou Claude Code)." });
       return off;
     }
     auth
@@ -88,7 +93,7 @@ export function ConsentPage({ auth, search = window.location.search, href = wind
           setState({ kind: "ask", request: r });
         }
       })
-      .catch((e: Error) => alive && setState({ kind: "error", text: `Demande introuvable ou expirée (${e.message}). Relancez la connexion depuis Claude Code.` }));
+      .catch((e: Error) => alive && setState({ kind: "error", text: `Demande introuvable ou expirée (${e.message}). Relancez la connexion depuis l'application.` }));
     return () => {
       alive = false;
     };
@@ -117,11 +122,11 @@ export function ConsentPage({ auth, search = window.location.search, href = wind
         {state.kind === "loading" ? <p className="muted">Chargement…</p> : null}
         {state.kind === "error" ? <p className="error">{state.text}</p> : null}
         {state.kind === "signin" ? <SignIn auth={auth} returnTo={href} /> : null}
-        {state.kind === "leaving" ? <p className="notice">{state.approved === false ? "Accès refusé. Vous pouvez fermer cette page." : "C'est fait : retournez dans votre terminal."}</p> : null}
+        {state.kind === "leaving" ? <p className="notice">{state.approved === false ? "Accès refusé. Vous pouvez fermer cette page." : "C'est fait : retournez dans l'application."}</p> : null}
         {state.kind === "ask" ? (
           <>
             <h2>
-              Autoriser <strong>{state.request.clientName || "une application"}</strong> à lire vos designs ?
+              Autoriser <strong>{state.request.clientName || "une application"}</strong> à lire et modifier vos designs ?
             </h2>
             <p>
               Compte : <strong>{state.request.email}</strong>
@@ -172,7 +177,7 @@ function SignIn({ auth, returnTo }: { auth: Auth; returnTo: string }) {
   return (
     <section>
       <h2>Connectez-vous pour continuer</h2>
-      <p className="muted small">Une application demande à lire vos designs WordMobile. Connectez-vous d'abord.</p>
+      <p className="muted small">Une application demande l'accès à vos designs WordMobile. Connectez-vous d'abord.</p>
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -207,7 +212,7 @@ function SignIn({ auth, returnTo }: { auth: Auth; returnTo: string }) {
   );
 }
 
-/** Applications connectées par OAuth (Claude Code...), avec « Retirer ». */
+/** Applications connectées par OAuth (Claude, ChatGPT, Claude Code...), avec « Retirer ». */
 export function ConnectedApps({ auth }: { auth: Auth }) {
   const [grants, setGrants] = useState<OAuthGrant[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -222,7 +227,7 @@ export function ConnectedApps({ auth }: { auth: Auth }) {
     <section className="connected-apps">
       <h4>Applications connectées</h4>
       {error ? <p className="muted small">Liste indisponible ({error}).</p> : null}
-      {grants && !grants.length ? <p className="muted small">Aucune. Claude Code apparaîtra ici après sa connexion par /mcp.</p> : null}
+      {grants && !grants.length ? <p className="muted small">Aucune. Claude, ChatGPT ou Claude Code apparaîtront ici après leur connexion.</p> : null}
       {grants?.length ? (
         <ul>
           {grants.map((g) => (

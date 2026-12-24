@@ -17,7 +17,7 @@ Fondations F1 à F5 terminées, **prototype complet (étapes 1 à 5 sur 21)** : 
 | F4 | Sécurité de base : limites de débit partagées (Redis), journal d'audit, secrets, en-têtes (voir [le serveur et l'API](docs/15-serveur-api.md#sécurité-de-base-f4)) | ✅ |
 | F5 | Mise en ligne (Docker, Render, Supabase), observabilité, sauvegardes testées, audits de sécurité (voir [mise en ligne](docs/16-mise-en-ligne.md)) | ✅ prêt, à brancher |
 | 2 | Éditeur manuel : canevas mobile, palette de 26 éléments avec recherche et glisser-déposer, propriétés, tokens et préréglages de style, validateur WASM, enregistrement en ligne (voir [l'éditeur](docs/17-editeur.md)) | ✅ première tranche |
-| 3 | Serveur MCP distant (lecture seule, jeton ou OAuth) + profils React Native et Flutter (voir [le serveur MCP](docs/18-serveur-mcp.md)) | ✅ prêt, OAuth à brancher |
+| 3 | Serveur MCP distant (jeton ou OAuth ; depuis le 24 décembre 2026, Claude et ChatGPT y dessinent aussi des écrans) + profils React Native et Flutter (voir [le serveur MCP](docs/18-serveur-mcp.md)) | ✅ prêt, OAuth à brancher |
 | 3 bis | Animations : tokens de mouvement, apparition, toucher, cascade ; format 0.2 (voir [les animations](docs/19-animations.md)) | ✅ |
 | 4 | IA : générer un écran, restyler un écran ou une zone sélectionnée, propositions vérifiées et annulables (voir [l'IA](docs/20-ia.md)) | ✅ clé à régler en ligne |
 | 5 | Démo sur deux technos : l'écran Accueil de ShopyLine en React Native et en Flutter (voir [la démo](docs/21-demo-deux-technos.md)) | ✅ |
