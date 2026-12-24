@@ -494,7 +494,7 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 .zone-overlay p { position: absolute; left: 24px; right: 24px; bottom: 24px; margin: 0; padding: 10px; border-radius: 10px; background: rgba(17, 17, 17, 0.8); color: #fff; font-size: 14px; text-align: center; pointer-events: none; }
 .zone-drawn { position: absolute; border: 2px dashed var(--accent); background: rgba(98, 69, 231, 0.12); border-radius: 6px; pointer-events: none; }
 /* Hauteur fixe : le téléphone ne change pas de taille quand on choisit une zone. */
-.zone-bar { height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 12px; }
+.zone-bar { min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 12px; }
 .zone-bar-head { flex: 1 1 40%; min-width: 0; display: flex; align-items: center; gap: 6px; }
 .zone-bar-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .zone-bar-head button { flex-shrink: 0; padding-block: 4px; font-size: 12px; }
@@ -779,6 +779,59 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 .data-panel summary { cursor: pointer; }
 .data-panel .link { align-self: flex-start; }
 
+/* Le code à côté du téléphone. */
+.stage-split { flex: 1; display: flex; min-height: 0; }
+.stage-main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.stage-bar > button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.stage-bar .ui-icon { vertical-align: -3px; }
+.stage-main { container: stage / inline-size; }
+/* Étroit : le zoom se range au bord et la barre passe sur deux lignes. */
+@container stage (max-width: 580px) {
+  .stage-zoom { flex-direction: column-reverse; right: 8px; }
+  .stage-zoom button:nth-child(2) { min-width: 0; padding: 0 4px; font-size: 11px; }
+  .zone-bar { flex-wrap: wrap; gap: 4px; padding-block: 6px; }
+  .zone-bar-head { flex-basis: 100%; }
+  .zone-bar-actions { max-width: 100%; }
+}
+.code-pane { flex: 0 0 clamp(340px, 44%, 620px); display: flex; flex-direction: column; min-width: 0; background: #171926; color: #d9dcec; }
+.code-pane header { display: flex; align-items: center; gap: 6px; padding: 7px 8px 7px 14px; border-bottom: 1px solid #2c2f42; }
+.code-pane h3 { font-size: 13px; white-space: nowrap; }
+.code-pane .muted, .code-pane .small { color: #a9abc4; font-weight: 400; }
+.code-pane select { flex: 1; min-width: 60px; background: #242638; border-color: #363950; color: #fff; font-size: 12px; text-overflow: ellipsis; }
+.code-pane button { background: #242638; border-color: #363950; color: #fff; }
+.code-pane button:hover:not(:disabled), .code-pane button.quiet:hover:not(:disabled) { background: #303247; color: #fff; }
+.code-pane button.quiet { background: none; border-color: transparent; color: #a9abc4; font-size: 12px; padding-inline: 8px; }
+.code-pane button[aria-pressed="true"] { border-color: #a594ff; }
+.code-pane .code-close { font-size: 18px; margin-left: auto; }
+.code-pane pre { position: relative; flex: 1; margin: 0; overflow: auto; padding: 10px 0; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; tab-size: 2; scrollbar-width: thin; scrollbar-color: #42455f transparent; }
+.code-pane pre code { display: block; width: max-content; min-width: 100%; font: inherit; }
+.code-line { display: block; padding: 0 14px 0 11px; border-left: 3px solid transparent; }
+.code-line[data-owner] { cursor: pointer; }
+.code-line[data-owner]:hover { background: #20222f; }
+.code-line.picked { background: #2b2650; border-left-color: #a594ff; }
+.code-line.fresh { animation: code-fresh 2.4s ease-out; }
+@keyframes code-fresh { from { background: #1f5a48; } }
+.code-word { color: #c4a7ff; }
+.code-string { color: #9fdcae; }
+.code-number { color: #f5b981; }
+.code-name { color: #8ecbff; }
+.code-comment { color: #979ab5; font-style: italic; }
+.code-note { margin: 0; padding: 10px 14px; border-bottom: 1px solid #2c2f42; font-size: 12.5px; }
+.code-note p { margin: 0 0 8px; }
+.code-note.warn { background: #3b2d17; color: #ffd9a0; }
+.code-pane footer { border-top: 1px solid #2c2f42; padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+.code-pane footer p { margin: 0; overflow-wrap: anywhere; }
+.code-pane .error { color: #ffb3a8; }
+.code-run { display: flex; align-items: center; gap: 6px; }
+.code-run code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; scrollbar-width: none; font-size: 11.5px; color: #d9dcec; }
+.code-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.code-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: 1; white-space: nowrap; }
+@media (max-width: 1200px) {
+  .stage-split { position: relative; }
+  .code-pane { position: absolute; inset: 0 0 0 auto; width: min(100%, 520px); z-index: 5; box-shadow: -12px 0 32px rgba(0,0,0,.25); }
+}
+@media (prefers-reduced-motion: reduce) { .code-line.fresh { animation: none; box-shadow: inset 0 0 0 100vw #1f3a38; } }
+
 /* Petites fenêtres : on réduit les barres pour garder un téléphone lisible. */
 @media (max-width: 1300px), (max-height: 800px) {
   .zone-bar { gap: 6px; }
@@ -787,6 +840,6 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 @media (max-height: 800px) {
   .topbar { min-height: 50px; padding-block: 5px; }
   .screen-bar { min-height: 42px; }
-  .zone-bar { height: 42px; }
+  .zone-bar { min-height: 42px; }
   .prompt-bar { margin-bottom: 7px; padding-block: 2px; }
 }

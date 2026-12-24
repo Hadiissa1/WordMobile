@@ -14,6 +14,8 @@ export function Brand() {
 }
 
 const PATHS = {
+  code: "M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5M13.5 4.5l-3 15",
+  download: "M12 4v11M7 10.5l5 5 5-5M5 19.5h14",
   undo: "M9 7 4.5 11.5 9 16M5 11.5h9a5 5 0 0 1 0 10h-2",
   redo: "M15 7l4.5 4.5L15 16M19 11.5h-9a5 5 0 0 0 0 10h2",
   play: "M8 5.5v13l10.5-6.5z",

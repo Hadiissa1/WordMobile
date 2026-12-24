@@ -51,10 +51,11 @@ Les documents sont rangés du plus important au plus détaillé.
 | 38 | [Dictée vocale](38-dictee-vocale.md) | Étape 18 : dicter une demande depuis le téléphone, si l'éditeur l'accepte ; le son ne passe jamais par WordMobile (✅) |
 | 39 | [Données réelles](39-donnees-reelles.md) | Étape 19 : remplir ses écrans avec les données du projet et voir ce qui casse (✅) |
 | 40 | [Contrat de design](40-contrat-de-design.md) | Étape 20 : valider un écran et empêcher le code de le casser (✅) |
+| 41 | [Le code en direct](41-code-en-direct.md) | Le projet React Native ou Flutter s'écrit pendant qu'on dessine : panneau Code, téléchargement, dossier relié (✅) |
 
 ## En une phrase
 
-On dessine un écran dans WordMobile, il est enregistré dans un fichier JSON validé, puis Claude Code lit ce fichier et l'applique dans le vrai projet, quelle que soit sa techno.
+On dessine un écran dans WordMobile, il est enregistré dans un fichier JSON validé, et son code s'écrit en même temps (React Native ou Flutter). Pour un projet qui existe déjà, Claude Code lit ce fichier et l'applique, quelle que soit sa techno.
 
 ## Sources
 

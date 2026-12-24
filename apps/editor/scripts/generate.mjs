@@ -1,0 +1,38 @@
+// Écrit sur le disque le code que l'éditeur génère, pour le compiler vraiment.
+//   node scripts/generate.mjs <react-native|flutter> <dossier> [modèle...]
+// Modèles : ceux de la page de démarrage, `shopyline` et `tout` (tous les
+// éléments et réglages du format). Sans modèle : tous, un dossier chacun.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createServer } from "vite";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const [target, out, ...wanted] = process.argv.slice(2);
+if (!["react-native", "flutter"].includes(target) || !out) {
+  console.error("usage : node scripts/generate.mjs <react-native|flutter> <dossier> [modèle...]");
+  process.exit(2);
+}
+const vite = await createServer({ root, configFile: false, server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true } });
+try {
+  const { generateProject } = await vite.ssrLoadModule("/src/codegen/index.ts");
+  const { TEMPLATES } = await vite.ssrLoadModule("/src/model/templates/index.ts");
+  const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
+  const designs = {
+    ...Object.fromEntries(TEMPLATES.map((t) => [t.id, t.make()])),
+    shopyline: read("../../../examples/shopyline.wordmobile.json"),
+    tout: read("../test/tout.wordmobile.json"),
+  };
+  for (const id of wanted.length ? wanted : Object.keys(designs)) {
+    if (!designs[id]) throw new Error(`modèle inconnu : ${id} (${Object.keys(designs).join(", ")})`);
+    const project = generateProject(designs[id], target);
+    for (const f of project.files) {
+      const path = join(resolve(out), id, f.path);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, f.content);
+    }
+    console.log(`${id} : ${project.files.length} fichiers`);
+  }
+} finally {
+  await vite.close();
+}
