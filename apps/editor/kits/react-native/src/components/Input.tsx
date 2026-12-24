@@ -14,7 +14,7 @@ const KINDS = {
   search: { returnKeyType: 'search', clearButtonMode: 'while-editing' },
 } satisfies Record<string, TextInputProps>;
 
-type Props = Pick<TextInputProps, 'value' | 'onChangeText' | 'placeholder'> & {
+type Props = Pick<TextInputProps, 'value' | 'onChangeText' | 'onSubmitEditing' | 'placeholder'> & {
   kind?: keyof typeof KINDS;
   label?: string;
   testID?: string;
@@ -23,7 +23,7 @@ type Props = Pick<TextInputProps, 'value' | 'onChangeText' | 'placeholder'> & {
 };
 
 /** Champ de saisie. Sans `value`, il garde lui-même le texte tapé. */
-export function Input({ kind = 'text', label, placeholder, value, onChangeText, testID, entering, style }: Props) {
+export function Input({ kind = 'text', label, placeholder, value, onChangeText, onSubmitEditing, testID, entering, style }: Props) {
   const c = useColors();
   const scheme = useScheme();
   const [typed, setTyped] = useState('');
@@ -41,6 +41,7 @@ export function Input({ kind = 'text', label, placeholder, value, onChangeText, 
           placeholderTextColor={c.muted}
           value={value ?? typed}
           onChangeText={onChangeText ?? setTyped}
+          onSubmitEditing={onSubmitEditing}
           style={[font.body, styles.input, { color: c.text }]}
         />
       </View>

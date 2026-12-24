@@ -17,6 +17,8 @@ export interface FlowState {
   /** Vrai un instant après un toucher sans effet : les zones reliées s'éclairent. */
   hint: boolean;
   miss: () => void;
+  /** Bouton touché qui n'ouvre rien. */
+  inert: (label: string) => void;
   /** Dit pourquoi un toucher n'a rien fait. */
   message: string | null;
 }
@@ -25,14 +27,15 @@ export function useFlow(design: Design, screen: Screen | undefined, active: bool
   const first = screen?.id ?? design.screens[0].id;
   const [raw, setFlow] = useState<Flow>(() => startFlow(first));
   const [hint, setHint] = useState(0);
-  const [message, setMessage] = useState<string | null>(null);
+  const [said, setSaid] = useState<{ text: string } | null>(null);
+  const setMessage = useCallback((text: string | null) => setSaid(text === null ? null : { text }), []);
   const flow = useMemo(() => keepExisting(raw, design), [raw, design]);
 
   // On part de l'écran ouvert dans l'éditeur, à chaque ouverture de l'onglet.
   const restart = useCallback(() => {
     setFlow((f) => startFlow(first, f.next));
     setMessage(null);
-  }, [first]);
+  }, [first, setMessage]);
   // Avant l'affichage : un toucher immédiat ne doit pas être effacé par ce départ.
   useLayoutEffect(() => {
     if (active) restart();
@@ -44,6 +47,11 @@ export function useFlow(design: Design, screen: Screen | undefined, active: bool
     const t = setTimeout(() => setFlow((f) => (f.leaving?.key === leaving ? { ...f, leaving: null } : f)), FLOW_MS);
     return () => clearTimeout(t);
   }, [leaving]);
+  useEffect(() => {
+    if (!said) return;
+    const t = setTimeout(() => setSaid(null), 6000);
+    return () => clearTimeout(t);
+  }, [said]);
   useEffect(() => {
     if (!hint) return;
     const t = setTimeout(() => setHint(0), 700);
@@ -64,6 +72,10 @@ export function useFlow(design: Design, screen: Screen | undefined, active: bool
     },
     hint: hint > 0,
     miss: () => setHint((n) => n + 1),
-    message,
+    inert: (label) => {
+      setMessage(`« ${label} » n'a pas encore de page.`);
+      setHint((n) => n + 1);
+    },
+    message: said?.text ?? null,
   };
 }

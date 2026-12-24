@@ -1,0 +1,95 @@
+/**
+ * L'écran qu'on essaie : ce qui est tapé, choisi, allumé. L'état est tenu par
+ * `LiveScreen` ; ici, ce que l'aperçu dessine en plus de l'écran. Les projets
+ * générés ont les mêmes composants (kits, `SearchResults` et `Sent`).
+ */
+import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from "react";
+import { matches, type Behavior, type Choice, type Elsewhere } from "../model/behavior";
+import { Icon } from "./icons";
+
+export interface Live {
+  behavior: Behavior;
+  typed: (id: string) => string;
+  type: (id: string, text: string) => void;
+  picked: (choice: Choice) => number;
+  pick: (choice: Choice, i: number) => void;
+  /** Bascules allumées : id de l'icône, ou `<barre de titre>#<rang>`. */
+  on: ReadonlySet<string>;
+  toggle: (key: string) => void;
+  /** Texte de la recherche. */
+  query: string;
+  /** Éléments que la recherche ou un filtre cache. */
+  hidden: ReadonlySet<string>;
+  /** On cherche ou on filtre, et rien ne reste. */
+  none: boolean;
+  elsewhere: Elsewhere[];
+  sent: string[];
+  send: () => void;
+  /** Bouton touché qui n'a ni lien ni effet. */
+  inert: (label: string) => void;
+}
+
+type Color = (ref: string, fallback: string) => string;
+
+/** Au-delà, on précise sa recherche. */
+const MAX_SHOWN = 5;
+
+export function SearchResults({ live, color, font, onOpen }: { live: Live; color: Color; font: (ref: string) => CSSProperties; onOpen: (screenId: string) => void }) {
+  const query = live.query.trim();
+  const found = query ? live.elsewhere.filter((e) => matches(e.text, query)).slice(0, MAX_SHOWN) : [];
+  if (!live.none && !found.length) return null;
+  const muted = color("color.muted", "#6B7280");
+  return (
+    <div className="wm-results" role="status">
+      {live.none ? <span style={{ ...font("font.body"), color: muted }}>{query ? `Aucun résultat ici pour « ${query} ».` : "Aucun résultat."}</span> : null}
+      {found.length ? <span style={{ ...font("font.caption"), color: muted }}>Dans les autres pages</span> : null}
+      {found.map((e) => {
+        const open = () => onOpen(e.to ?? e.screenId);
+        return (
+          <div
+            key={`${e.screenId}-${e.id}`}
+            className="wm-result wm-link"
+            role="link"
+            tabIndex={0}
+            style={{ borderTop: `1px solid ${color("color.border", "#E5E7EB")}` }}
+            onClick={(ev) => {
+              ev.stopPropagation();
+              open();
+            }}
+            onKeyDown={(ev: KeyboardEvent) => {
+              if (ev.key !== "Enter") return;
+              ev.stopPropagation();
+              open();
+            }}
+          >
+            <span>
+              <span style={{ ...font("font.body"), color: color("color.text", "#111827") }}>{e.title}</span>
+              <span style={{ ...font("font.caption"), color: muted }}>{e.screenName}</span>
+            </span>
+            <span style={{ color: muted, display: "inline-flex" }}>
+              <Icon name="chevron-right" size={20} />
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Les messages envoyés pendant l'essai, à droite. */
+export function Sent({ messages, color, font }: { messages: string[]; color: Color; font: CSSProperties }) {
+  const last = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (messages.length) last.current?.scrollIntoView?.({ block: "nearest" });
+  }, [messages.length]);
+  if (!messages.length) return null;
+  return (
+    <div className="wm-sent" ref={last}>
+      {messages.map((m, i) => (
+        <span key={i} style={{ ...font, background: color("color.primary", "#2563EB"), color: color("color.onPrimary", "#FFFFFF") }}>
+          {m}
+        </span>
+      ))}
+    </div>
+  );
+}

@@ -94,7 +94,7 @@ cd /tmp/projets/_ensemble && flutter pub get && flutter analyze && flutter test
 ## Limites
 
 - Pas encore essayé sur un vrai téléphone : les applications ont été compilées et affichées en version web (React Native) et dans les tests de Flutter.
-- Les données restent celles du design. Brancher une API reste le travail du projet, par exemple avec Claude Code.
+- Les données restent celles du design ; la recherche et les filtres y cherchent ([document 44](44-boutons-et-recherche.md)). Brancher une API reste le travail du projet, par exemple avec Claude Code.
 - Les icônes sont celles de Feather ou de Material : proches de l'aperçu, pas identiques.
 - La police est téléchargée depuis Google Fonts quand elle y est connue ; sinon celle du téléphone est utilisée.
 - En Flutter, deux objets 3D qui se traversent peuvent être mal superposés.

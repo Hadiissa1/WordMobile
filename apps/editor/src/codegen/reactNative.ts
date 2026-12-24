@@ -1,13 +1,15 @@
 /** Design → projet React Native (Expo) complet. Voir docs/41-code-en-direct.md. */
 import type { Action, Shape } from "@wordmobile/schema";
+import { headerToggle, type Choice } from "../model/behavior";
 import { layoutDiagram, NODE_FONT } from "../model/diagram";
 import { resolveColor, resolveFont, resolveSize } from "../model/tokens";
+import { iconOf } from "../model/links";
 import { resolveMotion } from "../model/motion";
 import { walk } from "../model/tree";
 import { isContainer, type Container, type Design, type Element, type ElementOf, type Screen, type Tokens } from "../model/types";
 import {
-  camel, comment, fromLines, fullTheme, googleFont, indent, Names, pascal, projectSlug, remarks, setsTop, sides, splitScreens, STATE_WORD, tsString, webImage,
-  type CodeFile, type Dir, type GeneratedProject, type Line,
+  camel, comment, fromLines, fullTheme, googleFont, indent, liveOf, Names, pascal, projectSlug, remarks, setsTop, sides, splitScreens, STATE_WORD, tsString, webImage,
+  type CodeFile, type Dir, type GeneratedProject, type Line, type Live,
 } from "./common";
 import { reactNativeKit as KIT } from "./kits";
 
@@ -47,6 +49,9 @@ interface Ctx {
   separator?: string;
 }
 
+/** Noms déjà pris dans un fichier d'écran. */
+const TAKEN = "c el nav found query draft messages send scroll search font space radius motion enter status styles makeStyles useState useRef useNav useColors useStyles".split(" ").map((n) => n.toLowerCase());
+
 /** Écrit un fichier d'écran. */
 class ScreenWriter {
   private styles: { name: string; id: string; props: Props }[] = [];
@@ -64,7 +69,74 @@ class ScreenWriter {
   constructor(
     private tokens: Tokens,
     private routes: ReadonlySet<string>,
+    private live: Live,
   ) {}
+  private picks = new Names(camel, "choix", TAKEN);
+  private react = new Set<string>();
+
+  /* Ce qui vit dans l'écran */
+
+  private choice(id: string): { c: Choice; i: number; name: string; set: string } | null {
+    const c = this.live.choices.find((x) => x.buttons.includes(id));
+    if (!c) return null;
+    const name = this.picks.of(c.id);
+    return { c, i: c.buttons.indexOf(id), name, set: `set${name[0].toUpperCase()}${name.slice(1)}` };
+  }
+  /** Un élément que la recherche peut cacher. */
+  private findable(id: string, lines: Line[]): Line[] {
+    const names = this.live.hides.get(id);
+    if (!names) return lines;
+    const list = names.map(tsString);
+    const line = (text: string): Line => ({ text, id });
+    const flat = `{found.shows(${list.join(", ")}) && (`;
+    const open = flat.length <= 100 ? [line(flat)] : [line("{found.shows("), ...list.map((n) => line(`  ${n},`)), line(") && (")];
+    return [...open, ...indent(lines), line(")}")];
+  }
+  private results(): Line[] {
+    const { finder, others, owner } = this.live;
+    this.components.add("SearchResults");
+    const list = others.map((o) => {
+      const go = this.go(`go(${tsString(o.to && this.routes.has(o.to) ? o.to : o.screenId)})`);
+      return `  { title: ${tsString(o.title)}, page: ${tsString(o.screenName)}, text: ${tsString(o.text)}, onPress: ${go} },`;
+    });
+    return this.tag(owner!, "SearchResults", [finder!.inputs.length ? "query={query}" : undefined, "none={found.none}", list.length ? `others={[\n${list.join("\n")}\n]}` : undefined]);
+  }
+  /** L'état de l'écran, en tête de la fonction. */
+  private state(): Line[] {
+    const { finder, choices, composer, owner } = this.live;
+    const out: Line[] = [];
+    const line = (text: string, id?: string) => out.push({ text, id });
+    const use = (name: string) => (this.react.add(name), name);
+    if (finder?.inputs.length) line(`const [query, setQuery] = ${use("useState")}('');`, finder.inputs[0]);
+    for (const c of choices) {
+      const { name, set } = this.choice(c.buttons[0])!;
+      line(`const [${name}, ${set}] = ${use("useState")}(${c.initial});`, c.id);
+    }
+    if (finder) {
+      const asked = [
+        ...(finder.inputs.length ? ["query"] : []),
+        ...choices.flatMap((c) => (c.words ? [`[${c.words.map(tsString).join(", ")}][${this.picks.of(c.id)}] ?? ''`] : [])),
+      ];
+      line("// Où chercher : les textes de chaque élément.", owner);
+      line(`const found = search([${asked.join(", ")}], {`, owner);
+      for (const i of finder.items) line(`  ${key(i.id)}: ${tsString(i.text)},`, i.id);
+      line("});", owner);
+    }
+    if (composer) {
+      const id = composer.input;
+      line(`const [draft, setDraft] = ${use("useState")}('');`, id);
+      line(`const [messages, setMessages] = ${use("useState")}<string[]>([]);`, id);
+      if (this.scrolls) line(`const scroll = ${(this.rn.add("type ScrollViewInstance"), use("useRef"))}<ScrollViewInstance>(null);`, id);
+      line("const send = () => {", id);
+      line("  if (!draft.trim()) return;", id);
+      line("  setMessages([...messages, draft.trim()]);", id);
+      line("  setDraft('');", id);
+      line("};", id);
+    }
+    return out;
+  }
+  /** La zone des messages défile d'elle-même vers le dernier. */
+  private scrolls = false;
 
   /* Valeurs. `inline` : l'expression sera dans le JSX. */
 
@@ -248,15 +320,21 @@ class ScreenWriter {
         else this.rn.add("Text");
         return this.tag(el.id, m.entering ? "Animated.Text" : "Text", [testID, m.entering, style], [{ text: this.text(el.content), id: el.id }]);
       }
-      case "button":
+      case "button": {
+        const pick = this.choice(el.id);
+        const variant = pick ? `variant={${pick.name} === ${pick.i} ? 'primary' : '${pick.c.off}'}` : el.variant && el.variant !== "primary" ? `variant="${el.variant}"` : undefined;
+        const tap = pick ? `onPress={() => ${pick.set}(${pick.c.initial < 0 ? `${pick.name} === ${pick.i} ? -1 : ` : ""}${pick.i})}` : this.live.composer?.send === el.id ? "onPress={send}" : onPress;
         return this.tag(el.id, use("Button"), [
-          testID, this.attr("label", tsString(el.label)), el.variant && el.variant !== "primary" ? `variant="${el.variant}"` : undefined, el.icon ? this.attr("icon", tsString(feather(el.icon))) : undefined,
-          this.attr("color", ink()), onPress, m.press, m.entering, box(),
+          testID, this.attr("label", tsString(el.label)), variant, el.icon ? this.attr("icon", tsString(feather(el.icon))) : undefined,
+          this.attr("color", ink()), tap, m.press, m.entering, box(),
         ]);
-      case "input":
+      }
+      case "input": {
+        const typed = this.live.finder?.inputs.includes(el.id) ? ["value={query}", "onChangeText={setQuery}"] : this.live.composer?.input === el.id ? ["value={draft}", "onChangeText={setDraft}", "onSubmitEditing={send}"] : [];
         return this.tag(el.id, use("Input"), [
-          testID, el.kind && el.kind !== "text" ? `kind="${el.kind}"` : undefined, el.label ? this.attr("label", tsString(el.label)) : undefined, el.placeholder ? this.attr("placeholder", tsString(el.placeholder)) : undefined, m.entering, box(),
+          testID, el.kind && el.kind !== "text" ? `kind="${el.kind}"` : undefined, el.label ? this.attr("label", tsString(el.label)) : undefined, el.placeholder ? this.attr("placeholder", tsString(el.placeholder)) : undefined, ...typed, m.entering, box(),
         ]);
+      }
       case "image": {
         const props = this.box(el, ctx, ctx.dir === "column" && !el.style?.width ? [["alignSelf", "'stretch'"]] : []);
         const src = webImage(el.src);
@@ -267,15 +345,20 @@ class ScreenWriter {
         const props = this.box(el, ctx);
         const color = ink() ?? this.inherit(ctx.ink);
         const icon = (id?: string) => this.tag(el.id, use("Icon"), [id, this.attr("name", tsString(feather(el.name))), size === 24 ? undefined : `size={${size}}`, this.attr("color", color)]);
-        if (onPress || m.press) {
+        const toggle = this.live.toggles.get(el.id);
+        if (toggle) return this.tag(el.id, use("Toggle"), [testID, `icon="${toggle}"`, this.attr("label", tsString(el.role ?? el.name)), size === 24 ? undefined : `size={${size}}`, this.attr("color", color), m.press, m.entering, this.style(el, props)]);
+        const send = this.live.composer?.send === el.id;
+        if (onPress || m.press || send) {
           this.motion.add("Press");
-          return this.tag(el.id, "Press", [testID, this.attr("accessibilityLabel", tsString(el.role ?? el.name)), "hitSlop={10}", onPress, m.press, m.entering, this.style(el, props)], icon());
+          return this.tag(el.id, "Press", [testID, send ? 'accessibilityLabel="Envoyer"' : this.attr("accessibilityLabel", tsString(el.role ?? el.name)), "hitSlop={10}", send ? "onPress={send}" : onPress, m.press, m.entering, this.style(el, props)], icon());
         }
         if (!props.size && !m.entering) return icon(testID);
         return this.tag(el.id, this.view(!!m.entering), [testID, m.entering, this.style(el, props)], icon());
       }
       case "header": {
-        const actions = (el.actions ?? []).map((a) => {
+        const actions = (el.actions ?? []).map((a, i) => {
+          const toggle = headerToggle(el, i);
+          if (toggle) return `{ toggle: '${toggle}', label: ${tsString(iconOf(a))} },`;
           const name = typeof a === "string" ? a : a.icon;
           const run = typeof a === "string" ? undefined : this.press(a.action);
           return `{ icon: ${tsString(feather(name))}, label: ${tsString(name)}${run ? `, onPress: ${run}` : ""} },`;
@@ -360,7 +443,19 @@ class ScreenWriter {
     };
     const stagger = el.motion?.stagger ?? 0;
     const separator = el.type === "list" ? (gap ?? "8") : undefined;
-    const children = el.children.flatMap((child, i) => this.element(child, { ...inside, start: stagger * i, ...(i && separator ? { separator } : {}) }));
+    const { finder, composer } = this.live;
+    const children = el.children.flatMap((child, i) => {
+      const notes = remarks(child).length;
+      const lines = this.element(child, { ...inside, start: stagger * i, ...(i && separator ? { separator } : {}) });
+      const drawn = [...lines.slice(0, notes), ...this.findable(child.id, lines.slice(notes))];
+      if (finder?.before === child.id) return [...this.results(), ...drawn];
+      return finder?.after === child.id ? [...drawn, ...this.results()] : drawn;
+    });
+    const talks = composer?.into === el.id;
+    if (talks) {
+      this.components.add("Sent");
+      children.push(...this.tag(composer.input, "Sent", ["messages={messages}"]));
+    }
     const testID = this.attr("testID", tsString(el.id));
 
     if (scroll) {
@@ -377,7 +472,9 @@ class ScreenWriter {
       if (m.entering) this.animated = true;
       else this.rn.add("ScrollView");
       const content = this.style(el, inner, "-content")?.replace("style=", "contentContainerStyle=");
-      return this.tag(el.id, name, [testID, dir === "row" ? "horizontal" : undefined, dir === "row" ? "showsHorizontalScrollIndicator={false}" : 'keyboardShouldPersistTaps="handled"', m.entering, this.style(el, props), content], children);
+      this.scrolls ||= talks && !m.entering;
+      const follow = talks && !m.entering ? ["ref={scroll}", "onContentSizeChange={() => messages.length > 0 && scroll.current?.scrollToEnd()}"] : [];
+      return this.tag(el.id, name, [testID, ...follow, dir === "row" ? "horizontal" : undefined, dir === "row" ? "showsHorizontalScrollIndicator={false}" : 'keyboardShouldPersistTaps="handled"', m.entering, this.style(el, props), content], children);
     }
     const style = this.style(el, props);
     if (touch) {
@@ -463,6 +560,7 @@ class ScreenWriter {
 
   file(path: string, name: string, screen: Screen, states: { kind: "loading" | "empty" | "error"; name: string; file: string }[]): CodeFile {
     const body = this.element(screen.root, { dir: null, tall: true, scrolled: false, ink: "c.text", start: 0 });
+    const state = this.state();
     const notes = body.filter((l) => l.text.startsWith("// "));
     const jsx = body.slice(notes.length);
     const used = this.styles.flatMap((s) => [...s.props.values()]);
@@ -482,7 +580,8 @@ class ScreenWriter {
     } else if (this.inline) themed.add("useColors");
     const svg = [...this.svg].filter((x) => x !== "Svg").map((x) => (x === "Text" ? "Text as SvgText" : x)).sort();
     const imports = [
-      `import { ${list(this.rn)} } from 'react-native';`,
+      this.react.size ? `import { ${list(this.react)} } from 'react';` : "",
+      this.rn.size ? `import { ${list(this.rn)} } from 'react-native';` : "",
       this.animated ? "import Animated from 'react-native-reanimated';" : "",
       this.svg.size ? `import Svg${svg.length ? `, { ${svg.join(", ")} }` : ""} from 'react-native-svg';` : "",
     ].filter(Boolean);
@@ -490,13 +589,14 @@ class ScreenWriter {
       ...[...this.components].sort().map((c) => `import { ${c} } from '../components/${c}';`),
       this.motion.size ? `import { ${list(this.motion)} } from '../components/motion';` : "",
       this.nav ? "import { useNav } from '../navigation/useNav';" : "",
+      this.live.finder ? "import { search } from '../search';" : "",
       themed.size ? `import { ${[...themed].sort((a, b) => a.replace("type ", "").localeCompare(b.replace("type ", ""))).join(", ")} } from '../theme';` : "",
       ...states.map((s) => `import { ${s.name} } from './${s.file}';`),
     ].filter(Boolean);
     const type = ["ready", ...states.map((s) => s.kind)].map((k) => `'${k}'`).join(" | ");
     const args = states.length ? `{ status = 'ready' }: { status?: ${type} }` : "";
     const lines: Line[] = [
-      ...(this.rn.size ? imports : imports.slice(1)).map((t) => line(t)),
+      ...imports.map((t) => line(t)),
       line(""),
       ...local.map((t) => line(t)),
       ...(local.length ? [line("")] : []),
@@ -504,6 +604,7 @@ class ScreenWriter {
       line(`export function ${name}(${args}) {`),
       ...(this.nav ? [line("  const nav = useNav();")] : []),
       ...(sheet && colored ? [line(`  const { ${this.inline ? "c, " : ""}styles } = useStyles(makeStyles);`)] : this.inline ? [line("  const c = useColors();")] : []),
+      ...indent(state),
       ...states.map((s) => line(`  if (status === '${s.kind}') return <${s.name} />;`)),
       ...indent(notes),
       line("  return ("),
@@ -612,7 +713,7 @@ export function reactNativeProject(design: Design): GeneratedProject {
       return [{ kind, name: `${name}${STATE_WORD[kind]}`, file: `${name}.${kind}`, screen: s }];
     });
     const write = (file: string, fn: string, screen: Screen, own: typeof states) => {
-      const w = new ScreenWriter(design.tokens, routes);
+      const w = new ScreenWriter(design.tokens, routes, liveOf(design, screen));
       const out = w.file(`src/screens/${file}.tsx`, fn, screen, own);
       w.uses().forEach((u) => used.add(u));
       return out;
@@ -620,7 +721,8 @@ export function reactNativeProject(design: Design): GeneratedProject {
     return [write(name, name, page, states), ...states.map((s) => write(s.file, s.name, s.screen, []))];
   });
   // Ce que les composants utilisent entre eux.
-  if (["Button", "Input", "Picture", "Header", "TabBar"].some((c) => used.has(c))) used.add("Icon");
+  if (used.has("Header")) used.add("Toggle");
+  if (["Button", "Input", "Picture", "Header", "TabBar", "SearchResults", "Toggle"].some((c) => used.has(c))) used.add("Icon");
 
   const { google, pack, faces } = fontFiles(design.tokens);
   const pkg = JSON.parse(KIT["package.json"]) as { name: string; dependencies: Record<string, string> };
@@ -694,6 +796,7 @@ export function reactNativeProject(design: Design): GeneratedProject {
       file("src/components/Frame.tsx", KIT["src/components/Frame.tsx"]),
       file("src/components/motion.tsx", KIT["src/components/motion.tsx"]),
       ...[...used].sort().map((c) => file(`src/components/${c}.tsx`, KIT[`src/components/${c}.tsx`])),
+      ...(used.has("SearchResults") ? [file("src/search.ts", KIT["src/search.ts"])] : []),
       file("index.ts", KIT["index.ts"]),
       file("package.json", `${JSON.stringify(pkg, null, 2)}\n`),
       file("app.json", `${JSON.stringify(appJson, null, 2)}\n`),
@@ -724,6 +827,8 @@ Scannez le QR code avec l'application **Expo Go** (Android) ou l'appareil photo
   son identifiant dans WordMobile.
 - \`src/theme/tokens.ts\` : couleurs, espaces, arrondis, polices, rythmes.
 - \`src/components\` : bouton, champ, barre d'onglets, graphique...
+- \`src/search.ts\` : ce que font les barres de recherche et les filtres. Chaque
+  écran leur donne ses textes ; remplacez-les par vos données.
 - \`App.tsx\` et \`src/navigation\` : les écrans et le passage de l'un à l'autre.
 
 Un écran qui a des états les montre avec \`status\`, par exemple
