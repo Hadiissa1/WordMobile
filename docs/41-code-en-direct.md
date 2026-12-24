@@ -1,0 +1,101 @@
+# Le code en direct
+
+> État : ✅ construit pour React Native et Flutter. Demandé par Hadi le 24 décembre 2026 : « on ajoute un bouton dans l'écran, en même temps il est ajouté dans un code ».
+
+WordMobile ne fait pas des images d'applications. Pendant qu'on dessine, il écrit le projet mobile : mêmes écrans, même thème, même navigation. Ce projet se télécharge et se lance.
+
+```mermaid
+flowchart LR
+  M["Modification à la main<br/>ou par l'IA"] --> D["Design<br/>(JSON validé)"]
+  D --> T["Écran du studio"]
+  D --> G["Générateur<br/>(dans le navigateur)"]
+  G --> P["Panneau Code"]
+  G --> Z["Projet .zip"]
+  G --> F["Dossier relié"]
+  F --> A["Expo ou Flutter<br/>recharge l'application"]
+```
+
+![Le bouton « J'achète » ajouté à l'écran, et ses lignes dans le code](captures/code-en-direct.png)
+
+## Ce qu'on peut faire
+
+- **Voir le code s'écrire.** Le panneau Code est à droite du téléphone (bouton « Code », ouvert d'office sur un écran large). Les lignes qui viennent de changer s'allument.
+- **Passer de l'écran au code et retour.** Choisir un élément montre ses lignes ; cliquer une ligne choisit l'élément.
+- **Télécharger le projet**, depuis le panneau ou la page Exporter. Le `README.md` du projet donne les commandes.
+- **Relier un dossier** (Chrome ou Edge sur ordinateur). Chaque changement y est écrit. Si l'application tourne depuis ce dossier, elle se met à jour toute seule. Après un rechargement de la page, il faut choisir le dossier à nouveau.
+
+| Techno choisie | Code |
+| --- | --- |
+| React Native, ou rien de choisi | ✅ Expo SDK 58, React Navigation, Reanimated |
+| Flutter | ✅ Flutter 3.47 ou plus, `material_ui` |
+| Jetpack Compose, SwiftUI, Kotlin Multiplatform, .NET MAUI, Ionic | 🔜 le panneau le dit, et propose de voir l'écran en React Native ou en Flutter |
+
+## Sans IA, sans réseau
+
+Le code vient directement du design, par des règles. Le même design donne toujours le même code, en quelques millisecondes, sans clé et sans rien envoyer. L'IA change le design ; le code suit, comme pour une modification à la main. Un changement de l'IA encore à relire n'est pas dans le design, donc pas dans le code.
+
+Si le design a un problème de format, le panneau garde le dernier code correct et le signale.
+
+## Le projet écrit
+
+| | React Native | Flutter |
+| --- | --- | --- |
+| Écrans, un fichier chacun | `src/screens` | `lib/screens` |
+| Thème (clair et sombre) | `src/theme/tokens.ts` | `lib/theme.dart` |
+| Bouton, champ, graphique… | `src/components` | `lib/widgets` |
+| Navigation | `src/navigation` | `lib/navigation.dart` |
+
+- L'id d'un élément devient son `testID` ou sa `Key` : un test du projet retrouve l'élément du design.
+- Les états d'un écran ([document 34](34-etats.md)) deviennent un réglage `status` de cet écran.
+- Une note ouverte devient un commentaire « À faire » ; une donnée reliée ([document 39](39-donnees-reelles.md)) un commentaire « Donnée ».
+- Seuls les composants utilisés sont écrits. Ils viennent de vrais fichiers, dans `apps/editor/kits`.
+
+## Le dossier relié
+
+WordMobile ne touche qu'à ce qu'il a écrit. `wordmobile.generated.json` garde l'empreinte SHA-256 de chaque fichier.
+
+- Un fichier **changé ailleurs** (par vous, par Claude Code) n'est ni remplacé ni supprimé. Le panneau le dit. Un écran repris à la main n'est donc plus mis à jour par WordMobile.
+- Un dossier qui contient déjà autre chose reçoit un **sous-dossier** au nom du projet.
+- Un dossier qui contient un autre projet WordMobile est refusé.
+- Ouvrir un autre design, ou changer de techno, coupe le lien.
+
+## Sécurité
+
+Un design peut venir d'un inconnu. Ses textes ne deviennent jamais du code : ils passent par `tsString`, `dartString`, `comment` ou `Names` (`src/codegen/common.ts`), et les tests essaient des textes piégés. Seules les images en `https` sont reprises. Les chemins qui sortent du dossier sont refusés, même s'ils viennent du manifeste.
+
+## Organisation du code
+
+| Fichier (`apps/editor`) | Rôle |
+| --- | --- |
+| `src/codegen/reactNative.ts`, `flutter.ts` | Un générateur par techno |
+| `src/codegen/common.ts` | Textes, noms, thème complet, ce que les deux partagent |
+| `src/codegen/folder.ts`, `zip.ts`, `lines.ts` | Dossier relié, archive, lignes nouvelles et couleurs |
+| `src/ui/CodePane.tsx`, `useCode.ts` | Le panneau |
+| `kits/react-native`, `kits/flutter` | Les composants livrés avec le projet |
+
+Ajouter une techno : un fichier dans `src/codegen`, un dossier dans `kits`, une ligne dans `CODE_TARGETS`, `codeTargetOf` et `generateProject`.
+
+## Vérifications
+
+`scripts/generate.mjs` écrit sur le disque les 14 modèles, l'exemple ShopyLine et `test/tout.wordmobile.json`, un design qui utilise tous les éléments. L'intégration continue compile ensuite ces 16 projets :
+
+- React Native : types stricts sur tous les projets, et deux applications assemblées par Expo (version web) ;
+- Flutter : analyse sans remarque, puis chaque écran dessiné en 393 × 852 et 320 × 568, clair et sombre. Un seul débordement fait échouer.
+
+```sh
+cd apps/editor
+node scripts/generate.mjs flutter /tmp/projets
+node scripts/check-flutter.mjs /tmp/projets
+cd /tmp/projets/_ensemble && flutter pub get && flutter analyze && flutter test
+```
+
+`e2e/code.e2e.mjs` ajoute un bouton dans l'éditeur et vérifie que ses lignes, et elles seules, arrivent dans le code et dans le dossier.
+
+## Limites
+
+- Pas encore essayé sur un vrai téléphone : les applications ont été compilées et affichées en version web (React Native) et dans les tests de Flutter.
+- Les données restent celles du design. Brancher une API reste le travail du projet, par exemple avec Claude Code.
+- Les icônes sont celles de Feather ou de Material : proches de l'aperçu, pas identiques.
+- La police est téléchargée depuis Google Fonts quand elle y est connue ; sinon celle du téléphone est utilisée.
+- En Flutter, deux objets 3D qui se traversent peuvent être mal superposés.
+- Le code changé à la main ne revient pas dans le design.

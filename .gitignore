@@ -6,6 +6,8 @@ target/
 crates/validator-wasm/pkg/
 fuzz/artifacts/
 fuzz/corpus/
+# Projets écrits pour les vérifier (docs/41).
+apps/editor/scripts/check-react-native/projets/
 
 # Secrets locaux : jamais dans le dépôt (le modèle est crates/server/.env.example).
 .env

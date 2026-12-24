@@ -2,12 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import { briefText, fileName } from "../model/brief";
 import { findTarget } from "../model/targets";
+import { CODE_TARGETS } from "../codegen";
 import type { Design, Screen } from "../model/types";
 import { Brand } from "./Brand";
 import type { CloudLink } from "./CloudPanel";
+import type { CodeState } from "./useCode";
 import { Thumb } from "./StartPage";
 
-export function ExportPage({ design, screen, link, dirty, problems, apiUrl, onDownload, onCheck, onOpenCloud, onClose }: {
+export function ExportPage({ design, screen, link, dirty, problems, apiUrl, code, onDownload, onCheck, onOpenCloud, onClose }: {
   design: Design;
   screen: Screen;
   link: CloudLink | null;
@@ -15,6 +17,7 @@ export function ExportPage({ design, screen, link, dirty, problems, apiUrl, onDo
   /** Problèmes de format encore ouverts. */
   problems: number;
   apiUrl: string;
+  code: CodeState;
   onDownload: () => void;
   onCheck: () => void;
   onOpenCloud: () => void;
@@ -66,10 +69,29 @@ export function ExportPage({ design, screen, link, dirty, problems, apiUrl, onDo
 
             <section className="page-row">
               <div>
-                <h2>1. Le brief</h2>
+                <h2>1. L'application</h2>
+                {code.project ? (
+                  <>
+                    <p>Le projet {CODE_TARGETS.find((t) => t.id === code.project!.target)!.name} complet : {code.project.files.length} fichiers, prêts à lancer dans leur dossier avec :</p>
+                    <code>{code.project.run.join(" && ")}</code>
+                  </>
+                ) : (
+                  <p>{code.unwritten ? `WordMobile n'écrit pas encore le code ${code.unwritten} : Claude Code l'écrit à partir du brief.` : "Le code arrive dès que le design est corrigé."}</p>
+                )}
+              </div>
+              {code.project ? (
+                <button type="button" className="primary" onClick={code.download}>
+                  Télécharger le projet
+                </button>
+              ) : null}
+            </section>
+
+            <section className="page-row">
+              <div>
+                <h2>2. Le brief</h2>
                 <p>{online ? `Dit à Claude Code de lire « ${online.projectName} » en ligne et comment l'appliquer.` : "À donner à Claude Code avec le fichier du design."}</p>
               </div>
-              <button type="button" className="primary" onClick={() => copy("brief", brief)}>
+              <button type="button" onClick={() => copy("brief", brief)}>
                 {copied === "brief" ? "Brief copié ✓" : "Copier le brief"}
               </button>
             </section>
@@ -80,7 +102,7 @@ export function ExportPage({ design, screen, link, dirty, problems, apiUrl, onDo
 
             <section className="page-row">
               <div>
-                <h2>2. L'accès de Claude Code</h2>
+                <h2>3. L'accès de Claude Code</h2>
                 <p>{online ? "À lancer une fois dans votre terminal, puis /mcp dans Claude Code pour vous connecter." : "Demande un projet en ligne : Claude Code lit alors les écrans sans fichier."}</p>
                 {online ? <code>{command}</code> : null}
               </div>
@@ -97,7 +119,7 @@ export function ExportPage({ design, screen, link, dirty, problems, apiUrl, onDo
 
             <section className="page-row">
               <div>
-                <h2>3. Le fichier</h2>
+                <h2>4. Le fichier</h2>
                 <p>
                   {fileName(design)} : écrans, thème, liens et notes. Il se rouvre dans WordMobile.
                 </p>

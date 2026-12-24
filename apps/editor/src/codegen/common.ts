@@ -1,0 +1,223 @@
+/**
+ * Le code de l'application, écrit pendant qu'on dessine. Un générateur par
+ * techno (`reactNative.ts`, `flutter.ts`) transforme le design en fichiers de
+ * projet. Tout est pur, sans IA et sans réseau : le même design donne toujours
+ * le même code, à chaque modification.
+ *
+ * Les textes du design viennent parfois d'un inconnu (design partagé, prompt
+ * importé). Ils ne sortent d'ici que par `tsString`, `dartString`, `comment`
+ * ou `Names` : un texte ne peut pas devenir du code.
+ */
+import type { Design, Element, Screen, Style, Tokens } from "../model/types";
+
+/** Une ligne de code, et l'élément du design qui l'a écrite. */
+export interface Line {
+  text: string;
+  id?: string;
+}
+
+export interface CodeFile {
+  path: string;
+  content: string;
+  /** Élément de chaque ligne (même ordre que les lignes), pour un fichier d'écran. */
+  owners?: (string | undefined)[];
+  /** Écran du design que le fichier dessine. */
+  screenId?: string;
+}
+
+export interface GeneratedProject {
+  target: CodeTarget;
+  /** Nom de dossier et de paquet. */
+  slug: string;
+  files: CodeFile[];
+  /** Commandes qui lancent l'application, une fois dans le dossier. */
+  run: string[];
+}
+
+export type CodeTarget = "react-native" | "flutter";
+export const CODE_TARGETS: { id: CodeTarget; name: string }[] = [
+  { id: "react-native", name: "React Native" },
+  { id: "flutter", name: "Flutter" },
+];
+
+export function fromLines(path: string, lines: Line[], screenId?: string): CodeFile {
+  return { path, content: `${lines.map((l) => l.text).join("\n")}\n`, owners: lines.map((l) => l.id), screenId };
+}
+
+export const indent = (lines: Line[], by = 2): Line[] => lines.map((l) => (l.text ? { ...l, text: " ".repeat(by) + l.text } : l));
+
+/* ---------- Textes ---------- */
+
+/** Chaîne TypeScript, entre guillemets si le texte a une apostrophe. */
+export function tsString(s: string): string {
+  if (s.includes("'") && !s.includes('"')) return JSON.stringify(s).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+  return `'${JSON.stringify(s).slice(1, -1).replace(/\\"/g, '"').replace(/'/g, "\\'").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029")}'`;
+}
+
+/** Chaîne Dart entre apostrophes ; `$` y lancerait une expression. */
+export function dartString(s: string): string {
+  // eslint-disable-next-line no-control-regex
+  const safe = s.replace(/[\\'$]/g, "\\$&").replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t").replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, (c) => `\\u{${c.charCodeAt(0).toString(16)}}`);
+  return `'${safe}'`;
+}
+
+/** Texte d'un commentaire : une ligne, sans fin de commentaire. */
+export function comment(s: string): string {
+  // eslint-disable-next-line no-control-regex
+  return s.replace(/[\u0000-\u001f\u007f\u2028\u2029\s]+/g, " ").replace(/\*\//g, "* /").trim();
+}
+
+/* ---------- Noms ---------- */
+
+const RESERVED = new Set(
+  // Mots de TypeScript et de Dart, et membres que tout objet a déjà.
+  "abstract any as assert async await boolean break case catch class const constructor continue covariant debugger default deferred delete do dynamic else enum export extends extension external factory false final finally for function get hashCode if implements import in index inout interface is late let library mixin new noSuchMethod null number of on operator out package part private protected prototype public required rethrow return runtimeType sealed set show static string super switch sync this throw toString true try type typeof undefined values var void when while with yield".split(" "),
+);
+
+function words(s: string): string[] {
+  return s
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean);
+}
+const cap = (w: string) => w[0].toUpperCase() + w.slice(1);
+export const pascal = (s: string): string => words(s).map(cap).join("");
+export const camel = (s: string): string => {
+  const p = pascal(s);
+  return p && p[0].toLowerCase() + p.slice(1);
+};
+export const snake = (s: string): string =>
+  words(s)
+    .map((w) => w.toLowerCase())
+    .join("_");
+
+/** Donne à chaque nom du design un identifiant valide et unique. */
+export class Names {
+  private byKey = new Map<string, string>();
+  private taken: Set<string>;
+  constructor(
+    private shape: (s: string) => string,
+    private prefix: string,
+    taken: Iterable<string> = [],
+  ) {
+    this.taken = new Set(taken);
+  }
+  of(key: string): string {
+    const known = this.byKey.get(key);
+    if (known) return known;
+    let base = this.shape(key);
+    if (!/^[A-Za-z]/.test(base) || RESERVED.has(base)) base = this.shape(`${this.prefix} ${key}`);
+    let name = base;
+    for (let i = 2; this.taken.has(name.toLowerCase()); i++) name = `${base}${i}`;
+    // Deux fichiers qui ne diffèrent que par la casse seraient le même sur Mac et Windows.
+    this.taken.add(name.toLowerCase());
+    this.byKey.set(key, name);
+    return name;
+  }
+}
+
+/* ---------- Thème ---------- */
+
+/** Couleurs que les composants utilisent toujours : le thème les a donc toutes. */
+const BASE_COLORS = { primary: "#2563EB", onPrimary: "#FFFFFF", surface: "#FFFFFF", background: "#FFFFFF", text: "#111827", muted: "#6B7280", border: "#E5E7EB" };
+type Font = { size: number; weight: number; lineHeight?: number };
+const BASE_FONTS: Record<string, Font> = { subtitle: { size: 17, weight: 600 }, body: { size: 15, weight: 400 }, caption: { size: 12, weight: 500 } };
+
+export interface FullTheme {
+  light: [string, string][];
+  /** Seulement ce qui change. */
+  dark: [string, string][];
+  space: number[];
+  radius: [string, number][];
+  fonts: [string, { size: number; weight: number; lineHeight: number }][];
+  family: string;
+  motion: [string, NonNullable<Tokens["motion"]>[string]][];
+}
+
+/** Les tokens du design, complétés de ce dont les composants ont besoin. */
+export function fullTheme(t: Tokens): FullTheme {
+  const fonts = Object.entries({ ...BASE_FONTS, ...t.font.variants }).map(([name, f]): FullTheme["fonts"][number] => [name, { size: f.size, weight: f.weight, lineHeight: f.lineHeight ?? Math.round(f.size * 1.3) }]);
+  return {
+    light: Object.entries({ ...BASE_COLORS, ...t.color }),
+    dark: Object.entries(t.dark?.color ?? {}),
+    space: t.space,
+    radius: Object.entries({ md: 12, ...t.radius }),
+    fonts,
+    family: t.font.family,
+    motion: Object.entries(t.motion ?? {}),
+  };
+}
+
+/** Police connue de Google Fonts et les graisses qui existent vraiment. */
+const ALL = [100, 200, 300, 400, 500, 600, 700, 800, 900];
+const FAMILIES: Record<string, number[]> = {
+  Inter: ALL,
+  Nunito: ALL.slice(1),
+  "Space Grotesk": [300, 400, 500, 600, 700],
+  Roboto: ALL,
+  Poppins: ALL,
+  Montserrat: ALL,
+  "Open Sans": [300, 400, 500, 600, 700, 800],
+  Lato: [100, 300, 400, 700, 900],
+  "DM Sans": ALL,
+  Manrope: [200, 300, 400, 500, 600, 700, 800],
+  "Work Sans": ALL,
+  "Plus Jakarta Sans": [200, 300, 400, 500, 600, 700, 800],
+  Outfit: ALL,
+  Sora: [100, 200, 300, 400, 500, 600, 700, 800],
+  Raleway: ALL,
+  Rubik: [300, 400, 500, 600, 700, 800, 900],
+  "Playfair Display": [400, 500, 600, 700, 800, 900],
+};
+export function googleFont(family: string): { family: string; weight: (w: number) => number } | null {
+  const name = Object.keys(FAMILIES).find((f) => f.toLowerCase() === family.trim().toLowerCase());
+  if (!name) return null;
+  return { family: name, weight: (w) => FAMILIES[name].reduce((a, b) => (Math.abs(b - w) < Math.abs(a - w) ? b : a)) };
+}
+
+/* ---------- Lecture du style ---------- */
+
+export type Dir = "row" | "column";
+export type SizeRef = string | number | undefined;
+export interface Sides {
+  x?: SizeRef;
+  y?: SizeRef;
+  top?: SizeRef;
+  right?: SizeRef;
+  bottom?: SizeRef;
+  left?: SizeRef;
+}
+
+/** Côté par côté, comme l'aperçu : `top` l'emporte sur `y`. `all` si une seule valeur. */
+export function sides(s: Style["padding"]): { all: SizeRef } | { left: SizeRef; top: SizeRef; right: SizeRef; bottom: SizeRef } | null {
+  if (s === undefined) return null;
+  if (typeof s !== "object") return { all: s };
+  return { left: s.left ?? s.x, top: s.top ?? s.y, right: s.right ?? s.x, bottom: s.bottom ?? s.y };
+}
+export const setsTop = (s: Style["padding"]): boolean => s !== undefined && (typeof s !== "object" || s.top !== undefined || s.y !== undefined);
+
+/** Adresse d'image que l'application peut charger. */
+export const webImage = (src: string | undefined): string | undefined => (src && /^https:\/\/[^\s]+$/i.test(src) ? src : undefined);
+
+/** Ce que dit un élément au développeur : ses notes ouvertes et sa donnée reliée. */
+export function remarks(el: Element): string[] {
+  const out = (el.notes ?? []).filter((n) => !n.done).map((n) => `À faire : ${comment(n.text)}`);
+  if ("bind" in el && el.bind) out.push("field" in el.bind ? `Donnée : champ ${el.bind.field}` : `Données : ${el.bind.collection}`);
+  return out;
+}
+
+export function projectSlug(design: Design): string {
+  const s = snake(design.project).replace(/_/g, "-").slice(0, 40).replace(/-+$/, "");
+  return /^[a-z]/.test(s) ? s : s ? `app-${s}` : "mon-application";
+}
+
+export const STATE_WORD = { loading: "Loading", empty: "Empty", error: "Error" } as const;
+
+/** Écrans ouverts par la navigation, et états rangés sous leur écran. */
+export function splitScreens(design: Design): { pages: Screen[]; statesOf: (id: string) => Screen[] } {
+  const ids = new Set(design.screens.filter((s) => !s.state).map((s) => s.id));
+  const pages = design.screens.filter((s) => !s.state || !ids.has(s.state.of));
+  return { pages, statesOf: (id) => design.screens.filter((s) => s.state?.of === id && !pages.includes(s)) };
+}

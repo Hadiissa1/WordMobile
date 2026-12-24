@@ -315,3 +315,62 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
+
+  # Le code que l'éditeur écrit (docs/41) : 16 projets, compilés pour de vrai.
+  code-react-native:
+    name: Code généré, React Native
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/editor/scripts/check-react-native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+      - run: node ../generate.mjs react-native projets
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - name: Deux applications se compilent (version web)
+        run: |
+          for id in tout ecommerce; do
+            ln -s ../../node_modules projets/$id/node_modules
+            (cd projets/$id && npx expo export --platform web)
+          done
+        env:
+          EXPO_OFFLINE: "1"
+          CI: "1"
+
+  code-flutter:
+    name: Code généré, Flutter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node apps/editor/scripts/generate.mjs flutter /tmp/projets
+      - run: node apps/editor/scripts/check-flutter.mjs /tmp/projets
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+      - name: Analyse, puis chaque écran dessiné sur deux téléphones
+        working-directory: /tmp/projets/_ensemble
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+      - name: Le projet complet démarre tel qu'il est livré
+        working-directory: /tmp/projets/tout
+        run: |
+          flutter pub get
+          flutter test
