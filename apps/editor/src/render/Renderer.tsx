@@ -38,7 +38,7 @@ export interface RenderOptions {
   /** Glisser-déposer (absent : aperçu seul). */
   dnd?: DragHandlers;
   /** Parcours : les liens marchent. `to` : id de l'écran à ouvrir, `null` pour revenir. */
-  onLink?: (to: string | null, how: { transition?: Transition; tab?: boolean }) => void;
+  onLink?: (to: string | null, how: { transition?: Transition; tab?: boolean; article?: string }) => void;
   /** Essai de l'application : on tape, on filtre, un cœur s'allume (`LiveScreen`). */
   live?: Live;
   /** Scénario : ce qui va être touché, éclairé (`spotOf` d'un lien). */
@@ -237,7 +237,7 @@ function content(el: Element, o: RenderOptions, dir: Dir | null, start = 0): { c
       const keep = (child: Element): CSSProperties => (el.scroll && child.style?.flex === undefined ? { flexShrink: 0 } : {});
       const live = o.live;
       const finder = live?.behavior.finder;
-      const results = finder ? <SearchResults key="wm-results" live={live!} color={(ref, fallback) => c(o, ref, fallback)} font={(ref) => fontCss(o, ref)} onOpen={(to) => o.onLink?.(to, {})} /> : null;
+      const results = finder ? <SearchResults key="wm-results" live={live!} color={(ref, fallback) => c(o, ref, fallback)} font={(ref) => fontCss(o, ref)} onOpen={(to, article) => o.onLink?.(to, { article })} /> : null;
       const kids = el.children.flatMap((child, i) => {
         const drawn = live?.hidden.has(child.id) ? null : renderElement(child, o, d, { ...(el.type === "list" && i > 0 ? sep : {}), ...keep(child) }, stagger * i);
         const more = live?.cart?.on.after === child.id ? [<CartLines key="wm-cart" cart={live.cart} color={(ref, fallback) => c(o, ref, fallback)} font={(ref) => fontCss(o, ref)} />] : [];
@@ -473,7 +473,7 @@ export function renderElement(el: Element, o: RenderOptions, parentDir: Dir | nu
   const action = o.onLink ? actionOf(el) : undefined;
   const follow = () => {
     if (o.live?.cart?.on.adds.has(el.id)) o.live.cart.add(el.id);
-    o.onLink!(action!.navigate ?? null, { transition: action!.transition });
+    o.onLink!(action!.navigate ?? null, { transition: action!.transition, article: o.live?.opens.get(el.id) });
   };
   const link = action ? linkProps(follow) : {};
   const act = action || !o.live ? undefined : actOf(el, o.live);

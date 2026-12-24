@@ -22,6 +22,9 @@ export async function tryShop({ el, text, shot }) {
   await text("Aucun résultat ici pour « lampe ».").waitFor();
   await text("Lampe de bureau").click();
   await el("ajouter-au-panier").waitFor();
+  // La fiche est celle de la lampe.
+  await el("header").getByText("Lampe de bureau", { exact: true }).waitFor();
+  await text("45,00 €").waitFor();
 
   // Le cœur s'allume, une couleur se choisit, puis retour : la recherche est restée.
   await el("header").getByLabel("heart").first().click();
@@ -44,19 +47,32 @@ export async function tryShop({ el, text, shot }) {
   await text("Gourde isotherme").waitFor();
   await el("tout").click();
   await search().fill("");
-  await text("Lampe de bureau").click();
 
-  // Le cœur est resté allumé. L'article va dans le panier : quantité, prix et totaux suivent.
-  await el("header").locator('[aria-pressed="true"], [aria-selected="true"]').waitFor();
+  // Chaque article a sa fiche et son cœur : celui de la lampe est resté allumé.
+  const lit = () => el("header").locator('[aria-pressed="true"], [aria-selected="true"]');
+  await text("Veste légère").click();
+  await text("89,00 €").waitFor();
+  assert.equal(await lit().count(), 0);
+  await el("header").getByLabel("Retour").click();
+  await text("Lampe de bureau").click();
+  await lit().waitFor();
+
+  // C'est la lampe qui va dans le panier, puis le sac ; quantité, prix et totaux suivent.
+  await el("ajouter-au-panier").click();
+  await text("Lampe de bureau").waitFor();
+  await text("45,00 €").waitFor();
+  assert.equal(await text("124,70 €").count(), 2);
+  await el("tabbar").getByText("Catalogue").click();
+  await text("Sac en toile").click();
   await el("ajouter-au-panier").click();
   await text("Sable, quantité 2").waitFor();
   await text("79,80 €").waitFor();
-  assert.equal(await text("119,60 €").count(), 2);
+  assert.equal(await text("164,60 €").count(), 2);
   await shot("panier");
   await el("icon-trash-2").click();
   await gone(text("Gourde isotherme"));
   await el("passer-au-paiement").click();
-  await text("Payer 79,80 €").waitFor();
+  await text("Payer 124,80 €").waitFor();
   await el("header").getByLabel("Retour").click();
   await tryKeptShop({ el, text });
 }
@@ -65,6 +81,7 @@ export async function tryShop({ el, text, shot }) {
 export async function tryKeptShop({ el, text }) {
   await el("tabbar").getByText("Panier").click();
   await text("Sable, quantité 2").waitFor();
+  await text("Lampe de bureau").waitFor();
   await gone(text("Gourde isotherme"));
 }
 

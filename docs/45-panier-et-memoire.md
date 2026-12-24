@@ -8,7 +8,7 @@
 
 | Dans le design | Ce qui se passe |
 | --- | --- |
-| Bouton « Ajouter au panier » | L'article de la fiche (ou de la carte) va dans le panier, puis le lien du bouton s'ouvre. Déjà présent, sa quantité augmente |
+| Bouton « Ajouter au panier » | L'article de la fiche ouverte ([document 46](46-fiche-de-chaque-article.md)) ou de la carte va dans le panier, puis le lien du bouton s'ouvre. Déjà présent, sa quantité augmente |
 | « Quantité 1 », « Qté 1 », « x1 » et le prix d'une ligne | Suivent la quantité |
 | Total et sous-total, « Payer 79,70 € » dans la page de paiement | Suivent le panier ; les frais dessinés restent comptés |
 | Icône corbeille ou croix, « Retirer » dans une ligne | La ligne part |
@@ -38,7 +38,6 @@ Le texte du design reste écrit dans le code : un changement dans WordMobile se 
 
 ## Limites
 
-- Toutes les cartes d'un catalogue ouvrent la même fiche dessinée : c'est l'article de cette fiche qui est ajouté.
 - La couleur ou la taille choisie n'est pas reprise dans la ligne du panier.
 - Payer ne vide pas le panier, et aucun paiement n'a lieu.
 - La page « Mes favoris » n'affiche pas les cœurs allumés.

@@ -1,6 +1,7 @@
 /** Design → projet React Native (Expo) complet. Voir docs/41-code-en-direct.md. */
 import type { Action, Shape } from "@wordmobile/schema";
 import { headerToggle, type Choice } from "../model/behavior";
+import { articlesIn, type Article } from "../model/article";
 import { cartIn, savedName, type CartLine } from "../model/cart";
 import { layoutDiagram, NODE_FONT } from "../model/diagram";
 import { resolveColor, resolveFont, resolveSize } from "../model/tokens";
@@ -51,7 +52,7 @@ interface Ctx {
 }
 
 /** Noms déjà pris dans un fichier d'écran. */
-const TAKEN = "c el nav found query draft messages send scroll search cart font space radius motion enter status styles makeStyles useState useRef useNav useColors useStyles".split(" ").map((n) => n.toLowerCase());
+const TAKEN = "c el nav found query draft messages send scroll search cart article font space radius motion enter status styles makeStyles useState useRef useNav useColors useStyles".split(" ").map((n) => n.toLowerCase());
 
 /** Écrit un fichier d'écran. */
 class ScreenWriter {
@@ -108,7 +109,13 @@ class ScreenWriter {
     const { follows, totals } = this.live.cart ?? {};
     const line = follows?.get(id);
     if (line !== undefined) return `cart.line(${tsString(line)}, ${tsString(text)})`;
-    return totals?.has(id) ? `cart.total(${tsString(text)})` : tsString(text);
+    if (totals?.has(id)) return `cart.total(${tsString(text)})`;
+    return this.live.sheet?.follows.has(id) ? `article.show(${tsString(text)})` : tsString(text);
+  }
+  /** Nom d'un favori ; dans une fiche, chaque article a le sien. */
+  private kept(id: string): string {
+    const name = tsString(savedName(this.screen, id));
+    return this.live.sheet ? `article.saved(${name})` : name;
   }
   /** Ce qu'un bouton ou une icône fait au panier, puis son lien. */
   private shop(id: string, action: Action | undefined): string | undefined {
@@ -117,15 +124,15 @@ class ScreenWriter {
     const edit = edits?.get(id);
     if (edit) return `onPress={() => cart.change(${tsString(edit.line)}, ${edit.by})}`;
     if (!article) return undefined;
-    const add = `cart.add({ title: ${tsString(article.title)}, price: ${tsString(article.price)} })`;
-    const then = this.press(action)?.replace("() => ", "");
+    const add = article.title === this.live.sheet?.drawn.title ? "cart.add(article)" : `cart.add({ title: ${tsString(article.title)}, price: ${tsString(article.price)} })`;
+    const then = this.press(action, id)?.replace("() => ", "");
     return then ? `onPress={() => {\n  ${add};\n  ${then};\n}}` : `onPress={() => ${add}}`;
   }
   private results(): Line[] {
     const { finder, others, owner } = this.live;
     this.components.add("SearchResults");
     const list = others.map((o) => {
-      const go = this.go(`go(${tsString(o.to && this.routes.has(o.to) ? o.to : o.screenId)})`);
+      const go = this.go(`go(${tsString(o.to && this.routes.has(o.to) ? o.to : o.screenId)}${o.article === undefined ? "" : `, 'push', ${tsString(o.article)}`})`);
       return `  { title: ${tsString(o.title)}, page: ${tsString(o.screenName)}, text: ${tsString(o.text)}, onPress: ${go} },`;
     });
     return this.tag(owner!, "SearchResults", [finder!.inputs.length ? "query={query}" : undefined, "none={found.none}", list.length ? `others={[\n${list.join("\n")}\n]}` : undefined]);
@@ -136,6 +143,7 @@ class ScreenWriter {
     const out: Line[] = [];
     const line = (text: string, id?: string) => out.push({ text, id });
     const use = (name: string) => (this.react.add(name), name);
+    if (this.live.sheet) line(`const article = useArticle(${tsString(this.live.sheet.drawn.id)});`);
     if (this.live.cart) line("const cart = useCart();");
     if (finder?.inputs.length) line(`const [query, setQuery] = ${use("useState")}('');`, finder.inputs[0]);
     for (const c of choices) {
@@ -269,11 +277,12 @@ class ScreenWriter {
 
   /* Actions et animations */
 
-  private press(a: Action | undefined): string | undefined {
+  private press(a: Action | undefined, id?: string): string | undefined {
     if (!a) return undefined;
     if (a.back) return this.go("back()");
     if (a.navigate === undefined || !this.routes.has(a.navigate)) return undefined;
-    const how = a.transition && a.transition !== "push" ? `, ${tsString(a.transition)}` : "";
+    const article = id === undefined ? undefined : this.live.opens.get(id);
+    const how = article !== undefined || (a.transition && a.transition !== "push") ? `, ${tsString(a.transition ?? "push")}${article === undefined ? "" : `, ${tsString(article)}`}` : "";
     return this.go(`go(${tsString(a.navigate)}${how})`);
   }
   private go(call: string): string {
@@ -329,7 +338,7 @@ class ScreenWriter {
     const testID = this.attr("testID", tsString(el.id));
     const m = this.motionAttrs(el, ctx);
     const ink = () => this.color(el.style?.color, true);
-    const onPress = this.shop(el.id, "action" in el ? el.action : undefined) ?? this.attr("onPress", "action" in el ? this.press(el.action) : undefined);
+    const onPress = this.shop(el.id, "action" in el ? el.action : undefined) ?? this.attr("onPress", "action" in el ? this.press(el.action, el.id) : undefined);
     const box = () => this.style(el, this.box(el, ctx));
     const use = (name: string) => (this.components.add(name), name);
     switch (el.type) {
@@ -368,7 +377,7 @@ class ScreenWriter {
       case "image": {
         const props = this.box(el, ctx, ctx.dir === "column" && !el.style?.width ? [["alignSelf", "'stretch'"]] : []);
         const src = webImage(el.src);
-        return this.tag(el.id, use("Picture"), [testID, src ? this.attr("src", tsString(src)) : undefined, this.attr("alt", tsString(el.alt)), el.fit === "contain" ? 'fit="contain"' : undefined, this.attr("color", ink()), onPress, m.press, m.entering, this.style(el, props)]);
+        return this.tag(el.id, use("Picture"), [testID, this.live.sheet?.follows.has(el.id) ? `src={article.src(${src ? tsString(src) : ""})}` : src ? this.attr("src", tsString(src)) : undefined, this.live.sheet?.follows.has(el.id) ? `alt={article.alt(${tsString(el.alt)})}` : this.attr("alt", tsString(el.alt)), el.fit === "contain" ? 'fit="contain"' : undefined, this.attr("color", ink()), onPress, m.press, m.entering, this.style(el, props)]);
       }
       case "icon": {
         const size = resolveSize(this.tokens, el.size) ?? 24;
@@ -376,7 +385,7 @@ class ScreenWriter {
         const color = ink() ?? this.inherit(ctx.ink);
         const icon = (id?: string) => this.tag(el.id, use("Icon"), [id, this.attr("name", tsString(feather(el.name))), size === 24 ? undefined : `size={${size}}`, this.attr("color", color)]);
         const toggle = this.live.toggles.get(el.id);
-        if (toggle) return this.tag(el.id, use("Toggle"), [testID, `icon="${toggle}"`, this.attr("label", tsString(el.role ?? el.name)), toggle === "heart" || toggle === "bookmark" ? this.attr("saved", tsString(savedName(this.screen, el.id))) : undefined, size === 24 ? undefined : `size={${size}}`, this.attr("color", color), m.press, m.entering, this.style(el, props)]);
+        if (toggle) return this.tag(el.id, use("Toggle"), [testID, `icon="${toggle}"`, this.attr("label", tsString(el.role ?? el.name)), toggle === "heart" || toggle === "bookmark" ? this.attr("saved", this.kept(el.id)) : undefined, size === 24 ? undefined : `size={${size}}`, this.attr("color", color), m.press, m.entering, this.style(el, props)]);
         const send = this.live.composer?.send === el.id;
         if (onPress || m.press || send) {
           this.motion.add("Press");
@@ -388,13 +397,13 @@ class ScreenWriter {
       case "header": {
         const actions = (el.actions ?? []).map((a, i) => {
           const toggle = headerToggle(el, i);
-          if (toggle) return `{ toggle: '${toggle}', label: ${tsString(iconOf(a))}, saved: ${tsString(savedName(this.screen, `${el.id}-${i}`))} },`;
+          if (toggle) return `{ toggle: '${toggle}', label: ${tsString(iconOf(a))}, saved: ${this.kept(`${el.id}-${i}`)} },`;
           const name = typeof a === "string" ? a : a.icon;
           const run = typeof a === "string" ? undefined : this.press(a.action);
           return `{ icon: ${tsString(feather(name))}, label: ${tsString(name)}${run ? `, onPress: ${run}` : ""} },`;
         });
         return this.tag(el.id, use("Header"), [
-          testID, this.attr("title", tsString(el.title)), el.back ? `onBack={${this.go("back()")}}` : undefined, actions.length ? `actions={[\n${actions.map((a) => `  ${a}`).join("\n")}\n]}` : undefined,
+          testID, this.attr("title", this.words(el.id, el.title)), el.back ? `onBack={${this.go("back()")}}` : undefined, actions.length ? `actions={[\n${actions.map((a) => `  ${a}`).join("\n")}\n]}` : undefined,
           this.attr("color", ink() ?? (ctx.ink === "c.text" ? undefined : this.inherit(ctx.ink))), m.entering, box(),
         ]);
       }
@@ -450,7 +459,7 @@ class ScreenWriter {
   private container(el: Container, ctx: Ctx): Line[] {
     const dir: Dir = el.type === "row" ? "row" : "column";
     const m = this.motionAttrs(el, ctx);
-    const onPress = this.attr("onPress", this.press(el.action));
+    const onPress = this.attr("onPress", this.press(el.action, el.id));
     const touch = onPress !== undefined || m.press !== undefined;
     const scroll = !!el.scroll && !touch;
     const s = el.style ?? {};
@@ -619,6 +628,7 @@ class ScreenWriter {
       ...[...this.components].sort().map((c) => `import { ${c} } from '../components/${c}';`),
       this.motion.size ? `import { ${list(this.motion)} } from '../components/motion';` : "",
       this.nav ? "import { useNav } from '../navigation/useNav';" : "",
+      this.live.sheet ? "import { useArticle } from '../article';" : "",
       this.live.cart ? "import { useCart } from '../cart';" : "",
       this.live.composer ? "import { useSaved } from '../saved';" : "",
       this.live.finder ? "import { search } from '../search';" : "",
@@ -725,7 +735,29 @@ function tokensFile(tokens: Tokens): string {
   return lines.join("\n");
 }
 
-/* ---------- Panier ---------- */
+/* ---------- Articles et panier ---------- */
+
+const articlesFile = (list: Article[]): string =>
+  [
+    "export type Article = { title: string; price: string; detail?: string; image?: { src?: string; alt: string } };",
+    "",
+    "/** Les articles que les écrans montrent. Remplacez-les par vos données. */",
+    "export const articles = {",
+    ...list.flatMap((a) => {
+      const src = webImage(a.image?.src);
+      return [
+        `  ${tsString(a.id)}: {`,
+        `    title: ${tsString(a.title)},`,
+        `    price: ${tsString(a.price)},`,
+        ...(a.detail ? [`    detail: ${tsString(a.detail)},`] : []),
+        ...(a.image ? [`    image: { ${src ? `src: ${tsString(src)}, ` : ""}alt: ${tsString(a.image.alt)} },`] : []),
+        "  },",
+      ];
+    }),
+    "} satisfies Record<string, Article>;",
+    "export type ArticleId = keyof typeof articles;",
+    "",
+  ].join("\n");
 
 const cartFile = (lines: CartLine[]): string =>
   [
@@ -769,6 +801,7 @@ export function reactNativeProject(design: Design): GeneratedProject {
   if (used.has("Header")) used.add("Toggle");
   if (["Button", "Input", "Picture", "Header", "TabBar", "SearchResults", "Toggle", "CartLines"].some((c) => used.has(c))) used.add("Icon");
   const cart = cartIn(design);
+  const { all, sheets } = articlesIn(design);
   const saves = !!cart || used.has("Toggle") || used.has("Sent");
 
   const { google, pack, faces } = fontFiles(design.tokens);
@@ -827,7 +860,7 @@ export function reactNativeProject(design: Design): GeneratedProject {
     "export type ScreenId =",
     ...pages.map((s, i) => `  | ${tsString(s.id)}${i === pages.length - 1 ? ";" : ""}`),
     "",
-    "export type Routes = Record<ScreenId, { transition?: 'push' | 'modal' | 'fade' | 'none' } | undefined>;",
+    "export type Routes = Record<ScreenId, { transition?: 'push' | 'modal' | 'fade' | 'none'; article?: string } | undefined>;",
     "",
   ].join("\n");
   const appJson = { expo: { name: design.project, slug, version: "1.0.0", orientation: "portrait", userInterfaceStyle: "automatic", ios: { supportsTablet: true }, web: { bundler: "metro" }, plugins: ["expo-font"] } };
@@ -848,6 +881,8 @@ export function reactNativeProject(design: Design): GeneratedProject {
       file("src/components/motion.tsx", KIT["src/components/motion.tsx"]),
       ...[...used].sort().map((c) => file(`src/components/${c}.tsx`, KIT[`src/components/${c}.tsx`])),
       ...(saves ? [file("src/saved.ts", KIT["src/saved.ts"])] : []),
+      ...(cart || sheets.size ? [file("src/money.ts", KIT["src/money.ts"])] : []),
+      ...(sheets.size ? [file("src/article.ts", KIT["src/article.ts"]), file("src/articles.ts", articlesFile([...all.values()]))] : []),
       ...(cart ? [file("src/cart.ts", KIT["src/cart.ts"]), file("src/cartItems.ts", cartFile(cart.lines))] : []),
       ...(used.has("SearchResults") ? [file("src/search.ts", KIT["src/search.ts"])] : []),
       file("index.ts", KIT["index.ts"]),

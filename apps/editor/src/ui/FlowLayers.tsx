@@ -23,7 +23,7 @@ export function FlowLayers({ state, design, theme, spot }: { state: FlowState; d
     const live = role.startsWith("top");
     return (
       <div key={step.key} className={`flow-layer ${role.split(" ").map((r) => `flow-${r}`).join(" ")}`} inert={!live} data-flow-screen={live ? screen.id : undefined}>
-        <LiveScreen screen={screen} design={design} theme={theme} state={state} spot={spot} active={live} />
+        <LiveScreen screen={screen} article={step.article} design={design} theme={theme} state={state} spot={spot} active={live} />
       </div>
     );
   });
