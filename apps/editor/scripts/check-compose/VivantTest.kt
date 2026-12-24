@@ -19,10 +19,13 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -40,10 +43,19 @@ class VivantTest {
         if (text.isNotEmpty()) field().performTextInput(text)
     }
     private fun seen(text: String) = rule.onNodeWithText(text).assertExists()
+    private fun seen(text: String, times: Int) = rule.onAllNodesWithText(text).assertCountEquals(times)
+    private fun heart(on: Boolean) = rule.onNodeWithContentDescription("heart")
+        .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState(on)))
+    private fun card(title: String) = rule.onNodeWithText(title).performScrollTo().performClick()
+    private fun tap(tag: String) = rule.onNodeWithTag(tag).performScrollTo().performClick()
+    private fun back() = rule.onNodeWithContentDescription("Retour").performClick()
     private fun gone(text: String) = rule.onAllNodesWithText(text).assertCountEquals(0)
 
     @Test
     fun boutique() {
+        val phone = RuntimeEnvironment.getApplication()
+        val saved = com.example.maboutique.data.Saved
+        saved.restore(phone)
         open {
             com.example.maboutique.theme.AppTheme {
                 com.example.maboutique.navigation.AppNavigation(com.example.maboutique.navigation.Route.Home)
@@ -60,13 +72,15 @@ class VivantTest {
         seen("Aucun résultat ici pour « lampe ».")
         rule.onNodeWithText("Lampe de bureau").performClick()
         rule.onNodeWithTag("ajouter-au-panier").assertIsDisplayed()
+        // La fiche est celle de la lampe.
+        seen("Lampe de bureau")
+        seen("45,00\u00a0€")
 
         // Le cœur s'allume, une couleur se choisit, puis retour : la recherche est restée.
-        val heart = rule.onNodeWithContentDescription("heart")
-        heart.performClick()
-        heart.assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
-        rule.onNodeWithTag("noir").performScrollTo().performClick()
-        rule.onNodeWithContentDescription("Retour").performClick()
+        rule.onNodeWithContentDescription("heart").performClick()
+        heart(on = true)
+        tap("noir")
+        back()
         seen("Aucun résultat ici pour « lampe ».")
         field().assert(hasText("lampe"))
         ask("")
@@ -82,11 +96,63 @@ class VivantTest {
         seen("Gourde isotherme")
         rule.onNodeWithTag("tout").performClick()
         ask("")
+
+        // Chaque article a sa fiche et son cœur : celui de la lampe est resté allumé.
+        card("Veste légère")
+        seen("89,00\u00a0€")
+        heart(on = false)
+        back()
+        card("Lampe de bureau")
+        heart(on = true)
+
+        // La lampe va dans le panier, puis le sac ; quantité, prix et totaux suivent.
+        rule.onNodeWithTag("ajouter-au-panier").performClick()
         seen("Lampe de bureau")
+        seen("45,00 €")
+        seen("124,70\u00a0€", times = 2)
+        rule.onNodeWithText("Catalogue").performClick()
+        card("Sac en toile")
+        rule.onNodeWithTag("ajouter-au-panier").performClick()
+        seen("Sable, quantité 2")
+        seen("79,80\u00a0€")
+        seen("164,60\u00a0€", times = 2)
+        rule.onNodeWithTag("icon-trash-2").performClick()
+        gone("Gourde isotherme")
+        tap("passer-au-paiement")
+        seen("Payer 124,80\u00a0€")
+        back()
+
+        // L'application se ferme et se rouvre : tout est encore là.
+        saved.restore(phone)
+        seen("Sable, quantité 2")
+        seen("Lampe de bureau")
+        gone("Gourde isotherme")
+        assertTrue(saved.isOn("product/header-0/lampe-de-bureau"))
+        rule.onNodeWithContentDescription("Retirer Lampe de bureau").performClick()
+        gone("Lampe de bureau")
+        rule.onNodeWithTag("icon-trash").performClick()
+        seen("Votre panier est vide.")
+        seen("0,00\u00a0€", times = 2)
+    }
+
+    @Test
+    fun montants() {
+        for ((text, other, written) in listOf(
+            Triple("Payer 1 299,90 €", 2599.8, "Payer 2 599,80 €"),
+            Triple("$1,299.90", 12.5, "$12.50"),
+            Triple("2.500 DA", 12500.0, "12.500 DA"),
+            Triple("12 €", 18.5, "18,50 €"),
+            Triple("12 €", 1200.0, "1\u00a0200 €"),
+        )) assertEquals(written, com.example.maboutique.data.withAmount(text, other))
+        assertEquals(1299.9, com.example.maboutique.data.amountOf("Payer 1 299,90 €"), 0.0)
+        assertEquals("Taille 42, quantité 3", com.example.maboutique.data.withQuantity("Taille 42, quantité 1", 3))
+        assertEquals("x3", com.example.maboutique.data.withQuantity("x2", 3))
     }
 
     @Test
     fun messagerie() {
+        val phone = RuntimeEnvironment.getApplication()
+        com.example.allo.data.Saved.restore(phone)
         open {
             com.example.allo.theme.AppTheme {
                 com.example.allo.navigation.AppNavigation(com.example.allo.navigation.Route.Home)
@@ -100,5 +166,8 @@ class VivantTest {
         field().performTextInput("Garde-moi une place.")
         field().performImeAction()
         rule.onNodeWithText("Garde-moi une place.").assertIsDisplayed()
+        com.example.allo.data.Saved.restore(phone)
+        seen("J'arrive !")
+        seen("Garde-moi une place.")
     }
 }

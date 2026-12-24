@@ -1,0 +1,35 @@
+name: Relancer faute de Mac
+
+# GitHub annule un essai qui attend un Mac depuis 15 minutes. On le remet alors
+# dans la file, trois fois au plus. Un essai qui a vraiment échoué n'est pas relancé.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  relance:
+    name: Remettre l'essai dans la file
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+    steps:
+      - run: |
+          jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[]')
+          if [ -n "$(jq -r 'select(.conclusion == "failure") | .id' <<< "$jobs")" ]; then
+            echo "Un essai a vraiment échoué : rien à relancer."
+            exit 0
+          fi
+          for id in $(jq -r 'select(.conclusion == "cancelled") | .id' <<< "$jobs"); do
+            if gh api "repos/$GH_REPO/check-runs/$id/annotations" --jq '.[].message' | grep -q "not acquired by Runner"; then
+              gh api -X POST "repos/$GH_REPO/actions/runs/$RUN_ID/rerun-failed-jobs"
+              exit 0
+            fi
+          done

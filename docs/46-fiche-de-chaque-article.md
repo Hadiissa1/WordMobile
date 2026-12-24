@@ -1,6 +1,6 @@
 # La fiche de chaque article
 
-> État : ✅ construit pour l'aperçu, React Native et Flutter, le 24 décembre 2026. Suite du [document 45](45-panier-et-memoire.md).
+> État : ✅ construit pour l'aperçu, React Native, Flutter, Jetpack Compose et SwiftUI, le 24 décembre 2026. Suite du [document 45](45-panier-et-memoire.md).
 
 On dessine une seule fiche ; elle sert à tous les articles. Toucher « Lampe de bureau » dans le catalogue ouvre la fiche de la lampe, et « Ajouter au panier » ajoute la lampe.
 
@@ -27,11 +27,11 @@ const article = useArticle('sac-en-toile'); // celui du dessin
 <Text testID="prix">{article.show('39,90 €')}</Text>
 ```
 
-Les articles sont dans `src/articles.ts` (React Native) et `lib/articles.dart` (Flutter) : c'est là qu'on met ses propres données.
+Les articles sont dans `src/articles.ts` (React Native), `lib/articles.dart` (Flutter), `data/Articles.kt` (Compose) et `App/Data/Articles.swift` (SwiftUI) : c'est là qu'on met ses propres données.
 
 ## Vérifications
 
-`test/article.test.tsx` pour les règles ; `e2e/live.mjs` ouvre plusieurs fiches et remplit le panier dans l'aperçu et en React Native ; `vivant_test.dart` le fait en Flutter.
+`test/article.test.tsx` pour les règles ; `e2e/live.mjs` ouvre plusieurs fiches et remplit le panier dans l'aperçu et en React Native ; `vivant_test.dart`, `VivantTest.kt` et `Vivant.swift` le font en Flutter, en Compose et dans le simulateur d'iPhone.
 
 ## Limites
 

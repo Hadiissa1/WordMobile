@@ -37,7 +37,7 @@ writeFileSync(
   join(all, "app/build.gradle.kts"),
   readFileSync(join(base, "app/build.gradle.kts"), "utf8")
     .replace(/(namespace|applicationId) = ".*"/g, '$1 = "com.example.ensemble"')
-    .replace("    buildFeatures {", "    testOptions {\n        unitTests.isIncludeAndroidResources = true\n        unitTests.all {\n            // Les images sont un résultat du test : si Gradle le reprend de son cache, elles reviennent avec.\n            it.outputs.dir(layout.buildDirectory.dir(\"ecrans\"))\n            it.maxHeapSize = \"3g\"\n            it.maxParallelForks = 2\n            it.systemProperty(\"robolectric.pixelCopyRenderMode\", \"hardware\")\n        }\n    }\n\n    buildFeatures {")
+    .replace("    buildFeatures {", "    testOptions {\n        unitTests.isIncludeAndroidResources = true\n        unitTests.all {\n            // Les images sont un résultat du test : si Gradle le reprend de son cache, elles reviennent avec.\n            it.outputs.dir(layout.buildDirectory.dir(\"ecrans\"))\n            it.maxHeapSize = \"3g\"\n            it.maxParallelForks = 2\n            it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }\n            it.systemProperty(\"robolectric.pixelCopyRenderMode\", \"hardware\")\n        }\n    }\n\n    buildFeatures {")
     .replace(/\}\s*$/, '    testImplementation("junit:junit:4.13.2")\n    testImplementation("org.robolectric:robolectric:4.18.1")\n    testImplementation("androidx.compose.ui:ui-test-junit4")\n    debugImplementation("androidx.compose.ui:ui-test-manifest")\n}\n'),
 );
 const test = join(all, "app/src/test/kotlin");

@@ -25,26 +25,28 @@ enum ToggleKind {
     var fills: Bool { self == .heart || self == .bookmark }
 }
 
-/// Icône qui bascule au toucher. Sans `on`, elle garde elle-même son état.
+/// Icône qui bascule au toucher. Avec `name`, son état reste sur le téléphone ;
+/// sans lui, il s'oublie avec l'écran.
 struct AppToggle: View {
     let kind: ToggleKind
     let label: String
     var size: CGFloat = 24
     var color: Color?
     var press: MotionToken?
-    var on: Binding<Bool>?
+    var name: String?
     @State private var own = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let state = on ?? $own
-        let active = state.wrappedValue
+        let active = name.map { saved.isOn($0) } ?? own
         AppIcon(
             active ? kind.on : kind.off,
             size: size,
             color: active && kind.fills ? AppColors.of(scheme).primary : color
         )
-        .tap(press: press, label: label) { state.wrappedValue.toggle() }
+        .tap(press: press, label: label) {
+            if let name { saved[name] = !active } else { own.toggle() }
+        }
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 }

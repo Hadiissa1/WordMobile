@@ -99,6 +99,8 @@ node scripts/check-flutter.mjs /tmp/projets
 cd /tmp/projets/_ensemble && flutter pub get && flutter analyze && flutter test
 ```
 
+SwiftUI se vérifie sur un Mac de GitHub, une ressource rare. L'intégration continue n'en demande un que si le code Swift écrit, ou sa vérification, a changé depuis le dernier essai réussi ; `relance-mac.yml` remet dans la file un essai annulé faute de Mac.
+
 `e2e/code.e2e.mjs` ajoute un bouton dans l'éditeur et vérifie que ses lignes, et elles seules, arrivent dans le code et dans le dossier.
 
 ## Limites
@@ -108,6 +110,6 @@ cd /tmp/projets/_ensemble && flutter pub get && flutter analyze && flutter test
 - Les icônes sont celles de Feather, de Material ou d'Apple : proches de l'aperçu, pas identiques. En Compose, ce sont celles de l'aperçu.
 - La police est téléchargée depuis Google Fonts quand elle y est connue ; sinon celle du téléphone est utilisée. En Compose et en SwiftUI, il faut poser ses fichiers dans le projet ; son `README.md` dit où.
 - En Flutter et en Compose, deux objets 3D qui se traversent peuvent être mal superposés.
-- En SwiftUI, des parts inégales (`flex` 1 et 2) sont dessinées égales, et le geste « glisser pour revenir » n'existe pas : le bouton retour, si.
+- En SwiftUI, le geste « glisser pour revenir » n'existe pas : le bouton retour, si.
 - En Compose et en SwiftUI, une bordure est dessinée sur l'espace intérieur, au lieu de s'y ajouter : un point d'écart.
 - Le code se change dans le panneau, et l'écran suit ([document 43](43-modifier-le-code.md)). Changé dans le dossier avec un autre éditeur, il ne revient pas dans le design.

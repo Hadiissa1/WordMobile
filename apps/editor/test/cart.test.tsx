@@ -62,18 +62,35 @@ describe("cartOf", () => {
 });
 
 describe("code écrit", () => {
-  it.each(["react-native", "flutter"] as const)("garde un titre hostile dans une chaîne (%s)", (target) => {
-    const evil = "'; boum(); //${x} $y";
+  it.each(["react-native", "flutter", "swiftui", "jetpack-compose"] as const)("garde un titre hostile dans une chaîne (%s)", (target) => {
+    const evil = "'; boum(); //${x} $y \\\\(x)";
     const d = JSON.parse(JSON.stringify(shop()).replaceAll("Sac en toile", evil)) as Design;
     for (const f of generateProject(d, target).files.filter((x) => /cart/i.test(x.path) || x.screenId)) {
       const code = f.content.replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|\/\/.*/g, "''");
       expect(code).not.toContain("boum");
+      if (target === "swiftui") expect(f.content.replaceAll("\\\\", "")).not.toContain("\\(x");
+      if (target === "jetpack-compose") expect(f.content.replaceAll("\\$", "")).not.toMatch(/\$(y|\{x)/);
     }
   });
   it("n'écrit le panier que dans une boutique", () => {
     const paths = (d: Design) => generateProject(d, "react-native").files.map((f) => f.path);
     expect(paths(shop())).toContain("src/cartItems.ts");
     expect(paths(shopyline())).not.toContain("src/cart.ts");
+  });
+  it.each([
+    ["swiftui", "swift", "cart.", "article: \"veste-legere\"", "if cart.has(\"gourde-isotherme-2\") {"],
+    ["jetpack-compose", "kt", "Cart.", "article = \"veste-legere\"", "if (Cart.has(\"gourde-isotherme-2\")) {"],
+  ] as const)("panier, fiche et mémoire suivent l'article (%s)", (target, ext, cart, link, line) => {
+    const files = generateProject(shop(), target).files;
+    const of = (name: string) => files.find((f) => f.path.endsWith(`/${name}.${ext}`))?.content;
+    expect(of("CatalogScreen")).toContain(link);
+    expect(of("ProductScreen")).toContain(`${cart}add(sheet.open.title, sheet.open.price); nav.open(`);
+    expect(of("ProductScreen")).toContain('sheet.saved("product/header-0")');
+    for (const part of [line, `${cart}total("79,70\u00a0€")`, "CartLines()"]) expect(of("CartScreen")).toContain(part);
+    expect(of("CheckoutScreen")).toContain(`${cart}total("Payer 79,70\u00a0€")`);
+    expect(["Saved", "Cart", "CartItems", "Articles", "ArticleSheet", "Money"].filter((n) => !of(n))).toEqual([]);
+    // Un design sans panier ni fiche n'en reçoit pas les fichiers.
+    expect(generateProject(shopyline(), target).files.filter((f) => /\/(Cart|CartLines|Article\w*|Money)\.\w+$/.test(f.path))).toEqual([]);
   });
 });
 

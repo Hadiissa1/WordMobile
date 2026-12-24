@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.app.data.Saved
 import com.example.app.theme.AppColors
 import com.example.app.theme.MotionToken
 
@@ -24,7 +25,10 @@ enum class ToggleKind(val off: ImageVector, val on: ImageVector, val fills: Bool
     Pause(AppIcons.Pause, AppIcons.Play, false),
 }
 
-/** Icône qui bascule au toucher. Sans [on], elle garde elle-même son état. */
+/**
+ * Icône qui bascule au toucher. Avec [name], son état reste sur le téléphone ;
+ * sans lui, il s'oublie avec l'écran.
+ */
 @Composable
 fun AppToggle(
     kind: ToggleKind,
@@ -33,17 +37,15 @@ fun AppToggle(
     size: Dp = 24.dp,
     color: Color = AppColors.current.text,
     press: MotionToken? = null,
-    on: Boolean? = null,
-    onChange: (Boolean) -> Unit = {},
+    name: String? = null,
 ) {
     var own by rememberSaveable { mutableStateOf(false) }
-    val active = on ?: own
+    val active = if (name == null) own else Saved.isOn(name)
     AppIcon(
         icon = if (active) kind.on else kind.off,
         modifier = Modifier
             .tap(press, label) {
-                own = !active
-                onChange(!active)
+                if (name == null) own = !active else Saved[name] = "${!active}"
             }
             .semantics { toggleableState = ToggleableState(active) }
             .then(modifier),

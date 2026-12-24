@@ -9,6 +9,8 @@ enum Transition {
 struct Page: Identifiable, Hashable {
     let id = UUID()
     let route: Route
+    /// Celui que montre une fiche.
+    var article = ""
     var fades = false
 }
 
@@ -33,12 +35,12 @@ final class Navigator {
     }
 
     /// Ouvre un écran par-dessus celui-ci.
-    func open(_ route: Route, _ transition: Transition = .push) {
+    func open(_ route: Route, _ transition: Transition = .push, article: String = "") {
         switch transition {
-        case .push: path.append(Page(route: route))
-        case .modal: cover = Page(route: route)
-        case .fade: still { path.append(Page(route: route, fades: true)) }
-        case .none: still { path.append(Page(route: route)) }
+        case .push: path.append(Page(route: route, article: article))
+        case .modal: cover = Page(route: route, article: article)
+        case .fade: still { path.append(Page(route: route, article: article, fades: true)) }
+        case .none: still { path.append(Page(route: route, article: article)) }
         }
     }
 
@@ -102,7 +104,7 @@ private struct PageView: View {
     @State private var shown = false
 
     var body: some View {
-        page.route.screen
+        page.route.screen(article: page.article)
             .opacity(page.fades && !shown ? 0 : 1)
             .onAppear { withAnimation(.easeInOut(duration: 0.3)) { shown = true } }
             // La barre de titre est celle du design.

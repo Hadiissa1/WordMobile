@@ -29,6 +29,16 @@ class Vivant: XCTestCase {
         XCTAssertTrue(button(id).waitForExistence(timeout: 10), "bouton absent : \(id)", line: line)
         button(id).tap()
     }
+    func count(_ t: String, _ times: Int, line: UInt = #line) {
+        let all = app.staticTexts.matching(NSPredicate(format: "label == %@", t))
+        XCTAssertTrue(all.firstMatch.waitForExistence(timeout: 10), "absent : \(t)", line: line)
+        XCTAssertEqual(all.count, times, t, line: line)
+    }
+    /// Ferme l'application et la rouvre : ce qu'elle garde doit y être encore.
+    func again() {
+        app.terminate()
+        app.launch()
+    }
     /// Remplace ce qui est écrit. `old` : ce que le champ contient déjà.
     func ask(_ t: String, old: String = "") {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
@@ -55,6 +65,9 @@ final class Boutique: Vivant {
         seen("Aucun résultat ici pour « lampe ».")
         text("Lampe de bureau").tap()
         XCTAssertTrue(button("ajouter-au-panier").waitForExistence(timeout: 10))
+        // La fiche est celle de la lampe.
+        count("Lampe de bureau", 1)
+        count("45,00\u{a0}€", 1)
 
         // Le cœur s'allume, une couleur se choisit, puis retour : la recherche est restée.
         press("heart")
@@ -78,6 +91,44 @@ final class Boutique: Vivant {
         press("tout")
         ask("", old: "gourde")
         seen("Lampe de bureau")
+
+        // Chaque article a sa fiche et son cœur : celui de la lampe est resté allumé.
+        text("Veste légère").tap()
+        count("89,00\u{a0}€", 1)
+        XCTAssertFalse(button("heart").isSelected)
+        press("Retour")
+        seen("Lampe de bureau")
+        text("Lampe de bureau").tap()
+        count("45,00\u{a0}€", 1)
+        XCTAssertTrue(button("heart").isSelected)
+
+        // La lampe va dans le panier, puis le sac ; quantité, prix et totaux suivent.
+        press("ajouter-au-panier")
+        count("124,70\u{a0}€", 2)
+        count("Lampe de bureau", 1)
+        press("Catalogue")
+        seen("Sac en toile")
+        text("Sac en toile").tap()
+        press("ajouter-au-panier")
+        count("Sable, quantité 2", 1)
+        count("79,80\u{a0}€", 1)
+        count("164,60\u{a0}€", 2)
+        shot("panier")
+        press("icon-trash-2")
+        gone("Gourde isotherme")
+        press("passer-au-paiement")
+        seen("Payer 124,80\u{a0}€")
+        shot("paiement")
+
+        again()
+        press("Panier")
+        count("Sable, quantité 2", 1)
+        count("Lampe de bureau", 1)
+        gone("Gourde isotherme")
+        press("Retirer Lampe de bureau")
+        press("icon-trash")
+        seen("Votre panier est vide.")
+        count("0,00\u{a0}€", 2)
     }
 }
 
@@ -95,5 +146,9 @@ final class Messagerie: Vivant {
         XCTAssertTrue(app.staticTexts["Garde une place"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Garde une place"].isHittable)
         shot("message")
+
+        again()
+        text("Zoé Lambert").tap()
+        XCTAssertTrue(app.staticTexts["Garde une place"].waitForExistence(timeout: 10))
     }
 }
