@@ -6,6 +6,7 @@ import { HTTPException } from 'hono/http-exception';
 import { customerOf, deleteAccount, mustSignIn, readAccount, signIn, signOut, signUp } from './accounts.js';
 import { withDb, type Env } from './db.js';
 import { placeOrder, readOrder } from './orders.js';
+import { backPage, orderStatus, payPage, paysOnline, readBack, readNotice } from './payments.js';
 
 type Article = { id: string; title: string; detail: string | null; price: string | null; price_cents: number | null; currency: string | null; image_url: string | null };
 const COLUMNS = 'id, title, detail, price, price_cents, currency, image_url';
@@ -57,8 +58,29 @@ app.delete('/account', async (c) => {
 
 /** Enregistre une commande, au nom du client s'il est connecté. Les prix viennent de la base, jamais du téléphone. */
 app.post('/orders', bodyLimit({ maxSize: 32 * 1024 }), async (c) => {
-  const order = readOrder(await c.req.json().catch(() => null));
-  return c.json(await withDb(c.env, async (db) => placeOrder(db, order, await customerOf(db, c.req.header('Authorization')))), 201);
+  const body: unknown = await c.req.json().catch(() => null);
+  const order = readOrder(body);
+  // `back` : l'application sait ouvrir la page de Stripe, et y revenir.
+  const { back } = body as { back?: unknown };
+  const online = paysOnline() && !order.later && back !== undefined;
+  const home = online ? readBack(back) : '';
+  const url = new URL(c.req.url);
+  const secure = c.req.header('X-Forwarded-Proto')?.startsWith('https');
+  const placed = await withDb(c.env, async (db) => {
+    const done = await placeOrder(db, order, await customerOf(db, c.req.header('Authorization')), online);
+    return online ? { ...done, pay_url: await payPage(db, done, home, `${secure ? 'https:' : url.protocol}//${url.host}`) } : done;
+  });
+  return c.json(placed, 201);
+});
+/** L'état d'une commande. Son identifiant, tiré au hasard, n'est connu que du téléphone qui l'a passée. */
+app.get('/orders/:id', async (c) => c.json(await withDb(c.env, (db) => orderStatus(db, c.req.param('id')))));
+/** Après la page de Stripe : ramène dans l'application. */
+app.get('/paid', (c) => c.html(backPage(readBack(c.req.query('back')))));
+/** Stripe prévient ici qu'un paiement est reçu, même si le client ne revient pas. */
+app.post('/payments/webhook', bodyLimit({ maxSize: 512 * 1024 }), async (c) => {
+  const body = await c.req.text();
+  await withDb(c.env, (db) => readNotice(db, body, c.req.header('Stripe-Signature')));
+  return c.json({ received: true });
 });
 
 app.notFound((c) => c.json({ error: 'Adresse inconnue.' }, 404));

@@ -68,16 +68,17 @@ export function articleRows(design: Design): Row[] {
 /** Un texte SQL : l'apostrophe se double, et rien d'autre ne ferme le texte. */
 const sql = (s: string | undefined) => (s === undefined ? "null" : `'${s.replace(/\0/g, "").replace(/'/g, "''")}'`);
 
-function seed(rows: Row[]): string {
+function seed(rows: Row[], fees: number): string {
   const head = "-- Les articles du design. Peut être relancé : ce que vous avez changé dans la base reste.\n";
+  const more = fees ? `-- Ce que le total dessiné compte en plus des articles.\ninsert into fees (id, amount_cents) values ('frais', ${Math.round(fees * 100)}) on conflict do nothing;\n` : "";
   if (!rows.length) return `${head}-- Ce design n'en montre aucun. Exemple :\n-- insert into articles (id, title, price, price_cents, currency) values ('the-vert', 'Thé vert', '4,50 €', 450, 'EUR');\n`;
   const values = rows.map((r, i) => `  (${[sql(r.id), sql(r.title), sql(r.detail), sql(r.price), r.cents ?? "null", sql(r.currency), sql(r.image), i].join(", ")})`);
-  return `${head}insert into articles (id, title, detail, price, price_cents, currency, image_url, position) values\n${values.join(",\n")}\non conflict do nothing;\n`;
+  return `${head}insert into articles (id, title, detail, price, price_cents, currency, image_url, position) values\n${values.join(",\n")}\non conflict do nothing;\n${more}`;
 }
 
 /* ---------- Les réglages ---------- */
 
-const VERSIONS = { hono: "5.0.5", pg: "8.23.1", node: "2.2.0", types: "8.23.1", wrangler: "4.177.0", tsx: "4.23.16", typescript: "5.9.3", nodeTypes: "22.20.8" };
+const VERSIONS = { stripe: "23.4.0", hono: "5.0.5", pg: "8.23.1", node: "2.2.0", types: "8.23.1", wrangler: "4.177.0", tsx: "4.23.16", typescript: "5.9.3", nodeTypes: "22.20.8" };
 
 function packageJson(slug: string, { hosting }: Services): string {
   const worker = hosting === "cloudflare";
@@ -95,7 +96,7 @@ function packageJson(slug: string, { hosting }: Services): string {
         typecheck: "tsc --noEmit",
         "db:setup": "tsx --env-file=.env scripts/setup.ts",
       },
-      dependencies: { ...(serves ? { "@hono/node-server": VERSIONS.node } : {}), hono: VERSIONS.hono, pg: VERSIONS.pg },
+      dependencies: { ...(serves ? { "@hono/node-server": VERSIONS.node } : {}), hono: VERSIONS.hono, pg: VERSIONS.pg, stripe: VERSIONS.stripe },
       devDependencies: {
         ...(hosting === "vercel" ? { "@hono/node-server": VERSIONS.node } : {}),
         "@types/node": VERSIONS.nodeTypes,
@@ -129,6 +130,9 @@ function env(s: Services): string {
       ? ["# Choisissez un long mot de passe, en lettres et en chiffres, et mettez le même aux deux endroits.", "POSTGRES_PASSWORD=", "# Pour lancer le serveur sans Docker, avec la base de Docker.", "DATABASE_URL=postgresql://app:MOT_DE_PASSE@localhost:5432/app"]
       : URLS[s.database](s.hosting)),
     ...(s.hosting === "cloudflare" ? ["# Cloudflare lit son adresse dans wrangler.jsonc. Cette ligne sert à « npm run dev ».", "CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://UTILISATEUR:MOT_DE_PASSE@HOTE:5432/BASE"] : ["# Adresse de la version web de l'application, s'il y en a une.", "ALLOWED_ORIGIN="]),
+    "# Paiement par carte (étape 5 du README). Vide : les commandes sont enregistrées, à encaisser vous-même.",
+    "STRIPE_SECRET_KEY=",
+    "STRIPE_WEBHOOK_SECRET=",
     "",
   ].join("\n");
 }
@@ -187,7 +191,8 @@ function readme(design: Design, s: Services, rows: Row[], app: GeneratedProject)
 | --- | --- |
 | \`GET /health\` | Le serveur et la base répondent |
 | \`GET /articles\`, \`GET /articles/:id\` | Les articles en vente |
-| \`POST /orders\` | Enregistre une commande, avec les prix de la base |
+| \`POST /orders\`, \`GET /orders/:id\` | Enregistre une commande, avec les prix de la base ; dit où en est son paiement |
+| \`POST /payments/webhook\` | Reçoit les avis de paiement de Stripe |
 | \`POST /account\`, \`GET /account\`, \`DELETE /account\` | Crée un compte, le lit avec ses commandes, l'efface |
 | \`POST /session\`, \`DELETE /session\` | Connecte, déconnecte |
 
@@ -225,15 +230,36 @@ Sans cette adresse, l'application marche seule, comme dans WordMobile.`
     : "L'application n'appelle pas encore ce serveur : ses écrans gardent les données du design. Les adresses ci-dessus sont prêtes à être appelées."
 }
 
+## 5. Encaisser par carte
+
+Le client paie sur la page de Stripe, puis revient dans l'application. Aucun numéro de
+carte ne passe par ce serveur. Vérifiez d'abord que Stripe ouvre des comptes dans votre
+pays : https://stripe.com/global.
+
+1. Dans le tableau de bord de Stripe, en **mode test**, copiez la clé secrète (\`sk_test_…\`)
+   dans \`STRIPE_SECRET_KEY\`, ${s.hosting === "cloudflare" ? "avec \`npx wrangler secret put STRIPE_SECRET_KEY\`" : s.hosting === "docker" ? "dans \`.env\`" : `dans les variables d'environnement de ${hostingOf(s.hosting).name}`}. Jamais dans le code.
+2. Ajoutez un webhook vers \`https://votre-serveur/payments/webhook\`, avec les événements
+   \`checkout.session.completed\`, \`checkout.session.expired\`,
+   \`checkout.session.async_payment_succeeded\` et \`checkout.session.async_payment_failed\`.
+   Mettez son secret (\`whsec_…\`) dans \`STRIPE_WEBHOOK_SECRET\`.
+3. Payez avec la carte d'essai \`4242 4242 4242 4242\`. La commande passe à « paid ».
+4. Pour de vrais paiements, remplacez les deux valeurs par celles du mode réel.
+
+Sans ces réglages, une commande est enregistrée « pending », à encaisser vous-même.
+Un contenu numérique vendu dans une application iPhone ou Android doit en général passer
+par le paiement d'Apple ou de Google : cette page convient aux objets et aux services réels.
+
 ## À savoir
 
 - Les commandes sont dans les tables \`orders\` et \`order_lines\`. Un client connecté ne voit que les siennes.
-- Une commande est enregistrée « pending » : **aucun argent n'est encaissé**. Le paiement,
-  l'envoi de fichiers et les e-mails restent à brancher.
+- **N'envoyez que les commandes « paid »**, ou « pending » si vous encaissez à la livraison.
+  « unpaid » et « expired » ne sont pas payées ; « processing » attend un virement.
+- L'envoi de fichiers et les e-mails restent à brancher. Un remboursement se fait dans Stripe.
 - Les mots de passe sont gardés en empreinte (scrypt). Dix essais ratés bloquent un
   compte un quart d'heure. **Un mot de passe oublié ne se remplace pas encore** : il faut
   l'envoi d'e-mails.
-- Le total d'une commande compte les articles, pas la livraison ni une remise dessinées.
+- Le total compte les articles et la table \`fees\` (livraison, service), remplie depuis le
+  dessin. Si vous changez ces frais, changez aussi \`fees\` dans \`src/cartItems.ts\` de l'application.
 - \`POST /orders\`, \`/account\` et \`/session\` sont ouverts à tous : ajoutez une limite de demandes chez votre hébergeur
   avant de publier l'application.
 `;
@@ -253,11 +279,12 @@ export function serverFiles(design: Design, s: Services, app: GeneratedProject):
     file(".gitignore", KIT.gitignore),
     file(".env.example", env(s)),
     file("db/schema.sql", KIT["db/schema.sql"]),
-    file("db/seed.sql", seed(rows)),
+    file("db/seed.sql", seed(rows, cartIn(design)?.fees ?? 0)),
     file("scripts/setup.ts", KIT["scripts/setup.ts"]),
     file("src/app.ts", KIT["src/app.ts"]),
     file("src/accounts.ts", KIT["src/accounts.ts"]),
     file("src/orders.ts", KIT["src/orders.ts"]),
+    file("src/payments.ts", KIT["src/payments.ts"]),
     file("src/pool.ts", KIT["src/pool.ts"]),
     file("src/db.ts", hosting === "cloudflare" ? KIT["cloudflare/db.ts"] : KIT["node/db.ts"].replace("__MAX__", hosting === "vercel" ? "3" : "10")),
     file("src/index.ts", serves ? KIT["node/serve.ts"] : hosting === "vercel" ? KIT["vercel/index.ts"] : "export { default } from './app.js';\n"),

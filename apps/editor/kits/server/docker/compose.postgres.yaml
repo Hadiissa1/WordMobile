@@ -7,6 +7,8 @@ services:
     environment:
       DATABASE_URL: postgresql://app:${POSTGRES_PASSWORD:?mettez-le dans .env}@db:5432/app
       ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
     depends_on:
       db: { condition: service_healthy }
   db:

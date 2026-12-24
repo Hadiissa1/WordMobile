@@ -68,7 +68,7 @@ try {
     assert.ok(await button.isVisible(), "on reste sur la page du paiement");
   };
   await press("refuse");
-  assert.equal(said[0], "Plus en vente.");
+  assert.match(said[0], /Plus en vente\.$/);
   await press("cut");
   await press("ok");
   assert.ok(received[0].lines.length > 0 && received[0].lines.every((l) => l.title && l.quantity > 0));

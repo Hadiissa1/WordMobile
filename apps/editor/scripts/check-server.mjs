@@ -9,6 +9,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { fakeStripe, KEYS } from "./fake-stripe.mjs";
 
 // L'adresse donnée ici ne doit pas remplacer celle du .env de chaque serveur.
 const { DATABASE_URL: admin, ...env } = process.env;
@@ -42,7 +43,8 @@ async function check(hosting, index) {
   const url = own.toString();
   const port = 4310 + index;
   const site = "https://boutique.example";
-  writeFileSync(join(cwd, ".env"), `DATABASE_URL=${url}\nCLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=${url}\nALLOWED_ORIGIN=${site}\n`);
+  writeFileSync(join(cwd, ".env"), `DATABASE_URL=${url}\nCLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=${url}\nALLOWED_ORIGIN=${site}\n${Object.entries(KEYS).map(([k, v]) => `${k}=${v}\n`).join("")}`);
+  const stripe = await fakeStripe();
 
   await npm("run", "typecheck");
   await npm("run", "db:setup");
@@ -52,7 +54,7 @@ async function check(hosting, index) {
   const built = hosting === "docker" || hosting === "render";
   if (built) await npm("run", "build");
   const [command, args] = built ? ["node", ["--env-file=.env", "dist/index.js"]] : hosting === "vercel" ? ["node", ["--env-file=.env", "--import", "tsx", "scripts/dev.ts"]] : ["npx", ["wrangler", "dev", "--port", String(port), "--inspector-port", String(port + 100)]];
-  const server = spawn(command, args, { cwd, env: { ...env, PORT: String(port), CI: "1", WRANGLER_SEND_METRICS: "false" }, detached: true });
+  const server = spawn(command, args, { cwd, env: { ...env, ...(hosting === "cloudflare" ? {} : stripe.env), PORT: String(port), CI: "1", WRANGLER_SEND_METRICS: "false" }, detached: true });
   let log = "";
   server.stdout.on("data", (d) => (log += d));
   server.stderr.on("data", (d) => (log += d));
@@ -94,6 +96,57 @@ async function check(hosting, index) {
     ])
       assert.equal((await post(body)).status, status, JSON.stringify(body).slice(0, 80));
     assert.equal((await fetch(`${api}/orders`)).status, 404, "les commandes ne se lisent pas");
+
+    // Le paiement par carte. Le Worker, lui, ne peut pas être détourné vers le faux Stripe.
+    if (hosting !== "cloudflare") {
+      const back = "maboutique://paid";
+      const cart = (n, more) => post({ key: `cle-de-mon-paiement-${n}`, lines: [{ title: a.title, quantity: 2 }], back, ...more });
+      const status = async (id) => (await (await fetch(`${api}/orders/${id}`)).json()).status;
+      const saved = async (id) => (await query(url, `select status from orders where id = '${id}'`))[0].status;
+
+      const [one, again] = await Promise.all([cart(1), cart(1)]);
+      assert.equal(one.status, 201, JSON.stringify(one.body));
+      assert.equal(one.body.pay_url, again.body.pay_url, "deux envois, une seule page à payer");
+      const session = stripe.at(one.body.pay_url);
+      assert.equal(session.amount_total, 2 * a.price_cents);
+      const home = await fetch(session.success_url.replace(/^https?:\/\/[^/]+/, api));
+      assert.ok((await home.text()).includes(`url=${back}`));
+      assert.equal(await status(one.body.id), "unpaid");
+      assert.equal((await cart(1)).body.pay_url, one.body.pay_url, "après un abandon, la même page");
+      Object.assign(session, { status: "complete", payment_status: "paid" });
+      assert.equal(await status(one.body.id), "paid", "sans avis de Stripe");
+      assert.equal((await cart(1)).body.pay_url, undefined, "déjà payée");
+
+      const two = (await cart(2)).body;
+      const paid = { ...stripe.at(two.pay_url), status: "complete", payment_status: "paid" };
+      assert.equal(await stripe.notify(api, "checkout.session.completed", paid, "whsec_autre"), 400);
+      assert.equal(await stripe.notify(api, "checkout.session.completed", { ...paid, amount_total: 1 }), 200);
+      assert.equal(await saved(two.id), "unpaid", "un autre montant ne paie pas la commande");
+      assert.equal(await stripe.notify(api, "checkout.session.completed", { ...paid, payment_status: "unpaid" }), 200);
+      assert.equal(await saved(two.id), "processing");
+      assert.equal(await stripe.notify(api, "checkout.session.async_payment_succeeded", paid), 200);
+      assert.equal(await saved(two.id), "paid");
+      await stripe.notify(api, "checkout.session.expired", { ...paid, status: "expired" });
+      assert.equal(await saved(two.id), "paid", "un avis en retard ne défait rien");
+
+      const three = (await cart(3)).body;
+      stripe.at(three.pay_url).status = "expired";
+      const renewed = (await cart(3)).body;
+      assert.equal(renewed.id, three.id);
+      assert.notEqual(renewed.pay_url, three.pay_url, "une page finie est remplacée");
+
+      assert.equal(await status((await cart(4, { later: true })).body.id), "pending");
+      for (const bad of ["https://ailleurs.example", "javascript://x", "https://boutique.example.ailleurs.example/", 'app://"onload', 3]) assert.equal((await cart(5, { back: bad })).status, 400, String(bad));
+      assert.equal((await fetch(`${api}/paid?back=${encodeURIComponent("https://ailleurs.example")}`)).status, 400);
+      assert.equal((await cart(6, { shown_cents: 1 })).status, 409, "le client n'a pas lu ce montant");
+      await query(url, "insert into fees values ('livraison', 490)");
+      const four = await cart(7, { shown_cents: 2 * a.price_cents + 490 });
+      assert.equal(stripe.at(four.body.pay_url).amount_total, 2 * a.price_cents + 490, "avec la livraison");
+      // Le franc CFA n'a pas de centimes : 5 000 F restent 5 000 F.
+      await query(url, "insert into articles (id, title, price_cents, currency) values ('pagne', 'Pagne', 500000, 'XOF'); delete from fees");
+      assert.equal(stripe.at((await cart(8, { lines: [{ title: "Pagne", quantity: 1 }] })).body.pay_url).amount_total, 5000);
+      await query(url, "delete from orders where request_key like 'cle-de-mon-paiement-%'");
+    }
 
     // Les comptes : chacun ne voit que ses commandes.
     const call = async (method, path, token, body) => {
@@ -142,6 +195,7 @@ async function check(hosting, index) {
     console.error(`✗ ${hosting}\n${log.slice(-3000)}`);
     throw e;
   } finally {
+    stripe.close();
     // Tout le groupe : wrangler lance d'autres programmes.
     try {
       process.kill(-server.pid, "SIGTERM");

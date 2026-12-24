@@ -19,7 +19,7 @@ Les douze combinaisons marchent avec le même code, car les trois bases parlent 
 | --- | --- |
 | `server/README.md` | Les étapes, pour la base et l'hébergement choisis |
 | `server/db/schema.sql`, `seed.sql` | Les tables, et les articles dessinés avec leurs prix |
-| `server/src/app.ts` | `GET /health`, `GET /articles`, `GET /articles/:id`, `POST /orders`, et les [comptes](51-comptes.md) (Hono) |
+| `server/src/app.ts` | `GET /health`, `GET /articles`, `GET /articles/:id`, `POST /orders`, les [comptes](51-comptes.md) et le [paiement](52-paiement.md) (Hono) |
 | `server/src/orders.ts` | Contrôle et enregistrement d'une commande |
 | `server/src/db.ts`, `index.ts` | La connexion et le départ, propres à l'hébergement |
 | `server/.env.example` | Les réglages à remplir, sans aucun secret |
@@ -70,11 +70,10 @@ Les deux champs vont ensemble. Aucun autre n'est accepté : une adresse ou un mo
 
 ## Limites
 
-- **Aucun argent n'est encaissé** : une commande reste « pending ». Paiement, envoi de fichiers et e-mails restent à construire.
+- L'envoi de fichiers et les e-mails restent à construire. Le paiement a [ses propres limites](52-paiement.md).
 - Flutter, SwiftUI et Jetpack Compose reçoivent le serveur, mais leur code ne l'appelle pas encore.
 - Un article ajouté n'apparaît que dans une liste. Le reste de sa fiche (description, avis, couleurs) est celui du dessin.
 - Seuls les articles qui ouvrent une fiche suivent la base ; les autres textes restent ceux du dessin.
 - Les articles sont lus en une fois, 500 au plus.
-- La livraison ou une remise dessinée n'est pas dans le total enregistré.
 - `POST /orders`, `/account` et `/session` sont ouverts à tous : une limite de demandes est à régler chez l'hébergeur avant de publier.
 - MySQL, MongoDB, Firebase et D1 de Cloudflare ne sont pas proposés.

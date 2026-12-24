@@ -1,5 +1,5 @@
 // Un client dans l'application React Native générée (version web), avec le vrai
-// serveur généré et sa base : il s'inscrit, achète, retrouve sa commande, se
+// serveur généré et sa base : il s'inscrit, renonce à payer, paie (faux Stripe), retrouve sa commande, se
 // déconnecte, se trompe de mot de passe, se reconnecte et efface son compte.
 //   DATABASE_URL=postgresql://... node scripts/check-account.mjs <dossier du projet ecommerce>
 // Le projet vient de generate.mjs avec SERVICES=postgresql,render. Sa version web
@@ -11,6 +11,7 @@ import { createServer } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 import { chromium } from "playwright";
 import { plans } from "../e2e/touch.mjs";
+import { fakeStripe, KEYS } from "./fake-stripe.mjs";
 
 const { DATABASE_URL: url, ...env } = process.env;
 const project = resolve(process.argv[2] ?? "");
@@ -29,12 +30,13 @@ const site = createServer((req, res) => {
 await new Promise((ok) => site.listen(0, "127.0.0.1", ok));
 const home = `http://127.0.0.1:${site.address().port}`;
 
-writeFileSync(join(cwd, ".env"), `DATABASE_URL=${url}\nALLOWED_ORIGIN=${home}\n`);
+writeFileSync(join(cwd, ".env"), `DATABASE_URL=${url}\nALLOWED_ORIGIN=${home}\n${Object.entries(KEYS).map(([k, v]) => `${k}=${v}\n`).join("")}`);
+const stripe = await fakeStripe();
 const npm = (...args) => execFileSync("npm", args, { cwd, env, stdio: "pipe" });
 if (!existsSync(join(cwd, "node_modules"))) npm("install", "--no-audit", "--no-fund");
 npm("run", "db:setup");
 npm("run", "build");
-const server = spawn("node", ["--env-file=.env", "dist/index.js"], { cwd, env: { ...env, PORT: "4390" }, stdio: "inherit" });
+const server = spawn("node", ["--env-file=.env", "dist/index.js"], { cwd, env: { ...env, ...stripe.env, PORT: "4390" }, stdio: "inherit" });
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 try {
   const until = Date.now() + 20_000;
@@ -86,13 +88,25 @@ try {
 
   await open("checkout");
   await page.getByText(/^Payer/).locator("visible=true").last().click();
-  await see(/merci/i);
-  const number = /\d+/.exec(await page.getByText(/^Commande nº \d+$/).locator("visible=true").last().innerText())[0];
+  // Il renonce : le panier reste, et la commande n'est pas dans les siennes.
+  await page.getByText("7970 eur").waitFor();
+  await page.getByText("Annuler").click();
+  await at("tabbar").waitFor();
+  await open("account");
+  await see("0 commande");
+  await open("checkout");
+  await page.getByText("Payer 79,70 €").locator("visible=true").last().click();
+  await page.getByText("Payer", { exact: true }).click();
+  const thanks = await answer(1);
+  assert.match(thanks, /Merci/);
+  const number = /\d+/.exec(thanks)[0];
+  await open("cart");
+  await see("Votre panier est vide.");
   await open("orders");
   await see(`Commande nº ${number}`);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   await press(`Commande nº ${number}`);
-  await see(/^Reçue, passée le/);
+  await see(/^Payée, passée le/);
   await see("79,70 €");
 
   await open("account");
@@ -102,22 +116,34 @@ try {
   await type("E-mail", email);
   await type("Mot de passe", "pas le bon mot");
   await at("se-connecter").click();
-  assert.match(await answer(1), /incorrect/);
+  assert.match(await answer(2), /incorrect/);
   await type("Mot de passe", "un bon mot de passe");
   await at("se-connecter").click();
   await at("tabbar").waitFor();
   await open("orders");
   await see(`Commande nº ${number}`);
 
+  // À la livraison : pas de page de paiement.
+  await open("catalog");
+  await press("Coussin en lin");
+  await press("Ajouter au panier");
+  await page.waitForTimeout(300);
+  await open("checkout");
+  await press("Paiement à la livraison");
+  await page.getByText(/^Payer/).locator("visible=true").last().click();
+  await see(/merci/i);
+  await see("Commande nº " + (Number(number) + 1));
+
   await open("settings");
   await press("Supprimer mon compte");
-  assert.match(await answer(2), /définitive/);
+  assert.match(await answer(3), /définitive/);
   await at("se-connecter").waitFor();
   await open("account");
   await see("Non connecté");
-  console.log("compte : inscription, achat, mes commandes, déconnexion, mauvais mot de passe, connexion, effacement");
+  console.log("compte : inscription, paiement abandonné, payé, à la livraison, mes commandes, déconnexion, mauvais mot de passe, connexion, effacement");
 } finally {
   await browser.close();
   server.kill();
+  stripe.close();
   site.close();
 }

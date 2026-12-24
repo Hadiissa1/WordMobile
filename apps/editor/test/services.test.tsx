@@ -74,6 +74,21 @@ describe("le serveur écrit avec l'application", () => {
     expect([...alone].filter(([p, t]) => p !== "src/search.ts" && /useCatalog|useRefresh|catalog\.has/.test(t)).map(([p]) => p)).toEqual([]);
   });
 
+  it("fait payer par carte, ou à la livraison si l'écran le propose", () => {
+    const files = filesOf(shop({ database: "neon", hosting: "vercel" }));
+    expect(files.get("src/screens/CheckoutScreen.tsx")).toContain("}, moyensDePaiement === 1)");
+    expect(files.get("App.tsx")).toContain("usePaying(restored);");
+    expect(JSON.parse(files.get("app.json")!).expo.scheme).toBe("ma-boutique");
+    expect(files.get("server/src/payments.ts")).toContain("idempotencyKey");
+    expect(files.get("server/.env.example")).toMatch(/^STRIPE_SECRET_KEY=$/m);
+    expect(filesOf(shop()).get("package.json")).not.toMatch(/expo-(linking|web-browser)/);
+    // Les frais comptés dans le total dessiné sont aussi dans la base.
+    const text = JSON.stringify(shop({ database: "neon", hosting: "vercel" })).replace(/79,70/g, "84,60");
+    const more = filesOf(JSON.parse(text) as Design);
+    expect(more.get("src/cartItems.ts")).toContain("export const fees = 4.9;");
+    expect(more.get("server/db/seed.sql")).toContain("values ('frais', 490)");
+  });
+
   it("donne de vrais comptes quand le design a une page de connexion", () => {
     const services: Services = { database: "supabase", hosting: "vercel" };
     const files = filesOf(shop(services));

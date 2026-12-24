@@ -14,7 +14,7 @@ type Form = { email: string; password: string; name?: string; again?: string };
 const URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
 const KEY = 'session';
 const web = Platform.OS === 'web';
-const STATUS: Record<string, string> = { pending: 'Reçue', paid: 'Payée', shipped: 'Envoyée', cancelled: 'Annulée' };
+const STATUS: Record<string, string> = { pending: 'Reçue', processing: 'Paiement en cours', paid: 'Payée', shipped: 'Envoyée', cancelled: 'Annulée' };
 
 const say = (title: string, text = '') => (web ? globalThis.alert([title, text].filter(Boolean).join('\n')) : Alert.alert(title, text));
 

@@ -197,6 +197,14 @@ class ScreenWriter {
     if (this.item) return `${name} + '/' + item.id`;
     return this.live.sheet ? `article.saved(${name})` : name;
   }
+  /** Le choix « Paiement à la livraison » de l'écran, s'il en a un. */
+  private later(): string | undefined {
+    for (const c of this.live.choices) {
+      const at = c.labels.flatMap((l, i) => (/livraison|esp[èe]ces|sur place|cash|on delivery/i.test(l) ? [i] : []));
+      if (at.length && at.length < c.labels.length) return at.map((i) => `${this.choice(c.buttons[0])!.name} === ${i}`).join(" || ");
+    }
+    return undefined;
+  }
   /** Connecter, inscrire, déconnecter ou effacer le compte, puis le lien. */
   private enter(id: string, action: Action | undefined): string | undefined {
     if (!this.account) return undefined;
@@ -225,11 +233,12 @@ class ScreenWriter {
     if (enters) return enters;
     if (edit) return `onPress={() => cart.change(${tsString(edit.line)}, ${edit.by})}`;
     const next = this.press(action, id)?.replace("() => ", "");
+    const later = this.later();
     if (next && pays?.has(id) && this.online) return `onPress={() =>
   void sendOrder(cart.lines, () => {
     ${next};
     cart.clear();
-  })
+  }${later ? `, ${later}` : ""})
 }`;
     if (next && pays?.has(id)) return `onPress={() => {\n  ${next};\n  cart.clear();\n}}`;
     if (!article) return undefined;
@@ -919,7 +928,7 @@ const articlesFile = (list: Article[], catalog: Catalog | null): string =>
     "",
   ].join("\n");
 
-const cartFile = (lines: CartLine[]): string =>
+const cartFile = (lines: CartLine[], fees?: number): string =>
   [
     "import type { CartLine } from './cart';",
     "",
@@ -927,6 +936,7 @@ const cartFile = (lines: CartLine[]): string =>
     "export const drawn: CartLine[] = [",
     ...lines.map((l) => `  { id: ${tsString(l.id)}, title: ${tsString(l.title)}, price: ${tsString(l.price)}, quantity: ${l.quantity}${l.option ? `, option: ${tsString(l.option)}` : ""} },`),
     "];",
+    ...(fees === undefined ? [] : ["", "/** Ce que le total compte en plus des articles (livraison, service). Le serveur a le même montant, table `fees`. */", `export const fees = ${fees};`]),
     "",
   ].join("\n");
 
@@ -985,6 +995,8 @@ export function reactNativeProject(design: Design): GeneratedProject {
   const pkg = JSON.parse(KIT["package.json"]) as { name: string; dependencies: Record<string, string> };
   pkg.name = slug;
   if (!saves) delete pkg.dependencies["@react-native-async-storage/async-storage"];
+  const pays = !!design.services && !!cart;
+  if (!pays) for (const name of ["expo-linking", "expo-web-browser"]) delete pkg.dependencies[name];
   if (!accounts) delete pkg.dependencies["expo-secure-store"];
   if (!used.has("Scene")) delete pkg.dependencies["expo-gl"];
   if (pack) pkg.dependencies[pack] = "^0.4.1";
@@ -1001,6 +1013,7 @@ export function reactNativeProject(design: Design): GeneratedProject {
     "import type { Routes } from './src/navigation/routes';",
     "import { ANIMATIONS } from './src/navigation/useNav';",
     ...pages.map((s) => `import { ${fileOf.get(s.id)} } from './src/screens/${fileOf.get(s.id)}';`),
+    ...(pays ? ["import { usePaying } from './src/api';"] : []),
     ...(accounts ? ["import { useAccountRefresh } from './src/account';"] : []),
     ...(catalog ? ["import { useRefresh } from './src/catalog';"] : []),
     ...(saves ? ["import { useRestored } from './src/saved';"] : []),
@@ -1013,6 +1026,7 @@ export function reactNativeProject(design: Design): GeneratedProject {
     ...(saves ? ["  const restored = useRestored();"] : []),
     ...(catalog ? ["  useRefresh(restored);"] : []),
     ...(accounts ? ["  useAccountRefresh(restored);"] : []),
+    ...(pays ? ["  usePaying(restored);"] : []),
     "  const c = useColors();",
     "  const base = useScheme() === 'dark' ? DarkTheme : DefaultTheme;",
     ...(google ? ["  if (!ready && !failed) return null;"] : []),
@@ -1045,7 +1059,7 @@ export function reactNativeProject(design: Design): GeneratedProject {
     "export type Routes = Record<ScreenId, { transition?: 'push' | 'modal' | 'fade' | 'none'; article?: string } | undefined>;",
     "",
   ].join("\n");
-  const appJson = { expo: { name: design.project, slug, version: "1.0.0", orientation: "portrait", userInterfaceStyle: "automatic", ios: { supportsTablet: true }, web: { bundler: "metro" }, plugins: ["expo-font", ...(accounts ? ["expo-secure-store"] : [])] } };
+  const appJson = { expo: { name: design.project, slug, version: "1.0.0", ...(pays ? { scheme: slug } : {}), orientation: "portrait", userInterfaceStyle: "automatic", ios: { supportsTablet: true }, web: { bundler: "metro" }, plugins: ["expo-font", ...(accounts ? ["expo-secure-store"] : []), ...(pays ? ["expo-web-browser"] : [])] } };
   const file = (path: string, content: string): CodeFile => ({ path, content });
   const run = ["npm install", "npx expo start"];
   return {
@@ -1067,7 +1081,7 @@ export function reactNativeProject(design: Design): GeneratedProject {
       ...(sheets.size ? [file("src/article.ts", KIT[catalog ? "src/article.online.ts" : "src/article.ts"]), file("src/articles.ts", articlesFile([...all.values()], catalog))] : []),
       ...(accounts ? [file("src/account.ts", KIT["src/account.ts"])] : []),
       ...(catalog ? [file("src/catalog.ts", KIT["src/catalog.ts"])] : []),
-      ...(cart ? [file("src/cart.ts", catalog ? onlineCart(KIT["src/cart.ts"]) : KIT["src/cart.ts"]), file("src/cartItems.ts", cartFile(cart.lines)), ...(design.services ? [file("src/api.ts", accounts ? signedApi(KIT["src/api.ts"]) : KIT["src/api.ts"])] : [])] : []),
+      ...(cart ? [file("src/cart.ts", catalog ? onlineCart(KIT["src/cart.ts"]) : KIT["src/cart.ts"]), file("src/cartItems.ts", cartFile(cart.lines, design.services && cart.fees)), ...(design.services ? [file("src/api.ts", accounts ? signedApi(KIT["src/api.ts"]) : KIT["src/api.ts"])] : [])] : []),
       ...(used.has("SearchResults") ? [file("src/search.ts", KIT["src/search.ts"])] : []),
       file("index.ts", KIT["index.ts"]),
       file("package.json", `${JSON.stringify(pkg, null, 2)}\n`),

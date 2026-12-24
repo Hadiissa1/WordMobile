@@ -86,7 +86,7 @@ export async function signOut(db: ClientBase, header: string | undefined): Promi
 /** Le compte et ses commandes, les plus récentes d'abord. */
 export async function readAccount(db: ClientBase, id: string): Promise<{ account: Account; orders: PastOrder[] }> {
   const { rows: [account] } = await db.query<Account>('select email, name from customers where id = $1', [id]);
-  const { rows: orders } = await db.query<PastOrder>('select number, status, total_cents, currency, created_at from orders where customer_id = $1 order by created_at desc limit 100', [id]);
+  const { rows: orders } = await db.query<PastOrder>("select number, status, total_cents, currency, created_at from orders where customer_id = $1 and status not in ('unpaid', 'expired') order by created_at desc limit 100", [id]);
   return { account, orders };
 }
 

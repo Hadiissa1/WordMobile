@@ -48,6 +48,8 @@ export interface ScreenCart {
 }
 export interface Cart {
   lines: CartLine[];
+  /** Ce que le total dessiné compte en plus des articles : livraison, service. */
+  fees: number;
   screens: Map<string, ScreenCart>;
 }
 
@@ -181,7 +183,7 @@ export function cartOf(design: Design): Cart | null {
       next.receipts = new Set([...next.receipts, ...next.totals]);
       next.totals = new Set();
     }
-  return { lines, screens };
+  return { lines, fees: Math.round((most - sum) * 100) / 100, screens };
 }
 
 /* ---------- Le panier pendant l'essai ---------- */
