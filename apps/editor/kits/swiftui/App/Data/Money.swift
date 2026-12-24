@@ -40,3 +40,9 @@ func withQuantity(_ text: String, _ count: Int) -> String? {
     let before = found.output.1 ?? found.output.2 ?? ""
     return text.replacingCharacters(in: found.range, with: "\(before)\(count)")
 }
+
+/// Un montant en centimes, comme « 12,50 € ».
+func written(_ cents: Int, _ currency: String) -> String {
+    withAmount("0,00\u{a0}€", Double(cents) / 100)
+        .replacingOccurrences(of: "€", with: ["EUR": "€", "USD": "$", "GBP": "£"][currency] ?? currency)
+}

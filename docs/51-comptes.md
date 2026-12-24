@@ -37,4 +37,4 @@ Le code est dans `src/account.ts`. Sans `EXPO_PUBLIC_API_URL`, les écrans reste
 - Pas de connexion avec Google, Apple ou un numéro de téléphone.
 - Les adresses, les cartes et les favoris restent sur le téléphone.
 - Dans le détail d'une commande, le numéro, le montant et l'état sont vrais ; l'adresse est celle du dessin.
-- React Native et Flutter sont reliés (`lib/account.dart` ; la clé est gardée par `flutter_secure_storage`), pas encore SwiftUI et Jetpack Compose. Sur Cloudflare, le calcul de l'empreinte peut dépasser le temps permis par l'offre gratuite.
+- La clé du client est gardée par le téléphone : `expo-secure-store`, `flutter_secure_storage`, le trousseau de l'iPhone (`App/Data/Vault.swift`), le magasin de clés d'Android (`data/Vault.kt`). Sur un iPhone, le trousseau survit à l'application : réinstallée, elle retrouve le client connecté. Sur Cloudflare, le calcul de l'empreinte peut dépasser le temps permis par l'offre gratuite.

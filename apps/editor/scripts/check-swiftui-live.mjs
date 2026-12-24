@@ -2,6 +2,8 @@
 // recherche, filtres, favori, navigation, message. Il faut un Mac avec Xcode.
 //   node scripts/generate.mjs swiftui <dossier> ecommerce messaging health
 //   node scripts/check-swiftui-live.mjs <dossier>
+// Avec un serveur (SERVICES), un achat entier, lancé par shop-server.mjs :
+//   node scripts/shop-server.mjs <dossier>/ecommerce node scripts/check-swiftui-live.mjs <dossier> ecommerce:Achat
 // Les projets sont copiés, puis reçoivent une cible de test (check-swiftui/Vivant.swift).
 import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -59,18 +61,20 @@ const devices = JSON.parse(execFileSync("xcrun", ["simctl", "list", "devices", "
 const phone = Object.entries(devices).filter(([os]) => os.includes("iOS")).flatMap(([, d]) => d).findLast((d) => d.name.startsWith("iPhone"));
 
 let failed = false;
-for (const [id, only] of [["ecommerce", "Boutique"], ["messaging", "Messagerie"], ["health", "Sante"]]) {
+const asked = process.argv.slice(3).map((a) => a.split(":"));
+for (const [id, only] of asked.length ? asked : [["ecommerce", "Boutique"], ["messaging", "Messagerie"], ["health", "Sante"]]) {
   const project = join(work, id);
-  cpSync(join(dir, id), project, { recursive: true });
+  cpSync(join(dir, id), project, { recursive: true, filter: (from) => from !== join(dir, id, "server") });
   const file = join(project, "MobileApp.xcodeproj/project.pbxproj");
   writeFileSync(file, withTests(readFileSync(file, "utf8")));
   mkdirSync(join(project, "MobileApp.xcodeproj/xcshareddata/xcschemes"), { recursive: true });
   writeFileSync(join(project, "MobileApp.xcodeproj/xcshareddata/xcschemes/Essais.xcscheme"), scheme);
   mkdirSync(join(project, "Essais"));
-  cpSync(fileURLToPath(new URL("check-swiftui/Vivant.swift", import.meta.url)), join(project, "Essais/Vivant.swift"));
+  for (const f of ["Vivant.swift", "Achat.swift"]) cpSync(fileURLToPath(new URL(`check-swiftui/${f}`, import.meta.url)), join(project, "Essais", f));
   const { status } = spawnSync(
     "xcodebuild",
-    ["test", "-quiet", "-project", "MobileApp.xcodeproj", "-scheme", "Essais", "-destination", `id=${phone.udid}`, `-only-testing:Essais/${only}`, "-resultBundlePath", join(work, `${id}.xcresult`), "-derivedDataPath", join(work, "_construit", id), "CODE_SIGNING_ALLOWED=NO"],
+    ["test", "-quiet", "-project", "MobileApp.xcodeproj", "-scheme", "Essais", "-destination", `id=${phone.udid}`, `-only-testing:Essais/${only}`, "-resultBundlePath", join(work, `${id}.xcresult`), "-derivedDataPath", join(work, "_construit", id), // Le trousseau du simulateur ne s'ouvre qu'à une application signée.
+      only === "Achat" ? "CODE_SIGN_IDENTITY=-" : "CODE_SIGNING_ALLOWED=NO"],
     { cwd: project, stdio: "inherit" },
   );
   console.log(`${id} : ${status === 0 ? "tout répond" : "ERREUR"}`);

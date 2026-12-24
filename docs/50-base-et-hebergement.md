@@ -27,7 +27,7 @@ Les douze combinaisons marchent avec le même code, car les trois bases parlent 
 
 ### Les articles à l'écran
 
-En React Native et en Flutter, quand l'application connaît l'adresse du serveur, les écrans montrent les articles de la base (`src/catalog.ts`, `lib/catalog.dart`) :
+Dans les quatre technos, quand l'application connaît l'adresse du serveur, les écrans montrent les articles de la base (`src/catalog.ts`, `lib/catalog.dart`, `App/Data/Catalog.swift`, `data/Catalog.kt`) :
 
 - **Changé** : le nom, la légende, le prix et la photo suivent, dans les listes, la fiche, la recherche et le panier. Le montant affiché est celui que le serveur fait payer.
 - **Retiré** (`available` à `false`, ou ligne effacée) : sa carte disparaît.
@@ -37,7 +37,7 @@ Les articles sont relus à l'ouverture et au retour dans l'application. Sans con
 
 ### La commande
 
-Si le design a un panier et un bouton qui paie, ce bouton envoie la commande (`src/api.ts`, `lib/orders.dart`). Si le serveur refuse ou si la connexion se coupe, l'application le dit et garde le panier.
+Si le design a un panier et un bouton qui paie, ce bouton envoie la commande (`src/api.ts`, `lib/orders.dart`, `App/Data/Orders.swift`, `data/Orders.kt`). Si le serveur refuse ou si la connexion se coupe, l'application le dit et garde le panier.
 
 ### L'adresse du serveur
 
@@ -45,6 +45,8 @@ Si le design a un panier et un bouton qui paie, ce bouton envoie la commande (`s
 | --- | --- |
 | React Native | `EXPO_PUBLIC_API_URL` dans `.env` |
 | Flutter | `flutter run --dart-define=API_URL=https://votre-serveur` |
+| SwiftUI | `App/Data/ServerAddress.swift` |
+| Jetpack Compose | `data/ServerAddress.kt` |
 
 Sans elle, l'application marche seule, avec ce qui est dessiné.
 
@@ -76,12 +78,13 @@ Les deux champs vont ensemble. Aucun autre n'est accepté : une adresse ou un mo
 | Un achat dans l'application écrite : refus, coupure, puis commande reçue | `scripts/check-order.mjs` |
 | Prix, nom, retrait, ajout, recherche, fiche, panier, hors connexion | `scripts/check-catalog.mjs` |
 | En Flutter : le même parcours entier, avec le vrai serveur et un faux Stripe | `scripts/check-flutter/serveur_test.dart` |
+| En Jetpack Compose et en SwiftUI (simulateur iPhone) : le même parcours | `scripts/check-compose/ServeurTest.kt`, `scripts/check-swiftui/Achat.swift` |
 | `services` permis et refusé (5 cas) | `conformance/cases.json` |
 
 ## Limites
 
 - L'envoi de fichiers et les e-mails restent à construire. Le paiement a [ses propres limites](52-paiement.md).
-- SwiftUI et Jetpack Compose reçoivent le serveur, mais leur code ne l'appelle pas encore.
+- Aucun vrai compte d'hébergement, ni vrai téléphone, n'a encore servi à un essai.
 - Un article ajouté n'apparaît que dans une liste. Le reste de sa fiche (description, avis, couleurs) est celui du dessin.
 - Seuls les articles qui ouvrent une fiche suivent la base ; les autres textes restent ceux du dessin.
 - Les articles sont lus en une fois, 500 au plus.

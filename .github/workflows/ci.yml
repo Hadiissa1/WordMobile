@@ -553,9 +553,13 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: node apps/editor/scripts/generate.mjs swiftui /tmp/projets
+      - name: Les mêmes projets, avec le serveur
+        run: node apps/editor/scripts/generate.mjs swiftui /tmp/projets/_en-ligne
+        env:
+          SERVICES: postgresql,render
       - id: empreinte
         run: |
-          cp -r apps/editor/scripts/check-swiftui* .github/workflows/ci.yml /tmp/projets/
+          cp -r apps/editor/scripts/{check-swiftui*,shop-server.mjs,*stripe*.mjs} .github/workflows/ci.yml /tmp/projets/
           cd /tmp/projets
           cle=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
           echo "cle=swiftui-$cle" >> "$GITHUB_OUTPUT"
@@ -581,6 +585,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: node apps/editor/scripts/generate.mjs swiftui /tmp/projets
+      - name: Les mêmes projets, avec le serveur
+        run: node apps/editor/scripts/generate.mjs swiftui /tmp/projets/_en-ligne
+        env:
+          SERVICES: postgresql,render
       - name: Compile les 16 projets, puis dessine chaque écran
         run: node apps/editor/scripts/check-swiftui.mjs /tmp/projets
       - name: Place de chaque élément
@@ -588,6 +596,20 @@ jobs:
         run: cd /tmp/projets/_ecrans && grep -H . */*-grand-clair.txt
       - name: On y touche et on y tape, recherche comprise
         run: node apps/editor/scripts/check-swiftui-live.mjs /tmp/projets
+      - name: Les projets avec un serveur se compilent aussi
+        run: node apps/editor/scripts/check-swiftui.mjs /tmp/projets/_en-ligne --compiler
+      - name: Une base pour l'achat
+        run: |
+          brew list postgresql@17 >/dev/null 2>&1 || brew install postgresql@17
+          bin="$(brew --prefix postgresql@17)/bin"
+          "$bin/initdb" -D /tmp/base -U postgres --auth=trust -E UTF8 --locale=C >/dev/null
+          "$bin/pg_ctl" -D /tmp/base -o "-p 5433" -l /tmp/base.log -w start
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+      - name: Un achat entier, avec le vrai serveur
+        run: node apps/editor/scripts/shop-server.mjs /tmp/projets/_en-ligne/ecommerce node "$PWD/apps/editor/scripts/check-swiftui-live.mjs" /tmp/projets/_en-ligne ecommerce:Achat
+        env:
+          DATABASE_URL: postgresql://postgres@localhost:5433/postgres
       - name: Le projet Xcode se compile tel qu'il est livré
         working-directory: /tmp/projets/tout
         run: xcodebuild -project MobileApp.xcodeproj -scheme MobileApp -destination 'generic/platform=iOS Simulator' -quiet build
@@ -598,6 +620,7 @@ jobs:
           path: |
             /tmp/projets/_ecrans
             /tmp/projets/_vivant/*.xcresult
+            /tmp/projets/_en-ligne/_vivant/*.xcresult
           retention-days: 7
 
   swiftui-verifie:

@@ -164,7 +164,7 @@ web avec HTTPS : les téléphones refusent une adresse \`http://\`.`,
 };
 
 /** Où chaque techno lit l'adresse du serveur, et ses fichiers qui lui parlent. */
-const LINKS: Partial<Record<GeneratedProject["target"], { how: string; catalog: string; orders: string; fees: string }>> = {
+const LINKS: Record<GeneratedProject["target"], { how: string; catalog: string; orders: string; fees: string }> = {
   "react-native": {
     how: `Dans le dossier de l'application, créez un fichier \`.env\` avec l'adresse du serveur, puis relancez Expo :
 
@@ -205,13 +205,23 @@ Pendant le travail, l'émulateur Android joint le serveur de votre ordinateur à
     orders: "data/Orders.kt",
     fees: "data/CartItems.kt",
   },
+  swiftui: {
+    how: `Dans Xcode, écrivez l'adresse du serveur dans \`App/Data/ServerAddress.swift\`, puis relancez l'application :
+
+\`\`\`swift
+let serverAddress = "https://votre-serveur"
+\`\`\`
+
+Pendant le travail, le simulateur joint le serveur de votre Mac à \`http://localhost:3000\`.`,
+    catalog: "App/Data/Catalog.swift",
+    orders: "App/Data/Orders.swift",
+    fees: "App/Data/CartItems.swift",
+  },
 };
 
 /** Ce que l'application demande au serveur une fois reliée. */
 function calls(design: Design, rows: Row[], app: GeneratedProject): string[] {
-  const link = LINKS[app.target];
-  if (!link) return [];
-  const { catalog, orders } = link;
+  const { catalog, orders } = LINKS[app.target];
   return [
     ...(app.files.some((f) => f.path.endsWith(catalog))
       ? [
@@ -264,7 +274,7 @@ ${HOSTING_STEPS[s.hosting](s)}
 
 ${
   linked.length
-    ? `${LINKS[app.target]!.how}
+    ? `${LINKS[app.target].how}
 
 ${linked.join("\n\n")}
 
@@ -301,7 +311,7 @@ par le paiement d'Apple ou de Google : cette page convient aux objets et aux ser
   compte un quart d'heure. **Un mot de passe oublié ne se remplace pas encore** : il faut
   l'envoi d'e-mails.
 - Le total compte les articles et la table \`fees\` (livraison, service), remplie depuis le
-  dessin.${LINKS[app.target] ? ` Si vous changez ces frais, changez aussi \`fees\` dans \`${LINKS[app.target]!.fees}\` de l'application.` : ""}
+  dessin.${rows.length ? ` Si vous changez ces frais, changez aussi \`fees\` dans \`${LINKS[app.target].fees}\` de l'application.` : ""}
 - \`POST /orders\`, \`/account\` et \`/session\` sont ouverts à tous : ajoutez une limite de demandes chez votre hébergeur
   avant de publier l'application.
 `;
