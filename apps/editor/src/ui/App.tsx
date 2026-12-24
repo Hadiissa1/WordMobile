@@ -69,6 +69,7 @@ import { Brand, UiIcon, type UiIconName } from "./Brand";
 import { PromptBar } from "./PromptBar";
 import { PreviewPage } from "./PreviewPage";
 import { ExportPage } from "./ExportPage";
+import { editedCode, type EditedCode } from "../codegen/merge";
 import { CodePane } from "./CodePane";
 import { useCode, VIEWS } from "./useCode";
 import { Coach, GuidePage } from "./Guide";
@@ -86,6 +87,8 @@ const DRAFT_KEY = "wordmobile.draft.v1";
 
 interface Draft {
   design: Design;
+  /** Code écrit à la main : gardé ici, pas encore en ligne. */
+  code?: EditedCode;
   link: CloudLink | null;
   /** Changements de l'IA à relire : hors du design, donc jamais envoyés en ligne. */
   reviews?: Review[];
@@ -111,6 +114,20 @@ function draftReviews(d: Draft | null): Review[] {
 function draftSamples(d: Draft | null): SampleData | null {
   const s = d?.samples;
   return s?.format === SAMPLE_FORMAT && Array.isArray(s.collections) && s.collections.every((c) => c && Array.isArray(c.fields) && Array.isArray(c.items)) ? s : null;
+}
+
+/** Le code écrit à la main dans un projet en ligne reste dans ce navigateur : le rouvrir le retrouve. */
+const codeKey = (projectId: string) => `wordmobile.code.${projectId}`;
+function codeOnline(projectId: string): EditedCode {
+  try {
+    return editedCode(JSON.parse(localStorage.getItem(codeKey(projectId)) ?? "null"));
+  } catch {
+    return {};
+  }
+}
+function keepOnline(projectId: string, code: EditedCode) {
+  if (Object.keys(code).length) localStorage.setItem(codeKey(projectId), JSON.stringify(code));
+  else localStorage.removeItem(codeKey(projectId));
 }
 
 function loadDraft(): Draft | null {
@@ -146,8 +163,8 @@ type Toast = { kind: "ok" | "error"; text: string } | null;
 
 export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1:8080", auth: authProp, fetchImpl }: { apiUrl?: string; auth?: Auth; fetchImpl?: typeof fetch } = {}) {
   const draft = useMemo(loadDraft, []);
-  const [state, dispatch] = useReducer(reducer, draft, (d) => initialState(d?.design ?? blankDesign(), draftReviews(d)));
-  const { design, reviews, screen: screenIndex, selected } = state;
+  const [state, dispatch] = useReducer(reducer, draft, (d) => initialState(d?.design ?? blankDesign(), draftReviews(d), editedCode(d?.code)));
+  const { design, reviews, code: edits, screen: screenIndex, selected } = state;
   const screen = design.screens[screenIndex];
 
   const [validatorReady, setValidatorReady] = useState(false);
@@ -259,7 +276,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   // Étape 11 : le téléphone suit le design en cours, même pas enregistré.
   const phone = usePhonePreview({ api, projectId: session ? link?.projectId : undefined, design, screenId: screen?.id, theme, valid: !!report?.ok });
   // Le code de l'application, écrit en même temps que l'écran.
-  const code = useCode({ design, valid: !!report?.ok, exporting: page === "export" });
+  const code = useCode({ design, valid: !!report?.ok, exporting: page === "export", edits, onEdit: (next, edited, mergeKey) => dispatch({ type: "edit", design: next, code: edited, mergeKey }) });
 
   // Brouillon restauré illisible : on repart d'un design vierge.
   useEffect(() => {
@@ -278,13 +295,14 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     if (nothingYet) return;
     const t = setTimeout(() => {
       try {
-        localStorage.setItem(DRAFT_KEY, JSON.stringify({ design, link, ...(reviews.length ? { reviews } : {}), ...(samples.local ? { samples: samples.local } : {}) } satisfies Draft));
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({ design, link, ...(Object.keys(edits).length ? { code: edits } : {}), ...(reviews.length ? { reviews } : {}), ...(samples.local ? { samples: samples.local } : {}) } satisfies Draft));
+        if (link) keepOnline(link.projectId, edits);
       } catch {
         /* stockage plein ou interdit : l'export de fichier reste possible */
       }
     }, 300);
     return () => clearTimeout(t);
-  }, [design, link, reviews, samples.local, nothingYet]);
+  }, [design, link, reviews, edits, samples.local, nothingYet]);
 
   useEffect(() => {
     if (!toast) return;
@@ -603,7 +621,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   /* ---------- Fichiers ---------- */
 
   const replaceDesign = (d: Design, newLink: CloudLink | null) => {
-    dispatch({ type: "load", design: d });
+    dispatch({ type: "load", design: d, code: newLink ? codeOnline(newLink.projectId) : undefined });
     // Les exemples ouverts ici allaient avec l'ancien design.
     if (!newLink || newLink.projectId !== link?.projectId) samples.open(null);
     setLink(newLink);
@@ -1127,6 +1145,9 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
               {view === "phone" ? null : (
                 <CodePane
                   code={code}
+                  design={design}
+                  onUndo={undo}
+                  onRedo={redo}
                   screenId={screen.id}
                   rootId={screen.root.id}
                   selected={selected}
