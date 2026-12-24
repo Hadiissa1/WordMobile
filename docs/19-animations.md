@@ -145,4 +145,4 @@ Depuis l'étape 14 : **`countUp`** (nombre qui défile, `enter` d'un texte) et *
 
 - **Animations de sortie** d'un élément. Les transitions entre écrans sont arrivées avec les [parcours](26-parcours.md) (étape 10).
 - **Réglage « réduire les animations » simulé** dans l'éditeur (aujourd'hui, l'aperçu suit le réglage de l'ordinateur).
-- **Types d'éléments plus précis** (bottom sheet, toast, chip) et les autres ajouts de la `0.2` prévus par le [document 10](10-architecture-cible.md#évolution-du-format-v01--v02) (`bind`, `source`) : chacun avec son étape. `notes` est arrivé avec l'[étape 9](25-notes.md), `action` avec l'[étape 10](26-parcours.md).
+- **Types d'éléments plus précis** (bottom sheet, toast, chip) et les autres ajouts de la `0.2` prévus par le [document 10](10-architecture-cible.md#évolution-du-format-v01--v02) (`source`) : chacun avec son étape. `notes` est arrivé avec l'[étape 9](25-notes.md), `action` avec l'[étape 10](26-parcours.md), `bind` avec l'[étape 19](39-donnees-reelles.md).

@@ -61,15 +61,17 @@ export function replaceNote(root: Element, id: string, note: Note, next: Note | 
 }
 
 /**
- * `el` avec, sur chaque élément, les notes et les liens qu'il a dans
+ * `el` avec, sur chaque élément, les notes, les liens et les données qu'il a dans
  * `current` (et aucun autre) : l'IA ne voit ni les uns ni les autres.
  */
 export function keepTeamFields(el: Element, current: Element): Element {
-  const { notes: _n, action: _a, ...rest } = el as Element & { action?: Action };
+  const { notes: _n, action: _a, bind: _b, ...rest } = el as Element & { action?: Action; bind?: unknown };
   const now = findById(current, el.id);
   // Un élément remplacé par un type qui ne se touche pas perd son lien.
   const action = now && hasAction(el.type) ? actionOf(now) : undefined;
-  const next = { ...rest, ...(now?.notes ? { notes: now.notes } : {}), ...(action ? { action } : {}) } as Element;
+  // Un conteneur montre un jeu de données ; un texte ou une image, un champ.
+  const bind = now && "bind" in now && isContainer(now) === isContainer(el) && (isContainer(el) || el.type === "text" || el.type === "image") ? now.bind : undefined;
+  const next = { ...rest, ...(now?.notes ? { notes: now.notes } : {}), ...(action ? { action } : {}), ...(bind ? { bind } : {}) } as Element;
   if (next.type === "tabbar") {
     const tabs = now?.type === "tabbar" ? now.tabs : [];
     next.tabs = next.tabs.map(({ action: _, ...t }, i) => {

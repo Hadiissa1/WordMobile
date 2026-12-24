@@ -68,6 +68,7 @@ const FIELDS: Record<string, string> = {
   motion: "animation",
   notes: "notes",
   action: "au toucher",
+  bind: "donnée montrée",
   "style.bg": "fond",
   "style.color": "couleur",
   "style.radius": "arrondi",
@@ -105,13 +106,17 @@ function notesSummary(notes: Note[] = []): string {
 
 function show(field: string, v: unknown): string {
   if (field === "notes") return notesSummary(v as Note[] | undefined);
-  if (v === undefined) return field === "action" ? "rien" : "aucun";
+  if (v === undefined) return field === "action" ? "rien" : field === "bind" ? "aucune" : "aucun";
   if (typeof v === "boolean") return v ? "oui" : "non";
   if (typeof v === "string") return TEXTS.has(field) ? `«\u00a0${short(v)}\u00a0»` : short(v);
   if (typeof v === "number") return field === "active" ? String(v + 1) : String(v);
   if (field === "action") {
     const a = v as Action;
     return a.navigate ? `ouvre ${a.navigate} (${TRANSITIONS.find((t) => t.value === (a.transition ?? "push"))?.label})` : "écran précédent";
+  }
+  if (field === "bind") {
+    const b = v as { field?: string; collection?: string; each?: boolean };
+    return b.field ?? `${b.collection}${b.each ? " (un exemple par enfant)" : ""}`;
   }
   if (field === "actions") return (v as HeaderAction[]).map((a) => (typeof a === "string" ? a : `${a.icon} (${a.action.navigate ? `ouvre ${a.action.navigate}` : "écran précédent"})`)).join(", ") || "aucune";
   if (field === "tabs") return (v as { label: string }[]).map((t) => t.label).join(", ");

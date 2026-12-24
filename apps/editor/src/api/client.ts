@@ -8,6 +8,7 @@
 import type { Decision } from "../model/taste";
 import type { Design } from "../model/types";
 import type { StoredProjectProfile } from "../model/project";
+import type { SampleData, StoredSampleData } from "../model/samples";
 import type { Issue } from "../validator";
 
 export interface Me {
@@ -325,6 +326,21 @@ export class ApiClient {
       throw e;
     }
   }
+  /** Exemples de données du projet (étape 19), ou `null`. */
+  async getSampleData(projectId: string): Promise<StoredSampleData | null> {
+    try {
+      return (await this.request<StoredSampleData>("GET", samplePath(projectId))).data;
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "no_sample_data") return null;
+      throw e;
+    }
+  }
+  saveSampleData(projectId: string, data: SampleData) {
+    return this.request<StoredSampleData>("PUT", samplePath(projectId), { body: data }).then((r) => r.data);
+  }
+  deleteSampleData(projectId: string) {
+    return this.request<unknown>("DELETE", samplePath(projectId)).then(() => undefined);
+  }
   /** Captures de l'écran réel (étape 7), sans les images. */
   captures(projectId: string) {
     return this.request<{ items: CaptureInfo[] }>("GET", `/v1/projects/${encodeURIComponent(projectId)}/captures`).then((r) => r.data.items);
@@ -399,6 +415,7 @@ function versionsPath(projectId: string): string {
   return `/v1/projects/${encodeURIComponent(projectId)}/design/versions`;
 }
 
+const samplePath = (projectId: string) => `/v1/projects/${encodeURIComponent(projectId)}/sample-data`;
 function variantsPath(projectId: string): string {
   return `/v1/projects/${encodeURIComponent(projectId)}/variants`;
 }

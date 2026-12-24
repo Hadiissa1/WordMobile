@@ -55,6 +55,9 @@ import { usePhonePreview } from "./usePhonePreview";
 import { NotesPanel } from "./NotesPanel";
 import { countOpen } from "../model/notes";
 import { ProjectPanel } from "./ProjectPanel";
+import { DataPanel, DataView } from "./DataPanel";
+import { useSampleCheck, useSamples } from "./useSamples";
+import { fillDesign, SAMPLE_FORMAT, type SampleData } from "../model/samples";
 import { CloudPanel, type CloudLink } from "./CloudPanel";
 import { Inspector, MotionPanel } from "./Inspector";
 import { IssuesPanel } from "./IssuesPanel";
@@ -80,6 +83,8 @@ interface Draft {
   link: CloudLink | null;
   /** Changements de l'IA à relire : hors du design, donc jamais envoyés en ligne. */
   reviews?: Review[];
+  /** Exemples de données ouverts ici : hors du design, comme en ligne. */
+  samples?: SampleData;
 }
 
 /** Relectures du brouillon ; une relecture illisible est oubliée, le design reste. */
@@ -97,6 +102,11 @@ function draftReviews(d: Draft | null): Review[] {
   return readable.map((r) => (r.id ? r : { ...r, id: uuid() }));
 }
 
+function draftSamples(d: Draft | null): SampleData | null {
+  const s = d?.samples;
+  return s?.format === SAMPLE_FORMAT && Array.isArray(s.collections) && s.collections.every((c) => c && Array.isArray(c.fields) && Array.isArray(c.items)) ? s : null;
+}
+
 function loadDraft(): Draft | null {
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
@@ -108,7 +118,7 @@ function loadDraft(): Draft | null {
   }
 }
 
-type RightTab = "props" | "tokens" | "motion" | "ai" | "flow" | "states" | "notes" | "check" | "review" | "project" | "compare" | "history";
+type RightTab = "props" | "tokens" | "motion" | "ai" | "flow" | "states" | "notes" | "check" | "review" | "project" | "data" | "compare" | "history";
 
 /** Les outils, dans la barre d'icônes de droite. Style, Thème et Animation sont au-dessus du panneau. */
 const TOOLS: { id: RightTab; label: string; icon: UiIconName }[] = [
@@ -119,6 +129,7 @@ const TOOLS: { id: RightTab; label: string; icon: UiIconName }[] = [
   { id: "check", label: "Vérifier", icon: "check" },
   { id: "review", label: "Relire", icon: "review" },
   { id: "project", label: "Projet", icon: "project" },
+  { id: "data", label: "Données", icon: "data" },
   { id: "compare", label: "Comparer", icon: "compare" },
   { id: "history", label: "Historique", icon: "history" },
 ];
@@ -197,6 +208,12 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const check = useCheck(design, screenIndex, rightTab === "check");
   const [look, setLook] = useState<CheckLook>({ by: "sizes", large: false });
 
+  // Étape 19 : l'écran avec les données du projet.
+  const [realPreview, setRealPreview] = useState(false);
+  const samples = useSamples({ api, projectId: session ? link?.projectId : undefined, active: rightTab === "data", start: useMemo(() => draftSamples(draft), [draft]) });
+  const sampleCheck = useSampleCheck(screen, design.tokens, samples.data, rightTab === "data");
+  const previewDesign = useMemo(() => (realPreview && samples.data ? fillDesign(design, samples.data) : design), [realPreview, samples.data, design]);
+
   // Étape 13 : les changements de l'IA à relire.
   const review = useReview(design, reviews, screen?.id);
 
@@ -241,13 +258,13 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     if (nothingYet) return;
     const t = setTimeout(() => {
       try {
-        localStorage.setItem(DRAFT_KEY, JSON.stringify({ design, link, ...(reviews.length ? { reviews } : {}) } satisfies Draft));
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({ design, link, ...(reviews.length ? { reviews } : {}), ...(samples.local ? { samples: samples.local } : {}) } satisfies Draft));
       } catch {
         /* stockage plein ou interdit : l'export de fichier reste possible */
       }
     }, 300);
     return () => clearTimeout(t);
-  }, [design, link, reviews, nothingYet]);
+  }, [design, link, reviews, samples.local, nothingYet]);
 
   useEffect(() => {
     if (!toast) return;
@@ -567,6 +584,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
 
   const replaceDesign = (d: Design, newLink: CloudLink | null) => {
     dispatch({ type: "load", design: d });
+    // Les exemples ouverts ici allaient avec l'ancien design.
+    if (!newLink || newLink.projectId !== link?.projectId) samples.open(null);
     setLink(newLink);
     savedDesign.current = newLink ? d : null;
     setServerIssues(null);
@@ -710,6 +729,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
 
   /* ---------- Clavier ---------- */
 
+  // L'écran rempli se regarde ; il se modifie dans les autres outils.
+  const showsData = rightTab === "data" && sampleCheck.views.length > 0;
   const keyHandler = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keyHandler.current = (e: KeyboardEvent) => {
     if (starting) return;
@@ -734,7 +755,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     } else if (mod && e.key.toLowerCase() === "y") {
       e.preventDefault();
       redo();
-    } else if (!selected || rightTab === "compare" || rightTab === "history" || rightTab === "flow" || rightTab === "check" || rightTab === "review") {
+    } else if (!selected || rightTab === "compare" || rightTab === "history" || rightTab === "flow" || rightTab === "check" || rightTab === "review" || showsData) {
       return;
     } else if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
@@ -853,7 +874,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   ) : null;
   const target = findTarget(design.target);
   const size = DEVICES[screen.device] ?? DEVICES["iphone-15"];
-  const onCanvas = rightTab !== "review" && rightTab !== "compare" && rightTab !== "flow" && rightTab !== "check" && rightTab !== "history";
+  const onCanvas = rightTab !== "review" && rightTab !== "compare" && rightTab !== "flow" && rightTab !== "check" && rightTab !== "history" && !showsData;
   const openPalette = () => {
     setLeftTab("add");
     // La recherche décrit ce qu'on veut avec ses mots.
@@ -994,6 +1015,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             <FlowView state={flow} scenario={scenario} design={design} theme={theme} />
           ) : rightTab === "check" ? (
             <CheckView state={check} screen={screen} tokens={design.tokens} theme={theme} look={look} onLook={setLook} selected={selected} onSelect={(id) => dispatch({ type: "select", id })} />
+          ) : showsData && samples.data ? (
+            <DataView check={sampleCheck} data={samples.data} screen={screen} tokens={design.tokens} theme={theme} selected={selected} onSelect={(id) => dispatch({ type: "select", id })} />
           ) : rightTab === "review" ? (
             <ReviewView state={review} design={design} screenIndex={screenIndex} theme={theme} />
           ) : rightTab === "history" ? (
@@ -1100,6 +1123,34 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
               <ProjectPanel api={api} active signedIn={!!session} link={link} design={design} onAdopt={adoptProject} onUndo={undoAdopt} onOpenCloud={() => setCloudOpen(true)} />
             </>
           ) : null}
+          {rightTab === "data" ? (
+            <DataPanel
+              key={screen.id}
+              state={samples}
+              check={sampleCheck}
+              design={design}
+              screen={screen}
+              selected={selected}
+              online={!!session && !!link}
+              projectName={link?.projectName}
+              inPreview={realPreview}
+              onPreview={setRealPreview}
+              onDesign={(d) => {
+                setServerIssues(null);
+                dispatch({ type: "edit", design: d });
+              }}
+              onRoot={(root) => setRoot(root)}
+              onPick={(f) => dispatch({ type: "select", id: f.ids[0] })}
+              onFix={(fix) => {
+                setServerIssues(null);
+                dispatch({ type: "edit", design: applyFix(design, screenIndex, fix) });
+              }}
+              onEdit={(f) => {
+                dispatch({ type: "select", id: f.ids[0] });
+                setRightTab("props");
+              }}
+            />
+          ) : null}
           {rightTab === "check" ? (
             <CheckPanel
               state={check}
@@ -1168,7 +1219,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
       </main>
 
       {page === "preview" ? (
-        <PreviewPage design={design} screen={screen} theme={theme} onTheme={setTheme} onVisit={setPreviewed} onPhone={() => setPhoneOpen(true)} onExport={() => setPage("export")} onClose={() => setPage(null)} />
+        <PreviewPage design={previewDesign} screen={previewDesign.screens[screenIndex]} theme={theme} onTheme={setTheme} onVisit={setPreviewed} onPhone={() => setPhoneOpen(true)} onExport={() => setPage("export")} onClose={() => setPage(null)} />
       ) : null}
       {page === "export" ? (
         <ExportPage

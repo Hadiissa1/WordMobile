@@ -3261,6 +3261,193 @@
      "code": "invalid_value"
     }
    ]
+  },
+  {
+   "name": "données : conteneur, un exemple par enfant, et texte",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/bind",
+     "value": {
+      "collection": "products",
+      "each": true
+     }
+    },
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/2/children/0/bind",
+     "value": {
+      "field": "name"
+     }
+    }
+   ],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "données : un champ sans conteneur relié reste permis",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/2/children/0/bind",
+     "value": {
+      "field": "price-eur_2"
+     }
+    }
+   ],
+   "valid": true,
+   "issues": []
+  },
+  {
+   "name": "données : nom refusé",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/bind",
+     "value": {
+      "collection": "mes produits"
+     }
+    },
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/2/children/0/bind",
+     "value": {
+      "field": ""
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].bind.collection",
+     "code": "invalid_value"
+    },
+    {
+     "path": "screens[0].root.children[1].children[2].children[0].bind.field",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "données : champs manquants, inconnus ou du mauvais type",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/bind",
+     "value": {
+      "each": "oui"
+     }
+    },
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/2/children/0/bind",
+     "value": {
+      "field": "name",
+      "collection": "products"
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].bind.collection",
+     "code": "missing_field"
+    },
+    {
+     "path": "screens[0].root.children[1].bind.each",
+     "code": "wrong_type"
+    },
+    {
+     "path": "screens[0].root.children[1].children[2].children[0].bind.collection",
+     "code": "unknown_field"
+    }
+   ]
+  },
+  {
+   "name": "données : pas sur une barre de titre",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/0/bind",
+     "value": {
+      "field": "name"
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[0].bind",
+     "code": "unknown_field"
+    }
+   ]
+  },
+  {
+   "name": "données : nom trop long",
+   "patch": [
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/children/2/children/0/bind",
+     "value": {
+      "field": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].children[2].children[0].bind.field",
+     "code": "invalid_value"
+    }
+   ]
+  },
+  {
+   "name": "les données n'existent pas en 0.1",
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/version",
+     "value": "0.1"
+    },
+    {
+     "op": "remove",
+     "path": "/tokens/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/2/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/4/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/4/children/0/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/0/root/children/1/children/4/children/1/motion"
+    },
+    {
+     "op": "remove",
+     "path": "/screens/1/root/children/4/motion"
+    },
+    {
+     "op": "add",
+     "path": "/screens/0/root/children/1/bind",
+     "value": {
+      "collection": "products"
+     }
+    }
+   ],
+   "valid": false,
+   "issues": [
+    {
+     "path": "screens[0].root.children[1].bind",
+     "code": "unknown_field"
+    }
+   ]
   }
  ]
 }

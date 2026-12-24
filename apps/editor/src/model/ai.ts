@@ -69,10 +69,10 @@ function freeIds(el: Element, taken: Set<string>): Element {
   return isContainer(next) ? { ...next, children: next.children.map((c) => freeIds(c, taken)) } : next;
 }
 
-/** Nombre de notes et de liens portés par un élément et ses enfants. */
+/** Nombre de notes, de liens et de données portés par un élément et ses enfants. */
 export function teamFields(el: Element): number {
   let n = 0;
-  walk(el, (e) => (n += (e.notes?.length ?? 0) + (actionOf(e) ? 1 : 0) + (e.type === "tabbar" ? e.tabs.filter((t) => t.action).length : 0) + (e.type === "header" ? (e.actions ?? []).filter((x) => typeof x !== "string").length : 0)));
+  walk(el, (e) => (n += (e.notes?.length ?? 0) + (actionOf(e) ? 1 : 0) + ("bind" in e && e.bind ? 1 : 0) + (e.type === "tabbar" ? e.tabs.filter((t) => t.action).length : 0) + (e.type === "header" ? (e.actions ?? []).filter((x) => typeof x !== "string").length : 0)));
   return n;
 }
 

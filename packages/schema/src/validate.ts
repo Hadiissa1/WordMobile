@@ -130,6 +130,7 @@ function checkScreen(screen: Screen, si: number, tokens: Tokens, allScreens: Rea
 
     for (const [p2, a] of actionsOf(el, path)) checkAction(el, p2, a, allScreens, v01, issues);
     if (el.notes && v01) issues.push({ path: `${path}.notes`, message: `champ inconnu : "notes" (les notes arrivent avec le format 0.2)` });
+    if ("bind" in el && el.bind && v01) issues.push({ path: `${path}.bind`, message: `champ inconnu : "bind" (les données arrivent avec le format 0.2)` });
     if (el.motion) {
       if (v01) issues.push({ path: `${path}.motion`, message: `champ inconnu : "motion" (les animations arrivent avec le format 0.2)` });
       else

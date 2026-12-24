@@ -482,6 +482,23 @@ pub enum Justify {
     Around,
 }
 
+/// Jeu de données montré par un conteneur (étape 19).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CollectionBind {
+    pub collection: String,
+    /// Chaque enfant montre un exemple ; sinon, tout le conteneur en montre un.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub each: Option<bool>,
+}
+
+/// Champ de l'exemple montré par un texte ou une image (étape 19).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FieldBind {
+    pub field: String,
+}
+
 element_struct!(
     /// Conteneur Flexbox : `column`, `row`, `card` ou `list`.
     Container {
@@ -496,6 +513,8 @@ element_struct!(
         /// Seulement sur `row` et `card`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         action: Option<Action>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bind: Option<CollectionBind>,
         children: Vec<Element>,
     }
 );
@@ -505,6 +524,8 @@ element_struct!(Text {
     /// Token `font.<nom>`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     variant: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    bind: Option<FieldBind>,
 });
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -559,6 +580,8 @@ element_struct!(Image {
     fit: Option<Fit>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     action: Option<Action>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    bind: Option<FieldBind>,
 });
 
 element_struct!(Icon {

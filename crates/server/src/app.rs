@@ -132,6 +132,13 @@ pub fn router(state: AppState) -> Router {
                 .put(routes::project_profiles::put)
                 .delete(routes::project_profiles::delete),
         )
+        // Étape 19 : exemples de données réelles, à côté du design.
+        .route(
+            "/projects/{project_id}/sample-data",
+            get(routes::sample_data::get)
+                .put(routes::sample_data::put)
+                .delete(routes::sample_data::delete),
+        )
         .route(
             "/projects/{project_id}/captures",
             get(routes::captures::list),

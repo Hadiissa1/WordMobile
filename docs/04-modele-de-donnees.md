@@ -52,6 +52,7 @@ classDiagram
     class Container {
         type: column | row | card | list
         gap? align? justify? scroll?
+        bind?: jeu de données (0.2)
         children: Element[]
     }
     class Feuilles {
@@ -147,6 +148,10 @@ Le schéma impose aussi, depuis F1 :
 
 ✅ Depuis l'étape 9, tout élément peut porter `notes` : 1 à 20 notes `{ "text": "...", "done"?: true }`, de 1 000 caractères au plus. Voir [les notes](25-notes.md).
 
+## Données reliées (format 0.2)
+
+✅ Depuis l'étape 19, un conteneur peut porter `bind: { collection, each? }`, et un texte ou une image `bind: { field }`. Ce sont des noms (lettres, chiffres, `_` et `-`, 64 au plus) ; les valeurs ne sont jamais dans le design. Voir [les données réelles](39-donnees-reelles.md).
+
 ## Liens entre écrans (format 0.2)
 
 ✅ Depuis l'étape 10, ce qu'on touche (`button`, `image`, `icon`, `card`, `row`) et chaque onglet d'une barre peuvent porter `action` : `{ "navigate": "<id d'écran>", "transition"?: ... }` ou `{ "back": true }`. L'écran visé doit exister. Voir [le parcours](26-parcours.md).
@@ -155,4 +160,4 @@ Le schéma impose aussi, depuis F1 :
 
 ## Versionnement du format
 
-`version` vaut `"0.2"` (`SCHEMA_VERSION`, version actuelle) ou `"0.1"` (`SUPPORTED_VERSIONS`). Une `0.1` reste valide, mais sans les animations, les notes ni les liens. Passer de `0.1` à `0.2` ne change que le numéro (`upgrade()` en Rust, `upgradeDesign()` en TypeScript) ; l'éditeur le fait à l'ouverture. Toute autre version est refusée. Voir [les animations](19-animations.md#versions-01-et-02).
+`version` vaut `"0.2"` (`SCHEMA_VERSION`, version actuelle) ou `"0.1"` (`SUPPORTED_VERSIONS`). Une `0.1` reste valide, mais sans les animations, les notes, les liens ni les données reliées. Passer de `0.1` à `0.2` ne change que le numéro (`upgrade()` en Rust, `upgradeDesign()` en TypeScript) ; l'éditeur le fait à l'ouverture. Toute autre version est refusée. Voir [les animations](19-animations.md#versions-01-et-02).

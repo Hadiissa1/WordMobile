@@ -35,7 +35,8 @@ Fondations F1 à F5 terminées, **prototype complet (étapes 1 à 5 sur 21)** : 
 | 16 | Recréer un écran depuis une capture, avec les couleurs du projet (voir [capture vers écran](docs/36-capture-vers-ecran.md)) | ✅ |
 | 17 | Créer un écran depuis un prompt trouvé ailleurs, avec le style du projet (voir [prompt importé](docs/37-prompt-importe.md)) | ✅ |
 | 18 | Dicter un changement depuis le téléphone, et le voir arriver (voir [dictée vocale](docs/38-dictee-vocale.md)) | ✅ |
-| 19 à 21 | Données réelles, contrat de design (voir [feuille de route](docs/09-feuille-de-route.md)) | à venir |
+| 19 | Remplir ses écrans avec les données du projet, et voir ce qui casse (voir [données réelles](docs/39-donnees-reelles.md)) | ✅ |
+| 20 et 21 | Contrat de design (voir [feuille de route](docs/09-feuille-de-route.md)) | à venir |
 
 ## Le format
 

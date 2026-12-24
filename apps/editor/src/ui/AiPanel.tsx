@@ -469,7 +469,7 @@ export function AiPanel({
           {status.mode === "recreate" && shot.capture ? <img className="capture-source" src={captureUrl(shot.capture)} alt="Capture d'origine, pour comparer" /> : null}
           {status.lost ? (
             <p className="notice small">
-              {status.lost} note{status.lost > 1 ? "s" : ""} ou lien{status.lost > 1 ? "s sont partis" : " est parti"} avec les éléments que l'IA a retirés.
+              {status.lost > 1 ? `${status.lost} notes, liens ou données reliées sont partis` : "Une note, un lien ou une donnée reliée est parti"} avec les éléments que l'IA a retirés.
             </p>
           ) : null}
           {status.changes.length ? (

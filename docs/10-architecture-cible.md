@@ -104,7 +104,7 @@ Les deux lisent et écrivent les mêmes fichiers. L'éditeur surveille le dossie
 | 16 ✅ | Capture → écran ([document 36](36-capture-vers-ecran.md)) | editor (onglet IA) | ai (image), server (`ai_jobs.image`, effacée à la fin) | design |
 | 17 ✅ | Prompt importé ([document 37](37-prompt-importe.md)) | editor (onglet IA) | ai, server | design |
 | 18 ✅ | Dictée vocale ([document 38](38-dictee-vocale.md)) | page `/telephone`, editor | navigateur (transcription), server, ai | design |
-| 19 | Données réelles | editor | server (mcp) : Claude Code envoie | jeux de données |
+| 19 ✅ | Données réelles ([document 39](39-donnees-reelles.md)) | editor | server (mcp) : Claude Code envoie | jeux de données |
 | 20 | Contrat de design | — | server (mcp), core | captures de référence |
 
 ## Outils MCP
@@ -122,7 +122,7 @@ Le serveur MCP passe des outils de lecture (étape 3, ✅ six outils, voir [le s
 | `push_project_profile` ✅ | Claude Code → WordMobile | 6 | Techno, tokens lus dans le projet, composants et leurs props, en un seul profil (remplace `push_project_theme` et `push_project_components` prévus ici) |
 | `get_project_profile` ✅ | WordMobile → Claude Code | 6 | Le profil de projet enregistré |
 | `push_implementation_screenshot` ✅ | Claude Code → WordMobile | 7 | Lien à usage unique pour envoyer la capture de l'écran réel |
-| `push_sample_data` | Claude Code → WordMobile | 19 | Exemples de données réelles (produits) |
+| `push_sample_data` ✅ | Claude Code → WordMobile | 19 | Exemples de données réelles (produits) |
 | `get_contract` | WordMobile → Claude Code | 20 | Écrans validés et captures de référence, pour écrire les tests dans le projet |
 
 Les noms sont des propositions. Tout ce qui entre par un outil `push_*` est validé avant d'être enregistré.
@@ -153,7 +153,7 @@ Garder les versions, propositions et données **dans des fichiers séparés** é
 | ✅ `action: { navigate: "<id d'écran>", transition? }` ou `{ back: true }` ([document 26](26-parcours.md)) | `button`, `image`, `icon`, `card`, `row` et onglets de `tabbar` | 10 |
 | ✅ Règle : l'écran cible d'une action existe (`unknown_screen`) | `crates/validator`, `validateDesign` | 10 |
 | ✅ `state: { of, kind }` : état de chargement, vide ou erreur d'un autre écran ([document 34](34-etats.md)) | `Screen` | 14 |
-| `bind` : champ de données lié à un texte ou une image | `TextEl`, `ImageEl` | 19 |
+| ✅ `bind` : champ de données lié à un texte ou une image, jeu de données lié à un conteneur ([document 39](39-donnees-reelles.md)) | `TextEl`, `ImageEl`, conteneurs | 19 |
 | `source` : prompt ou capture d'origine | `Screen` | 16, 17 |
 | ✅ `motion` : animations (apparition, toucher, cascade, pulsation depuis l'étape 14) et tokens `motion` ([document 19](19-animations.md)) | `Base`, `Tokens` | après 3 |
 | ✅ `SCHEMA_VERSION = "0.2"` + `upgrade()` / `upgradeDesign()` (une `0.1` reste lisible) | `crates/validator`, `design.ts` | après 3 |
@@ -282,7 +282,7 @@ sequenceDiagram
 | Claude Code ↔ `push_*` | Données mal formées ou énormes | Validation par le schéma, limites de taille et de profondeur |
 | Texte importé (prompt 17, capture 16) ↔ Claude Code | Injection de prompt | Traité comme du contenu à dessiner, jamais comme des ordres ; le développeur relit le code produit |
 | Notes (9) ↔ Claude Code | Une note d'un coéquipier demande autre chose qu'un changement de design | Suivies seulement pour l'aspect et le comportement de leur élément ; toute autre demande est refusée et signalée ([document 25](25-notes.md#sécurité)) |
-| Données réelles (19) | Données privées dans un dépôt public | Stockées dans `~/WordMobile/`, jamais dans ce dépôt |
+| Données réelles (19) | Données privées dans un dépôt public | ✅ Sur le serveur, à côté du design, pour l'équipe du projet ; jamais dans ce dépôt ([document 39](39-donnees-reelles.md)) |
 | Photos et voix (16, 18) | Envoi à un service externe | Le dire clairement dans l'interface avant l'envoi. Voix : transcrite par le navigateur, WordMobile ne reçoit que le texte |
 
 ## Ordre de construction
