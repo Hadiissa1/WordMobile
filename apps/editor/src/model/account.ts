@@ -27,6 +27,8 @@ export interface ScreenAccount {
   exits: Set<string>;
   removes: Set<string>;
   says: Map<string, AccountWord>;
+  /** La pastille de ses initiales, où sa photo se met. */
+  photo: string | null;
 }
 
 const SIGN_UP = /cr[ée]er|inscri|enregistrer|sign ?up|register|create/i;
@@ -81,7 +83,7 @@ function forgotOf(screen: Screen): ScreenAccount["forgot"] {
 }
 
 function read(screen: Screen, sheet: boolean): ScreenAccount {
-  const out: ScreenAccount = { form: formOf(screen), forgot: forgotOf(screen), exits: new Set(), removes: new Set(), says: new Map() };
+  const out: ScreenAccount = { form: formOf(screen), forgot: forgotOf(screen), exits: new Set(), removes: new Set(), says: new Map(), photo: null };
   walk(screen.root, (e) => {
     if ((e.type !== "button" && !("children" in e)) || !actionOf(e)) return;
     const label = labelOf(e);
@@ -106,10 +108,11 @@ function read(screen: Screen, sheet: boolean): ScreenAccount {
   });
   let initials = false;
   if (email)
-    walk(screen.root, (e) => {
+    walk(screen.root, (e, parent) => {
       if (initials || e.type !== "text" || !/^\p{Lu}{1,3}$/u.test(cleanText(e.content))) return;
       initials = true;
       out.says.set(e.id, "initials");
+      if (parent && "children" in parent && !parent.action && parent.style?.width !== undefined && parent.style.width === parent.style.height) out.photo = parent.id;
     });
   return out;
 }

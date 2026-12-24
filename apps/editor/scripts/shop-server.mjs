@@ -1,7 +1,7 @@
 // Le vrai serveur généré d'une boutique, avec sa base et un faux Stripe, sur le port 4390.
 //   DATABASE_URL=postgresql://... node scripts/shop-server.mjs <dossier du projet> <commande...>
 // Lance la commande dans le dossier du projet, puis arrête tout. Avant elle, la base change :
-// un prix, un article retiré, un article ajouté. FAKE_STRIPE donne l'adresse du faux Stripe.
+// un prix, une photo, un article retiré, un article ajouté. FAKE_STRIPE donne l'adresse du faux Stripe.
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -19,6 +19,8 @@ export async function startShop(project, { origin = "", sql } = {}) {
   const npm = (...args) => execFileSync("npm", args, { cwd, env, stdio: "pipe" });
   if (!existsSync(join(cwd, "node_modules"))) npm("install", "--no-audit", "--no-fund");
   npm("run", "db:setup");
+  writeFileSync(join(cwd, "photo.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"));
+  npm("run", "photo", "--", "Coussin en lin", "photo.png");
   npm("run", "build");
   if (sql) execFileSync("node", ["--input-type=module", "-e", "import pg from 'pg'; const db = new pg.Client(process.env.DATABASE_URL); await db.connect(); await db.query(process.env.SQL); await db.end();"], { cwd, env: { ...env, DATABASE_URL: url, SQL: sql }, stdio: "inherit" });
   const server = spawn("node", ["--env-file=.env", "dist/index.js"], { cwd, env: { ...env, ...stripe.env, PORT: "4390" }, stdio: "inherit" });

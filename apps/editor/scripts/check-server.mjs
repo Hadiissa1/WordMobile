@@ -180,6 +180,37 @@ async function check(hosting, index) {
     assert.equal(guesses.filter((g) => g.status === 401).length, 10, "dix essais, puis il faut attendre");
     assert.equal((await call("POST", "/session", null, { ...camille, email: "b@exemple.com" })).status, 429);
 
+    // La photo de profil, puis celle d'un article.
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+    const lina = (await call("POST", "/account", null, { ...camille, email: "lina@exemple.com" })).body.token;
+    const photoOf = async (key) => (await call("GET", "/account", key)).body.account.photo;
+    assert.equal(await photoOf(lina), null);
+    assert.equal((await call("PUT", "/account/photo", null, { photo: png.toString("base64") })).status, 401);
+    assert.equal((await call("PUT", "/account/photo", lina, { photo: Buffer.from("<svg onload=alert(1)>").toString("base64") })).status, 400);
+    assert.equal((await call("PUT", "/account/photo", lina, { photo: Buffer.concat([png, Buffer.alloc(1 << 20)]).toString("base64") })).status, 413);
+    const kept = (await call("PUT", "/account/photo", lina, { photo: png.toString("base64") })).body.photo;
+    assert.equal(await photoOf(lina), kept);
+    const shown = await fetch(api + kept);
+    assert.deepEqual([shown.headers.get("content-type"), shown.headers.get("x-content-type-options")], ["image/png", "nosniff"]);
+    assert.ok(Buffer.from(await shown.arrayBuffer()).equals(png));
+    const next = (await call("PUT", "/account/photo", lina, { photo: png.toString("base64") })).body.photo;
+    assert.notEqual(next, kept);
+    assert.equal((await fetch(api + kept)).status, 404, "l'ancienne photo n'est pas gardée");
+    assert.equal((await call("DELETE", "/account/photo", lina)).status, 204);
+    assert.equal(await photoOf(lina), null);
+    const last = (await call("PUT", "/account/photo", lina, { photo: png.toString("base64") })).body.photo;
+    assert.equal((await call("DELETE", "/account", lina)).status, 204);
+    assert.equal((await fetch(api + last)).status, 404, "la photo part avec le compte");
+    writeFileSync(join(cwd, "photo.png"), png);
+    const give = (...args) => npm("run", "photo", "--", ...args);
+    await assert.rejects(give("Article inconnu", "photo.png"), /Aucun article/);
+    await assert.rejects(give(a.title, "package.json"), /JPEG, PNG ou WebP/);
+    await give(a.title.toUpperCase(), "photo.png");
+    await give(a.id, "photo.png");
+    const { image_url: picture } = await (await fetch(`${api}/articles/${a.id}`)).json();
+    assert.equal((await fetch(api + picture)).status, 200);
+    assert.equal((await query(url, "select id from photos")).length, 1, "l'ancienne photo de l'article est partie");
+
     // Mot de passe oublié. Le Worker, lui, ne peut pas être détourné vers le faux service d'e-mails.
     if (hosting !== "cloudflare") {
       const forgot = (email) => call("POST", "/password/forgot", null, { email });

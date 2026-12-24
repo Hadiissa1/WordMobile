@@ -9,7 +9,7 @@ class Listed(json: JSONObject) {
     val title: String = json.getString("title")
     val detail: String? = json.text("detail")
     val cents: Int? = if (json.isNull("price_cents")) null else json.getInt("price_cents")
-    val image: String? = json.text("image_url")
+    val image: String? = Server.photo(json.text("image_url"))
 
     /** Le prix écrit dans la base, avec le montant que le serveur fera payer. */
     val price: String = run {

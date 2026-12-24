@@ -11,7 +11,7 @@ class Listed {
       title = '${json['title']}',
       detail = json['detail'] as String?,
       cents = json['price_cents'] as int?,
-      image = json['image_url'] as String?,
+      image = photoUrl(json['image_url'] as String?),
       _price = json['price'] as String?,
       _currency = json['currency'] as String?;
 

@@ -3,6 +3,7 @@ import Foundation
 private struct Profile: Codable {
     let email: String
     let name: String
+    var photo: String?
 }
 
 private struct PastOrder: Codable {
@@ -41,6 +42,8 @@ final class Account {
     }
     private var mine: Profile? { kept("account", Profile.self) }
     var signedIn: Bool { mine != nil }
+    /// L'adresse de sa photo de profil, s'il en a une.
+    var photo: URL? { server.photo(mine?.photo).flatMap { URL(string: $0) } }
     private var ownName: String {
         guard let mine else { return "" }
         return mine.name.isEmpty ? mine.email : mine.name
@@ -178,6 +181,27 @@ final class Account {
                 self.forget()
                 done()
             }
+        }
+    }
+
+    /// Envoie la photo que rend `choose`.
+    func keepPhoto(_ choose: @escaping () async -> Data?) {
+        once {
+            guard let photo = await choose() else {
+                await server.say("Cette photo ne s'ouvre pas. Choisissez-en une autre.")
+                return
+            }
+            let answer = await server.ask("PUT", "/account/photo", ["photo": photo.base64EncodedString()])
+            if answer.data == nil { await server.say(answer.error) } else { await self.refresh() }
+        }
+    }
+
+    /// Enlève la photo du client, après une question.
+    func removePhoto() {
+        once {
+            guard await server.say("Retirer votre photo ?", "Vous pourrez en choisir une autre.", yes: "Retirer") else { return }
+            let answer = await server.ask("DELETE", "/account/photo")
+            if answer.data == nil { await server.say(answer.error) } else { await self.refresh() }
         }
     }
 

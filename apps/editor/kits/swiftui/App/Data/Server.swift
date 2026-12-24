@@ -64,6 +64,11 @@ final class Server {
         self.address = address
     }
 
+    /// L'adresse complète d'une photo : celles du serveur commencent par « / ».
+    func photo(_ path: String?) -> String? {
+        path.map { $0.hasPrefix("/") ? address + $0 : $0 }
+    }
+
     /// Une demande finit même si le client change d'écran.
     func run(_ work: @escaping () async -> Void) {
         Task { await work() }

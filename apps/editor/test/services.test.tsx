@@ -103,6 +103,11 @@ describe("le serveur écrit avec l'application", () => {
     has("Confirmation", "{placed('Commande nº 1042')}");
     expect(files.get("src/api.ts")).toMatch(/signedHeaders\(\)\)[\s\S]*401\) await forget\(\)[\s\S]*void refreshAccount\(\)/);
     expect(files.get("package.json")).toContain("expo-secure-store");
+    // Les initiales deviennent sa photo.
+    has("Account", "<ProfilePhoto radius={radius.full}>");
+    expect(files.get("app.json")).toContain("photosPermission");
+    expect(files.get("server/package.json")).toContain("src/givePhoto.ts");
+    expect(filesOf(shop()).get("package.json")).not.toContain("expo-image");
 
     // Sans page de connexion, ou sans base, rien de tout cela.
     const food = filesOf({ ...TEMPLATES.find((t) => t.id === "food")!.make(), services });
@@ -127,6 +132,8 @@ describe("le serveur écrit avec l'application", () => {
     has("lib/screens/confirmation_screen.dart", "placed('Commande nº 1042')");
     has("lib/screens/login_screen.dart", "signIn(");
     has("lib/screens/forgot_screen.dart", "forgotPassword(");
+    has("lib/screens/account_screen.dart", "ProfilePhoto(");
+    has("pubspec.yaml", "  image_picker: ");
     has("lib/main.dart", "refreshers.addAll([refreshCatalog, refreshAccount, checkPayment]);");
     has("server/README.md", "--dart-define=API_URL");
     has("README.md", "--dart-define=API_URL");
@@ -135,7 +142,7 @@ describe("le serveur écrit avec l'application", () => {
     // Sans base, rien de tout cela.
     const alone = filesOf(shop(), "flutter");
     expect([...alone.keys()].filter((p) => /lib\/(server|catalog|account|orders)\.dart/.test(p))).toEqual([]);
-    expect([...alone.values()].join("\n")).not.toMatch(/catalog\.|sendOrder|API_URL|flutter_secure_storage/);
+    expect([...alone.values()].join("\n")).not.toMatch(/catalog\.|sendOrder|API_URL|flutter_secure_storage|image_picker/);
   });
 
   it("fait de même en Jetpack Compose", () => {
@@ -165,6 +172,8 @@ describe("le serveur écrit avec l'application", () => {
     has("App/Screens/OrdersScreen.swift", "ForEach(account.orders) { item in");
     has("App/Screens/AccountScreen.swift", 'account.name("Camille Martin")');
     has("App/Screens/SettingsScreen.swift", "account.remove {");
+    has("App/Screens/AccountScreen.swift", ".profilePhoto(radius: AppRadius.full)");
+    has("App/Components/ProfilePhoto.swift", "PhotosPicker");
     has("App/Screens/ForgotScreen.swift", "account.forgotPassword(email: email) { nav.back() }");
     has("App/Screens/ConfirmationScreen.swift", 'orders.placed("Commande nº 1042")');
     has("App/MainApp.swift", "server.refreshers = [catalog.refresh, account.refresh, orders.checkPayment]");

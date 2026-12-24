@@ -172,6 +172,48 @@ Future<void> removeAccount(BuildContext context, VoidCallback done) async {
   if (context.mounted) done();
 }
 
+/// Envoie la photo que rend [choose] ; rien si le client renonce.
+Future<void> keepPhoto(Future<String?> Function() choose) async {
+  if (!online || _busy) return;
+  _busy = true;
+  try {
+    final String? photo;
+    try {
+      photo = await choose();
+    } catch (_) {
+      await say('Cette photo ne s’ouvre pas. Choisissez-en une autre.');
+      return;
+    }
+    if (photo == null) return;
+    final (:data, :error, status: _) = await ask('PUT', '/account/photo', {
+      'photo': photo,
+    });
+    if (data == null) {
+      await say(error);
+      return;
+    }
+    await refreshAccount();
+  } finally {
+    _busy = false;
+  }
+}
+
+/// Enlève la photo du client, après une question.
+Future<void> removePhoto() async {
+  final sure = await say(
+    'Retirer votre photo ?',
+    text: 'Vous pourrez en choisir une autre.',
+    yes: 'Retirer',
+  );
+  if (!sure) return;
+  final (:data, :error, status: _) = await ask('DELETE', '/account/photo');
+  if (data == null) {
+    await say(error);
+    return;
+  }
+  await refreshAccount();
+}
+
 /// Le client connecté ; ses méthodes changent un texte du dessin en le sien.
 class Account {
   Map<String, Object?>? get _mine => switch (saved['account']) {
@@ -179,6 +221,9 @@ class Account {
     _ => null,
   };
   bool get signedIn => _mine != null;
+
+  /// L'adresse de sa photo de profil, s'il en a une.
+  String? get photo => photoUrl(_mine?['photo'] as String?);
   String get _email => '${_mine?['email'] ?? ''}';
   String get _name => switch (_mine?['name']) {
     final String name when name.isNotEmpty => name,

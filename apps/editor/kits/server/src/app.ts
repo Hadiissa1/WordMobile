@@ -8,6 +8,7 @@ import { withDb, type Env } from './db.js';
 import { placeOrder, readOrder } from './orders.js';
 import { askReset, changedPage, changePassword, PAGE_HEADERS, passwordPage } from './passwords.js';
 import { backPage, orderStatus, payPage, paysOnline, readBack, readNotice } from './payments.js';
+import { keepPhoto, MAX_PHOTO, photoHeaders, readPhoto, removePhoto } from './photos.js';
 
 type Article = { id: string; title: string; detail: string | null; price: string | null; price_cents: number | null; currency: string | null; image_url: string | null };
 const COLUMNS = 'id, title, detail, price, price_cents, currency, image_url';
@@ -55,6 +56,21 @@ app.get('/account', async (c) => c.json(await withDb(c.env, async (db) => readAc
 app.delete('/account', async (c) => {
   await withDb(c.env, async (db) => deleteAccount(db, await mustSignIn(db, c.req.header('Authorization'))));
   return c.body(null, 204);
+});
+
+/** La photo de profil : { photo }, en base64. Répond son adresse. */
+app.put('/account/photo', bodyLimit({ maxSize: Math.ceil((MAX_PHOTO * 4) / 3) + 1024 }), async (c) => {
+  const body: unknown = await c.req.json().catch(() => null);
+  return c.json(await withDb(c.env, async (db) => keepPhoto(db, await mustSignIn(db, c.req.header('Authorization')), body)));
+});
+app.delete('/account/photo', async (c) => {
+  await withDb(c.env, async (db) => removePhoto(db, await mustSignIn(db, c.req.header('Authorization'))));
+  return c.body(null, 204);
+});
+/** Une photo de profil ou d'article. Son adresse, tirée au hasard, ne se devine pas. */
+app.get('/photos/:id', async (c) => {
+  const { type, bytes } = await withDb(c.env, (db) => readPhoto(db, c.req.param('id')));
+  return c.body(new Uint8Array(bytes), 200, photoHeaders(type));
 });
 
 /** Mot de passe oublié : { email }. Un lien part si l'adresse a un compte ; la réponse ne le dit pas. */

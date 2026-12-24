@@ -547,6 +547,7 @@ class ScreenWriter {
     const go = this.run(el.id, el.action);
     const tap = !go && !press ? [] : el.children.some(touchable) ? [`.tapAround${go ? ` { ${go} }` : "()"}`] : [this.tap(press, go)];
     const outer = [...this.frame(el, at, where), ...this.look(el, el.type === "card" ? "c.surface" : undefined), ...tap];
+    if (this.online?.account?.photo === el.id) outer.push(`.profilePhoto(${this.size(el.style?.radius) ? `radius: ${this.size(el.style?.radius)}` : ""})`);
     if (!scroll) return { ...stack, chain: [...stack.chain!, ...outer] };
     const inner = row ? stack : { ...stack, chain: [...stack.chain!, block(".frame", [["maxWidth", ".infinity"], ["alignment", corner(X[align], "top")]])] };
     return block("ScrollView", row ? [[null, ".horizontal"]] : [], { body: [inner], chain: [".scrollIndicators(.hidden)", ...(talks ? [".followed(by: messages)"] : []), ...outer] });
@@ -766,8 +767,8 @@ export function swiftuiProject(design: Design, only?: string): GeneratedProject 
     return [write(name, page, states), ...states.map((s) => write(s.name, s.screen, []))];
   });
   const code = screens.map((f) => f.content.replace(/"(?:\\.|[^"\\])*"/g, '""')).join("\n");
-  const optional = ["AddedLines", "AppButton", "AppInput", "AppPicture", "AppHeader", "AppTabBar", "AppTable", "AppToggle", "CartLines", "Chart", "CountUp", "Drawing", "NoOrders", "Scene3D", "Search", "SearchResults", "Sent", "Shares"];
-  const calls: Record<string, string> = { AppToggle: "(?:AppToggle|AppHeader)", Search: "search" };
+  const optional = ["AddedLines", "AppButton", "AppInput", "AppPicture", "AppHeader", "AppTabBar", "AppTable", "AppToggle", "CartLines", "Chart", "CountUp", "Drawing", "NoOrders", "ProfilePhoto", "Scene3D", "Search", "SearchResults", "Sent", "Shares"];
+  const calls: Record<string, string> = { AppToggle: "(?:AppToggle|AppHeader)", Search: "search", ProfilePhoto: "profilePhoto" };
   const { all, sheets } = articlesIn(design);
   const cart = cartIn(design);
   const [catalog, accounts] = [online?.catalog ?? null, online?.accounts ?? null];

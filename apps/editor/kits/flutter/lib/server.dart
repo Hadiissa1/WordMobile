@@ -11,6 +11,10 @@ final serverUrl = const String.fromEnvironment(
 ).replaceFirst(RegExp(r'/+$'), '');
 bool get online => serverUrl.isNotEmpty;
 
+/// L'adresse complète d'une photo : celles du serveur commencent par « / ».
+String? photoUrl(String? path) =>
+    path != null && path.startsWith('/') ? '$serverUrl$path' : path;
+
 /// Un article de la base ou une commande du client, prêt à s'afficher.
 class Item {
   const Item(this.id, this.title, this.price, this.detail, [this.src]);
