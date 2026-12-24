@@ -5,6 +5,7 @@ use axum::http::StatusCode;
 use axum::Json;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::access::{org_role, project_role, Need};
@@ -95,7 +96,21 @@ pub async fn create(
 ) -> ApiResult<(StatusCode, Json<Project>)> {
     let name = clean_name(&body.name, "nom du projet")?;
     let mut tx = begin_as(&state.db, user.user_id).await?;
-    org_role(&mut tx, user.user_id, org_id, Need::Write).await?;
+    let project = insert(&mut tx, &state, &user, org_id, &name).await?;
+    tx.commit().await?;
+    Ok((StatusCode::CREATED, Json(project)))
+}
+
+/// Crée un projet dans la transaction donnée. `name` est déjà nettoyé.
+/// Partagé par l'API et par l'outil MCP `create_project`.
+pub(crate) async fn insert(
+    tx: &mut PgConnection,
+    state: &AppState,
+    user: &AuthUser,
+    org_id: Uuid,
+    name: &str,
+) -> ApiResult<Project> {
+    org_role(tx, user.user_id, org_id, Need::Write).await?;
     // Verrou sur l'équipe : le quota tient même avec des créations simultanées.
     sqlx::query("SELECT wm_lock_org($1)")
         .bind(org_id)
@@ -119,21 +134,20 @@ pub async fn create(
          RETURNING id, org_id, name, created_at, updated_at, NULL::bigint AS design_revision",
     )
     .bind(org_id)
-    .bind(&name)
+    .bind(name)
     .bind(user.user_id)
     .fetch_one(&mut *tx)
     .await?;
     audit::record(
-        &mut tx,
-        &user,
+        tx,
+        user,
         Entry::new(Action::ProjectCreated)
             .org(org_id)
             .target("project", project.id)
             .details(serde_json::json!({ "name": name })),
     )
     .await?;
-    tx.commit().await?;
-    Ok((StatusCode::CREATED, Json(project)))
+    Ok(project)
 }
 
 pub async fn get(

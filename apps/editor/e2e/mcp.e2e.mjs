@@ -47,6 +47,7 @@ async function exercise(client, projectId) {
       "list_projects", "list_screens", "get_screen", "get_tokens",
       "list_targets", "get_target_profile", "get_project_profile", "push_project_profile",
       "push_sample_data", "get_design_contract", "push_implementation_screenshot",
+      "get_design_guide", "create_project", "add_screen", "insert_element", "update_element", "link_element",
     ],
   );
 
@@ -86,6 +87,32 @@ async function exercise(client, projectId) {
   const bad = await client.callTool({ name: "get_screen", arguments: { project_id: projectId, screen_id: "nope" } });
   assert.equal(bad.isError, true);
   assert.match(bad.content[0].text, /Écrans du projet : home/);
+
+  // Dessiner depuis la conversation : une application neuve, puis un ajout.
+  const guide = await client.callTool({ name: "get_design_guide", arguments: {} });
+  assert.match(guide.structuredContent.guide, /# Le format WordMobile/);
+  const page = (id, name, children) => ({ id, name, device: "iphone-15", root: { id: "page", type: "column", style: { bg: "color.background", height: "fill", padding: "space.4" }, children } });
+  const created = await client.callTool({
+    name: "create_project",
+    arguments: {
+      name: `Café ${Date.now()}`,
+      screens: [
+        page("accueil", "Accueil", [{ id: "commander", type: "button", variant: "primary", label: "Commander", action: { navigate: "panier" } }]),
+        page("panier", "Panier", [{ id: "titre", type: "text", variant: "font.title", content: "Votre panier" }]),
+      ],
+    },
+  });
+  assert.equal(created.isError, false, JSON.stringify(created.content));
+  const app = created.structuredContent.project_id;
+  const added = await client.callTool({
+    name: "insert_element",
+    arguments: { project_id: app, screen_id: "panier", parent_id: "page", after_id: "titre", element: { id: "payer", type: "button", variant: "primary", label: "Payer" } },
+  });
+  assert.equal(added.isError, false, JSON.stringify(added.content));
+  assert.equal(added.structuredContent.revision, 2);
+  // L'éditeur lit ce même design.
+  const saved = await api("GET", `/v1/projects/${app}/design`);
+  assert.deepEqual((saved.document ?? saved).screens[1].root.children.map((c) => c.id), ["titre", "payer"]);
 }
 
 test("le client MCP officiel v1 (initialize) lit un écran", { timeout: 30_000 }, async () => {
@@ -95,7 +122,7 @@ test("le client MCP officiel v1 (initialize) lit un écran", { timeout: 30_000 }
   await client.connect(new LegacyTransport(new URL(`${API}/mcp`), { requestInit: { headers: auth } }));
   try {
     assert.equal(client.getServerVersion()?.name, "wordmobile");
-    assert.match(client.getInstructions() ?? "", /Trois écritures possibles/);
+    assert.match(client.getInstructions() ?? "", /get_design_guide une fois/);
     await exercise(client, projectId);
   } finally {
     await client.close();

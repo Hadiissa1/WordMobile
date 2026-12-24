@@ -29,6 +29,13 @@ export interface Synced {
 /** Refus que la personne peut comprendre et corriger. */
 export class FolderError extends Error {}
 
+/** Là où le projet est écrit : un dossier de l'ordinateur, ou un dépôt GitHub (`github.ts`). */
+export interface Disk {
+  read: (path: string) => Promise<string | null>;
+  write: (path: string, content: string) => Promise<void>;
+  remove: (path: string) => Promise<void>;
+}
+
 const missing = (e: unknown) => e instanceof Error && e.name === "NotFoundError";
 
 async function hash(text: string): Promise<string> {
@@ -36,10 +43,16 @@ async function hash(text: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** Dossier du fichier et nom ; `null` si le dossier manque et qu'on ne le crée pas. */
-async function locate(root: FileSystemDirectoryHandle, path: string, create: boolean): Promise<[FileSystemDirectoryHandle, string] | null> {
+/** Les morceaux d'un chemin du projet, qui ne sort jamais de son dossier. */
+export function pathParts(path: string): string[] {
   const parts = path.split("/");
   if (parts.some((p) => !p || p === "." || p === ".." || /[\\:]/.test(p))) throw new FolderError(`Chemin refusé : ${path}`);
+  return parts;
+}
+
+/** Dossier du fichier et nom ; `null` si le dossier manque et qu'on ne le crée pas. */
+async function locate(root: FileSystemDirectoryHandle, path: string, create: boolean): Promise<[FileSystemDirectoryHandle, string] | null> {
+  const parts = pathParts(path);
   const name = parts.pop()!;
   let dir = root;
   for (const p of parts) {
@@ -71,8 +84,17 @@ async function write(root: FileSystemDirectoryHandle, path: string, content: str
   await out.close();
 }
 
-async function readManifest(root: FileSystemDirectoryHandle): Promise<Manifest | null> {
-  const text = await read(root, MANIFEST);
+const folderDisk = (root: FileSystemDirectoryHandle): Disk => ({
+  read: (path) => read(root, path),
+  write: (path, content) => write(root, path, content),
+  remove: async (path) => {
+    const at = await locate(root, path, false);
+    await at?.[0].removeEntry(at[1]);
+  },
+});
+
+export async function readManifest(disk: Pick<Disk, "read">): Promise<Manifest | null> {
+  const text = await disk.read(MANIFEST);
   if (text === null) return null;
   try {
     const m = JSON.parse(text) as Manifest;
@@ -96,28 +118,30 @@ async function isEmpty(dir: FileSystemDirectoryHandle): Promise<boolean> {
  */
 export async function placeProject(picked: FileSystemDirectoryHandle, project: Pick<GeneratedProject, "slug" | "target">): Promise<FileSystemDirectoryHandle> {
   const same = (m: Manifest) => m.slug === project.slug && m.target === project.target;
-  const here = await readManifest(picked);
+  const here = await readManifest(folderDisk(picked));
   if (here) {
     if (same(here)) return picked;
     throw new FolderError(`Ce dossier contient déjà un autre projet WordMobile (« ${here.slug} »). Choisissez un autre dossier.`);
   }
   if (await isEmpty(picked)) return picked;
   const inside = await picked.getDirectoryHandle(project.slug, { create: true });
-  const there = await readManifest(inside);
+  const there = await readManifest(folderDisk(inside));
   if (there ? same(there) : await isEmpty(inside)) return inside;
   throw new FolderError(`Ce dossier contient déjà un sous-dossier « ${project.slug} » que WordMobile n'a pas écrit. Choisissez un autre dossier.`);
 }
 
 /** Met le dossier au même point que le projet. */
-export async function syncFolder(root: FileSystemDirectoryHandle, project: GeneratedProject): Promise<Synced> {
-  const old = (await readManifest(root))?.files ?? {};
+export const syncFolder = (root: FileSystemDirectoryHandle, project: GeneratedProject): Promise<Synced> => syncFiles(folderDisk(root), project);
+
+export async function syncFiles(disk: Disk, project: GeneratedProject): Promise<Synced> {
+  const old = (await readManifest(disk))?.files ?? {};
   const result: Synced = { written: [], removed: [], kept: [] };
   const next: Manifest["files"] = {};
   const todo: { path: string; content: string }[] = [];
   const known = (path: string) => (Object.hasOwn(old, path) ? old[path] : []);
   for (const { path, content } of project.files) {
-    const [mine, disk] = [await hash(content), await read(root, path)];
-    const there = disk === null ? null : await hash(disk);
+    const [mine, found] = [await hash(content), await disk.read(path)];
+    const there = found === null ? null : await hash(found);
     if (there === mine) next[path] = [mine];
     else if (there === null || known(path).includes(there)) {
       next[path] = [...known(path), mine];
@@ -131,24 +155,23 @@ export async function syncFolder(root: FileSystemDirectoryHandle, project: Gener
   const gone: string[] = [];
   for (const path of Object.keys(old)) {
     if (wanted.has(path)) continue;
-    const disk = await read(root, path);
-    if (disk === null) continue;
-    if (old[path].includes(await hash(disk))) {
+    const found = await disk.read(path);
+    if (found === null) continue;
+    if (old[path].includes(await hash(found))) {
       gone.push(path);
       next[path] = old[path];
     } else result.kept.push(path);
   }
-  const save = (files: Manifest["files"]) => write(root, MANIFEST, `${JSON.stringify({ format: FORMAT, target: project.target, slug: project.slug, files } satisfies Manifest, null, 2)}\n`);
+  const save = (files: Manifest["files"]) => disk.write(MANIFEST, `${JSON.stringify({ format: FORMAT, target: project.target, slug: project.slug, files } satisfies Manifest, null, 2)}\n`);
   // Avant d'écrire : si l'onglet se ferme au milieu, chaque fichier reste reconnu.
   if (todo.length || gone.length) await save(next);
   for (const f of todo) {
-    await write(root, f.path, f.content);
+    await disk.write(f.path, f.content);
     next[f.path] = next[f.path].slice(-1);
     result.written.push(f.path);
   }
   for (const path of gone) {
-    const at = await locate(root, path, false);
-    await at?.[0].removeEntry(at[1]);
+    await disk.remove(path);
     delete next[path];
     result.removed.push(path);
   }

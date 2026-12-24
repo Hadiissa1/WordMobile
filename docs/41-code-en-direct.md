@@ -23,6 +23,7 @@ flowchart LR
 - **Passer de l'écran au code et retour.** Choisir un élément montre ses lignes ; cliquer une ligne choisit l'élément.
 - **Écrire dans le code** : l'écran change en même temps ([document 43](43-modifier-le-code.md)).
 - **Télécharger le projet**, depuis le panneau ou la page Exporter. Le `README.md` du projet donne les commandes.
+- **Envoyer sur GitHub**, depuis la page Exporter ([document 48](48-github.md)).
 - **Relier un dossier** (Chrome ou Edge sur ordinateur). Chaque changement y est écrit. Si l'application tourne depuis ce dossier avec Expo ou Flutter, elle se met à jour toute seule ; avec Android Studio ou Xcode, il faut relancer. Après un rechargement de la page, il faut choisir le dossier à nouveau.
 
 | Techno choisie | Code |

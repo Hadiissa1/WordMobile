@@ -32,10 +32,11 @@ function origin(url: string | undefined): string | undefined {
 /**
  * Content-Security-Policy stricte, ajoutée seulement à la version publiée
  * (le serveur de développement de Vite a besoin de scripts en ligne).
- * Le navigateur ne pourra parler qu'à l'API WordMobile et à Supabase Auth.
+ * Le navigateur ne pourra parler qu'à l'API WordMobile, à Supabase Auth et à
+ * l'API de GitHub (envoi du projet, src/codegen/github.ts).
  */
 function contentSecurityPolicy(env: Record<string, string>): Plugin {
-  const connect = ["'self'", origin(env.VITE_API_URL || DEFAULT_API_URL), origin(env.VITE_SUPABASE_URL)].filter(Boolean).join(" ");
+  const connect = ["'self'", origin(env.VITE_API_URL || DEFAULT_API_URL), origin(env.VITE_SUPABASE_URL), "https://api.github.com"].filter(Boolean).join(" ");
   const policy = [
     "default-src 'self'",
     "script-src 'self' 'wasm-unsafe-eval'",

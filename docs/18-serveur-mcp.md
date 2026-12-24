@@ -1,8 +1,13 @@
-# 18. Le serveur MCP : Claude Code lit les designs (étape 3)
+# 18. Le serveur MCP : le plugin pour Claude, ChatGPT et Claude Code
 
-> **État : ✅ Existe** (étape 3). Code : `crates/server/src/mcp/` (serveur MCP dans le serveur Rust), `crates/profiles/` (profils de cible React Native et Flutter), `apps/editor/src/ui/ConsentPage.tsx` (page de consentement OAuth). **Pas encore en ligne** : la connexion OAuth demande les réglages Supabase de la [mise en ligne](16-mise-en-ligne.md#7-connexion-de-claude-code-oauth-étape-3). Ce qui manque encore est listé [en bas](#ce-qui-nest-pas-encore-fait).
+> **État : ✅ Existe** (étape 3 ; dessin depuis une conversation ajouté le 24 décembre 2026). Code : `crates/server/src/mcp/` (serveur MCP dans le serveur Rust), `crates/profiles/` (profils de cible React Native et Flutter), `apps/editor/src/ui/ConsentPage.tsx` (page de consentement OAuth). **Pas encore en ligne** : la connexion OAuth demande les réglages Supabase de la [mise en ligne](16-mise-en-ligne.md#7-connexion-de-claude-code-oauth-étape-3). Ce qui manque encore est listé [en bas](#ce-qui-nest-pas-encore-fait).
 
-Le serveur MCP est le pont entre WordMobile et le vrai projet. Claude Code, sur l'ordinateur du développeur, s'y connecte, lit l'écran dessiné dans l'éditeur, reçoit le **profil de la techno** du projet (React Native ou Flutter), puis écrit le code dans le style du projet. WordMobile ne touche jamais au code du projet.
+Le serveur MCP est le **plugin** de WordMobile. Il sert à deux choses :
+
+1. **Dessiner depuis une conversation.** Dans Claude ou ChatGPT, la personne écrit « crée une application de livraison ». L'assistant crée le projet et ses écrans dans WordMobile, puis les modifie à la demande. WordMobile en montre le code. Cela utilise l'abonnement Claude ou ChatGPT de la personne : **aucune clé d'API, rien à payer en plus** à WordMobile. L'onglet « IA » de l'éditeur, lui, demande une clé d'API sur le serveur ([document 20](20-ia.md)).
+2. **Appliquer un design dans un vrai projet de code**, avec Claude Code.
+
+Pour le second usage, c'est le pont entre WordMobile et le vrai projet. Claude Code, sur l'ordinateur du développeur, s'y connecte, lit l'écran dessiné dans l'éditeur, reçoit le **profil de la techno** du projet (React Native ou Flutter), puis écrit le code dans le style du projet. WordMobile ne touche jamais au code du projet.
 
 ```mermaid
 flowchart LR
@@ -11,7 +16,7 @@ flowchart LR
         APP["Projet<br/>(React Native, Flutter...)"]
     end
     subgraph SRV["Serveur Rust (crates/server) ✅"]
-        MCP["POST /mcp ✅<br/>10 outils, trois écritures"]
+        MCP["POST /mcp ✅<br/>17 outils, 8 écrivent"]
         PRM["/.well-known/<br/>oauth-protected-resource ✅"]
         PROF["Profils de cible ✅<br/>crates/profiles"]
     end
@@ -19,6 +24,8 @@ flowchart LR
     SB["Supabase Auth<br/>serveur OAuth 2.1"]
     ED["Éditeur ✅<br/>page /oauth/consent"]
 
+    CHAT["Claude, ChatGPT<br/>(conversation)"]
+    CHAT -->|"OAuth : dessine"| MCP
     CC -->|"jeton wm_ ou OAuth"| MCP
     CC -.->|"découverte"| PRM
     CC -.->|"connexion (navigateur)"| SB
@@ -28,9 +35,22 @@ flowchart LR
     CC -->|"lit et écrit le code"| APP
 ```
 
+## Brancher Claude ou ChatGPT
+
+Il faut que WordMobile soit **en ligne en HTTPS** avec la connexion OAuth réglée ([mise en ligne, partie 7](16-mise-en-ligne.md#7-connexion-de-claude-code-oauth-étape-3)) : Claude et ChatGPT appellent le serveur depuis Internet, pas depuis l'ordinateur de la personne. **Pas encore essayé** avec les vraies applications Claude et ChatGPT, faute de serveur en ligne ; essayé avec les clients MCP officiels.
+
+| | Où | Quoi mettre |
+| --- | --- | --- |
+| **Claude** | Paramètres, Connecteurs, ajouter un connecteur personnalisé ([aide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)). La formule gratuite en permet un | `https://<serveur>/mcp` |
+| **ChatGPT** | Mode développeur, créer une application à partir d'un serveur MCP ([aide](https://developers.openai.com/api/docs/guides/developer-mode)). Les formules qui y ont droit sont à vérifier dans ChatGPT | `https://<serveur>/mcp`, authentification OAuth |
+
+L'assistant ouvre ensuite la page de consentement de WordMobile, puis on peut écrire, par exemple : « Dans WordMobile, crée une application de réservation de coiffeur avec quatre écrans reliés », puis « ajoute un bouton Partager sur la fiche ». Selon ses réglages, l'assistant demande l'accord avant chaque écriture.
+
+Un éditeur déjà ouvert ne se met pas à jour tout seul : il faut rouvrir le projet. S'il a des changements non enregistrés, il signale le conflit au lieu d'écraser.
+
 ## Brancher Claude Code
 
-Il y a deux façons, qui donnent le même accès (lecture, plus l'envoi du profil de projet et des captures) :
+Il y a deux façons, qui donnent le même accès (tous les outils ci-dessous) :
 
 ### 1. Avec un jeton d'API (marche dès aujourd'hui)
 
@@ -68,7 +88,7 @@ sequenceDiagram
     S-->>CC: resource, authorization_servers = [Supabase]
     CC->>A: découverte, inscription automatique du client, PKCE
     A->>E: /oauth/consent?authorization_id=...
-    E->>P: « Autoriser Claude Code à lire vos designs ? »
+    E->>P: « Autoriser Claude Code à lire et modifier vos designs ? »
     P->>E: Autoriser
     E->>A: approveAuthorization
     A-->>CC: code, puis jeton (client_id = Claude Code)
@@ -80,7 +100,7 @@ La page de consentement montre **qui** demande (nom déclaré par l'application)
 
 ## Les outils
 
-Tous les outils sont en **lecture seule** (`readOnlyHint: true`), sauf `push_project_profile` (étape 6), `push_implementation_screenshot` (étape 7) et `push_sample_data` (étape 19), et vérifient les droits comme l'API : il faut être au moins « lecteur » de l'équipe du projet (« éditeur » pour ces trois-là). Un projet d'une autre équipe répond « introuvable », comme dans l'API.
+Les outils `get_` et `list_` sont en **lecture seule** (`readOnlyHint: true`). Les trois envois `push_` et les cinq outils qui dessinent écrivent. Tous vérifient les droits comme l'API : il faut être au moins « lecteur » de l'équipe du projet, « éditeur » pour écrire. Un projet d'une autre équipe répond « introuvable », comme dans l'API.
 
 | Outil | Arguments | Renvoie |
 | --- | --- | --- |
@@ -95,6 +115,21 @@ Tous les outils sont en **lecture seule** (`readOnlyHint: true`), sauf `push_pro
 | `push_sample_data` | `project_id`, `data` | Envoie des exemples de données du projet, sans données personnelles ; remplace les précédents ; rôle « éditeur », journalisé ([document 39](39-donnees-reelles.md)) |
 | `get_design_contract` | `project_id` | Écrans validés, et la commande `curl` qui télécharge leurs références et le vérificateur ([document 40](40-contrat-de-design.md)) |
 | `push_implementation_screenshot` | `project_id`, `screen_id`, `theme` (facultatif) | Un lien à usage unique et la commande `curl` pour envoyer la capture de l'écran réel ; rôle « éditeur » ([document 23](23-comparer-ecran-reel.md)) |
+| `get_design_guide` | aucun | Le format des écrans, les règles de design (celles de [l'IA de l'éditeur](20-ia.md)) et les tokens de départ |
+| `create_project` | `name`, `screens`, `tokens`, `target`, `org_id` (les trois derniers facultatifs) | Crée une application avec ses écrans reliés |
+| `add_screen` | `project_id`, `screen`, `tokens` (facultatif) | Ajoute un écran |
+| `insert_element` | `project_id`, `screen_id`, `parent_id`, `after_id` (facultatif), `element`, `tokens` (facultatif) | Ajoute un élément à une place ; renvoie son id final |
+| `update_element` | `project_id`, `screen_id`, `element`, `tokens` (facultatif) | Remplace un élément et son contenu |
+| `link_element` | `project_id`, `screen_id`, `element_id`, `tab` (onglet), `to` ou `back`, `transition` | Relie un élément à un écran |
+
+### Les règles du dessin
+
+- Chaque écriture est vérifiée comme les réponses de l'IA de l'éditeur, puis le design **entier** passe le validateur. Refusée, rien n'est enregistré et l'assistant reçoit la liste des problèmes à corriger.
+- Chaque écriture fait une révision : l'**Historique** garde la version d'avant ([document 24](24-historique-et-variantes.md)).
+- Si quelqu'un enregistre au même moment, le changement est refait sur le nouveau design (trois essais) : aucun travail n'est écrasé.
+- Les tokens existants ne changent pas, on peut seulement en ajouter.
+- Aucun outil ne supprime un écran ou un projet. `update_element` peut retirer ce que contient l'élément remplacé.
+- Un écran validé ([contrat de design](40-contrat-de-design.md)) est refusé tant que la validation n'est pas retirée.
 
 Chaque résultat est donné deux fois : en JSON structuré (`structuredContent`) et en texte (le même JSON), pour les clients qui ne lisent que le texte. Une erreur « métier » (projet sans design, écran inconnu, argument faux) revient comme résultat d'outil avec `isError: true` et un message qui dit quoi faire (par exemple la liste des écrans), pour que le modèle corrige son appel.
 
@@ -171,7 +206,9 @@ Les essais de bout en bout passent avec les **deux SDK officiels** : le SDK Type
 | Risque | Protection |
 | --- | --- |
 | Accès sans jeton | 401 sur toute requête ; l'en-tête `WWW-Authenticate` donne l'adresse des métadonnées OAuth (RFC 9728) quand `PUBLIC_URL` est réglé |
-| Jeton OAuth volé ou application trop curieuse | Le jeton d'une application (revendication `client_id` de Supabase) **n'ouvre que `/mcp`**, en lecture : sur `/v1` il reçoit 403 `mcp_only`. Une application ne peut donc ni modifier, ni supprimer, ni inviter, ni créer de jeton |
+| Jeton OAuth volé ou application trop curieuse | Le jeton d'une application (revendication `client_id` de Supabase) **n'ouvre que `/mcp`** : sur `/v1` il reçoit 403 `mcp_only`. Une application peut dessiner là où la personne est « éditeur », mais ne peut ni supprimer un projet ou un écran, ni inviter, ni créer de jeton |
+| Assistant trompé par un texte piégé (page web, document) qui abîme un design | Ancienne version toujours dans l'Historique ; écrans validés intouchables ; écritures signalées comme telles (`readOnlyHint: false`), pour que l'application demande l'accord |
+| Consigne cachée dans une note pour Claude Code | Les notes envoyées par un assistant sont retirées : seule une personne en pose, dans l'éditeur |
 | Révocation | « Déconnecter partout » (`POST /v1/me/logout-all`) refuse aussi les jetons déjà donnés aux applications. « Retirer » dans Applications connectées coupe le renouvellement ; le jeton en cours reste valable jusqu'à son expiration (1 heure par défaut chez Supabase) |
 | Lecture d'un projet d'une autre équipe | Mêmes droits que l'API et mêmes règles par ligne dans PostgreSQL ; réponse « introuvable » |
 | Site web malveillant (DNS rebinding) | Un en-tête `Origin` absent est accepté (Claude Code n'en envoie pas) ; présent, il doit être dans `CORS_ALLOWED_ORIGINS`, sinon 403 |
@@ -179,14 +216,16 @@ Les essais de bout en bout passent avec les **deux SDK officiels** : le SDK Type
 | Injection de prompt par un design | Textes cités comme des données (voir [le brief](#le-brief)) |
 | Profil de cible piégé | Profils en données, vérifiés, jamais exécutés. Ceux d'une équipe : ajoutés par un propriétaire seulement, jamais par un outil MCP, et signalés comme tels dans le brief |
 
-Chaque appel d'outil est écrit dans les journaux (outil, personne, application OAuth, succès), sans le contenu. Il n'est **pas** écrit dans le journal d'audit : ce sont des lectures, comme `GET` dans l'API.
+Chaque appel d'outil est écrit dans les journaux (outil, personne, application OAuth, succès), sans le contenu. Les lectures ne vont **pas** au journal d'audit, comme `GET` dans l'API. Les écritures y sont : les dessins sous `design.edited_by_app`, avec l'outil, l'écran et l'application OAuth.
 
 ## Organisation du code
 
 | Fichier | Rôle |
 | --- | --- |
 | `crates/server/src/mcp/mod.rs` | Transport : origine, jeton, corps, JSON-RPC, époques et en-têtes, `initialize`, `server/discover`, métadonnées OAuth |
-| `crates/server/src/mcp/tools.rs` | Les dix outils, leurs schémas et la lecture des designs avec les droits de la personne |
+| `crates/server/src/mcp/tools.rs` | Les outils de lecture et d'envoi, leurs schémas, les droits de la personne |
+| `crates/server/src/mcp/draw.rs` | Les outils qui dessinent |
+| `crates/server/src/mcp/default_tokens.json` | Le style de départ, le même que celui de l'éditeur (vérifié par un test) |
 | `crates/server/src/mcp/brief.rs` | Le brief : structure, tokens utilisés, consignes |
 | `crates/server/src/auth.rs` | `authenticate` (tous jetons) et `AuthUser` (refuse les jetons d'application sur `/v1`) |
 | `crates/profiles/src/lib.rs` | Format des profils, vérification, profils fournis |
@@ -200,6 +239,7 @@ Chaque appel d'outil est écrit dans les journaux (outil, personne, application 
 | Profils (5) | `cargo test -p wordmobile-profiles` | Profils fournis valides et complets ; clés manquantes ou en trop, variantes, textes, liens, ids, champs inconnus, taille |
 | Brief et protocole (6) | `cargo test -p wordmobile-server --lib mcp` | Brief (structure, tokens, cible, animations et départs en cascade, notes citées, liens entre écrans), en-têtes encodés en base64, négociation de version |
 | Intégration (6) | `cargo test -p wordmobile-server --test mcp` | Parcours complet en ancienne époque, isolation des équipes, époque moderne et ses en-têtes, règles du transport (405, lots, JSON cassé, taille, origine), 401 et métadonnées OAuth, jetons d'application limités à `/mcp` et coupés par « déconnecter partout » |
+| Dessin (6) | `cargo test -p wordmobile-server --test draw` | Application créée puis modifiée, refus sans rien enregistrer, droits et équipes, écran validé, écritures simultanées, application OAuth nommée au journal |
 | Page de consentement (9) | `pnpm --filter @wordmobile/editor test` | Autoriser, refuser, mise en garde si le retour n'est pas `localhost`, connexion d'abord puis retour à la demande, demande déjà acceptée, lien incomplet, sans Supabase, demande expirée, retrait d'un accès |
 | Bout en bout (3) | `pnpm --filter @wordmobile/editor e2e:mcp` | Les SDK MCP officiels v1 et v2 contre le vrai serveur et PostgreSQL (dont le rythme d'animation, la section Animations et le profil React Native) ; 401 sans jeton |
 
@@ -208,10 +248,11 @@ Les tests d'intégration demandent PostgreSQL (`DATABASE_URL`), comme ceux du se
 ## Ce qui n'est pas encore fait
 
 - **Mise en ligne** : `PUBLIC_URL` et les réglages OAuth de Supabase (serveur OAuth, inscription automatique, page de consentement) sont à faire par Hadi ([mise en ligne, partie 7](16-mise-en-ligne.md#7-connexion-de-claude-code-oauth-étape-3)). Le premier vrai essai OAuth avec Claude Code se fera à ce moment-là.
-- **Public du jeton** : les jetons de Supabase portent `aud: authenticated`, pas l'adresse du serveur MCP. La spécification MCP demande un jeton lié à la ressource (RFC 8707) ; on compense en limitant les jetons d'application à `/mcp` (lecture, plus l'envoi du profil de projet). À revoir si Supabase ajoute les indicateurs de ressource.
+- **Public du jeton** : les jetons de Supabase portent `aud: authenticated`, pas l'adresse du serveur MCP. La spécification MCP demande un jeton lié à la ressource (RFC 8707) ; on compense en limitant les jetons d'application à `/mcp` (lecture, envois et dessin). À revoir si Supabase ajoute les indicateurs de ressource.
 - **`get_screenshot`** (capture du design) : demande un rendu côté serveur ; toujours reporté. L'étape 7 s'en passe : la comparaison se fait dans l'éditeur.
 - **Profil de projet** : ✅ fait à l'étape 6 ([document 22](22-import-projet.md)).
 - **Capture de l'écran réel** : ✅ faite à l'étape 7 ([document 23](23-comparer-ecran-reel.md)).
-- **Autres écritures par Claude Code** (proposer un design) : plus tard, avec des droits séparés et le journal d'audit.
+- **Dessin depuis une conversation** : ✅ fait. Restent un droit séparé « lecture seule » par application, et la mise à jour en direct de l'éditeur ouvert.
+- **Publication** dans les annuaires de Claude et de ChatGPT : après la mise en ligne.
 - **Autres technos** : ✅ étape 21 ([document 42](42-catalogue-de-technos.md)).
 - **Tables `MCP_GRANT`** du [modèle produit](11-architecture-produit.md) : non créées, les accès OAuth sont gardés par Supabase (liste et retrait dans l'éditeur).

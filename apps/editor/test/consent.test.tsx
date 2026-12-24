@@ -57,7 +57,8 @@ describe("page de consentement OAuth", () => {
     await screen.findByText("Claude Code");
     expect(screen.getByText("hadi@example.com")).toBeTruthy();
     expect(screen.getByText("Lire les écrans et les tokens de vos designs")).toBeTruthy();
-    expect(screen.getByText("Modifier, supprimer ou partager quoi que ce soit")).toBeTruthy();
+    expect(screen.getByText("Supprimer un projet ou un écran, inviter ou partager")).toBeTruthy();
+    expect(screen.getByText(/ajouter ou modifier des écrans/)).toBeTruthy();
     expect(screen.getByText("localhost:53682")).toBeTruthy();
     expect(screen.getByText(/C'est votre propre ordinateur/)).toBeTruthy();
     expect(fake.oauthRequest).toHaveBeenCalledWith("auth-123");
@@ -65,7 +66,7 @@ describe("page de consentement OAuth", () => {
     fireEvent.click(screen.getByRole("button", { name: "Autoriser" }));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith("http://localhost:53682/callback?code=abc"));
     expect(fake.oauthDecide).toHaveBeenCalledWith("auth-123", true);
-    expect(screen.getByText(/retournez dans votre terminal/)).toBeTruthy();
+    expect(screen.getByText(/retournez dans l'application/)).toBeTruthy();
   });
 
   it("refuser renvoie aussi vers l'application, avec un refus", async () => {
@@ -132,7 +133,7 @@ describe("applications connectées", () => {
     render(<ConnectedApps auth={fake as unknown as Auth} />);
     await screen.findByText("Claude Code");
     fireEvent.click(screen.getByRole("button", { name: "Retirer l'accès de Claude Code" }));
-    await screen.findByText(/Aucune\. Claude Code apparaîtra ici/);
+    await screen.findByText(/Aucune\. Claude, ChatGPT ou Claude Code apparaîtront ici/);
     expect(fake.oauthRevoke).toHaveBeenCalledWith("c1");
   });
 });
