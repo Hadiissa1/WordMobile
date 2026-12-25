@@ -25,6 +25,9 @@ pub struct Config {
     pub bind: SocketAddr,
     /// Chaîne de connexion PostgreSQL (secret : jamais journalisée).
     pub database_url: String,
+    /// Mot de passe donné à part : il remplace celui de l'adresse, qui se colle
+    /// alors telle que Supabase la montre (`[YOUR-PASSWORD]`).
+    pub database_password: Option<String>,
     /// Connexions maximum ouvertes vers la base, par copie du serveur.
     pub db_max_connections: u32,
     /// Délai maximum d'une requête SQL.
@@ -88,6 +91,10 @@ impl std::fmt::Debug for Config {
         f.debug_struct("Config")
             .field("bind", &self.bind)
             .field("database_url", &"<secret>")
+            .field(
+                "database_password",
+                &self.database_password.as_ref().map(|_| "<secret>"),
+            )
             .field("db_max_connections", &self.db_max_connections)
             .field("trust_proxy", &self.trust_proxy)
             .field("db_app_role", &self.db_app_role)
@@ -110,6 +117,7 @@ impl Config {
         Config {
             bind: SocketAddr::from(([127, 0, 0, 1], 8080)),
             database_url: database_url.into(),
+            database_password: None,
             db_max_connections: 10,
             db_statement_timeout: Duration::from_secs(5),
             request_timeout: Duration::from_secs(15),
@@ -143,6 +151,10 @@ impl Config {
     pub fn from_env() -> Result<Self, ConfigError> {
         let database_url = secret("DATABASE_URL")?.ok_or(ConfigError::Missing("DATABASE_URL"))?;
         let mut c = Config::with_database_url(database_url);
+        c.database_password = secret("DATABASE_PASSWORD")?;
+        if c.database_password.is_none() && c.database_url.contains("[YOUR-PASSWORD]") {
+            return Err(ConfigError::Missing("DATABASE_PASSWORD"));
+        }
         if let Ok(port) = std::env::var("PORT") {
             let port: u16 = port.parse().map_err(|_| ConfigError::Invalid("PORT"))?;
             c.bind = SocketAddr::from(([0, 0, 0, 0], port));
@@ -192,7 +204,10 @@ impl Config {
         if let Ok(list) = std::env::var("CORS_ALLOWED_ORIGINS") {
             c.cors_origins = parse_origins(&list)?;
         }
-        if let Ok(url) = std::env::var("PUBLIC_URL") {
+        // Render donne lui-même son adresse publique au service.
+        if let Ok(url) =
+            std::env::var("PUBLIC_URL").or_else(|_| std::env::var("RENDER_EXTERNAL_URL"))
+        {
             let url = url.trim().trim_end_matches('/').to_owned();
             if !is_origin(&url) {
                 return Err(ConfigError::Invalid(

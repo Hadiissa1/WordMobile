@@ -18,10 +18,13 @@ services:
     # Déploie seulement quand la CI GitHub est verte sur main.
     autoDeployTrigger: checksPass
     envVars:
-      # PostgreSQL Supabase : pooler en MODE SESSION (port 5432), avec TLS
-      # vérifié. Voir le guide. Le mode transaction (6543) est refusé au
-      # démarrage.
+      # PostgreSQL Supabase : pooler en MODE SESSION (port 5432), collé tel que
+      # Supabase le montre, avec [YOUR-PASSWORD]. Le mode transaction (6543)
+      # est refusé au démarrage.
       - key: DATABASE_URL
+        sync: false
+      # Le mot de passe de la base, seul.
+      - key: DATABASE_PASSWORD
         sync: false
       # Limites de débit partagées (F4), sur le Key Value ci-dessous.
       - key: REDIS_URL
@@ -51,29 +54,18 @@ services:
         value: authenticated
       - key: OIDC_ALGORITHMS
         value: ES256,RS256
-      # Adresse(s) de l'éditeur web qui peuvent appeler l'API (étape 2),
-      # ex. https://editeur.wordmobile.app. Vide : aucun site autorisé.
-      - key: CORS_ALLOWED_ORIGINS
-        sync: false
-      # Adresse publique du service (étape 3), ex. https://wordmobile-api.onrender.com :
-      # annonce le serveur MCP aux clients OAuth comme Claude Code.
-      - key: PUBLIC_URL
-        sync: false
-      # IA (étape 4) : clé de l'API Claude dédiée « wordmobile », avec une
-      # limite de dépenses dans la console Anthropic. Absente : IA désactivée.
-      - key: ANTHROPIC_API_KEY
-        sync: false
+      # Facultatif, à ajouter dans « Environment » une fois le service créé
+      # (rien n'est demandé au départ) :
+      #   CORS_ALLOWED_ORIGINS : adresse de l'éditeur web (étape 2) ;
+      #   PUBLIC_URL : seulement avec un nom de domaine à soi, sinon le serveur
+      #     prend l'adresse donnée par Render ;
+      #   ANTHROPIC_API_KEY : IA (étape 4), clé dédiée avec limite de dépenses ;
+      #   OTEL_EXPORTER_OTLP_ENDPOINT et OTEL_EXPORTER_OTLP_HEADERS : traces.
       # Quotas du jour (UTC) : demandes par personne et par équipe.
       - key: AI_DAILY_LIMIT_PER_USER
         value: "30"
       - key: AI_DAILY_LIMIT_PER_ORG
         value: "200"
-      # Observabilité (facultatif) : adresse OTLP/HTTP et en-tête
-      # d'authentification du service de traces (ex. Grafana Cloud).
-      - key: OTEL_EXPORTER_OTLP_ENDPOINT
-        sync: false
-      - key: OTEL_EXPORTER_OTLP_HEADERS
-        sync: false
 
   # Compteurs des limites de débit : quelques secondes de durée de vie,
   # pas besoin de sauvegarde. Joignable seulement depuis Render.

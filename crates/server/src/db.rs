@@ -12,7 +12,7 @@
 //! annonce la personne connectée à PostgreSQL. Les règles de la migration
 //! `0002_accounts_rls.sql` filtrent alors chaque ligne lue ou écrite.
 
-use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgSslMode};
 use sqlx::{Executor, PgPool, Postgres, Transaction};
 use std::str::FromStr;
 use std::time::Duration;
@@ -55,6 +55,33 @@ pub fn check_not_transaction_pooler(url: &str) -> Result<(), sqlx::Error> {
         ));
     }
     Ok(())
+}
+
+/// Le certificat racine public de Supabase (menu *Database, SSL Configuration*).
+const SUPABASE_CA: &[u8] = include_bytes!("../supabase-ca-2021.crt");
+
+/// Lit la chaîne de connexion. Chez Supabase, sans `sslmode` écrit, la
+/// connexion est chiffrée et le certificat vérifié : on colle la chaîne
+/// telle quelle. Un `sslmode` écrit est respecté.
+fn read_url(url: &str) -> Result<PgConnectOptions, sqlx::Error> {
+    let options = PgConnectOptions::from_str(url)?;
+    let host = options.get_host().to_ascii_lowercase();
+    let supabase = host.ends_with(".supabase.com") || host.ends_with(".supabase.co");
+    let lower = url.to_ascii_lowercase();
+    if !supabase || lower.contains("sslmode=") || lower.contains("ssl-mode=") {
+        return Ok(options);
+    }
+    Ok(options
+        .ssl_mode(PgSslMode::VerifyFull)
+        .ssl_root_cert_from_pem(SUPABASE_CA.to_vec()))
+}
+
+fn read_config(config: &Config) -> Result<PgConnectOptions, sqlx::Error> {
+    let options = read_url(&config.database_url)?;
+    Ok(match &config.database_password {
+        Some(password) => options.password(password),
+        None => options,
+    })
 }
 
 async fn open(
@@ -100,7 +127,7 @@ async fn open(
 /// lente ou bloquée ne peut pas monopoliser la base.
 pub async fn connect(config: &Config) -> Result<PgPool, sqlx::Error> {
     check_not_transaction_pooler(&config.database_url)?;
-    let options = PgConnectOptions::from_str(&config.database_url)?;
+    let options = read_config(config)?;
     open(config, options, Some(&config.db_app_role)).await
 }
 
@@ -109,7 +136,7 @@ pub async fn connect_admin(config: &Config) -> Result<PgPool, sqlx::Error> {
     let mut c = config.clone();
     c.db_max_connections = 2;
     check_not_transaction_pooler(&config.database_url)?;
-    let options = PgConnectOptions::from_str(&config.database_url)?;
+    let options = read_config(config)?;
     open(&c, options, None).await
 }
 
@@ -197,7 +224,29 @@ pub async fn begin_as(
 
 #[cfg(test)]
 mod tests {
-    use super::check_not_transaction_pooler as check;
+    use super::{check_not_transaction_pooler as check, read_url};
+    use sqlx::postgres::PgSslMode;
+
+    #[test]
+    fn supabase_is_verified_unless_told_otherwise() {
+        let mode = |url: &str| read_url(url).unwrap().get_ssl_mode();
+        let pooler =
+            "postgresql://postgres.ref:p@aws-0-eu-central-1.pooler.supabase.com:5432/postgres";
+        assert!(matches!(mode(pooler), PgSslMode::VerifyFull));
+        // La chaîne collée telle que Supabase la montre.
+        assert!(matches!(
+            mode(&pooler.replace(":p@", ":[YOUR-PASSWORD]@")),
+            PgSslMode::VerifyFull
+        ));
+        assert!(matches!(
+            mode(&format!("{pooler}?sslmode=require")),
+            PgSslMode::Require
+        ));
+        assert!(matches!(
+            mode("postgres://u:p@supabase.com.example.org/postgres"),
+            PgSslMode::Prefer
+        ));
+    }
 
     #[test]
     fn transaction_pooler_is_refused() {
