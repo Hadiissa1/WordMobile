@@ -1123,3 +1123,13 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
   .zone-bar, .dock > .zone-bar { flex-wrap: nowrap; min-height: 42px; padding-block: 0; }
   .zone-bar-head { flex-basis: 40%; }
 }
+
+/* Des barres de défilement discrètes, surtout sous Windows. */
+.studio .left-panel, .studio .right, .studio .center { scrollbar-width: thin; scrollbar-color: #cfc7ee transparent; }
+.studio .right { overflow-x: hidden; }
+@media (max-width: 1000px) { .studio .right > .tabs button { flex: 1 1 auto; min-width: 0; padding-inline: 2px; font-size: 12px; } }
+@media (max-height: 600px) {
+  .studio .center { scrollbar-width: none; }
+  .studio .dock { background: linear-gradient(rgba(236, 231, 255, 0), #ece7ff 34%); }
+  .studio .rail { scrollbar-width: none; }
+}
