@@ -12,9 +12,12 @@ final class Achat: Vivant {
 
     /// Remplit un champ, mot de passe compris.
     private func fill(_ label: String, _ text: String, over old: String = "") {
-        let secret = app.secureTextFields[label]
-        let one = secret.exists ? secret : app.textFields[label]
-        XCTAssertTrue(one.waitForExistence(timeout: 10), "champ absent : \(label)")
+        // Pendant qu'une page arrive, le même champ de celle d'avant est encore là, dessous.
+        let same = NSPredicate(format: "label == %@", label)
+        let all = { [self.app.secureTextFields, self.app.textFields].flatMap { $0.matching(same).allElementsBoundByIndex } }
+        let end = Date.now.addingTimeInterval(10)
+        while !all().contains(where: \.isHittable), Date.now < end { RunLoop.current.run(until: .now + 0.3) }
+        guard let one = all().first(where: \.isHittable) else { return XCTFail("aucun champ à toucher : \(label)\(shown)") }
         one.tap()
         one.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + text + "\n")
     }
