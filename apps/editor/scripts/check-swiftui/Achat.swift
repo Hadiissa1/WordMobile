@@ -10,13 +10,20 @@ final class Achat: Vivant {
         app.launch()
     }
 
+    /// Quand une page avec un mot de passe s'en va, iOS propose de le garder, par-dessus l'application.
+    private func keepNothing(wait: TimeInterval) {
+        for owner in [app, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
+            let later = owner.buttons.matching(NSPredicate(format: "label IN %@", ["Not Now", "Plus tard"])).firstMatch
+            if later.waitForExistence(timeout: wait) { later.tap() }
+        }
+    }
     /// Remplit un champ, mot de passe compris.
     private func fill(_ label: String, _ text: String, over old: String = "") {
         // Pendant qu'une page arrive, le même champ de celle d'avant est encore là, dessous.
         let same = NSPredicate(format: "label == %@", label)
         let all = { [self.app.secureTextFields, self.app.textFields].flatMap { $0.matching(same).allElementsBoundByIndex } }
-        let end = Date.now.addingTimeInterval(10)
-        while !all().contains(where: \.isHittable), Date.now < end { RunLoop.current.run(until: .now + 0.3) }
+        let end = Date.now.addingTimeInterval(20)
+        while !all().contains(where: \.isHittable), Date.now < end { keepNothing(wait: 1) }
         guard let one = all().first(where: \.isHittable) else { return XCTFail("aucun champ à toucher : \(label)\(shown)") }
         one.tap()
         one.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + text + "\n")
@@ -35,10 +42,7 @@ final class Achat: Vivant {
     private func intoAccount(line: UInt = #line) {
         seen("Nouveautés", line: line)
         for _ in 1...3 {
-            for owner in [app, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
-                let later = owner.buttons.matching(NSPredicate(format: "label IN %@", ["Not Now", "Plus tard"])).firstMatch
-                if later.waitForExistence(timeout: 2) { later.tap() }
-            }
+            keepNothing(wait: 2)
             press("Compte", line: line)
             if text("Mes commandes").waitForExistence(timeout: 5) { return }
             shot("pas-encore-le-compte")

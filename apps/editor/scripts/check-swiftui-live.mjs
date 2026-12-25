@@ -86,6 +86,11 @@ for (const [id, only] of asked.length ? asked : [["ecommerce", "Boutique"], ["me
   console.log(`${id} : ${status === 0 ? "tout répond" : "ERREUR"}`);
   // Avec -quiet, xcodebuild tait la raison de l'échec.
   if (status !== 0) spawnSync("xcrun", ["xcresulttool", "get", "test-results", "tests", "--path", join(work, `${id}.xcresult`)], { stdio: "inherit" });
+  // Les derniers gestes avant l'échec.
+  if (status !== 0) {
+    const { stdout } = spawnSync("xcrun", ["xcresulttool", "get", "test-results", "activities", "--test-id", `${only}/test${only}()`, "--path", join(work, `${id}.xcresult`)], { encoding: "utf8", maxBuffer: 1 << 28 });
+    console.log([...(stdout ?? "").matchAll(/"title" : "(.*)"/g)].map((m) => m[1]).slice(-60).join("\n"));
+  }
   failed ||= status !== 0;
 }
 process.exit(failed ? 1 : 0);
