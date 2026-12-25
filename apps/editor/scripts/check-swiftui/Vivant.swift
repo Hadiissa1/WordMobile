@@ -21,8 +21,10 @@ class Vivant: XCTestCase {
     }
     /// Ce que l'écran montre, pour comprendre un échec sans ouvrir ses images.
     var shown: String {
-        let labels = (app.staticTexts.allElementsBoundByIndex + app.buttons.allElementsBoundByIndex).map(\.label)
-        return "\nà l'écran : " + labels.filter { !$0.isEmpty }.joined(separator: " | ")
+        // D'un seul coup : lire un élément après l'autre échoue si l'écran change entre-temps.
+        func labels(_ one: XCUIElementSnapshot) -> [String] { [one.label] + one.children.flatMap(labels) }
+        let all = (try? app.snapshot()).map(labels) ?? []
+        return "\nà l'écran : " + all.filter { !$0.isEmpty }.joined(separator: " | ")
     }
     func seen(_ t: String, line: UInt = #line) {
         XCTAssertTrue(text(t).waitForExistence(timeout: 10), "absent : \(t)\(shown)", line: line)

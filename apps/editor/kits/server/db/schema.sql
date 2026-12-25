@@ -39,6 +39,16 @@ create table if not exists sessions (
 );
 create index if not exists sessions_customer on sessions (customer_id);
 
+-- Les liens de mot de passe oublié : leur empreinte, jamais le lien.
+create table if not exists resets (
+  token_hash text primary key,
+  customer_id uuid not null references customers (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  used_at timestamptz
+);
+create index if not exists resets_customer on resets (customer_id);
+
 create table if not exists orders (
   id uuid primary key default gen_random_uuid(),
   request_key text not null unique,
@@ -79,5 +89,6 @@ alter table articles enable row level security;
 alter table fees enable row level security;
 alter table customers enable row level security;
 alter table sessions enable row level security;
+alter table resets enable row level security;
 alter table orders enable row level security;
 alter table order_lines enable row level security;

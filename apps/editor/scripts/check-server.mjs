@@ -43,7 +43,9 @@ async function check(hosting, index) {
   const url = own.toString();
   const port = 4310 + index;
   const site = "https://boutique.example";
-  writeFileSync(join(cwd, ".env"), `DATABASE_URL=${url}\nCLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=${url}\nALLOWED_ORIGIN=${site}\n${Object.entries(KEYS).map(([k, v]) => `${k}=${v}\n`).join("")}`);
+  // Un service d'e-mails pour Vercel, l'autre ailleurs.
+  const mailer = hosting === "vercel" ? "resend" : "brevo";
+  writeFileSync(join(cwd, ".env"), `DATABASE_URL=${url}\nCLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=${url}\nALLOWED_ORIGIN=${site}\nPUBLIC_URL=http://127.0.0.1:${port}\n${Object.entries({ ...KEYS, EMAIL_SERVICE: mailer }).map(([k, v]) => `${k}=${v}\n`).join("")}`);
   const stripe = await fakeStripe();
 
   await npm("run", "typecheck");
@@ -177,6 +179,43 @@ async function check(hosting, index) {
     const guesses = await Promise.all(Array.from({ length: 14 }, () => call("POST", "/session", null, { ...camille, email: "b@exemple.com", password: "au hasard" })));
     assert.equal(guesses.filter((g) => g.status === 401).length, 10, "dix essais, puis il faut attendre");
     assert.equal((await call("POST", "/session", null, { ...camille, email: "b@exemple.com" })).status, 429);
+
+    // Mot de passe oublié. Le Worker, lui, ne peut pas être détourné vers le faux service d'e-mails.
+    if (hosting !== "cloudflare") {
+      const forgot = (email) => call("POST", "/password/forgot", null, { email });
+      const change = (key, password, again = password) => fetch(`${api}/password`, { method: "POST", body: new URLSearchParams({ key, password, again }) });
+      const keyOf = (mail) => new RegExp(`${api}/password\\?key=([\\w-]{43})\\n`).exec(mail.textContent ?? mail.text)[1];
+      assert.equal((await forgot("personne@exemple.com")).status, 204, "la réponse ne dit pas qui a un compte");
+      assert.equal((await forgot("pas une adresse")).status, 400);
+      assert.equal(stripe.mails.length, 0);
+      const asked = await Promise.all(Array.from({ length: 6 }, () => forgot("B@exemple.com")));
+      assert.ok(asked.every((x) => x.status === 204), JSON.stringify(asked));
+      assert.equal(stripe.mails.length, 3, "trois liens par heure");
+      const { to, from, sender } = stripe.mails[0];
+      if (mailer === "resend") assert.deepEqual({ to, from }, { to: ["b@exemple.com"], from: '"Ma boutique" <bonjour@exemple.com>' });
+      else assert.deepEqual({ to, sender }, { to: [{ email: "b@exemple.com" }], sender: { name: "Ma boutique", email: "bonjour@exemple.com" } });
+      const [first, second] = stripe.mails.map(keyOf);
+      const opened = await fetch(`${api}/password?key=${first}`);
+      assert.match(await opened.text(), /type="password"/);
+      assert.equal(opened.headers.get("referrer-policy"), "no-referrer");
+      assert.match(opened.headers.get("content-security-policy"), /default-src 'none'/);
+      assert.ok(!(await (await fetch(`${api}/password?key=${encodeURIComponent('"><script>')}`)).text()).includes("<script>"));
+      assert.equal((await change(first, "court")).status, 400);
+      assert.equal((await change(first, "le nouveau mot", "un autre mot")).status, 400);
+      assert.equal((await change("x".repeat(43), "le nouveau mot")).status, 410);
+      const tries = await Promise.all([1, 2].map(() => change(first, "le nouveau mot")));
+      assert.deepEqual(tries.map((x) => x.status).sort(), [200, 410], "un lien sert une fois");
+      assert.equal((await change(second, "encore un autre")).status, 410, "les autres liens s'éteignent");
+      assert.equal((await call("GET", "/account", other)).status, 401, "les sessions ouvertes sont fermées");
+      assert.equal((await call("POST", "/session", null, { ...camille, email: "b@exemple.com" })).status, 401);
+      assert.equal((await call("POST", "/session", null, { email: "b@exemple.com", password: "le nouveau mot" })).status, 200, "le blocage est levé");
+      await query(url, "update resets set created_at = now() - interval '2 hours'");
+      await forgot("b@exemple.com");
+      await query(url, "update resets set expires_at = now() where used_at is null");
+      assert.equal((await change(keyOf(stripe.mails[3]), "le nouveau mot")).status, 410, "un lien fini ne sert plus");
+      const [{ kept }] = await query(url, `select count(*)::int as kept from resets where token_hash = '${first}'`);
+      assert.equal(kept, 0, "la base n'a que l'empreinte du lien");
+    }
     assert.equal((await call("DELETE", "/account", made.body.token)).status, 204);
     assert.equal((await call("POST", "/session", null, camille)).status, 401);
     const [{ safe }] = await query(url, "select not exists (select 1 from customers where password like '%mot de passe%') and not exists (select 1 from sessions where length(token_hash) <> 64) as safe");

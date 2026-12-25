@@ -103,7 +103,28 @@ try {
   await type("Mot de passe", "pas le bon mot");
   await at("se-connecter").click();
   assert.match(await answer(2), /incorrect/);
-  await type("Mot de passe", "un bon mot de passe");
+
+  // Il l'a oublié : le lien reçu par e-mail ouvre une page du serveur.
+  await press("Mot de passe oublié ?");
+  await type("E-mail", email);
+  await press("Recevoir le lien");
+  assert.match(await answer(3), /Regardez vos e-mails/);
+  await at("se-connecter").waitFor();
+  const mail = shop.stripe.mails.at(-1);
+  assert.equal(mail.to[0].email, email);
+  const inbox = await (await browser.newContext({ viewport: { width: 393, height: 852 }, javaScriptEnabled: false })).newPage();
+  await inbox.goto(/http\S+/.exec(mail.textContent)[0]);
+  if (process.env.SHOT) await inbox.screenshot({ path: process.env.SHOT.replace(/\.png$/, "-mot-de-passe.png") });
+  await inbox.getByLabel("Mot de passe, 8 caractères au moins").fill("un tout nouveau");
+  await inbox.getByLabel("Le même, encore une fois").fill("un tout nouvel");
+  await inbox.getByRole("button").click();
+  await inbox.getByRole("alert").getByText("différents").waitFor();
+  await inbox.getByLabel("Mot de passe, 8 caractères au moins").fill("un tout nouveau");
+  await inbox.getByLabel("Le même, encore une fois").fill("un tout nouveau");
+  await inbox.getByRole("button").click();
+  await inbox.getByRole("heading", { name: "Mot de passe changé" }).waitFor();
+
+  await type("Mot de passe", "un tout nouveau");
   await at("se-connecter").click();
   await at("tabbar").waitFor();
   await open("orders");
@@ -122,11 +143,11 @@ try {
 
   await open("settings");
   await press("Supprimer mon compte");
-  assert.match(await answer(3), /définitive/);
+  assert.match(await answer(4), /définitive/);
   await at("se-connecter").waitFor();
   await open("account");
   await see("Non connecté");
-  console.log("compte : inscription, paiement abandonné, payé, à la livraison, mes commandes, déconnexion, mauvais mot de passe, connexion, effacement");
+  console.log("compte : inscription, paiement abandonné, payé, à la livraison, mes commandes, déconnexion, mauvais mot de passe, mot de passe oublié, connexion, effacement");
 } finally {
   await browser.close();
   shop.stop();

@@ -83,10 +83,10 @@ Les deux champs vont ensemble. Aucun autre n'est accepté : une adresse ou un mo
 
 ## Limites
 
-- L'envoi de fichiers et les e-mails restent à construire. Le paiement a [ses propres limites](52-paiement.md).
+- L'envoi de fichiers reste à construire. Le paiement a [ses propres limites](52-paiement.md).
 - Aucun vrai compte d'hébergement, ni vrai téléphone, n'a encore servi à un essai.
 - Un article ajouté n'apparaît que dans une liste. Le reste de sa fiche (description, avis, couleurs) est celui du dessin.
 - Seuls les articles qui ouvrent une fiche suivent la base ; les autres textes restent ceux du dessin.
 - Les articles sont lus en une fois, 500 au plus.
-- `POST /orders`, `/account` et `/session` sont ouverts à tous : une limite de demandes est à régler chez l'hébergeur avant de publier.
+- `POST /orders`, `/account`, `/session` et `/password/forgot` sont ouverts à tous : une limite de demandes est à régler chez l'hébergeur avant de publier.
 - MySQL, MongoDB, Firebase et D1 de Cloudflare ne sont pas proposés.

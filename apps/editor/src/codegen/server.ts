@@ -122,6 +122,9 @@ const URLS: Record<Services["database"], (hosting: Services["hosting"]) => strin
   neon: () => ["# Neon : bouton « Connect », puis copiez l'adresse.", "DATABASE_URL=postgresql://UTILISATEUR:MOT_DE_PASSE@HOTE.neon.tech/BASE?sslmode=verify-full"],
 };
 
+/** Render et Vercel disent au serveur son adresse publique ; ailleurs, on la donne. */
+const knowsItself = (s: Services) => s.hosting === "render" || s.hosting === "vercel";
+
 function env(s: Services): string {
   const bundled = s.database === "postgresql" && s.hosting === "docker";
   return [
@@ -133,6 +136,11 @@ function env(s: Services): string {
     "# Paiement par carte (étape 5 du README). Vide : les commandes sont enregistrées, à encaisser vous-même.",
     "STRIPE_SECRET_KEY=",
     "STRIPE_WEBHOOK_SECRET=",
+    "# E-mails de mot de passe oublié (étape 6 du README). EMAIL_SERVICE : brevo ou resend.",
+    "EMAIL_SERVICE=",
+    "EMAIL_KEY=",
+    'EMAIL_FROM=""',
+    ...(knowsItself(s) ? [] : ["# Adresse publique de ce serveur, mise dans ces e-mails.", "PUBLIC_URL="]),
     "",
   ].join("\n");
 }
@@ -235,6 +243,10 @@ changez \`price\` et \`price_cents\` : c'est \`price_cents\` qui compte.`,
   ];
 }
 
+/** Où se donnent les réglages du serveur. */
+const secretPlace = (s: Services) =>
+  s.hosting === "cloudflare" ? "avec \`npx wrangler secret put\`, un par un" : s.hosting === "docker" ? "dans \`.env\`" : `dans les variables d'environnement de ${hostingOf(s.hosting).name}`;
+
 function readme(design: Design, s: Services, rows: Row[], app: GeneratedProject): string {
   const bundled = s.database === "postgresql" && s.hosting === "docker";
   const linked = calls(design, rows, app);
@@ -251,6 +263,7 @@ function readme(design: Design, s: Services, rows: Row[], app: GeneratedProject)
 | \`POST /payments/webhook\` | Reçoit les avis de paiement de Stripe |
 | \`POST /account\`, \`GET /account\`, \`DELETE /account\` | Crée un compte, le lit avec ses commandes, l'efface |
 | \`POST /session\`, \`DELETE /session\` | Connecte, déconnecte |
+| \`POST /password/forgot\`, \`/password\` | Envoie un lien de mot de passe oublié ; la page où il mène |
 
 ## 1. La base
 
@@ -289,7 +302,7 @@ carte ne passe par ce serveur. Vérifiez d'abord que Stripe ouvre des comptes da
 pays : https://stripe.com/global.
 
 1. Dans le tableau de bord de Stripe, en **mode test**, copiez la clé secrète (\`sk_test_…\`)
-   dans \`STRIPE_SECRET_KEY\`, ${s.hosting === "cloudflare" ? "avec \`npx wrangler secret put STRIPE_SECRET_KEY\`" : s.hosting === "docker" ? "dans \`.env\`" : `dans les variables d'environnement de ${hostingOf(s.hosting).name}`}. Jamais dans le code.
+   dans \`STRIPE_SECRET_KEY\`, ${s.hosting === "cloudflare" ? "avec \`npx wrangler secret put STRIPE_SECRET_KEY\`" : secretPlace(s)}. Jamais dans le code.
 2. Ajoutez un webhook vers \`https://votre-serveur/payments/webhook\`, avec les événements
    \`checkout.session.completed\`, \`checkout.session.expired\`,
    \`checkout.session.async_payment_succeeded\` et \`checkout.session.async_payment_failed\`.
@@ -301,18 +314,37 @@ Sans ces réglages, une commande est enregistrée « pending », à encaisser vo
 Un contenu numérique vendu dans une application iPhone ou Android doit en général passer
 par le paiement d'Apple ou de Google : cette page convient aux objets et aux services réels.
 
+## 6. Mot de passe oublié
+
+Le client écrit son e-mail dans l'application et reçoit un lien vers une page de ce serveur,
+où il choisit un nouveau mot de passe. Il faut un compte chez un service d'envoi d'e-mails :
+
+| Service | Clé | Expéditeur |
+| --- | --- | --- |
+| Brevo, https://www.brevo.com | Une clé API | Une adresse vérifiée chez eux |
+| Resend, https://resend.com | Une clé API | Une adresse d'un domaine à vous, vérifié chez eux |
+
+Donnez ces réglages ${secretPlace(s)} :
+
+- \`EMAIL_SERVICE\` : \`brevo\` ou \`resend\`
+- \`EMAIL_KEY\` : la clé API. Jamais dans le code.
+- \`EMAIL_FROM\` : \`${name.replace(/[`"<>]/g, "")} <bonjour@votre-domaine>\`
+${knowsItself(s) ? "" : "- \`PUBLIC_URL\` : l'adresse publique de ce serveur, comme \`https://votre-serveur\`\n"}
+Sans eux, l'application répond que l'envoi d'e-mails n'est pas prêt. Si un e-mail ne part pas,
+la raison est dans les journaux du serveur.
+
 ## À savoir
 
 - Les commandes sont dans les tables \`orders\` et \`order_lines\`. Un client connecté ne voit que les siennes.
 - **N'envoyez que les commandes « paid »**, ou « pending » si vous encaissez à la livraison.
   « unpaid » et « expired » ne sont pas payées ; « processing » attend un virement.
-- L'envoi de fichiers et les e-mails restent à brancher. Un remboursement se fait dans Stripe.
+- L'envoi de fichiers reste à brancher. Un remboursement se fait dans Stripe.
 - Les mots de passe sont gardés en empreinte (scrypt). Dix essais ratés bloquent un
-  compte un quart d'heure. **Un mot de passe oublié ne se remplace pas encore** : il faut
-  l'envoi d'e-mails.
+  compte un quart d'heure. Un lien de mot de passe oublié sert une fois, pendant 30 minutes, et
+  un client en reçoit trois par heure au plus.
 - Le total compte les articles et la table \`fees\` (livraison, service), remplie depuis le
   dessin.${rows.length ? ` Si vous changez ces frais, changez aussi \`fees\` dans \`${LINKS[app.target].fees}\` de l'application.` : ""}
-- \`POST /orders\`, \`/account\` et \`/session\` sont ouverts à tous : ajoutez une limite de demandes chez votre hébergeur
+- \`POST /orders\`, \`/account\`, \`/session\` et \`/password/forgot\` sont ouverts à tous : ajoutez une limite de demandes chez votre hébergeur
   avant de publier l'application.
 `;
 }
@@ -335,6 +367,8 @@ export function serverFiles(design: Design, s: Services, app: GeneratedProject):
     file("scripts/setup.ts", KIT["scripts/setup.ts"]),
     file("src/app.ts", KIT["src/app.ts"]),
     file("src/accounts.ts", KIT["src/accounts.ts"]),
+    file("src/email.ts", KIT["src/email.ts"]),
+    file("src/passwords.ts", KIT["src/passwords.ts"]),
     file("src/orders.ts", KIT["src/orders.ts"]),
     file("src/payments.ts", KIT["src/payments.ts"]),
     file("src/pool.ts", KIT["src/pool.ts"]),

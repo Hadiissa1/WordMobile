@@ -93,6 +93,7 @@ describe("le serveur écrit avec l'application", () => {
     const files = filesOf(shop(services));
     const has = (screen: string, text: string) => expect(files.get(`src/screens/${screen}Screen.tsx`), screen).toContain(text);
     has("Login", "void signIn({ email, password }, () => nav.go('home'))");
+    has("Forgot", "void forgotPassword(email, () => nav.back())");
     has("Signup", "void signUp({ email, password, name }, () => nav.go('home'))");
     has("Account", "void signOut(() => nav.go('login'))");
     has("Account", "{account.name('Camille Martin')}");
@@ -125,6 +126,7 @@ describe("le serveur écrit avec l'application", () => {
     has("lib/screens/settings_screen.dart", "removeAccount(");
     has("lib/screens/confirmation_screen.dart", "placed('Commande nº 1042')");
     has("lib/screens/login_screen.dart", "signIn(");
+    has("lib/screens/forgot_screen.dart", "forgotPassword(");
     has("lib/main.dart", "refreshers.addAll([refreshCatalog, refreshAccount, checkPayment]);");
     has("server/README.md", "--dart-define=API_URL");
     has("README.md", "--dart-define=API_URL");
@@ -163,6 +165,7 @@ describe("le serveur écrit avec l'application", () => {
     has("App/Screens/OrdersScreen.swift", "ForEach(account.orders) { item in");
     has("App/Screens/AccountScreen.swift", 'account.name("Camille Martin")');
     has("App/Screens/SettingsScreen.swift", "account.remove {");
+    has("App/Screens/ForgotScreen.swift", "account.forgotPassword(email: email) { nav.back() }");
     has("App/Screens/ConfirmationScreen.swift", 'orders.placed("Commande nº 1042")');
     has("App/MainApp.swift", "server.refreshers = [catalog.refresh, account.refresh, orders.checkPayment]");
     has("App/Data/ServerAddress.swift", 'let serverAddress = ""');

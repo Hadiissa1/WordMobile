@@ -113,6 +113,35 @@ Future<void> signUp(
   }, done);
 }
 
+/// Demande un lien pour choisir un nouveau mot de passe, puis [done].
+Future<void> forgotPassword(
+  BuildContext context,
+  VoidCallback done, {
+  required String email,
+}) async {
+  if (!online) return done();
+  if (_busy) return;
+  _busy = true;
+  try {
+    final (:data, :error, status: _) = await ask('POST', '/password/forgot', {
+      'email': email,
+    });
+    if (data == null) {
+      await say(error);
+      return;
+    }
+    await say(
+      'Regardez vos e-mails',
+      text:
+          'Si cette adresse a un compte, un lien pour choisir un nouveau '
+          'mot de passe vient de partir.',
+    );
+    if (context.mounted) done();
+  } finally {
+    _busy = false;
+  }
+}
+
 Future<void> signOut(BuildContext context, VoidCallback done) async {
   if (online && session != null) {
     await ask('DELETE', '/session');

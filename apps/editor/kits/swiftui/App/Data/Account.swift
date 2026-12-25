@@ -139,6 +139,20 @@ final class Account {
         }
     }
 
+    /// Demande un lien pour choisir un nouveau mot de passe, puis `done`.
+    func forgotPassword(email: String, done: @escaping () -> Void) {
+        guard server.isOn else { return done() }
+        once {
+            let answer = await server.ask("POST", "/password/forgot", ["email": email])
+            if answer.data == nil {
+                await server.say(answer.error)
+            } else {
+                await server.say("Regardez vos e-mails", "Si cette adresse a un compte, un lien pour choisir un nouveau mot de passe vient de partir.")
+                done()
+            }
+        }
+    }
+
     func signOut(done: @escaping () -> Void) {
         guard server.isOn, server.session != nil else { return done() }
         once {

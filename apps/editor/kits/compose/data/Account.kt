@@ -113,6 +113,20 @@ object Account {
         }
     }
 
+    /** Demande un lien pour choisir un nouveau mot de passe, puis [done]. */
+    fun forgotPassword(email: String, done: () -> Unit) {
+        if (!Server.isOn) return done()
+        once {
+            val answer = Server.ask("POST", "/password/forgot", JSONObject().put("email", email))
+            if (answer.data == null) {
+                Server.say(answer.error)
+            } else {
+                Server.say("Regardez vos e-mails", "Si cette adresse a un compte, un lien pour choisir un nouveau mot de passe vient de partir.")
+                done()
+            }
+        }
+    }
+
     fun signOut(done: () -> Unit) {
         if (!Server.isOn || Server.session == null) return done()
         once {

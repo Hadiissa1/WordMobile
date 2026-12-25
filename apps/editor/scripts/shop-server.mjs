@@ -14,7 +14,7 @@ export const API = "http://127.0.0.1:4390";
 export async function startShop(project, { origin = "", sql } = {}) {
   const { DATABASE_URL: url, ...env } = process.env;
   const cwd = join(project, "server");
-  writeFileSync(join(cwd, ".env"), `DATABASE_URL=${url}\nALLOWED_ORIGIN=${origin}\n${Object.entries(KEYS).map(([k, v]) => `${k}=${v}\n`).join("")}`);
+  writeFileSync(join(cwd, ".env"), `DATABASE_URL=${url}\nALLOWED_ORIGIN=${origin}\nPUBLIC_URL=${API}\n${Object.entries(KEYS).map(([k, v]) => `${k}=${v}\n`).join("")}`);
   const stripe = await fakeStripe();
   const npm = (...args) => execFileSync("npm", args, { cwd, env, stdio: "pipe" });
   if (!existsSync(join(cwd, "node_modules"))) npm("install", "--no-audit", "--no-fund");
