@@ -51,7 +51,9 @@ export function useCart() {
     },
     /** Un texte de la page qui suit le paiement : le montant payé. */
     paid: (text: string) => withAmount(text, amountOf(text) + (changes.paid ?? sum(lines)) - sum(drawn)),
-    /** Un texte qui dit le total ; les frais dessinés restent comptés. */
-    total: (text: string) => withAmount(text, amountOf(text) + sum(lines) - sum(drawn)),
+    /** Un texte qui dit le total ; les frais dessinés restent comptés, sauf pour un panier vide. */
+    total: (text: string) => withAmount(text, sum(lines) && amountOf(text) + sum(lines) - sum(drawn)),
+    /** Un texte qui dit les frais (livraison, service) : rien pour un panier vide. */
+    fee: (text: string) => (sum(lines) ? text : withAmount(text, 0)),
   };
 }

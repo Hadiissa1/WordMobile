@@ -147,9 +147,15 @@ class Cart {
     return withAmount(text, amountOf(text) + sum - _sum(drawn));
   }
 
-  /// Un texte qui dit le total ; les frais dessinés restent comptés.
-  String total(String text) =>
-      withAmount(text, amountOf(text) + _sum(lines) - _sum(drawn));
+  /// Un texte qui dit le total ; les frais dessinés restent comptés, sauf pour
+  /// un panier vide.
+  String total(String text) {
+    final sum = _sum(lines);
+    return withAmount(text, sum == 0 ? 0 : amountOf(text) + sum - _sum(drawn));
+  }
+
+  /// Un texte qui dit les frais (livraison, service) : rien pour un panier vide.
+  String fee(String text) => _sum(lines) == 0 ? withAmount(text, 0) : text;
 }
 
 final cart = Cart();

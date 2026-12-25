@@ -35,6 +35,8 @@ export interface ScreenCart {
   follows: Map<string, string>;
   /** Textes et boutons qui disent le total. */
   totals: Set<string>;
+  /** Textes qui disent les frais (livraison, service) à côté d'un total : rien à payer pour un panier vide. */
+  fees: Set<string>;
   /** Textes de la page ouverte par le paiement : ils gardent le montant payé. */
   receipts: Set<string>;
   /** Boutons qui ajoutent un article. */
@@ -62,6 +64,11 @@ const EDITS: Record<string, 1 | -1 | 0> = { plus: 1, add: 1, minus: -1, trash: 0
 const WORDS: Record<string, 1 | -1 | 0> = { "+": 1, "-": -1, "−": -1, retirer: 0, supprimer: 0, remove: 0 };
 
 const textOf = (el: Element): string => (el.type === "text" ? el.content : el.type === "button" ? el.label : "");
+const idsOf = (el: Element): string[] => {
+  const out: string[] = [];
+  walk(el, (e) => void out.push(e.id));
+  return out;
+};
 const pricesIn = (el: Element): string[] => {
   const out: string[] = [];
   walk(el, (e) => void (e.type === "text" && PRICE.test(e.content) && out.push(e.content.trim())));
@@ -104,7 +111,7 @@ export function cartOf(design: Design): Cart | null {
   });
   if (!at) return null;
 
-  const screens = new Map<string, ScreenCart>(pages.map((s) => [s.id, { lines: new Set(), follows: new Map(), totals: new Set(), receipts: new Set(), adds: new Map(), options: [], pays: new Set(), edits: new Map() }]));
+  const screens = new Map<string, ScreenCart>(pages.map((s) => [s.id, { lines: new Set(), follows: new Map(), totals: new Set(), fees: new Set(), receipts: new Set(), adds: new Map(), options: [], pays: new Set(), edits: new Map() }]));
   const own = screens.get(at.s.id)!;
   const lines = at.items.map((item): CartLine => {
     const el = find(at.s.root, item.id)!;
@@ -165,6 +172,12 @@ export function cartOf(design: Design): Cart | null {
       mine.adds.set(e.id, article);
       if (!item && !mine.options.length) mine.options = optionsOf(s, lines);
     });
+    // « Voir mon panier · 14,90 € » dit le panier, où que ce soit, avec ou sans les frais.
+    if (s !== at.s)
+      walk(s.root, (e) => {
+        const text = textOf(e);
+        if (!inside.has(e.id) && !mine.adds.has(e.id) && !ADD.test(text) && PRICE.test(text) && saysCart(text) && (near(amountOf(text), sum) || near(amountOf(text), most))) mine.totals.add(e.id);
+      });
     // Le même montant plus loin (« Payer 79,70 € ») suit le panier, sauf sur une fiche : là, c'est son prix.
     if (s === at.s || [...mine.adds.keys()].some((id) => !inside.has(id))) continue;
     walk(s.root, (e) => {
@@ -175,6 +188,16 @@ export function cartOf(design: Design): Cart | null {
       }
     });
   }
+  // Les frais, écrits près d'un total qui les compte.
+  if (most - sum > 0.01)
+    for (const { s, items } of lists) {
+      const mine = screens.get(s.id)!;
+      if (![...mine.totals].some((id) => near(amountOf(textOf(find(s.root, id)!)), most))) continue;
+      const inside = new Set(items.flatMap((i) => idsOf(find(s.root, i.id)!)));
+      const others: Element[] = [];
+      walk(s.root, (e) => void (e.type === "text" && !inside.has(e.id) && !mine.totals.has(e.id) && PRICE.test(e.content) && amountOf(e.content) > 0 && others.push(e)));
+      if (near(others.reduce((n, e) => n + amountOf(textOf(e)), 0), most - sum)) mine.fees = new Set(others.map((e) => e.id));
+    }
   // La page « Merci » dit ce qui a été payé, pas le panier devenu vide.
   for (const { s } of lists)
     for (const id of screens.get(s.id)!.pays) {
@@ -182,6 +205,7 @@ export function cartOf(design: Design): Cart | null {
       if (!next || next === own || next.pays.size) continue;
       next.receipts = new Set([...next.receipts, ...next.totals]);
       next.totals = new Set();
+      next.fees = new Set();
     }
   return { lines, fees: Math.round((most - sum) * 100) / 100, screens };
 }
@@ -237,6 +261,8 @@ export function cartText(cart: Cart, state: CartState, on: ScreenCart, id: strin
   }
   const now = totalOf(linesIn(cart, state));
   if (on.receipts.has(id)) return withAmount(text, amountOf(text) + (state.paid ?? now) - totalOf(cart.lines));
+  // Un panier vide ne paie ni livraison ni service.
+  if (!now && (on.totals.has(id) || on.fees.has(id))) return withAmount(text, 0);
   return on.totals.has(id) ? withAmount(text, amountOf(text) + now - totalOf(cart.lines)) : text;
 }
 

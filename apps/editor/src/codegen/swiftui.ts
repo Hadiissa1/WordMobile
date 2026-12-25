@@ -116,6 +116,7 @@ class ScreenWriter {
         return `cart.line(${str(said.line)}, ${str(text)})`;
       case "paid":
       case "total":
+      case "fee":
         return `cart.${said.by}(${str(text)})`;
       case "account":
         return `account.${said.word}(${str(text)})`;

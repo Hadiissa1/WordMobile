@@ -178,11 +178,12 @@ class ScreenWriter {
       const part = partOf({ id, type: "text", content: text }, this.item);
       return part ? `item.${part}` : tsString(text);
     }
-    const { follows, totals, receipts } = this.live.cart ?? {};
+    const { follows, totals, fees, receipts } = this.live.cart ?? {};
     const line = follows?.get(id);
     if (line !== undefined) return `cart.line(${tsString(line)}, ${tsString(text)})`;
     if (receipts?.has(id)) return `cart.paid(${tsString(text)})`;
     if (totals?.has(id)) return `cart.total(${tsString(text)})`;
+    if (fees?.has(id)) return `cart.fee(${tsString(text)})`;
     const own = this.account?.says.get(id);
     if (own) {
       this.accountUses.add("useAccount");

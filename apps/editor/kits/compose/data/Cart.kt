@@ -85,8 +85,14 @@ object Cart {
     /** Un texte de la page qui suit le paiement : le montant payé. */
     fun paid(text: String): String = withAmount(text, amountOf(text) + changes.optDouble("paid", sum(lines)) - sum(drawn))
 
-    /** Un texte qui dit le total ; les frais dessinés restent comptés. */
-    fun total(text: String): String = withAmount(text, amountOf(text) + sum(lines) - sum(drawn))
+    /** Un texte qui dit le total ; les frais dessinés restent comptés, sauf pour un panier vide. */
+    fun total(text: String): String {
+        val sum = sum(lines)
+        return withAmount(text, if (sum == 0.0) 0.0 else amountOf(text) + sum - sum(drawn))
+    }
+
+    /** Un texte qui dit les frais (livraison, service) : rien pour un panier vide. */
+    fun fee(text: String): String = if (sum(lines) == 0.0) withAmount(text, 0.0) else text
 
     private fun sum(lines: List<CartLine>) = lines.sumOf { amountOf(it.price) * it.quantity }
 }

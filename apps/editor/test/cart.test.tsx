@@ -61,6 +61,39 @@ describe("cartOf", () => {
     expect([...cart.screens.get("paiement")!.pays]).toEqual(["payer"]);
   });
 
+  it("dit le vrai montant sur « Voir mon panier », et rien à payer pour un panier vide", () => {
+    const screen = (id: string, name: string, children: Element[]): Screen => ({ id, name, device: "iphone-15", root: { id: `${id}-root`, type: "column", children } });
+    const text = (id: string, content: string): Element => ({ id, type: "text", content, variant: "font.body" });
+    const button = (id: string, label: string, navigate?: string): Element => ({ id, type: "button", label, ...(navigate ? { action: { navigate } } : {}) });
+    const design: Design = {
+      ...shop(),
+      screens: [
+        screen("accueil", "Accueil", [text("resto", "Livraison 1,99 €"), button("voir", "Voir mon panier · 14,90 €", "panier"), button("autre", "Menu du jour · 14,90 €")]),
+        screen("plat", "Plat", [text("tarif", "14,90 €"), button("ajouter", "Ajouter au panier · 14,90 €"), button("voir-2", "Voir le panier, 16,89 €", "panier")]),
+        screen("panier", "Panier", [
+          { id: "ligne", type: "card", role: "ligne de liste", children: [text("nom", "Bowl poulet"), text("quantite", "Quantité : 1"), text("prix", "14,90 €"), { id: "plus", type: "icon", name: "plus" }] },
+          text("sous-total", "Sous-total 14,90 €"),
+          text("livraison", "Livraison 1,99 €"),
+          text("somme", "Total 16,89 €"),
+          button("commander", "Commander", "paiement"),
+        ]),
+        screen("paiement", "Paiement", [text("frais", "Livraison 1,99 €"), button("payer", "Payer 16,89 €", "merci")]),
+        screen("merci", "Merci", [text("recu", "Payé : 16,89 €"), text("dont", "dont livraison 1,99 €")]),
+      ],
+    };
+    const cart = cartOf(design)!;
+    const said = (state: typeof NEW_CART) => {
+      const say = (at: string, id: string, t: string) => cartText(cart, state, cart.screens.get(at)!, id, t);
+      return [say("accueil", "voir", "Voir mon panier · 14,90 €"), say("plat", "voir-2", "Voir le panier, 16,89 €"), say("panier", "livraison", "Livraison 1,99 €"), say("panier", "somme", "Total 16,89 €"), say("paiement", "frais", "Livraison 1,99 €")];
+    };
+    expect(said(changeLine(cart, NEW_CART, "ligne", 1))).toEqual(["Voir mon panier · 29,80 €", "Voir le panier, 31,79 €", "Livraison 1,99 €", "Total 31,79 €", "Livraison 1,99 €"]);
+    expect(said(changeLine(cart, NEW_CART, "ligne", 0))).toEqual(["Voir mon panier · 0,00 €", "Voir le panier, 0,00 €", "Livraison 0,00 €", "Total 0,00 €", "Livraison 0,00 €"]);
+    // Les autres prix ne bougent pas : un restaurant, un bouton sans panier, un ajout, un reçu.
+    expect([...cart.screens.values()].map((s) => [...s.totals, ...s.fees])).toEqual([["voir"], ["voir-2"], ["sous-total", "somme", "livraison"], ["payer", "frais"], []]);
+    for (const [target, code] of [["react-native", "cart.fee('Livraison 1,99 €')"], ["flutter", "cart.fee('Livraison 1,99\u00a0€')"], ["swiftui", 'cart.fee("Livraison 1,99\u00a0€")'], ["jetpack-compose", 'Cart.fee("Livraison 1,99\u00a0€")']] as const)
+      expect(generateProject(design, target).files.find((f) => f.screenId === "panier")!.content.replaceAll("\u00a0", " ")).toContain(code.replaceAll("\u00a0", " "));
+  });
+
   it("n'invente pas de panier, et suit celui des pages créées", () => {
     expect(TEMPLATES.filter((t) => cartOf(t.make())).map((t) => t.id)).toEqual(["ecommerce", "food"]);
     const cart = cartOf(createPages(shopyline()).design);

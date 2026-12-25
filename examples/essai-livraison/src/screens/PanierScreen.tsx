@@ -87,7 +87,7 @@ export function PanierScreen() {
         </View>
         <View testID="delivery-row" style={styles.deliveryRow}>
           <Text testID="delivery-label" style={styles.deliveryLabel}>Frais de livraison</Text>
-          <Text testID="delivery-price" style={styles.deliveryPrice}>1,99 €</Text>
+          <Text testID="delivery-price" style={styles.deliveryPrice}>{cart.fee('1,99 €')}</Text>
         </View>
         <View testID="total-row" style={styles.totalRow}>
           <Text testID="total-label" style={styles.totalLabel}>Total</Text>

@@ -7,6 +7,7 @@ import { Input } from '../components/Input';
 import { SearchResults } from '../components/SearchResults';
 import { Press } from '../components/motion';
 import { useNav } from '../navigation/useNav';
+import { useCart } from '../cart';
 import { search } from '../search';
 import { type Colors, font, motion, radius, space, useStyles } from '../theme';
 
@@ -14,6 +15,7 @@ import { type Colors, font, motion, radius, space, useStyles } from '../theme';
 export function AccueilScreen() {
   const nav = useNav();
   const { c, styles } = useStyles(makeStyles);
+  const cart = useCart();
   const [query, setQuery] = useState('');
   // Où chercher : les textes de chaque élément.
   const found = search([query], {
@@ -111,7 +113,7 @@ export function AccueilScreen() {
       )}
       <Button
         testID="home-basket"
-        label="Voir mon panier · 14,90 €"
+        label={cart.total('Voir mon panier · 14,90 €')}
         onPress={() => nav.go('panier')}
         press={motion.fast}
       />
