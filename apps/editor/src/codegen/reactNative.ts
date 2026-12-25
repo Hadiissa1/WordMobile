@@ -26,11 +26,11 @@ const plain = /^[A-Za-z_$][\w$]*$/;
 const key = (k: string) => (plain.test(k) ? k : tsString(k));
 const member = (o: string, k: string) => (plain.test(k) ? `${o}.${k}` : `${o}[${tsString(k)}]`);
 
-/** Icônes du design → Feather ; les autres noms sont transmis tels quels. */
+/** Icônes du design → Feather, plus les couverts (`utensils`, voir Icon.food.tsx) ; les autres noms sont transmis tels quels. */
 const FEATHER: Record<string, string> = {
   profile: "user", account: "user", cart: "shopping-cart", bag: "shopping-bag", favorite: "heart", notifications: "bell", gear: "settings",
   back: "chevron-left", add: "plus", close: "x", more: "more-horizontal", email: "mail", pin: "map-pin", chat: "message-circle", card: "credit-card",
-  chart: "bar-chart-2", food: "coffee", utensils: "coffee", restaurant: "coffee", pizza: "coffee", soup: "coffee", sparkle: "zap", refresh: "refresh-cw", share: "share-2",
+  chart: "bar-chart-2", food: "utensils", restaurant: "utensils", pizza: "utensils", soup: "utensils", sparkle: "zap", refresh: "refresh-cw", share: "share-2",
 };
 const feather = (name: string) => (Object.hasOwn(FEATHER, name) ? FEATHER[name] : name);
 
@@ -1131,6 +1131,7 @@ export function reactNativeProject(design: Design, only?: string): GeneratedProj
   const appJson = { expo: { name: design.project, slug, version: "1.0.0", ...(pays ? { scheme: slug } : {}), orientation: "portrait", userInterfaceStyle: "automatic", ios: { supportsTablet: true }, web: { bundler: "metro" }, plugins: ["expo-font", ...(accounts ? ["expo-secure-store"] : []), ...(pays ? ["expo-web-browser"] : []), ...(used.has("ProfilePhoto") ? [["expo-image-picker", { photosPermission: "Pour choisir votre photo de profil.", cameraPermission: false, microphonePermission: false }]] : [])] } };
   const file = (path: string, content: string): CodeFile => ({ path, content });
   const run = ["npm install", "npx expo start"];
+  const food = screens.some((f) => /(['"])utensils\1/.test(f.content));
   return {
     target: "react-native",
     slug,
@@ -1144,7 +1145,7 @@ export function reactNativeProject(design: Design, only?: string): GeneratedProj
       file("src/navigation/useNav.ts", KIT["src/navigation/useNav.ts"]),
       file("src/components/Frame.tsx", KIT["src/components/Frame.tsx"]),
       file("src/components/motion.tsx", KIT["src/components/motion.tsx"]),
-      ...[...used].sort().map((c) => file(`src/components/${c}.tsx`, KIT[`src/components/${c}.tsx`])),
+      ...[...used].sort().map((c) => file(`src/components/${c}.tsx`, KIT[`src/components/${c === "Icon" && food ? "Icon.food" : c}.tsx`])),
       ...(saves ? [file("src/saved.ts", KIT["src/saved.ts"])] : []),
       ...(adds ? [file("src/added.ts", KIT["src/added.ts"])] : []),
       ...(answers ? [file("src/answers.ts", KIT["src/answers.ts"])] : []),

@@ -21,7 +21,7 @@ Créez un projet sur https://supabase.com/dashboard. Le bouton **Connect** donne
 ```sh
 npm install
 cp .env.example .env   # remplissez-le
-npm run db:setup       # crée les tables et y met 1 article
+npm run db:setup       # crée les tables et y met 3 articles
 ```
 
 ## 2. L'essayer
@@ -32,7 +32,7 @@ npm run db:setup       # crée les tables et y met 1 article
 
 1. Envoyez le projet sur GitHub. `render.yaml`, à sa racine, décrit le serveur.
 2. Sur https://dashboard.render.com, choisissez **New > Blueprint** puis ce dépôt.
-3. Render demande `DATABASE_URL` et `DATABASE_CA` : collez-les là, pas dans le dépôt.
+3. Render demande `DATABASE_URL` : collez-la là, pas dans le dépôt. Le certificat public de Supabase (`DATABASE_CA`) est déjà dans `render.yaml`.
 
 ## 4. Le relier à l'application
 

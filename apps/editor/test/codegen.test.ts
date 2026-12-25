@@ -124,6 +124,15 @@ describe.each(TARGETS)("code %s", (target) => {
   });
 });
 
+it("dessine des couverts pour un restaurant, sans charger leur police ailleurs (React Native)", () => {
+  const icon = (d: Design) => generateProject(d, "react-native").files.find((f) => f.path === "src/components/Icon.tsx")!.content;
+  const plain = shopyline();
+  const s = plain.screens[0];
+  const pizza = { ...plain, screens: [{ ...s, root: insertElement(s.root, s.root.id, { id: "pizza", type: "icon", name: "pizza" } as Element, 0) }, ...plain.screens.slice(1)] };
+  expect(icon(pizza)).toContain('name="restaurant"');
+  expect(icon(plain)).not.toContain("MaterialIcons");
+});
+
 describe("textes et noms", () => {
   it("rend le texte exact une fois relu par TypeScript", () => {
     // La chaîne est relue par le compilateur, pas par une expression à nous.

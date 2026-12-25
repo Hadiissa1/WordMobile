@@ -12,6 +12,8 @@ import type { Routes } from './src/navigation/routes';
 import { ANIMATIONS } from './src/navigation/useNav';
 import { AccueilScreen } from './src/screens/AccueilScreen';
 import { PlatScreen } from './src/screens/PlatScreen';
+import { PlatPizzaScreen } from './src/screens/PlatPizzaScreen';
+import { PlatRamenScreen } from './src/screens/PlatRamenScreen';
 import { PanierScreen } from './src/screens/PanierScreen';
 import { MerciScreen } from './src/screens/MerciScreen';
 import { PaiementScreen } from './src/screens/PaiementScreen';
@@ -44,6 +46,20 @@ export default function App() {
             {() => (
               <Frame scheme="light">
                 <PlatScreen />
+              </Frame>
+            )}
+          </Stack.Screen>
+          <Stack.Screen name="plat-pizza">
+            {() => (
+              <Frame scheme="light">
+                <PlatPizzaScreen />
+              </Frame>
+            )}
+          </Stack.Screen>
+          <Stack.Screen name="plat-ramen">
+            {() => (
+              <Frame scheme="light">
+                <PlatRamenScreen />
               </Frame>
             )}
           </Stack.Screen>
