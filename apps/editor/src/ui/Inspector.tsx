@@ -7,7 +7,7 @@ import { ICON_NAMES } from "../render/icons";
 import { actionOf, hasAction, iconOf, TRANSITIONS, type HeaderAction, type Transition } from "../model/links";
 import { enterEffects, MAX_MOTION_MS, MAX_STAGGER_MS, motionFields, motionRefs, type EnterEffect } from "../model/motion";
 import { ChartEditor, DiagramEditor, DrawingEditor, SceneEditor, TableEditor } from "./VisualEditors";
-import { Checkbox, ColorInput, CommitInput, NumberInput, Select, SizeInput, TextInput } from "./fields";
+import { Checkbox, ColorInput, CommitInput, NumberInput, Select, SizeInput, TextInput, tokenName } from "./fields";
 
 export interface InspectorProps {
   root: Element;
@@ -80,21 +80,6 @@ export function Inspector({ root, el, tokens, theme, commit, screens, onCreatePa
       </header>
 
       <section>
-        <CommitInput
-          label="Identifiant"
-          value={el.id}
-          hint="Unique dans l'écran. Claude Code s'en sert pour parler de l'élément."
-          onCommit={(v) => {
-            const next = renameElement(root, el.id, v);
-            if (!next) return false;
-            commit(next, undefined, v);
-            return true;
-          }}
-        />
-        <TextInput label="Rôle (intention)" value={el.role ?? ""} placeholder="ex. bouton principal, carte produit" hint="Dit à Claude Code à quoi sert l'élément." onChange={(v) => set({ role: v || undefined }, "role")} />
-      </section>
-
-      <section>
         <h4>Contenu</h4>
         <Specific key={el.id} el={el} root={root} tokens={tokens} theme={theme} set={set} commit={commit} />
       </section>
@@ -114,11 +99,11 @@ export function Inspector({ root, el, tokens, theme, commit, screens, onCreatePa
         <ColorInput label="Fond" value={style.bg} refs={cRefs} resolve={resolve} onChange={(v) => setStyle({ bg: v }, "bg")} />
         <ColorInput label="Couleur du texte / de l'icône" value={style.color} refs={cRefs} resolve={resolve} onChange={(v) => setStyle({ color: v }, "color")} />
         <SizeInput label="Arrondi" value={style.radius} refs={sRefs} onChange={(v) => setStyle({ radius: v }, "radius")} />
-        <SpacingInput label="Marge intérieure (padding)" value={style.padding} refs={sRefs} onChange={(v) => setStyle({ padding: v }, "padding")} />
-        <SpacingInput label="Marge extérieure (margin)" value={style.margin} refs={sRefs} onChange={(v) => setStyle({ margin: v }, "margin")} />
+        <SpacingInput label="Marge intérieure" value={style.padding} refs={sRefs} onChange={(v) => setStyle({ padding: v }, "padding")} />
+        <SpacingInput label="Marge extérieure" value={style.margin} refs={sRefs} onChange={(v) => setStyle({ margin: v }, "margin")} />
         <SizeInput label="Largeur" value={style.width} refs={sRefs} allowFillHug onChange={(v) => setStyle({ width: v }, "width")} />
         <SizeInput label="Hauteur" value={style.height} refs={sRefs} allowFillHug onChange={(v) => setStyle({ height: v }, "height")} />
-        <NumberInput label="Part de l'espace libre (flex)" value={style.flex} min={0} onChange={(v) => setStyle({ flex: v }, "flex")} />
+        <NumberInput label="Part de l'espace libre" value={style.flex} min={0} onChange={(v) => setStyle({ flex: v }, "flex")} />
         <NumberInput label="Bordure (épaisseur)" value={style.borderWidth} min={0} onChange={(v) => setStyle({ borderWidth: v }, "borderWidth")} />
         {style.borderWidth !== undefined ? <ColorInput label="Couleur de bordure" value={style.borderColor} refs={cRefs} resolve={resolve} onChange={(v) => setStyle({ borderColor: v }, "borderColor")} /> : null}
         <NumberInput label="Opacité (0 à 1)" value={style.opacity} min={0} max={1} step={0.05} onChange={(v) => setStyle({ opacity: v === undefined ? undefined : Math.min(1, Math.max(0, v)) }, "opacity")} />
@@ -135,6 +120,22 @@ export function Inspector({ root, el, tokens, theme, commit, screens, onCreatePa
           onChange={(v) => setStyle({ shadow: v || undefined }, "shadow")}
         />
       </section>
+
+      <details className="for-devs">
+        <summary>Pour les développeurs</summary>
+        <CommitInput
+          label="Identifiant"
+          value={el.id}
+          hint="Unique dans l'écran. Claude Code s'en sert pour parler de l'élément."
+          onCommit={(v) => {
+            const next = renameElement(root, el.id, v);
+            if (!next) return false;
+            commit(next, undefined, v);
+            return true;
+          }}
+        />
+        <TextInput label="Rôle (intention)" value={el.role ?? ""} placeholder="ex. bouton principal, carte produit" hint="Dit à Claude Code à quoi sert l'élément." onChange={(v) => set({ role: v || undefined }, "role")} />
+      </details>
     </div>
   );
 }
@@ -193,14 +194,14 @@ function Specific({ el, root, tokens, theme, set, commit }: { el: Element; root:
     return (
       <>
         <Select<ContainerType>
-          label="Type de conteneur"
+          label="Disposition"
           value={el.type}
           options={CONTAINER_TYPES.map((t) => ({ value: t, label: TYPE_NAMES[t] }))}
           onChange={(v) => v && commit(updateElementType(root, el.id, v))}
         />
-        <SizeInput label="Espace entre les enfants (gap)" value={el.gap} refs={sRefs} onChange={(v) => set({ gap: v }, "gap")} />
+        <SizeInput label="Espace entre les éléments" value={el.gap} refs={sRefs} onChange={(v) => set({ gap: v }, "gap")} />
         <Select
-          label="Alignement (axe secondaire)"
+          label="Alignement"
           value={el.align ?? ""}
           options={[
             { value: "", label: "—" },
@@ -212,7 +213,7 @@ function Specific({ el, root, tokens, theme, set, commit }: { el: Element; root:
           onChange={(v) => set({ align: v || undefined }, "align")}
         />
         <Select
-          label="Répartition (axe principal)"
+          label="Répartition"
           value={el.justify ?? ""}
           options={[
             { value: "", label: "—" },
@@ -224,7 +225,7 @@ function Specific({ el, root, tokens, theme, set, commit }: { el: Element; root:
           ]}
           onChange={(v) => set({ justify: v || undefined }, "justify")}
         />
-        <Checkbox label="Défilement (scroll)" checked={el.scroll ?? false} onChange={(v) => set({ scroll: v || undefined }, "scroll")} />
+        <Checkbox label="Défilement" checked={el.scroll ?? false} onChange={(v) => set({ scroll: v || undefined }, "scroll")} />
       </>
     );
   }
@@ -233,7 +234,7 @@ function Specific({ el, root, tokens, theme, set, commit }: { el: Element; root:
       return (
         <>
           <TextInput label="Texte" multiline value={el.content} onChange={(v) => set({ content: v }, "content")} />
-          <Select label="Variante" value={el.variant ?? ""} options={[{ value: "", label: "—" }, ...fontRefs(tokens).map((r) => ({ value: r, label: r }))]} onChange={(v) => set({ variant: v || undefined }, "variant")} />
+          <Select label="Style du texte" value={el.variant ?? ""} options={[{ value: "", label: "—" }, ...fontRefs(tokens).map((r) => ({ value: r, label: tokenName(r) }))]} onChange={(v) => set({ variant: v || undefined }, "variant")} />
         </>
       );
     case "button":
@@ -241,13 +242,13 @@ function Specific({ el, root, tokens, theme, set, commit }: { el: Element; root:
         <>
           <TextInput label="Libellé" value={el.label} onChange={(v) => set({ label: v }, "label")} />
           <Select
-            label="Variante"
+            label="Allure du bouton"
             value={el.variant ?? ""}
             options={[
               { value: "", label: "— (principal)" },
               { value: "primary", label: "principal" },
               { value: "secondary", label: "secondaire" },
-              { value: "ghost", label: "texte (ghost)" },
+              { value: "ghost", label: "texte seul" },
             ]}
             onChange={(v) => set({ variant: v || undefined }, "variant")}
           />
@@ -277,15 +278,15 @@ function Specific({ el, root, tokens, theme, set, commit }: { el: Element; root:
     case "image":
       return (
         <>
-          <TextInput label="Description (alt)" value={el.alt} hint="Obligatoire : lue par les lecteurs d'écran." onChange={(v) => set({ alt: v }, "alt")} />
+          <TextInput label="Description" value={el.alt} hint="Obligatoire : lue par les lecteurs d'écran." onChange={(v) => set({ alt: v }, "alt")} />
           <TextInput label="Source (facultatif)" value={el.src ?? ""} hint="Gardée dans le design pour Claude Code ; l'aperçu ne charge pas d'image externe." onChange={(v) => set({ src: v || undefined }, "src")} />
           <Select
             label="Cadrage"
             value={el.fit ?? ""}
             options={[
               { value: "", label: "—" },
-              { value: "cover", label: "remplir (cover)" },
-              { value: "contain", label: "contenir (contain)" },
+              { value: "cover", label: "remplir" },
+              { value: "contain", label: "tout montrer" },
             ]}
             onChange={(v) => set({ fit: v || undefined }, "fit")}
           />

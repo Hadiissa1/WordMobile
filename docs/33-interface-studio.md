@@ -36,6 +36,9 @@ son identité et ses pages. Les fonctions des étapes 1 à 13 y sont toutes.
   Au départ, elle montre IA, Parcours, Vérifier et Projet ; « Plus » montre les
   autres et le navigateur s'en souvient. Un outil ouvert, ou qui a des notes ou
   des changements à relire, reste toujours visible.
+- **Des mots simples** : les éléments portent leur texte, les couleurs et les
+  tailles un nom français (`tokenName`, `src/ui/fields.tsx`). L'identifiant et
+  le rôle sont en bas du panneau, sous « Pour les développeurs ».
 - **À droite des onglets d'écrans** : le thème clair ou sombre, « Rejouer les
   animations » et « Sur téléphone ». Le zoom est en bas à droite du téléphone.
 - **La barre de zone** ([doc 29](29-zone-et-visuels.md)) est posée sur la

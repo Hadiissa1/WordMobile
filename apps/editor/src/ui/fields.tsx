@@ -98,6 +98,40 @@ export function Checkbox({ label, checked, onChange }: { label: string; checked:
 
 const HEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
+const NAMES: Record<string, string> = {
+  "color.primary": "Couleur principale",
+  "color.onPrimary": "Texte sur la couleur principale",
+  "color.secondary": "Couleur secondaire",
+  "color.accent": "Couleur d'accent",
+  "color.background": "Fond de l'écran",
+  "color.primaryTint": "Teinte de la couleur principale",
+  "color.tint": "Teinte de la couleur principale",
+  "color.surface": "Fond des cartes",
+  "color.text": "Texte",
+  "color.muted": "Texte discret",
+  "color.border": "Bordure",
+  "color.danger": "Erreur",
+  "color.error": "Erreur",
+  "color.success": "Réussite",
+  "color.warning": "Attention",
+  "font.display": "Très grand titre",
+  "font.title": "Grand titre",
+  "font.subtitle": "Sous-titre",
+  "font.body": "Texte normal",
+  "font.label": "Étiquette",
+  "font.caption": "Petit texte",
+  "radius.none": "Aucun",
+  "radius.sm": "Petit",
+  "radius.md": "Moyen",
+  "radius.lg": "Grand",
+  "radius.xl": "Très grand",
+  "radius.full": "Rond",
+  "radius.pill": "Rond",
+};
+
+/** Nom lisible d'une valeur du thème ; un nom inconnu, propre au projet, reste tel quel. */
+export const tokenName = (ref: string): string => NAMES[ref] ?? ref.replace(/^space\./, "Espace ").replace(/^(color|font|radius)\./, "");
+
 /** Couleur : un token `color.*` (conseillé) ou une valeur hex. */
 export function ColorInput({ label, value, refs, resolve, onChange }: { label: string; value: string | undefined; refs: string[]; resolve: (v: string) => string | undefined; onChange: (v: string | undefined) => void }) {
   const isRef = value !== undefined && value.startsWith("color.");
@@ -119,10 +153,10 @@ export function ColorInput({ label, value, refs, resolve, onChange }: { label: s
           <option value="">—</option>
           {refs.map((r) => (
             <option key={r} value={r}>
-              {r}
+              {tokenName(r)}
             </option>
           ))}
-          {isRef && !refs.includes(value) ? <option value={value}>{value} (inconnu)</option> : null}
+          {isRef && !refs.includes(value) ? <option value={value}>{tokenName(value)} (inconnu)</option> : null}
           <option value="custom">Couleur libre…</option>
         </select>
         {mode === "custom" ? <HexInput value={value!} onChange={onChange} /> : null}
@@ -168,16 +202,16 @@ export function SizeInput({ label, value, refs, onChange, allowFillHug }: { labe
           <option value="">—</option>
           {allowFillHug ? (
             <>
-              <option value="fill">remplir (fill)</option>
-              <option value="hug">ajusté (hug)</option>
+              <option value="fill">toute la place</option>
+              <option value="hug">selon le contenu</option>
             </>
           ) : null}
           {refs.map((r) => (
             <option key={r} value={r}>
-              {r}
+              {tokenName(r)}
             </option>
           ))}
-          {typeof value === "string" && value !== "fill" && value !== "hug" && !refs.includes(value) ? <option value={value}>{value} (inconnu)</option> : null}
+          {typeof value === "string" && value !== "fill" && value !== "hug" && !refs.includes(value) ? <option value={value}>{tokenName(value)} (inconnu)</option> : null}
           <option value="number">Valeur en points…</option>
         </select>
         {typeof value === "number" ? (

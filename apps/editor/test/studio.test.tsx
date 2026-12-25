@@ -129,6 +129,21 @@ describe("studio", () => {
     expect(tool("Contrat")).toBeNull();
   });
 
+  it("nomme les éléments et les couleurs avec des mots simples, l'identifiant à part", async () => {
+    draft();
+    open();
+    await screen.findByText(/Design valide/);
+    fireEvent.click(screen.getByRole("tab", { name: "Calques" }));
+    const tree = screen.getByRole("tree", { name: "Calques" });
+    expect(tree.textContent).toContain("Tout l'écran");
+    expect(tree.textContent).not.toContain("(racine)");
+    const text = tree.querySelector<HTMLElement>("[data-layer]")!;
+    fireEvent.click(text);
+    expect(screen.getAllByRole("option", { name: "Couleur principale" }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("option", { name: "color.primary" })).toBeNull();
+    expect(screen.getByLabelText(/^Identifiant/).closest("details")!.open).toBe(false);
+  });
+
   it("un double-clic écrit dans le texte, sur le téléphone", async () => {
     draft();
     open();

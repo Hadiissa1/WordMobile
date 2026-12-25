@@ -145,9 +145,9 @@ h3 { font-size: 15px; font-weight: 700; margin: 0; }
 .layer.flagged .layer-id { color: var(--danger); }
 .layer-type { display: inline-flex; color: var(--muted); }
 .layer.selected .layer-type { color: var(--accent); }
-.layer-id { font-weight: 500; white-space: nowrap; }
+.layer-id { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layer-id::first-letter { text-transform: uppercase; }
 .layer.selected .layer-id { font-weight: 700; }
-.layer-sub { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .layer-actions { display: flex; gap: 4px; flex-wrap: wrap; position: sticky; bottom: 0; background: var(--panel); padding: 8px 0; border-top: 1px solid var(--line); margin-top: 8px; }
 
 /* Le fondu à droite dit qu'il y a d'autres écrans à faire défiler. */
@@ -978,7 +978,8 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 .start-languages.easy .start-language { border-color: var(--accent); background: var(--accent-soft); }
 .start-known { margin: 28px 0 12px !important; font-size: 17px; }
 .signin details { margin-top: 14px; }
-.signin summary { cursor: pointer; color: var(--muted); }
+.for-devs { padding-top: 14px; }
+.signin summary, .for-devs summary { cursor: pointer; color: var(--muted); }
 
 /* Fenêtre basse : les barres se serrent, et le studio défile pour garder un téléphone entier. */
 @media (max-height: 600px) {

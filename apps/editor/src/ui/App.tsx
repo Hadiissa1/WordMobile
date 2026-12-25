@@ -1115,7 +1115,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             />
           ) : (
             <>
-              <h3 className="layers-title">Arborescence</h3>
+              <h3 className="layers-title">Éléments de l'écran</h3>
               <Layers root={screen.root} selected={selected} flagged={flagged} actions={layerActions} dnd={dnd} />
               <button type="button" className="add-element" onClick={openPalette}>
                 + Ajouter un élément

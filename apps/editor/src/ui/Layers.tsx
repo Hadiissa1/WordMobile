@@ -78,12 +78,12 @@ function Node({ el, depth, isRoot, selected, flagged, actions, dnd }: { el: Elem
         style={{ paddingLeft: 8 + depth * 14 }}
         onClick={() => actions.select(el.id)}
         data-layer={el.id}
+        title={el.id}
       >
         <span className="layer-type" title={typeName(el.type)}>
           <UiIcon name={el.type} size={16} />
         </span>
-        <span className="layer-id">{isRoot ? `${el.id} (racine)` : el.id}</span>
-        {sub ? <span className="layer-sub">{sub}</span> : null}
+        <span className="layer-id">{isRoot ? "Tout l'écran" : sub || typeName(el.type)}</span>
         {links ? <span className="layer-link" title={`${links} lien${links > 1 ? "s" : ""}`}>↗</span> : null}
         {notes ? <span className="layer-notes" title={`${notes} note${notes > 1 ? "s" : ""} à faire`}>{notes}</span> : null}
       </button>
