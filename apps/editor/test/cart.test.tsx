@@ -6,7 +6,7 @@ import { addArticle, cartOf, cartText, changeLine, emptyCart, linesIn, NEW_CART 
 import { amountOf, withAmount, withQuantity } from "../src/model/money";
 import { createPages } from "../src/model/pages";
 import { TEMPLATES } from "../src/model/templates";
-import type { Design } from "../src/model/types";
+import type { Design, Element, Screen } from "../src/model/types";
 import { App } from "../src/ui/App";
 import { shopyline } from "./helpers";
 
@@ -36,6 +36,29 @@ describe("cartOf", () => {
     expect([...cart.screens.get("cart")!.totals]).toEqual(["79-70", "79-70-2"]);
     expect([...cart.screens.get("checkout")!.totals]).toEqual(["payer-79-70"]);
     expect([...cart.screens.get("product")!.adds.values()]).toEqual([{ title: "Sac en toile", price: "39,90\u00a0€" }]);
+  });
+
+  // Les consignes données à Claude et ChatGPT (get_design_guide, crates/server/src/mcp/draw.rs).
+  it("reconnaît un panier d'un seul article dessiné selon le guide", () => {
+    const screen = (id: string, name: string, children: Element[]): Screen => ({ id, name, device: "iphone-15", root: { id: `${id}-root`, type: "column", children } });
+    const text = (id: string, content: string, variant = "font.body"): Element => ({ id, type: "text", content, variant });
+    const button = (id: string, label: string, navigate: string): Element => ({ id, type: "button", label, action: { navigate } });
+    const card: Element = { id: "ligne", type: "card", role: "ligne de liste", children: [text("nom", "Bowl poulet", "font.subtitle"), text("quantite", "Quantité : 1"), text("prix", "14,90 €"), { id: "plus", type: "icon", name: "plus" }, { id: "retirer", type: "icon", name: "trash" }] };
+    const design: Design = {
+      ...shop(),
+      screens: [
+        screen("plat", "Plat", [text("titre", "Bowl poulet", "font.title"), text("tarif", "14,90 €"), button("ajouter", "Ajouter au panier", "panier")]),
+        screen("panier", "Panier", [card, { id: "total", type: "row", children: [text("mot", "Total"), text("somme", "16,89 €")] }, button("commander", "Commander", "paiement")]),
+        screen("paiement", "Paiement", [text("a-payer", "16,89 €"), button("payer", "Payer 16,89 €", "merci")]),
+        screen("merci", "Merci", [text("ok", "Merci !", "font.title")]),
+      ],
+    };
+    const cart = cartOf(design)!;
+    expect(cart.lines).toEqual([{ id: "ligne", title: "Bowl poulet", price: "14,90 €", quantity: 1 }]);
+    expect(cart.fees).toBe(1.99);
+    expect([...cart.screens.get("plat")!.adds.keys()]).toEqual(["ajouter"]);
+    expect([...cart.screens.get("panier")!.edits.keys()]).toEqual(["plus", "retirer"]);
+    expect([...cart.screens.get("paiement")!.pays]).toEqual(["payer"]);
   });
 
   it("n'invente pas de panier, et suit celui des pages créées", () => {

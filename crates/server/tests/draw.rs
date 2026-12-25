@@ -99,6 +99,7 @@ async fn an_app_is_created_then_changed_from_a_conversation() {
     let text = guide["guide"].as_str().unwrap();
     assert!(text.starts_with("# Le format WordMobile"), "{text}");
     assert!(text.contains("# Règles de design") && text.contains("link_element"));
+    assert!(text.contains("set_services") && text.contains("ligne de liste"));
     assert!(!text.contains("# Sécurité") && !text.contains("# Réponse"));
     assert_eq!(guide["default_tokens"]["color"]["primary"], "#2563EB");
     let icons = guide["icons"].as_array().unwrap();

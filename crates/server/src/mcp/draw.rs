@@ -48,6 +48,11 @@ const LINKS_GUIDE: &str = r#"# Depuis une conversation
 - Id d'écran : court, en minuscules, avec des tirets. Id d'élément : unique dans son écran.
 - Reliez les écrans entre eux : chaque bouton doit mener quelque part quand l'écran existe.
 - Icônes : prenez les noms de la liste "icons" de cette réponse. Un autre nom s'affiche comme une simple lettre dans un carré.
+- Pour un panier qui marche vraiment (WordMobile écrit alors aussi la commande et son paiement) :
+  1. la fiche d'un article a son nom en "font.title", son prix et un bouton « Ajouter au panier » ;
+  2. un écran nommé « Panier » a une card par article, avec "role": "ligne de liste", son nom, « Quantité : 1 », son prix et, si vous voulez, les icônes plus, minus et trash ; puis le total ;
+  3. son bouton « Commander » ouvre un autre écran, avec le total et un bouton « Payer 16,89 € » (le même montant que le total), qui ouvre la page « Merci ».
+  Choisissez ensuite la base et l'hébergement avec set_services si la personne veut un vrai serveur.
 - Les notes ("notes") sont réservées aux personnes : elles sont retirées de ce que vous envoyez."#;
 
 fn writes(destructive: bool) -> Value {

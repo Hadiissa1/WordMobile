@@ -115,7 +115,7 @@ Les outils `get_` et `list_` sont en **lecture seule** (`readOnlyHint: true`). L
 | `push_sample_data` | `project_id`, `data` | Envoie des exemples de données du projet, sans données personnelles ; remplace les précédents ; rôle « éditeur », journalisé ([document 39](39-donnees-reelles.md)) |
 | `get_design_contract` | `project_id` | Écrans validés, et la commande `curl` qui télécharge leurs références et le vérificateur ([document 40](40-contrat-de-design.md)) |
 | `push_implementation_screenshot` | `project_id`, `screen_id`, `theme` (facultatif) | Un lien à usage unique et la commande `curl` pour envoyer la capture de l'écran réel ; rôle « éditeur » ([document 23](23-comparer-ecran-reel.md)) |
-| `get_design_guide` | aucun | Le format des écrans, les règles de design (celles de [l'IA de l'éditeur](20-ia.md)), les noms d'icônes dessinées et les tokens de départ |
+| `get_design_guide` | aucun | Le format des écrans, les règles de design (celles de [l'IA de l'éditeur](20-ia.md)), les noms d'icônes dessinées, les tokens de départ, et comment dessiner un panier qui marche vraiment ([document 50](50-base-et-hebergement.md)) |
 | `create_project` | `name`, `screens`, `tokens`, `target`, `services`, `org_id` (les quatre derniers facultatifs) | Crée une application avec ses écrans reliés |
 | `add_screen` | `project_id`, `screen`, `tokens` (facultatif) | Ajoute un écran |
 | `insert_element` | `project_id`, `screen_id`, `parent_id`, `after_id` (facultatif), `element`, `tokens` (facultatif) | Ajoute un élément à une place ; renvoie son id final |
