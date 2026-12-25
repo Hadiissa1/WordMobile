@@ -76,6 +76,14 @@ fn read_url(url: &str) -> Result<PgConnectOptions, sqlx::Error> {
         .ssl_root_cert_from_pem(SUPABASE_CA.to_vec()))
 }
 
+fn read_config(config: &Config) -> Result<PgConnectOptions, sqlx::Error> {
+    let options = read_url(&config.database_url)?;
+    Ok(match &config.database_password {
+        Some(password) => options.password(password),
+        None => options,
+    })
+}
+
 async fn open(
     config: &Config,
     options: PgConnectOptions,
@@ -119,7 +127,7 @@ async fn open(
 /// lente ou bloquée ne peut pas monopoliser la base.
 pub async fn connect(config: &Config) -> Result<PgPool, sqlx::Error> {
     check_not_transaction_pooler(&config.database_url)?;
-    let options = read_url(&config.database_url)?;
+    let options = read_config(config)?;
     open(config, options, Some(&config.db_app_role)).await
 }
 
@@ -128,7 +136,7 @@ pub async fn connect_admin(config: &Config) -> Result<PgPool, sqlx::Error> {
     let mut c = config.clone();
     c.db_max_connections = 2;
     check_not_transaction_pooler(&config.database_url)?;
-    let options = read_url(&config.database_url)?;
+    let options = read_config(config)?;
     open(&c, options, None).await
 }
 
@@ -225,6 +233,11 @@ mod tests {
         let pooler =
             "postgresql://postgres.ref:p@aws-0-eu-central-1.pooler.supabase.com:5432/postgres";
         assert!(matches!(mode(pooler), PgSslMode::VerifyFull));
+        // La chaîne collée telle que Supabase la montre.
+        assert!(matches!(
+            mode(&pooler.replace(":p@", ":[YOUR-PASSWORD]@")),
+            PgSslMode::VerifyFull
+        ));
         assert!(matches!(
             mode(&format!("{pooler}?sslmode=require")),
             PgSslMode::Require

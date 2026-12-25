@@ -49,11 +49,11 @@ Pourquoi le **mode session** : Render n'a pas d'IPv6 en sortie, et la connexion 
 
 - [ ] *New → Blueprint*, choisir le dépôt `Hadiissa1/WordMobile`. Render lit `render.yaml` et propose deux services : `wordmobile-api` et `wordmobile-limits`.
 - [ ] Renseigner les valeurs demandées (une seule fois) :
-  - `DATABASE_URL` : la chaîne du pooler, telle quelle, avec le mot de passe de la base à la place de `[YOUR-PASSWORD]`. Le serveur contient le certificat racine public de Supabase : il chiffre et vérifie la connexion sans autre réglage ;
-  - `OIDC_ISSUER` : `https://<ref>.supabase.co/auth/v1` ;
-  - `CORS_ALLOWED_ORIGINS` : l'adresse de l'éditeur une fois en ligne (partie 2 bis) ; vide en attendant ;
-  - `PUBLIC_URL` : l'adresse du service, `https://<service>.onrender.com` (étape 3 : annonce le serveur MCP à Claude Code, voir la partie 7) ;
-  - `OTEL_EXPORTER_OTLP_ENDPOINT` et `OTEL_EXPORTER_OTLP_HEADERS` : laisser vides pour l'instant (étape 5).
+  - `DATABASE_URL` : la chaîne du pooler en mode session, telle que Supabase la montre, avec `[YOUR-PASSWORD]` ;
+  - `DATABASE_PASSWORD` : le mot de passe de la base, seul ;
+  - `OIDC_ISSUER` : `https://<ref>.supabase.co/auth/v1`.
+
+  Le serveur contient le certificat racine public de Supabase : il chiffre et vérifie la connexion sans autre réglage. Il prend son adresse publique chez Render (`PUBLIC_URL` ne sert qu'avec un nom de domaine à soi). Le reste (`CORS_ALLOWED_ORIGINS`, IA, traces) s'ajoute ensuite dans *Environment*.
 - [ ] Vérifier : `https://<service>.onrender.com/ready` répond `{"status":"ready","rate_limits":"redis"}`.
 
 Si `/ready` échoue avec une erreur de certificat dans les journaux Render, ajouter `?sslmode=require` à la fin de `DATABASE_URL` : la connexion reste chiffrée, mais le certificat n'est plus vérifié. C'est un pis-aller à signaler.
@@ -154,7 +154,7 @@ Sans cette partie, Claude Code se branche déjà avec un jeton `wm_` (voir [le s
 - [ ] L'éditeur doit être en ligne (son adresse est la page de consentement). Vercel et Cloudflare sont déjà réglés (partie 2 bis) ; un autre hébergeur doit servir `index.html` pour `/oauth/consent`, `/telephone`, `/langage`, `/modeles`, `/catalogue` et `/scenario` (réécriture « SPA »).
 - [ ] *Authentication → URL Configuration* : **Site URL** = l'adresse de l'éditeur ; dans **Redirect URLs**, ajouter `https://<éditeur>/**` (pour revenir sur la demande après la connexion par e-mail).
 - [ ] *Authentication → OAuth Server* : activer le serveur OAuth 2.1, **Authorization Path** = `/oauth/consent`, et activer l'**inscription automatique des clients** (Dynamic Client Registration) : Claude Code s'inscrit seul ([Supabase, MCP](https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication)).
-- [ ] Sur Render : `PUBLIC_URL` réglé (partie 2), `OIDC_ISSUER` déjà réglé.
+- [ ] Sur Render : `OIDC_ISSUER` déjà réglé (partie 2) ; l'adresse publique est connue du serveur.
 - [ ] Vérifier : `https://<service>.onrender.com/.well-known/oauth-protected-resource/mcp` donne `resource` et `authorization_servers` ; puis `claude mcp add --transport http wordmobile https://<service>.onrender.com/mcp`, `/mcp` dans Claude Code, se connecter, **Autoriser**.
 
 Ce qu'une application connectée peut faire : **lire** les designs par `/mcp` et, si la personne est éditrice, envoyer le profil du projet et des captures de l'écran réel ; rien d'autre (elle reçoit 403 `mcp_only` sur l'API). La liste *Applications connectées* de l'éditeur permet de retirer un accès ; « déconnecter partout » coupe aussi les applications. Le jeton d'accès de Supabase vit 1 heure par défaut.
@@ -164,7 +164,7 @@ Ce qu'une application connectée peut faire : **lire** les designs par `/mcp` et
 Sans cette partie, tout marche sauf l'onglet IA de l'éditeur (le serveur répond `503 ai_disabled`). Détails : [l'IA](20-ia.md).
 
 - [ ] Console Anthropic (console.anthropic.com) : une clé **dédiée** nommée `wordmobile`, une **limite de dépenses** mensuelle (*Settings → Limits*), et les anciennes clés inutilisées supprimées. Ne jamais coller la clé dans une discussion ni dans le dépôt.
-- [ ] Sur Render : `ANTHROPIC_API_KEY` = cette clé (champ secret, demandé par le blueprint). Les quotas `AI_DAILY_LIMIT_PER_USER` (30) et `AI_DAILY_LIMIT_PER_ORG` (200) sont déjà dans `render.yaml` ; les baisser pour commencer prudemment.
+- [ ] Sur Render : `ANTHROPIC_API_KEY` = cette clé (à ajouter dans *Environment*). Les quotas `AI_DAILY_LIMIT_PER_USER` (30) et `AI_DAILY_LIMIT_PER_ORG` (200) sont déjà dans `render.yaml` ; les baisser pour commencer prudemment.
 - [ ] Facultatif : `AI_MODEL` (défaut `claude-opus-5-5`) et `AI_EFFORT` (défaut `medium`).
 - [ ] Vérifier : dans l'éditeur en ligne, ouvrir un projet, onglet **✦ IA**, « Restyler l'écran » avec une courte demande ; la proposition arrive en une à deux minutes. Les journaux de Render montrent `demande IA terminée` avec les jetons consommés.
 
