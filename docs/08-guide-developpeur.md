@@ -34,7 +34,7 @@ Exercice pour vérifier sa compréhension : dans l'exemple, remplacer `"gap": "s
 | `pnpm install` | racine | Installe tout le monorepo |
 | `pnpm test` | racine | Lance les tests de tous les packages |
 | `pnpm typecheck` | racine | Vérifie les types sans compiler |
-| `pnpm build` | racine | Compile chaque package dans son `dist/` |
+| `pnpm build` | racine | Construit l'éditeur prêt à mettre en ligne, dans `apps/editor/dist` |
 | `pnpm --filter @wordmobile/schema json-schema` | racine | Régénère `schema/wordmobile.schema.json` |
 | `pnpm vitest` | `packages/schema` | Tests en mode surveillance pendant le développement |
 | `cargo test` | racine | Tests du validateur Rust (cas partagés, limites, tests aléatoires) |
