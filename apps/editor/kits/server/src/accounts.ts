@@ -97,5 +97,11 @@ export async function readAccount(db: ClientBase, id: string): Promise<{ account
   return { account, orders };
 }
 
-/** Efface le compte. Ses commandes restent, sans dire de qui elles sont. */
-export const deleteAccount = (db: ClientBase, id: string) => db.query('delete from customers where id = $1', [id]);
+/**
+ * Efface le compte. Ses commandes restent, sans dire de qui elles sont ; celles
+ * à livrer gardent leur adresse, dont le marchand a encore besoin.
+ */
+export async function deleteAccount(db: ClientBase, id: string) {
+  await db.query("update orders set details = '[]' where customer_id = $1 and status in ('unpaid', 'expired', 'shipped', 'cancelled')", [id]);
+  await db.query('delete from customers where id = $1', [id]);
+}

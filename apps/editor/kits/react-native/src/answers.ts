@@ -6,6 +6,7 @@ export function useAnswers() {
   const [kept, keep] = useSaved<Record<string, string>>('answers', {});
   return {
     keep: (answers: Record<string, string>) => keep({ ...kept, ...answers }),
+    read: (name: string) => kept[name] ?? '',
     /** `drawn` est la réponse écrite dans le dessin : celle gardée sous `name` la remplace. */
     say: (text: string, name: string, drawn: string) => {
       const said = kept[name]?.trim();

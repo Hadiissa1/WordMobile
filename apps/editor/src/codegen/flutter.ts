@@ -11,7 +11,7 @@ import type { Action, Shape } from "@wordmobile/schema";
 import { headerToggle, type Choice, withMarks } from "../model/behavior";
 import { articlesIn, type Article } from "../model/article";
 import { cartIn, savedName, type CartLine } from "../model/cart";
-import type { Source } from "../model/form";
+import { readsKept, type Source } from "../model/form";
 import { layoutDiagram, NODE_FONT } from "../model/diagram";
 import { iconOf } from "../model/links";
 import { resolveMotion } from "../model/motion";
@@ -287,6 +287,12 @@ class ScreenWriter {
     if ("article" in from) return `sheet.open.${from.article}`;
     return `const [${from.choice.labels.map(dartString).join(", ")}][${this.picks.of(from.choice.id)}]`;
   }
+  /** Ce que le client dit de sa commande : son nom, son adresse… */
+  private details(id: string): string {
+    const said = this.live.forms.details.get(id);
+    if (!said) return "";
+    return `, details: {${said.map(({ label, from }) => `${dartString(label)}: ${"kept" in from ? `answers.read(${dartString(from.kept)})` : this.answer(from)}`).join(", ")}}`;
+  }
   /** Ce qu'un bouton valide avant de suivre son lien. */
   private submit(id: string): string {
     const { keeps, adds } = this.live.forms;
@@ -311,7 +317,7 @@ class ScreenWriter {
       this.read("orders");
       const found = laterOf(this.live);
       const later = found ? `, later: ${found.at.map((i) => `${this.choice(found.choice.buttons[0])!.name} == ${i}`).join(" || ")}` : "";
-      const send = `sendOrder(context, () { ${next}; cart.clear(); }${later})`;
+      const send = `sendOrder(context, () { ${next}; cart.clear(); }${later}${this.details(id)})`;
       return first ? `() { ${first}${send}; }` : `() => ${send}`;
     }
     if (next && pays?.has(id)) return `() { ${first}${next}; cart.clear(); }`;
@@ -836,7 +842,7 @@ class ScreenWriter {
       ...(body.some((l) => /\bApp(Space|Radius|Text|Motion)\./.test(l.text)) ? ["../theme.dart"] : []),
       ...(this.live.finder ? ["../search.dart"] : []),
       ...(adds.size || receivers.length ? ["../added.dart"] : []),
-      ...(keeps.size || quotes.size ? ["../answers.dart"] : []),
+      ...(keeps.size || quotes.size || readsKept(this.live.forms) ? ["../answers.dart"] : []),
       ...(this.live.sheet ? ["../article.dart"] : []),
       ...(this.live.cart ? ["../cart.dart"] : []),
       ...[...this.reads].map((f) => `../${f}.dart`),

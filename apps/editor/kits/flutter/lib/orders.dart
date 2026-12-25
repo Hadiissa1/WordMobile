@@ -31,11 +31,13 @@ String _newKey() {
 
 /// Envoie la commande, la fait payer si le serveur prend les cartes, puis
 /// [done]. Si elle ne part pas ou n'est pas payée, l'écran et le panier restent.
-/// [later] : le client paie à la livraison.
+/// [later] : le client paie à la livraison. [details] : son nom, son adresse, ce
+/// qu'il a répondu.
 Future<void> sendOrder(
   BuildContext context,
   VoidCallback done, {
   bool later = false,
+  Map<String, String> details = const {},
 }) async {
   if (!online) return done();
   if (_sending) return;
@@ -48,6 +50,10 @@ Future<void> sendOrder(
           {'title': l.title, 'quantity': l.quantity, 'option': ?l.option},
       ],
       'later': later,
+      'details': [
+        for (final MapEntry(:key, :value) in details.entries)
+          {'label': key, 'text': value},
+      ],
       'shown_cents': bought.fold<int>(
         (fees * 100).round(),
         (n, l) => n + (amountOf(l.price) * 100).round() * l.quantity,

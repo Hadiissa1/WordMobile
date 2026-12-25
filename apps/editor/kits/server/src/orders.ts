@@ -2,22 +2,43 @@ import { HTTPException } from 'hono/http-exception';
 import type { ClientBase } from 'pg';
 
 export type OrderLine = { title: string; quantity: number; option?: string };
+/** Ce que le client a répondu : « Adresse », « 12 rue des Lilas ». */
+export type Detail = { label: string; text: string };
 /** `key` : la même pour un nouvel essai, pour ne pas commander deux fois. */
-export type Order = { key: string; lines: OrderLine[]; /** Payer à la livraison. */ later: boolean; /** Montant que le client a lu, en centimes. */ shown?: number };
+export type Order = { key: string; lines: OrderLine[]; /** Payer à la livraison. */ later: boolean; /** Montant que le client a lu, en centimes. */ shown?: number; details: Detail[] };
 export type PlacedOrder = { id: string; number: string; status: string; total_cents: number; currency: string };
 
 const refuse = (message: string) => new HTTPException(400, { message });
 const isText = (v: unknown, max: number): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
 
+/** Sans ces réponses, la commande ne peut pas être livrée. */
+const NEEDED = /(^|[^\p{L}])(nom|pr[ée]nom|name|adresse|address|rue|street|ville|city|code postal|zip|t[ée]l[ée]phone|phone|mobile|e-?mail)(?!\p{L})/iu;
+const OPTIONAL = /facultati|option|compl[ée]ment/i;
+/** Un numéro de carte tapé au mauvais endroit : la base n'en garde que la fin. */
+const hideCard = (text: string) => text.replace(/\d(?:[ -]?\d){14,18}/g, (n) => `•••• ${n.replace(/\D/g, '').slice(-4)}`);
+
+function readDetails(details: unknown): Detail[] {
+  if (details === undefined) return [];
+  if (!Array.isArray(details) || details.length > 30) throw refuse('Les réponses sont illisibles.');
+  return details.flatMap((detail: unknown): Detail[] => {
+    const { label, text } = (detail ?? {}) as Record<string, unknown>;
+    if (!isText(label, 100) || typeof text !== 'string' || text.length > 500) throw refuse('Une réponse est illisible ou trop longue.');
+    if (text.trim()) return [{ label: label.trim(), text: hideCard(text.trim()) }];
+    if (NEEDED.test(label) && !OPTIONAL.test(label)) throw refuse(`Remplissez « ${label.trim()} ».`);
+    return [];
+  });
+}
+
 /** Une commande bien formée, ou un refus. */
 export function readOrder(body: unknown): Order {
-  const { key, lines, later, shown_cents: shown } = (body ?? {}) as Record<string, unknown>;
+  const { key, lines, later, shown_cents: shown, details } = (body ?? {}) as Record<string, unknown>;
   if (!isText(key, 100) || key.length < 16) throw refuse('Commande sans clé.');
   if (!Array.isArray(lines) || lines.length < 1 || lines.length > 50) throw refuse('Une commande a entre 1 et 50 lignes.');
   if (shown !== undefined && !Number.isInteger(shown)) throw refuse('Le montant est illisible.');
   return {
     key,
     later: later === true,
+    details: readDetails(details),
     ...(shown !== undefined ? { shown: shown as number } : {}),
     lines: lines.map((line: unknown): OrderLine => {
       const { title, quantity, option } = (line ?? {}) as Record<string, unknown>;
@@ -29,7 +50,7 @@ export function readOrder(body: unknown): Order {
   };
 }
 
-export async function placeOrder(db: ClientBase, { key, lines, shown }: Order, customer?: string, online = false): Promise<PlacedOrder> {
+export async function placeOrder(db: ClientBase, { key, lines, shown, details }: Order, customer?: string, online = false): Promise<PlacedOrder> {
   await db.query('begin');
   try {
     const { rows } = await db.query<{ id: string; title: string; price_cents: number; currency: string }>(
@@ -54,9 +75,9 @@ export async function placeOrder(db: ClientBase, { key, lines, shown }: Order, c
     }
 
     const placed = await db.query<PlacedOrder>(
-      `insert into orders (request_key, total_cents, currency, customer_id, fees_cents, status) values ($1, $2, $3, $4, $5, $6)
+      `insert into orders (request_key, total_cents, currency, customer_id, fees_cents, status, details) values ($1, $2, $3, $4, $5, $6, $7)
        on conflict (request_key) do nothing returning id, number, status, total_cents, currency`,
-      [key, total, currency, customer ?? null, fees, online ? 'unpaid' : 'pending'],
+      [key, total, currency, customer ?? null, fees, online ? 'unpaid' : 'pending', JSON.stringify(details)],
     );
     let order = placed.rows[0];
     if (order) {

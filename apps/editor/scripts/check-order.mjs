@@ -54,6 +54,9 @@ try {
   const at = (id) => page.locator(`[data-testid="${id}"]:visible`).first();
   for (const o of plan.screens.find((s) => s.id === "checkout").path)
     await (o.tab ? at(o.bar).getByText(o.tab, { exact: true }) : o.header ? at(o.header).getByLabel(o.icon, { exact: true }).first() : at(o.id)).click();
+  const type = (label, text) => page.getByLabel(label, { exact: true }).locator("visible=true").last().fill(text);
+  await type("Nom complet", "Lina Haddad");
+  await type("Adresse", "12 rue de l'Église, Lyon");
   const button = page.getByText(/^Payer/).locator("visible=true").last();
   const paid = page.getByText(/merci|confirmée/i).locator("visible=true").first();
 
@@ -72,6 +75,7 @@ try {
   await press("cut");
   await press("ok");
   assert.ok(received[0].lines.length > 0 && received[0].lines.every((l) => l.title && l.quantity > 0));
+  assert.deepEqual(received[0].details.map((d) => `${d.label} : ${d.text}`), ["Nom complet : Lina Haddad", "Adresse : 12 rue de l'Église, Lyon", "Moyens de paiement : Carte bancaire"]);
   assert.equal(new Set(received.map((r) => r.key)).size, 1, "la même commande garde sa clé");
   if (process.env.API) {
     assert.ok(answers.length > 1 && answers.every((a) => a.http === 201 && a.id === answers[0].id), JSON.stringify(answers));

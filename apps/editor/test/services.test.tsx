@@ -5,8 +5,10 @@ import { CODE_TARGETS, generateProject } from "../src/codegen";
 import { readCode } from "../src/codegen/read";
 import { articleRows } from "../src/codegen/server";
 import { briefText } from "../src/model/brief";
+import { formsIn } from "../src/model/form";
 import { DATABASES, HOSTINGS, type Services } from "../src/model/services";
 import { TEMPLATES } from "../src/model/templates";
+import { walk } from "../src/model/tree";
 import type { Design } from "../src/model/types";
 import { App } from "../src/ui/App";
 import { validateDesign } from "../src/validator";
@@ -75,7 +77,7 @@ describe("le serveur écrit avec l'application", () => {
 
   it("fait payer par carte, ou à la livraison si l'écran le propose", () => {
     const files = filesOf(shop({ database: "neon", hosting: "vercel" }));
-    expect(files.get("src/screens/CheckoutScreen.tsx")).toContain("}, moyensDePaiement === 1)");
+    expect(files.get("src/screens/CheckoutScreen.tsx")).toContain("}, moyensDePaiement === 1, {");
     expect(files.get("App.tsx")).toContain("usePaying(restored);");
     expect(JSON.parse(files.get("app.json")!).expo.scheme).toBe("ma-boutique");
     expect(files.get("server/src/payments.ts")).toContain("idempotencyKey");
@@ -168,7 +170,7 @@ describe("le serveur écrit avec l'application", () => {
     has("App/Screens/CatalogScreen.swift", 'if catalog.has("sac-en-toile") && found.shows(');
     has("App/Screens/CatalogScreen.swift", "ForEach(rowsOf(added, 2)) { row in");
     has("App/Screens/CatalogScreen.swift", '.accessibilityIdentifier("carte-produit-6/\\(item.id)")');
-    has("App/Screens/CheckoutScreen.swift", "orders.send(later: moyensDePaiement == 1) { nav.open(.confirmation, .modal); cart.clear() }");
+    has("App/Screens/CheckoutScreen.swift", "orders.send(later: moyensDePaiement == 1, details: [");
     has("App/Screens/OrdersScreen.swift", "ForEach(account.orders) { item in");
     has("App/Screens/AccountScreen.swift", 'account.name("Camille Martin")');
     has("App/Screens/SettingsScreen.swift", "account.remove {");
@@ -211,4 +213,33 @@ it("la base et l'hébergement se choisissent dans l'onglet Projet, et s'enlèven
   fireEvent.click(screen.getByRole("button", { name: "← Retour au studio" }));
   fireEvent.change(await screen.findByLabelText(/Base de données/), { target: { value: "" } });
   expect(screen.queryByLabelText(/Hébergement du serveur/)).toBeNull();
+});
+
+describe("ce que le client dit de sa commande", () => {
+  const services: Services = { database: "supabase", hosting: "render" };
+  const food = (): Design => ({ ...TEMPLATES.find((t) => t.id === "food")!.make(), services });
+
+  it("envoie le nom et l'adresse de la page qui paie, dans les quatre langages", () => {
+    expect(filesOf(shop(services)).get("src/screens/CheckoutScreen.tsx")).toMatch(/'Nom complet': \w+,\n\s+Adresse: \w+,|'Nom complet': \w+,\n\s+'Adresse': \w+,/);
+    expect(filesOf(shop(services), "flutter").get("lib/screens/checkout_screen.dart")).toContain("'Adresse': ");
+    expect(filesOf(shop(services), "swiftui").get("App/Screens/CheckoutScreen.swift")).toContain('"Adresse": ');
+    expect([...filesOf(shop(services), "jetpack-compose")].find(([p]) => p.endsWith("CheckoutScreen.kt"))![1]).toContain('"Adresse" to ');
+  });
+
+  it("reprend la consigne d'une page d'avant, et le choix de l'adresse", () => {
+    const details = [...formsIn(food()).get("checkout")!.details.values()][0];
+    expect(details.map((d) => d.label)).toEqual(["Note pour le restaurant", "Adresses de livraison", "Moyens de paiement"]);
+    expect(details[0].from).toEqual({ kept: "cart/champ-note-pour-le" });
+    const files = filesOf(food());
+    expect(files.get("src/screens/CartScreen.tsx")).toContain("answers.keep({ 'cart/champ-note-pour-le'");
+    expect(files.get("src/screens/CheckoutScreen.tsx")).toContain("answers.read('cart/champ-note-pour-le')");
+  });
+
+  it("ne demande rien sans serveur, et jamais un numéro de carte", () => {
+    expect([...formsIn(shop()).values()].every((f) => !f.details.size)).toBe(true);
+    const design = shop(services);
+    const page = design.screens.find((s) => s.id === "checkout")!;
+    walk(page.root, (e) => void (e.id === "champ-adresse" && Object.assign(e, { label: "Numéro de carte" })));
+    expect([...formsIn(design).get("checkout")!.details.values()][0].map((d) => d.label)).toEqual(["Nom complet", "Moyens de paiement"]);
+  });
 });

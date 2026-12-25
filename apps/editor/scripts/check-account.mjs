@@ -43,6 +43,12 @@ try {
     for (const o of plan.screens.find((s) => s.id === id).path)
       await (o.tab ? at(o.bar).getByText(o.tab, { exact: true }) : o.header ? at(o.header).getByLabel(o.icon, { exact: true }).first() : at(o.id)).click();
   };
+  /** La page du paiement, où il dit qui il est et où livrer. */
+  const checkout = async () => {
+    await open("checkout");
+    await type("Nom complet", "Lina Haddad");
+    await type("Adresse", "12 rue des Lilas, Lyon");
+  };
   const see = (text) => page.getByText(text).locator("visible=true").last().waitFor();
   const press = (text) => page.getByText(text, { exact: true }).locator("visible=true").last().click();
   const type = (label, text) => page.getByLabel(label, { exact: true }).locator("visible=true").last().fill(text);
@@ -83,7 +89,7 @@ try {
   assert.deepEqual(await mine.evaluate((img) => [img.naturalWidth, img.naturalHeight]), [400, 400]);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace(/\.png$/, "-photo.png") });
 
-  await open("checkout");
+  await checkout();
   await page.getByText(/^Payer/).locator("visible=true").last().click();
   // Il renonce : le panier reste, et la commande n'est pas dans les siennes.
   await page.getByText("7970 eur").waitFor();
@@ -91,7 +97,7 @@ try {
   await at("tabbar").waitFor();
   await open("account");
   await see("0 commande");
-  await open("checkout");
+  await checkout();
   await page.getByText("Payer 79,70 €").locator("visible=true").last().click();
   await page.getByText("Payer", { exact: true }).click();
   const thanks = await answer(1);
@@ -147,7 +153,7 @@ try {
   await press("Coussin en lin");
   await press("Ajouter au panier");
   await page.waitForTimeout(300);
-  await open("checkout");
+  await checkout();
   await press("Paiement à la livraison");
   await page.getByText(/^Payer/).locator("visible=true").last().click();
   await see(/merci/i);

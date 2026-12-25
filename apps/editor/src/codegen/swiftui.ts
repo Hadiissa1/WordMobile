@@ -174,6 +174,11 @@ class ScreenWriter {
     if ("article" in from) return `sheet.open.${from.article}`;
     return `[${from.choice.labels.map(str).join(", ")}][${this.picks.of(from.choice.id)}]`;
   }
+  /** Ce que le client dit de sa commande : son nom, son adresse… */
+  private details(id: string): string {
+    const said = this.live.forms.details.get(id) ?? [];
+    return said.length ? `details: [${said.map(({ label, from }) => `${str(label)}: ${"kept" in from ? `answers.read(${str(from.kept)})` : this.answer(from)}`).join(", ")}]` : "";
+  }
   /** Ce qu'un bouton valide avant de suivre son lien. */
   private submit(id: string): string[] {
     const { keeps, adds } = this.live.forms;
@@ -198,8 +203,9 @@ class ScreenWriter {
     const article = adds?.get(id);
     if (go && pays?.has(id) && this.online) {
       const found = laterOf(this.live);
-      const later = found ? `(later: ${found.at.map((i) => `${this.choice(found.choice.buttons[0])!.name} == ${i}`).join(" || ")})` : "";
-      return [...this.submit(id), `orders.send${later} { ${go}; cart.clear() }`].join("; ");
+      const later = found ? `later: ${found.at.map((i) => `${this.choice(found.choice.buttons[0])!.name} == ${i}`).join(" || ")}` : "";
+      const args = [later, this.details(id)].filter(Boolean).join(", ");
+      return [...this.submit(id), `orders.send${args && `(${args})`} { ${go}; cart.clear() }`].join("; ");
     }
     const steps = [...this.submit(id), ...(go ? [go] : []), ...(go && pays?.has(id) ? ["cart.clear()"] : [])];
     if (!article) return steps.length ? steps.join("; ") : undefined;

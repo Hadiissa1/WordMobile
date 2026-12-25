@@ -124,6 +124,8 @@ final class Achat: Vivant {
         // Il ouvre la page de paiement, revient sans payer, puis la rouvre et paie.
         press("Panier")
         press("passer-au-paiement")
+        fill("Nom complet", "Lina Haddad")
+        fill("Adresse", "12 rue des Lilas, Lyon")
         press("payer-79-70")
         onPage("Annuler")
         seen("Payer 91,70")
@@ -153,6 +155,8 @@ final class Achat: Vivant {
         text("Coussin en lin").tap()
         press("ajouter-au-panier")
         press("passer-au-paiement")
+        fill("Nom complet", "Lina Haddad")
+        fill("Adresse", "12 rue des Lilas, Lyon")
         text("Paiement à la livraison").tap()
         press("payer-79-70")
         seen("Merci\u{a0}!")

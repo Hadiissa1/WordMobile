@@ -179,6 +179,8 @@ class ServeurTest {
 
         // Il ouvre la page de paiement, revient sans payer, puis la rouvre : la même.
         go(Route.Checkout)
+        type("Nom complet", "Lina Haddad")
+        type("Adresse", "12 rue des Lilas, Lyon")
         tap("payer-79-70")
         paged(1)
         rule.runOnIdle { Server.refresh() }
@@ -204,6 +206,8 @@ class ServeurTest {
         // À la livraison : pas de page de paiement.
         rule.runOnIdle { Cart.add("Coussin en lin", "24,90 €") }
         go(Route.Checkout)
+        type("Nom complet", "Lina Haddad")
+        type("Adresse", "12 rue des Lilas, Lyon")
         tap("paiement-a-la-livraison-2")
         tap("payer-79-70")
         see("Merci")

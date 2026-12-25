@@ -165,6 +165,8 @@ void main() {
 
     // Il ouvre la page de paiement deux fois : une seule commande, une seule page.
     await go(const CheckoutScreen());
+    await type('Nom complet', 'Lina Haddad');
+    await type('Adresse', '12 rue des Lilas, Lyon');
     await press(find.textContaining('Payer'));
     await see(find.textContaining('Payer'));
     for (var i = 0; i < 100 && pages.isEmpty; i++) {
@@ -204,6 +206,8 @@ void main() {
     // À la livraison : pas de page de paiement.
     cart.add('Coussin en lin', '24,90 €');
     await go(const CheckoutScreen());
+    await type('Nom complet', 'Lina Haddad');
+    await type('Adresse', '12 rue des Lilas, Lyon');
     await press(find.text('Paiement à la livraison'));
     await press(find.textContaining('Payer'));
     await see(find.textContaining('Merci'));

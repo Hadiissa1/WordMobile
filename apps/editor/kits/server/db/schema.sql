@@ -76,6 +76,8 @@ alter table orders add column if not exists customer_id uuid references customer
 alter table orders drop constraint if exists orders_status_check;
 alter table orders add constraint orders_status_check check (status in ('pending', 'unpaid', 'expired', 'processing', 'paid', 'shipped', 'cancelled'));
 alter table orders add column if not exists fees_cents integer not null default 0;
+-- Ce que le client a répondu en commandant (nom, adresse, consigne), dans l'ordre des écrans.
+alter table orders add column if not exists details jsonb not null default '[]';
 alter table orders add column if not exists paid_at timestamptz;
 alter table orders add column if not exists payment_session text;
 alter table orders add column if not exists payment_tries integer not null default 0;

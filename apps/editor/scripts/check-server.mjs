@@ -87,7 +87,18 @@ async function check(hosting, index) {
     const both = await Promise.all([1, 2].map(() => post({ ...order, key: "cle-de-mon-essai-0002" })));
     assert.equal(both[0].body.id, both[1].body.id, "deux envois en même temps");
 
+    // Ce que le client a répondu part avec la commande ; sans adresse, elle ne part pas.
+    const told = (text) => post({ ...order, key: "cle-de-mon-essai-adresse", details: [{ label: "Adresse", text }, { label: "Consigne", text: "" }, { label: "Note", text: "carte 4242 4242 4242 4242" }] });
+    const blank = await told("  ");
+    assert.deepEqual([blank.status, blank.body.error], [400, "Remplissez « Adresse »."]);
+    const sent = await told(" 12 rue de l'Église ");
+    assert.equal(sent.status, 201, JSON.stringify(sent.body));
+    assert.deepEqual((await query(url, `select details from orders where id = '${sent.body.id}'`))[0].details, [{ label: "Adresse", text: "12 rue de l'Église" }, { label: "Note", text: "carte •••• 4242" }]);
+    assert.ok(!JSON.stringify(await (await fetch(`${api}/orders/${sent.body.id}`)).json()).includes("Église"), "l'adresse ne se relit pas");
+
     for (const [status, body] of [
+      [400, { ...order, details: "non" }],
+      [400, { ...order, details: [{ label: "Adresse", text: 3 }] }],
       [400, "pas du json"],
       [400, { key, lines: [] }],
       [400, { key, lines: [{ title: a.title, quantity: -1 }] }],
@@ -257,7 +268,7 @@ async function check(hosting, index) {
     if (hosting !== "cloudflare") assert.equal(await cors(site), site);
 
     const [{ orders, lines }] = await query(url, "select (select count(*)::int from orders) as orders, (select count(*)::int from order_lines) as lines");
-    assert.deepEqual({ orders, lines }, { orders: 3, lines: 5 });
+    assert.deepEqual({ orders, lines }, { orders: 4, lines: 7 });
     const open = await query(url, "select relname from pg_class where relkind = 'r' and relnamespace = 'public'::regnamespace and not relrowsecurity");
     assert.deepEqual(open, [], "chaque table est fermée à l'API de l'hébergeur");
     console.log(`✓ ${hosting}`);
