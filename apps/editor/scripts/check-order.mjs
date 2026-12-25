@@ -49,11 +49,22 @@ try {
   page.setDefaultTimeout(10_000);
   const said = [];
   page.on("dialog", (d) => (said.push(d.message()), void d.accept()));
-  await page.goto(`http://127.0.0.1:${site.address().port}/`);
+  const home = `http://127.0.0.1:${site.address().port}/`;
   const plan = (await plans()).find((p) => p.id === "ecommerce");
   const at = (id) => page.locator(`[data-testid="${id}"]:visible`).first();
-  for (const o of plan.screens.find((s) => s.id === "checkout").path)
-    await (o.tab ? at(o.bar).getByText(o.tab, { exact: true }) : o.header ? at(o.header).getByLabel(o.icon, { exact: true }).first() : at(o.id)).click();
+  const open = async (id) => {
+    await page.goto(home);
+    for (const o of plan.screens.find((s) => s.id === id).path)
+      await (o.tab ? at(o.bar).getByText(o.tab, { exact: true }) : o.header ? at(o.header).getByLabel(o.icon, { exact: true }).first() : at(o.id)).click();
+  };
+  // Un vrai client commence avec un panier vide, et le remplit.
+  await open("cart");
+  await page.getByText("Votre panier est vide.").locator("visible=true").first().waitFor();
+  await open("catalog");
+  await page.getByText("Coussin en lin", { exact: true }).locator("visible=true").last().click();
+  await page.getByText("Ajouter au panier", { exact: true }).locator("visible=true").last().click();
+  await page.waitForTimeout(300);
+  await open("checkout");
   const type = (label, text) => page.getByLabel(label, { exact: true }).locator("visible=true").last().fill(text);
   await type("Nom complet", "Lina Haddad");
   await type("Adresse", "12 rue de l'Église, Lyon");

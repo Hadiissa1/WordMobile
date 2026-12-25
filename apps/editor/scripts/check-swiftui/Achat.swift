@@ -65,9 +65,14 @@ final class Achat: Vivant {
     }
 
     func testAchat() {
+        // Un vrai client commence avec un panier vide.
+        press("Panier")
+        seen("Votre panier est vide.")
+
         // Les articles : un nom, un prix, un retrait, un ajout.
         press("Catalogue")
-        seen("Bougie")
+        // Une demande manquée est refaite cinq secondes plus tard.
+        XCTAssertTrue(text("Bougie").waitForExistence(timeout: 60), "articles de la base absents\(shown)")
         seen("Veste en jean")
         seen("42,00")
         seen("Photo : Veste en jean")
@@ -81,7 +86,7 @@ final class Achat: Vivant {
         // Une seule fois : le catalogue, qui dit aussi ce prix, est parti.
         count("12 €", 1)
         press("ajouter-au-panier")
-        count("91,70\u{a0}€", 2)
+        count("12,00\u{a0}€", 2)
 
         // Personne n'est connecté : ni nom, ni commande d'exemple.
         press("Compte")
@@ -111,8 +116,13 @@ final class Achat: Vivant {
         press("Choisir votre photo")
         let one = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'")).firstMatch
         XCTAssertTrue(one.waitForExistence(timeout: 40), "aucune photo : \(app.images.allElementsBoundByIndex.map(\.label))\(shown)")
-        one.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(button("Retirer votre photo").waitForExistence(timeout: 30), "la photo n'est pas partie\(shown)")
+        // La galerie d'iOS montre ses photos avant d'écouter le doigt : tant qu'elle reste, on touche encore.
+        // Ses photos ne se disent jamais « touchables » (isHittable) : elles vivent dans une autre application.
+        for _ in 1...4 where one.exists {
+            one.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            if one.waitForNonExistence(timeout: 10) { break }
+        }
+        XCTAssertTrue(button("Retirer votre photo").waitForExistence(timeout: 40), "la photo n'est pas partie\(shown)")
         shot("photo")
         let end = Date.now.addingTimeInterval(15)
         while !button("Retirer votre photo").isHittable, Date.now < end { RunLoop.current.run(until: .now + 0.3) }
@@ -128,7 +138,7 @@ final class Achat: Vivant {
         fill("Adresse", "12 rue des Lilas, Lyon")
         press("payer-79-70")
         onPage("Annuler")
-        seen("Payer 91,70")
+        seen("Payer 12,00")
         press("payer-79-70")
         onPage("Payer")
         seen("Merci\u{a0}!")
@@ -144,9 +154,9 @@ final class Achat: Vivant {
         seen("1 commande")
         press("mes-commandes-2")
         seen("Payée, passée le")
-        seen("91,70")
+        seen("12,00")
         text("Commande nº").tap()
-        XCTAssertTrue(text("Payée, passée le").waitForNonExistence(timeout: 10) || text("91,70").exists)
+        XCTAssertTrue(text("Payée, passée le").waitForNonExistence(timeout: 10) || text("12,00").exists)
         press("Retour")
         press("Retour")
 

@@ -71,6 +71,14 @@ describe("le serveur écrit avec l'application", () => {
     expect(files.get("src/cart.ts")).toContain("drawn.map((l) => line(");
     expect(files.get("App.tsx")).toContain("useRefresh(restored);");
     const alone = filesOf(shop());
+    // Un vrai client commence avec un panier vide ; sans serveur, celui du dessin.
+    expect(files.get("src/cart.ts")).toContain("quantities[l.id] ?? (ONLINE ? 0 : l.quantity)");
+    expect(alone.get("src/cart.ts")).not.toContain("ONLINE");
+    // Même quand aucune liste du design ne suit la base.
+    const small = shop({ database: "neon", hosting: "render" });
+    small.screens = small.screens.filter((s) => s.id === "cart");
+    for (const [target, path, text] of [["react-native", "src/cart.ts", "ONLINE ? 0"], ["flutter", "lib/cart.dart", "online ? 0"], ["swiftui", "App/Data/Cart.swift", "server.isOn ? 0"], ["jetpack-compose", "Cart.kt", "if (Server.isOn) 0"]] as const)
+      expect(generateProject(small, target).files.find((f) => f.path.endsWith(path))?.content, target).toContain(text);
     expect(alone.has("src/catalog.ts")).toBe(false);
     expect([...alone].filter(([p, t]) => p !== "src/search.ts" && /useCatalog|useRefresh|catalog\.has/.test(t)).map(([p]) => p)).toEqual([]);
   });

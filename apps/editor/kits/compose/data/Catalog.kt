@@ -1,5 +1,6 @@
 package com.example.app.data
 
+import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -37,9 +38,19 @@ object Catalog {
             return listed
         }
 
-    /** Relit les articles. Sans connexion, les derniers lus restent. */
+    /**
+     * Relit les articles. Sans connexion, les derniers lus restent ; un serveur
+     * gratuit endormi met une minute à se réveiller, alors on redemande.
+     */
     suspend fun refresh() {
-        Server.ask("GET", "/articles").data?.let { Saved["catalog"] = it.getJSONArray("articles").toString() }
+        for (attempt in 1..5) {
+            val rows = Server.ask("GET", "/articles").data?.optJSONArray("articles")
+            if (rows != null) {
+                Saved["catalog"] = rows.toString()
+                return
+            }
+            if (attempt < 5) delay(5_000)
+        }
     }
 
     private fun row(id: String): Listed? {

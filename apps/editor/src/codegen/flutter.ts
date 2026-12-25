@@ -1034,8 +1034,9 @@ const cartFile = (lines: CartLine[], fees?: number): string =>
   [
     "import 'cart.dart';",
     "",
-    "/// Le panier dessiné, à la première ouverture. Videz cette liste pour partir",
-    "/// d'un panier vide.",
+    ...(fees === undefined
+      ? ["/// Le panier dessiné, à la première ouverture."]
+      : ["/// Le panier dessiné. Avec un serveur, il commence vide ; ces lignes ne servent", "/// qu'à compter les totaux."]),
     "const drawn = <CartLine>[",
     ...lines.map((l) => `  CartLine(${dartString(l.id)}, ${dartString(l.title)}, ${dartString(l.price)}, ${l.quantity}${l.option ? `, ${dartString(l.option)}` : ""}),`),
     "];",
@@ -1052,6 +1053,12 @@ const onlineCart = (kit: string): string =>
     .replace("  CartLine times(int quantity)", "  /// Au nom et au prix du moment.\n  CartLine get now {\n    final (:title, :price) = catalog.line(this.title, this.price);\n    return CartLine(id, title, price, quantity, option);\n  }\n\n$&")
     .replace("      l.times(switch", "      l.now.times(switch")
     .replace("    ...added,\n  ];", "    for (final l in added) l.now,\n  ];");
+
+/** Avec un serveur, un vrai client commence avec un panier vide. */
+const emptyCart = (kit: string): string =>
+  kit
+    .replace("import 'saved.dart';", "$&\nimport 'server.dart';")
+    .replace("        _ => l.quantity,\n", "        // Avec un serveur, un vrai client commence avec un panier vide.\n        _ => online ? 0 : l.quantity,\n");
 
 /* ---------- Projet ---------- */
 
@@ -1169,7 +1176,7 @@ void main() {
       ...(answers ? [file("lib/answers.dart", KIT["lib/answers.dart"])] : []),
       ...(cart || sheets.size || answers || accounts ? [file("lib/money.dart", KIT["lib/money.dart"])] : []),
       ...(sheets.size ? [file("lib/article.dart", (opened ? withLines : String)(!catalog ? KIT["lib/article.dart"] : accounts ? withOrders(KIT["lib/article.online.dart"]) : KIT["lib/article.online.dart"])), ...(opened ? [file("lib/added_article.dart", KIT["lib/added_article.dart"])] : []), file("lib/articles.dart", articlesFile([...all.values()], catalog))] : []),
-      ...(cart ? [file("lib/cart.dart", catalog ? onlineCart(KIT["lib/cart.dart"]) : KIT["lib/cart.dart"]), file("lib/cart_items.dart", cartFile(cart.lines, online ? cart.fees : undefined))] : []),
+      ...(cart ? [file("lib/cart.dart", online ? emptyCart(catalog ? onlineCart(KIT["lib/cart.dart"]) : KIT["lib/cart.dart"]) : KIT["lib/cart.dart"]), file("lib/cart_items.dart", cartFile(cart.lines, online ? cart.fees : undefined))] : []),
       ...(server ? [file("lib/server.dart", KIT["lib/server.dart"])] : []),
       ...(catalog ? [file("lib/catalog.dart", KIT["lib/catalog.dart"])] : []),
       ...(accounts ? [file("lib/account.dart", KIT["lib/account.dart"])] : []),

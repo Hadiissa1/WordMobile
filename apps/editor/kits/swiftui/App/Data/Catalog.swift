@@ -37,10 +37,16 @@ final class Catalog {
         return listed
     }
 
-    /// Relit les articles. Sans connexion, les derniers lus restent.
+    /// Relit les articles. Sans connexion, les derniers lus restent ; un serveur
+    /// gratuit endormi met une minute à se réveiller, alors on redemande.
     func refresh() async {
-        guard let listing = await server.ask("GET", "/articles").read(Listing.self) else { return }
-        saved["catalog"] = try? JSONEncoder().encode(listing.articles)
+        for attempt in 1...5 {
+            if let listing = await server.ask("GET", "/articles").read(Listing.self) {
+                saved["catalog"] = try? JSONEncoder().encode(listing.articles)
+                return
+            }
+            if attempt < 5 { try? await Task.sleep(for: .seconds(5)) }
+        }
     }
 
     private func row(_ id: String) -> Listed? {

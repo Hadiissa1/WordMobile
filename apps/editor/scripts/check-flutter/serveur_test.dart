@@ -105,6 +105,9 @@ void main() {
     await t.runAsync(app.main);
     await t.pump();
 
+    // Un vrai client commence avec un panier vide.
+    expect(cart.empty, isTrue);
+
     // Les articles : un nom, un prix, un retrait, un ajout.
     await go(const CatalogScreen());
     await see(find.text('Bougie'));
@@ -199,9 +202,9 @@ void main() {
 
     await go(const OrdersScreen());
     await see(find.textContaining('Payée, passée le'));
-    expect(find.textContaining(RegExp(r'91,70\s€')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'12,00\s€')), findsOneWidget);
     await press(find.textContaining('Commande nº'));
-    expect(find.textContaining(RegExp(r'91,70\s€')), findsWidgets);
+    expect(find.textContaining(RegExp(r'12,00\s€')), findsWidgets);
 
     // À la livraison : pas de page de paiement.
     cart.add('Coussin en lin', '24,90 €');

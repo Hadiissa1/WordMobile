@@ -20,7 +20,7 @@
 
 `src/model/cart.ts` lit tout cela dans les écrans déjà dessinés ; le format ne change pas. Le panier est la page dont le nom ou le titre dit « panier » ou « cart » et qui a des lignes avec un prix. Sans cette page, rien ne change.
 
-À la première ouverture, le panier est celui du design. Pour partir d'un panier vide, videz `src/cartItems.ts` (React Native), `lib/cart_items.dart` (Flutter), `data/CartItems.kt` (Compose) ou `App/Data/CartItems.swift` (SwiftUI).
+À la première ouverture, le panier est celui du design. Une application reliée à son serveur ([document 50](50-base-et-hebergement.md)) commence, elle, avec un panier vide. Les lignes dessinées restent écrites, car les totaux se comptent à partir d'elles : `src/cartItems.ts` (React Native), `lib/cart_items.dart` (Flutter), `data/CartItems.kt` (Compose) ou `App/Data/CartItems.swift` (SwiftUI).
 
 ## Ce qui reste enregistré
 

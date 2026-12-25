@@ -114,5 +114,8 @@ téléphones y écrivent souvent. Vous pouvez aussi mettre l'adresse `https://` 
   un client en reçoit trois par heure au plus.
 - Le total compte les articles et la table `fees` (livraison, service), remplie depuis le
   dessin. Si vous changez ces frais, changez aussi `fees` dans `src/cartItems.ts` de l'application.
-- `POST /orders`, `/account`, `/session` et `/password/forgot` sont ouverts à tous : ajoutez une limite de demandes chez votre hébergeur
-  avant de publier l'application.
+- Un même visiteur envoie 20 commandes au plus en dix minutes, crée dix comptes par heure, essaie
+  30 connexions en dix minutes. Au-delà, le serveur répond 429. Ces limites se règlent dans
+  `src/limits.ts` ; le compte est dans la table `visits`, effacée au fil du temps.
+- Ces limites arrêtent une personne ou un robot, pas une attaque venue de milliers
+  d'adresses : celle-là s'arrête chez l'hébergeur.

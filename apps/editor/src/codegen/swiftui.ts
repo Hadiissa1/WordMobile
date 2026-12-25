@@ -733,7 +733,7 @@ const articlesFile = (list: Article[], catalog: Catalog | null): string => {
 };
 
 const cartFile = (lines: CartLine[], fees?: number): string =>
-  ["/// Les lignes du panier telles que dessinées. Remplacez-les par vos données.", "let drawn: [CartLine] = [", ...lines.map((l) => `    CartLine(id: ${str(l.id)}, title: ${str(l.title)}, price: ${str(l.price)}, quantity: ${l.quantity}${l.option ? `, option: ${str(l.option)}` : ""}),`), "]", ...(fees === undefined ? [] : ["", "/// Ce que le total compte en plus des articles (livraison, service). Le serveur a", "/// le même montant, table `fees`.", `let fees = ${Number.isInteger(fees) ? `${fees}.0` : fees}`]), ""].join("\n");
+  [...(fees === undefined ? ["/// Les lignes du panier telles que dessinées. Remplacez-les par vos données."] : ["/// Le panier dessiné. Avec un serveur, il commence vide ; ces lignes ne servent", "/// qu'à compter les totaux."]), "let drawn: [CartLine] = [", ...lines.map((l) => `    CartLine(id: ${str(l.id)}, title: ${str(l.title)}, price: ${str(l.price)}, quantity: ${l.quantity}${l.option ? `, option: ${str(l.option)}` : ""}),`), "]", ...(fees === undefined ? [] : ["", "/// Ce que le total compte en plus des articles (livraison, service). Le serveur a", "/// le même montant, table `fees`.", `let fees = ${Number.isInteger(fees) ? `${fees}.0` : fees}`]), ""].join("\n");
 
 /** Les fiches, celles des commandes du client comprises. */
 const withOrders = (kit: string): string => kit.replace("catalog.article(article)", "catalog.article(article, orders: account.orders)");
@@ -743,6 +743,10 @@ const onlineCart = (kit: string): string =>
     .replace("        return drawn.map { line -> CartLine in", "        let all = drawn.map { line -> CartLine in")
     .replace("            return line\n        } + added\n", "            return line\n        } + added\n        return all.map(renewed)\n")
     .replace("    var isEmpty: Bool", "    /// Au nom et au prix du moment.\n    private func renewed(_ line: CartLine) -> CartLine {\n        let now = catalog.line(line.title, line.price)\n        return CartLine(id: line.id, title: now.title, price: now.price, quantity: line.quantity, option: line.option)\n    }\n\n$&");
+
+/** Avec un serveur, un vrai client commence avec un panier vide. */
+const emptyCart = (kit: string): string =>
+  kit.replace("            line.quantity = now[line.id] ?? line.quantity\n", "            // Avec un serveur, un vrai client commence avec un panier vide.\n            line.quantity = now[line.id] ?? (server.isOn ? 0 : line.quantity)\n");
 
 /* ---------- Projet ---------- */
 
@@ -788,7 +792,7 @@ export function swiftuiProject(design: Design, only?: string): GeneratedProject 
     });
   const { adds, answers, opened } = formUse(design);
   const saves = !!cart || !!catalog || !!accounts || adds || answers || /\bSent\(/.test(code) || components.includes("App/Components/AppToggle.swift");
-  const data = [saves && "Saved", adds && "Added", answers && "Answers", (cart || sheets.size || answers || accounts) && "Money", cart && !catalog && "Cart", opened && "AddedArticle", server && "ServerAddress", server && "Server", catalog && "Catalog", accounts && "Account", accounts && "Vault", pays && "Orders"].filter((n): n is string => !!n);
+  const data = [saves && "Saved", adds && "Added", answers && "Answers", (cart || sheets.size || answers || accounts) && "Money", cart && !online && "Cart", opened && "AddedArticle", server && "ServerAddress", server && "Server", catalog && "Catalog", accounts && "Account", accounts && "Vault", pays && "Orders"].filter((n): n is string => !!n);
   const file = (path: string, content: string): CodeFile => ({ path, content });
   const run = ["open MobileApp.xcodeproj"];
   return {
@@ -800,7 +804,7 @@ export function swiftuiProject(design: Design, only?: string): GeneratedProject 
       file("App/Theme/Theme.swift", themeFile(design.tokens, names)),
       ...components.map((p) => file(p, KIT[p])),
       ...data.map((n) => file(`App/Data/${n}.swift`, KIT[`App/Data/${n}.swift`])),
-      ...(cart ? [...(catalog ? [file("App/Data/Cart.swift", onlineCart(KIT["App/Data/Cart.swift"]))] : []), file("App/Data/CartItems.swift", cartFile(cart.lines, online ? cart.fees : undefined))] : []),
+      ...(cart ? [...(online ? [file("App/Data/Cart.swift", emptyCart(catalog ? onlineCart(KIT["App/Data/Cart.swift"]) : KIT["App/Data/Cart.swift"]))] : []), file("App/Data/CartItems.swift", cartFile(cart.lines, online ? cart.fees : undefined))] : []),
       ...(sheets.size ? [file("App/Data/ArticleSheet.swift", (opened ? withLines : String)(!catalog ? KIT["App/Data/ArticleSheet.swift"] : accounts ? withOrders(KIT["App/Data/ArticleSheet.online.swift"]) : KIT["App/Data/ArticleSheet.online.swift"])), file("App/Data/Articles.swift", articlesFile([...all.values()], catalog))] : []),
       file("App/Navigation/Navigation.swift", server ? KIT["App/Navigation/Navigation.swift"].replace(/^( *)\.fullScreenCover\(.*\n/m, "$&$1.modifier(ServerMessage(on: nav.cover == nil))\n") : KIT["App/Navigation/Navigation.swift"]),
       file(

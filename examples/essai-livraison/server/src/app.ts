@@ -5,6 +5,7 @@ import { HTTPException } from 'hono/http-exception';
 
 import { customerOf, deleteAccount, mustSignIn, readAccount, signIn, signOut, signUp } from './accounts.js';
 import { withDb, type Env } from './db.js';
+import { limited } from './limits.js';
 import { placeOrder, readOrder } from './orders.js';
 import { askReset, changedPage, changePassword, PAGE_HEADERS, passwordPage } from './passwords.js';
 import { backPage, orderStatus, payPage, paysOnline, readBack, readNotice } from './payments.js';
@@ -39,12 +40,12 @@ app.get('/articles/:id', async (c) => {
 const small = bodyLimit({ maxSize: 4 * 1024 });
 
 /** Crée un compte : { email, password, name }. */
-app.post('/account', small, async (c) => {
+app.post('/account', small, limited('account'), async (c) => {
   const body: unknown = await c.req.json().catch(() => null);
   return c.json(await withDb(c.env, (db) => signUp(db, body)), 201);
 });
 /** Connecte : { email, password }. La clé reçue va dans l'en-tête Authorization des demandes suivantes. */
-app.post('/session', small, async (c) => {
+app.post('/session', small, limited('session'), async (c) => {
   const body: unknown = await c.req.json().catch(() => null);
   return c.json(await withDb(c.env, (db) => signIn(db, body)));
 });
@@ -74,7 +75,7 @@ app.get('/photos/:id', async (c) => {
 });
 
 /** Mot de passe oublié : { email }. Un lien part si l'adresse a un compte ; la réponse ne le dit pas. */
-app.post('/password/forgot', small, async (c) => {
+app.post('/password/forgot', small, limited('forgot'), async (c) => {
   const body: unknown = await c.req.json().catch(() => null);
   await withDb(c.env, (db) => askReset(db, body));
   return c.body(null, 204);
@@ -93,7 +94,7 @@ app.post('/password', small, async (c) => {
 });
 
 /** Enregistre une commande, au nom du client s'il est connecté. Les prix viennent de la base, jamais du téléphone. */
-app.post('/orders', bodyLimit({ maxSize: 32 * 1024 }), async (c) => {
+app.post('/orders', bodyLimit({ maxSize: 32 * 1024 }), limited('order'), async (c) => {
   const body: unknown = await c.req.json().catch(() => null);
   const order = readOrder(body);
   // `back` : l'application sait ouvrir la page de Stripe, et y revenir.

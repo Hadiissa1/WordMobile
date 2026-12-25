@@ -33,7 +33,7 @@ Dans les quatre technos, quand l'application connaît l'adresse du serveur, les 
 - **Retiré** (`available` à `false`, ou ligne effacée) : sa carte disparaît.
 - **Ajouté** : il a une carte au dessin de la dernière de la liste, dans l'écran qui montre le plus d'articles, sa propre fiche, et la recherche le trouve.
 
-Les articles sont relus à l'ouverture et au retour dans l'application. Sans connexion, les derniers lus restent ; avec une base vide, ceux du dessin.
+Les articles sont relus à l'ouverture et au retour dans l'application. Si le serveur ne répond pas (une offre gratuite s'endort et met une minute à se réveiller), l'application redemande jusqu'à cinq fois ; en attendant, les derniers lus restent. Avec une base vide, ceux du dessin.
 
 ### La commande
 
@@ -76,7 +76,7 @@ Les deux champs vont ensemble. Aucun autre n'est accepté : une adresse ou un mo
 | Les quatre serveurs, lancés sur PostgreSQL : articles, commandes, doublons, refus | `scripts/check-server.mjs` |
 | Docker : le serveur et sa base démarrent ensemble | CI, « Serveur des applications » |
 | Un achat dans l'application écrite : refus, coupure, puis commande reçue | `scripts/check-order.mjs` |
-| Prix, nom, retrait, ajout, recherche, fiche, panier, hors connexion | `scripts/check-catalog.mjs` |
+| Prix, nom, retrait, ajout, recherche, fiche, panier, hors connexion, réveil du serveur | `scripts/check-catalog.mjs` |
 | En Flutter : le même parcours entier, avec le vrai serveur et un faux Stripe | `scripts/check-flutter/serveur_test.dart` |
 | En Jetpack Compose et en SwiftUI (simulateur iPhone) : le même parcours | `scripts/check-compose/ServeurTest.kt`, `scripts/check-swiftui/Achat.swift` |
 | `services` permis et refusé (5 cas) | `conformance/cases.json` |
@@ -88,5 +88,5 @@ Les deux champs vont ensemble. Aucun autre n'est accepté : une adresse ou un mo
 - Un article ajouté n'apparaît que dans une liste. Le reste de sa fiche (description, avis, couleurs) est celui du dessin.
 - Seuls les articles qui ouvrent une fiche suivent la base ; les autres textes restent ceux du dessin.
 - Les articles sont lus en une fois, 500 au plus.
-- `POST /orders`, `/account`, `/session` et `/password/forgot` sont ouverts à tous : une limite de demandes est à régler chez l'hébergeur avant de publier.
+- Le serveur refuse les demandes en masse d'un même visiteur (20 commandes en dix minutes, dix comptes par heure ; `src/limits.ts`). Une attaque venue de milliers d'adresses s'arrête chez l'hébergeur. L'adresse du visiteur est celle que donne chaque hébergeur ; avec Docker derrière un relais, elle se règle dans `CLIENT_IP_HEADER`.
 - MySQL, MongoDB, Firebase et D1 de Cloudflare ne sont pas proposés.

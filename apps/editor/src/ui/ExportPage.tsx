@@ -11,7 +11,7 @@ import type { CodeState } from "./useCode";
 import { GitHubSend } from "./GitHubSend";
 import { Thumb } from "./StartPage";
 
-export function ExportPage({ design, screen, link, dirty, problems, apiUrl, code, onDownload, onCheck, onOpenCloud, onClose }: {
+export function ExportPage({ design, screen, link, dirty, problems, apiUrl, code, onDownload, onLaunch, onCheck, onOpenCloud, onClose }: {
   design: Design;
   screen: Screen;
   link: CloudLink | null;
@@ -21,6 +21,7 @@ export function ExportPage({ design, screen, link, dirty, problems, apiUrl, code
   apiUrl: string;
   code: CodeState;
   onDownload: () => void;
+  onLaunch: () => void;
   onCheck: () => void;
   onOpenCloud: () => void;
   onClose: () => void;
@@ -71,6 +72,18 @@ export function ExportPage({ design, screen, link, dirty, problems, apiUrl, code
             ) : null}
             {link && dirty ? <p className="notice">Des changements ne sont pas encore enregistrés en ligne : Claude Code lirait la version précédente.</p> : null}
 
+            {code.project ? (
+              <section className="page-row launch-offer">
+                <div>
+                  <h2>Mettre l'application en ligne</h2>
+                  <p>Sa base, son serveur, puis votre téléphone : une étape à la fois, avec les liens et les textes à copier.</p>
+                </div>
+                <button type="button" className="primary" onClick={onLaunch}>
+                  {design.services ? "Continuer pas à pas" : "Commencer pas à pas"}
+                </button>
+              </section>
+            ) : null}
+
             <section className="page-row">
               <div>
                 <h2>1. L'application</h2>
@@ -84,7 +97,7 @@ export function ExportPage({ design, screen, link, dirty, problems, apiUrl, code
                 )}
               </div>
               {code.project ? (
-                <button type="button" className="primary" onClick={code.download}>
+                <button type="button" onClick={code.download}>
                   Télécharger le projet
                 </button>
               ) : null}

@@ -26,24 +26,31 @@ export function useRefresh(ready: boolean) {
   useEffect(() => {
     if (!URL || !ready) return;
     let stopped = false;
-    const load = async () => {
+    let again: ReturnType<typeof setTimeout>;
+    /** Un serveur gratuit endormi met une minute à se réveiller : on redemande jusqu'à cinq fois. */
+    const load = async (attempt = 1) => {
+      clearTimeout(again);
+      let done = false;
       const wait = new AbortController();
       const timer = setTimeout(() => wait.abort(), 20_000);
       try {
         const answer = await fetch(`${URL}/articles`, { signal: wait.signal });
         const { articles: rows } = (await answer.json()) as { articles?: Row[] };
         // Une photo gardée par le serveur commence par « / ».
-        if (answer.ok && Array.isArray(rows) && !stopped) keep(rows.map((r) => (r.image_url?.startsWith('/') ? { ...r, image_url: `${URL}${r.image_url}` } : r)));
+        done = answer.ok && Array.isArray(rows);
+        if (done && rows && !stopped) keep(rows.map((r) => (r.image_url?.startsWith('/') ? { ...r, image_url: `${URL}${r.image_url}` } : r)));
       } catch {
         // Pas de connexion : les derniers articles lus restent.
       } finally {
         clearTimeout(timer);
       }
+      if (!done && !stopped && attempt < 5) again = setTimeout(() => void load(attempt + 1), 5_000);
     };
     void load();
     const back = AppState.addEventListener('change', (state) => state === 'active' && void load());
     return () => {
       stopped = true;
+      clearTimeout(again);
       back.remove();
     };
   }, [ready, keep]);

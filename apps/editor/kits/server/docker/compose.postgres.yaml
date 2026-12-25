@@ -13,6 +13,7 @@ services:
       EMAIL_KEY: ${EMAIL_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
       PUBLIC_URL: ${PUBLIC_URL:-}
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
     depends_on:
       db: { condition: service_healthy }
   db:

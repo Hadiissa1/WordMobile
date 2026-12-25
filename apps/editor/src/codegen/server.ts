@@ -8,6 +8,7 @@ import { searchWords } from "../model/behavior";
 import { cartIn } from "../model/cart";
 import { amountOf, PRICE } from "../model/money";
 import { databaseOf, hostingOf, needsOnlineDatabase, type Services } from "../model/services";
+import { SUPABASE_CA } from "../model/supabaseCa";
 import type { Design } from "../model/types";
 import type { CodeFile, GeneratedProject } from "./common";
 import { serverKit as KIT } from "./kits";
@@ -78,6 +79,13 @@ function seed(rows: Row[], fees: number): string {
 
 /* ---------- Les réglages ---------- */
 
+/** Le certificat est public : le donner ici évite de le chercher. */
+const CA_LINES = `      # Certificat public de Supabase, le même pour tous ses projets : pas un secret.
+      - key: DATABASE_CA
+        value: |
+${SUPABASE_CA.trimEnd().replace(/^/gm, "          ")}
+`;
+
 const VERSIONS = { stripe: "23.4.0", hono: "5.0.5", pg: "8.23.1", node: "2.2.0", types: "8.23.1", wrangler: "4.177.0", tsx: "4.23.16", typescript: "5.9.3", nodeTypes: "22.20.8" };
 
 function packageJson(slug: string, { hosting }: Services): string {
@@ -142,6 +150,7 @@ function env(s: Services): string {
     "EMAIL_KEY=",
     'EMAIL_FROM=""',
     ...(knowsItself(s) ? [] : ["# Adresse publique de ce serveur, mise dans ces e-mails.", "PUBLIC_URL="]),
+    ...(s.hosting === "docker" ? ["# Derrière un relais (Caddy, nginx) : l'en-tête où il écrit l'adresse du visiteur, comme X-Real-IP.", "CLIENT_IP_HEADER="] : []),
     "",
   ].join("\n");
 }
@@ -163,7 +172,7 @@ Sans GitHub : \`npm run deploy\` depuis ce dossier.`,
 4. \`npm run deploy\``,
   render: (s) => `1. Envoyez le projet sur GitHub. \`render.yaml\`, à sa racine, décrit le serveur.
 2. Sur https://dashboard.render.com, choisissez **New > Blueprint** puis ce dépôt.
-3. Render demande \`DATABASE_URL\`${s.database === "supabase" ? " et `DATABASE_CA`" : ""} : collez-les là, pas dans le dépôt.`,
+3. Render demande \`DATABASE_URL\` : collez-la là, pas dans le dépôt.${s.database === "supabase" ? " Le certificat public de Supabase (`DATABASE_CA`) est déjà dans `render.yaml`." : ""}`,
   docker: () => `\`\`\`sh
 docker compose up -d --build
 \`\`\`
@@ -373,8 +382,13 @@ téléphones y écrivent souvent. Vous pouvez aussi mettre l'adresse \`https://\
   un client en reçoit trois par heure au plus.
 - Le total compte les articles et la table \`fees\` (livraison, service), remplie depuis le
   dessin.${rows.length ? ` Si vous changez ces frais, changez aussi \`fees\` dans \`${LINKS[app.target].fees}\` de l'application.` : ""}
-- \`POST /orders\`, \`/account\`, \`/session\` et \`/password/forgot\` sont ouverts à tous : ajoutez une limite de demandes chez votre hébergeur
-  avant de publier l'application.
+- Un même visiteur envoie 20 commandes au plus en dix minutes, crée dix comptes par heure, essaie
+  30 connexions en dix minutes. Au-delà, le serveur répond 429. Ces limites se règlent dans
+  \`src/limits.ts\` ; le compte est dans la table \`visits\`, effacée au fil du temps.${s.hosting === "docker" ? `
+- Derrière un relais (Caddy, nginx), donnez dans \`CLIENT_IP_HEADER\` l'en-tête où il écrit
+  l'adresse du visiteur, comme \`X-Real-IP\`. Sans lui, tous les clients comptent ensemble.` : ""}
+- Ces limites arrêtent une personne ou un robot, pas une attaque venue de milliers
+  d'adresses : celle-là s'arrête chez l'hébergeur.
 `;
 }
 
@@ -399,17 +413,19 @@ export function serverFiles(design: Design, s: Services, app: GeneratedProject):
     file("src/email.ts", KIT["src/email.ts"]),
     file("src/passwords.ts", KIT["src/passwords.ts"]),
     file("src/givePhoto.ts", KIT["src/givePhoto.ts"]),
+    file("src/limits.ts", KIT["src/limits.ts"]),
     file("src/orders.ts", KIT["src/orders.ts"]),
     file("src/payments.ts", KIT["src/payments.ts"]),
     file("src/photos.ts", KIT["src/photos.ts"]),
     file("src/pool.ts", KIT["src/pool.ts"]),
     file("src/db.ts", hosting === "cloudflare" ? KIT["cloudflare/db.ts"] : KIT["node/db.ts"].replace("__MAX__", hosting === "vercel" ? "3" : "10")),
+    file("src/visitor.ts", KIT[`visitor/${hosting}.ts`]),
     file("src/index.ts", serves ? KIT["node/serve.ts"] : hosting === "vercel" ? KIT["vercel/index.ts"] : "export { default } from './app.js';\n"),
     ...(hosting === "vercel" ? [file("scripts/dev.ts", KIT["node/serve.ts"].replace("./app.js", "../src/app.js"))] : []),
     ...(hosting === "cloudflare" ? [file("wrangler.jsonc", named("cloudflare/wrangler.jsonc"))] : []),
     ...(hosting === "docker"
       ? [file("Dockerfile", KIT["docker/Dockerfile"]), file(".dockerignore", KIT["docker/dockerignore"]), file("compose.yaml", KIT[`docker/compose.${s.database === "postgresql" ? "postgres" : "remote"}.yaml`])]
       : []),
-    ...(hosting === "render" ? [{ path: "render.yaml", content: named("render/render.yaml").replace("__CA__\n", s.database === "supabase" ? "      - key: DATABASE_CA\n        sync: false\n" : "") }] : []),
+    ...(hosting === "render" ? [{ path: "render.yaml", content: named("render/render.yaml").replace("__CA__\n", s.database === "supabase" ? CA_LINES : "") }] : []),
   ];
 }
