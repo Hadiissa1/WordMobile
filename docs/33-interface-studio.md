@@ -36,6 +36,9 @@ son identité et ses pages. Les fonctions des étapes 1 à 13 y sont toutes.
   Au départ, elle montre IA, Parcours, Vérifier et Projet ; « Plus » montre les
   autres et le navigateur s'en souvient. Un outil ouvert, ou qui a des notes ou
   des changements à relire, reste toujours visible.
+- **Petite fenêtre d'ordinateur** : la gauche et la droite restent, plus
+  étroites. Une partie à la fois, avec les boutons du bas, seulement sous
+  640 px (téléphone).
 - **Des mots simples** : les éléments portent leur texte, les couleurs et les
   tailles un nom français (`tokenName`, `src/ui/fields.tsx`). L'identifiant et
   le rôle sont en bas du panneau, sous « Pour les développeurs ».

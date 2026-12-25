@@ -105,3 +105,22 @@ test("sur un téléphone, rien n'est recouvert et le studio tient dans l'écran"
     await browser.close();
   }
 });
+
+test("dans une petite fenêtre d'ordinateur, la gauche et la droite restent visibles", { timeout: 60_000 }, async () => {
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+  try {
+    const p = await browser.newPage({ viewport: { width: 800, height: 435 } });
+    await p.goto(EDITOR);
+    await p.getByText("Je ne sais pas").click();
+    await p.getByRole("radio", { name: /^E-commerce/ }).check();
+    await p.getByRole("button", { name: "Commencer", exact: true }).click();
+    await p.locator(".badge.ok").waitFor();
+    for (const part of [".workspace > .left", ".stage-main .phone", ".workspace > .right", ".workspace > .rail"]) {
+      const box = await p.locator(part).boundingBox();
+      assert.ok(box && box.width > 40 && box.x >= 0 && box.x + box.width <= 801, `${part} ${JSON.stringify(box)}`);
+    }
+    assert.equal(await p.locator(".pane-nav").isVisible(), false);
+  } finally {
+    await browser.close();
+  }
+});
