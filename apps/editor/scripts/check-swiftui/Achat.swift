@@ -117,7 +117,8 @@ final class Achat: Vivant {
         let one = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'")).firstMatch
         XCTAssertTrue(one.waitForExistence(timeout: 40), "aucune photo : \(app.images.allElementsBoundByIndex.map(\.label))\(shown)")
         // La galerie d'iOS montre ses photos avant d'écouter le doigt : tant qu'elle reste, on touche encore.
-        for _ in 1...4 where one.exists && one.isHittable {
+        // Ses photos ne se disent jamais « touchables » (isHittable) : elles vivent dans une autre application.
+        for _ in 1...4 where one.exists {
             one.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             if one.waitForNonExistence(timeout: 10) { break }
         }

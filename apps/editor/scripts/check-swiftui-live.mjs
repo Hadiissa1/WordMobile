@@ -89,7 +89,7 @@ for (const [id, only] of asked.length ? asked : [["ecommerce", "Boutique"], ["me
   // Les derniers gestes avant l'échec.
   if (status !== 0) {
     const { stdout } = spawnSync("xcrun", ["xcresulttool", "get", "test-results", "activities", "--test-id", `${only}/test${only}()`, "--path", join(work, `${id}.xcresult`)], { encoding: "utf8", maxBuffer: 1 << 28 });
-    console.log([...(stdout ?? "").matchAll(/"title" : "(.*)"/g)].map((m) => m[1]).slice(-60).join("\n"));
+    console.log([...(stdout ?? "").matchAll(/"title" : "(.*)"/g)].map((m) => m[1]).filter((t) => !/^(Checking|Capturing|Debug description)/.test(t)).slice(-60).join("\n"));
   }
   failed ||= status !== 0;
 }
