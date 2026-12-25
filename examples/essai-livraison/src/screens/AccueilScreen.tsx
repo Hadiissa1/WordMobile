@@ -7,6 +7,7 @@ import { Input } from '../components/Input';
 import { SearchResults } from '../components/SearchResults';
 import { Press } from '../components/motion';
 import { useNav } from '../navigation/useNav';
+import { useCart } from '../cart';
 import { search } from '../search';
 import { type Colors, font, motion, radius, space, useStyles } from '../theme';
 
@@ -14,12 +15,13 @@ import { type Colors, font, motion, radius, space, useStyles } from '../theme';
 export function AccueilScreen() {
   const nav = useNav();
   const { c, styles } = useStyles(makeStyles);
+  const cart = useCart();
   const [query, setQuery] = useState('');
   // Où chercher : les textes de chaque élément.
   const found = search([query], {
     'resto-1': 'Green Bowl Kitchen ⭐ 4,8 · 20–30 min · Livraison 1,99 € Bowls, poulet grillé et légumes frais',
-    'resto-2': 'Bella Pizza ⭐ 4,6 · 25–40 min · Livraison 2,49 € Pizzas artisanales et recettes italiennes',
-    'resto-3': 'Umami Street ⭐ 4,7 · 30–40 min · Livraison 1,49 € Cuisine asiatique et plats réconfortants',
+    'resto-2': 'Bella Pizza ⭐ 4,6 · 25–40 min · Livraison 1,99 € Pizzas artisanales et recettes italiennes',
+    'resto-3': 'Umami Street ⭐ 4,7 · 30–40 min · Livraison 1,99 € Cuisine asiatique et plats réconfortants',
   });
   return (
     <ScrollView
@@ -64,7 +66,7 @@ export function AccueilScreen() {
       {found.shows('resto-1') && (
         <Press testID="resto-1" onPress={() => nav.go('plat')} style={styles.resto1}>
           <View testID="resto-1-row" style={styles.resto1Row}>
-            <Icon testID="resto-1-icon" name="coffee" size={28} color={c.text} />
+            <Icon testID="resto-1-icon" name="utensils" size={28} color={c.text} />
             <View testID="resto-1-copy" style={styles.resto1Copy}>
               <Text testID="resto-1-name" style={styles.resto1Name}>Green Bowl Kitchen</Text>
               <Text testID="resto-1-meta" style={styles.resto1Meta}>
@@ -78,13 +80,13 @@ export function AccueilScreen() {
         </Press>
       )}
       {found.shows('resto-2') && (
-        <Press testID="resto-2" onPress={() => nav.go('plat')} style={styles.resto2}>
+        <Press testID="resto-2" onPress={() => nav.go('plat-pizza')} style={styles.resto2}>
           <View testID="resto-2-row" style={styles.resto2Row}>
-            <Icon testID="resto-2-icon" name="coffee" size={28} color={c.text} />
+            <Icon testID="resto-2-icon" name="utensils" size={28} color={c.text} />
             <View testID="resto-2-copy" style={styles.resto2Copy}>
               <Text testID="resto-2-name" style={styles.resto2Name}>Bella Pizza</Text>
               <Text testID="resto-2-meta" style={styles.resto2Meta}>
-                {'⭐ 4,6  ·  25–40 min  ·  Livraison 2,49 €'}
+                {'⭐ 4,6  ·  25–40 min  ·  Livraison 1,99 €'}
               </Text>
             </View>
           </View>
@@ -94,13 +96,13 @@ export function AccueilScreen() {
         </Press>
       )}
       {found.shows('resto-3') && (
-        <Press testID="resto-3" onPress={() => nav.go('plat')} style={styles.resto3}>
+        <Press testID="resto-3" onPress={() => nav.go('plat-ramen')} style={styles.resto3}>
           <View testID="resto-3-row" style={styles.resto3Row}>
-            <Icon testID="resto-3-icon" name="coffee" size={28} color={c.text} />
+            <Icon testID="resto-3-icon" name="utensils" size={28} color={c.text} />
             <View testID="resto-3-copy" style={styles.resto3Copy}>
               <Text testID="resto-3-name" style={styles.resto3Name}>Umami Street</Text>
               <Text testID="resto-3-meta" style={styles.resto3Meta}>
-                {'⭐ 4,7  ·  30–40 min  ·  Livraison 1,49 €'}
+                {'⭐ 4,7  ·  30–40 min  ·  Livraison 1,99 €'}
               </Text>
             </View>
           </View>
@@ -111,7 +113,7 @@ export function AccueilScreen() {
       )}
       <Button
         testID="home-basket"
-        label="Voir mon panier · 14,90 €"
+        label={cart.total('Voir mon panier · 14,90 €')}
         onPress={() => nav.go('panier')}
         press={motion.fast}
       />

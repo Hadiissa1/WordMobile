@@ -23,7 +23,7 @@ export function PanierScreen() {
       contentContainerStyle={styles.cartRootContent}
     >
       <Header testID="cart-header" title="Mon panier" onBack={() => nav.back()} />
-      <Text testID="cart-subtitle" style={styles.cartSubtitle}>Votre commande chez Green Bowl Kitchen</Text>
+      <Text testID="cart-subtitle" style={styles.cartSubtitle}>Votre commande Miam Express</Text>
       {cart.has('cart-item') && (
         <View testID="cart-item" style={styles.cartItem}>
           <View testID="cart-product" style={styles.cartProduct}>
@@ -74,7 +74,7 @@ export function PanierScreen() {
       <CartLines />
       <View testID="delivery" style={styles.delivery}>
         <Text testID="delivery-heading" style={styles.deliveryHeading}>Livraison</Text>
-        <Text testID="delivery-estimate" style={styles.deliveryEstimate}>Estimée dans 20–30 min</Text>
+        <Text testID="delivery-estimate" style={styles.deliveryEstimate}>Estimée dans 20–40 min</Text>
         <Text testID="delivery-note" style={styles.deliveryNote}>
           Adresse à renseigner lors de la commande
         </Text>
@@ -87,7 +87,7 @@ export function PanierScreen() {
         </View>
         <View testID="delivery-row" style={styles.deliveryRow}>
           <Text testID="delivery-label" style={styles.deliveryLabel}>Frais de livraison</Text>
-          <Text testID="delivery-price" style={styles.deliveryPrice}>1,99 €</Text>
+          <Text testID="delivery-price" style={styles.deliveryPrice}>{cart.fee('1,99 €')}</Text>
         </View>
         <View testID="total-row" style={styles.totalRow}>
           <Text testID="total-label" style={styles.totalLabel}>Total</Text>
@@ -103,13 +103,6 @@ export function PanierScreen() {
         label="Continuer mes achats"
         variant="secondary"
         onPress={() => nav.go('accueil')}
-        press={motion.fast}
-      />
-      <Button
-        testID="cart-back-dish"
-        label="← Voir le plat"
-        variant="secondary"
-        onPress={() => nav.go('plat')}
         press={motion.fast}
       />
     </ScrollView>

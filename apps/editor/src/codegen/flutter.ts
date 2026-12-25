@@ -220,6 +220,7 @@ class ScreenWriter {
         return `cart.line(${dartString(said.line)}, ${own})`;
       case "paid":
       case "total":
+      case "fee":
         return `cart.${said.by}(${own})`;
       case "account":
         return `${this.read("account")}.${said.word}(${own})`;

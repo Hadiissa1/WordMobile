@@ -196,7 +196,7 @@ export function formsOf(design: Design): Map<string, ScreenForms> {
       const visit = (el: Element, path: Element[]) => {
         // Une ligne du panier, ou une carte qui ouvre une autre fiche, parle d'autre chose.
         if (own?.lines.has(el.id) || links?.has(el.id)) return;
-        if (textOf(el) && !follows?.has(el.id) && !own?.totals.has(el.id) && !own?.receipts.has(el.id) && !own?.follows.has(el.id)) found.push({ el, path });
+        if (textOf(el) && !follows?.has(el.id) && !own?.totals.has(el.id) && !own?.fees.has(el.id) && !own?.receipts.has(el.id) && !own?.follows.has(el.id)) found.push({ el, path });
         if (isContainer(el)) el.children.forEach((c) => visit(c, [...path, el]));
       };
       visit(p.root, []);

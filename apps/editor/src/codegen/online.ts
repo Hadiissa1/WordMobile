@@ -29,7 +29,7 @@ export function onlineOf(design: Design): { catalog: Catalog | null; accounts: M
 export type Said =
   | { by: "item"; part: Part }
   | { by: "line"; line: string }
-  | { by: "paid" | "total" | "placed" | "sheet" | "drawn" }
+  | { by: "paid" | "total" | "fee" | "placed" | "sheet" | "drawn" }
   | { by: "account"; word: AccountWord }
   | { by: "catalog"; id: string; part: Part };
 /** `item` : on dessine la carte d'un article de la base, et non celle du design. */
@@ -38,11 +38,12 @@ export function saidBy(live: Live, online: Online | null, item: Article | null, 
     const part = partOf({ id, type: "text", content: text }, item);
     return part ? { by: "item", part } : { by: "drawn" };
   }
-  const { follows, totals, receipts } = live.cart ?? {};
+  const { follows, totals, fees, receipts } = live.cart ?? {};
   const line = follows?.get(id);
   if (line !== undefined) return { by: "line", line };
   if (receipts?.has(id)) return { by: "paid" };
   if (totals?.has(id)) return { by: "total" };
+  if (fees?.has(id)) return { by: "fee" };
   const word = online?.account?.says.get(id);
   if (word) return { by: "account", word };
   if (online && receipts?.size && PAPER.test(text)) return { by: "placed" };

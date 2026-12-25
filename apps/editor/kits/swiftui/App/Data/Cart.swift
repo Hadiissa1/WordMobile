@@ -95,9 +95,15 @@ struct Cart {
         withAmount(text, amountOf(text) + (changes["paid"] as? Double ?? sum(lines)) - sum(drawn))
     }
 
-    /// Un texte qui dit le total ; les frais dessinés restent comptés.
+    /// Un texte qui dit le total ; les frais dessinés restent comptés, sauf pour un panier vide.
     func total(_ text: String) -> String {
-        withAmount(text, amountOf(text) + sum(lines) - sum(drawn))
+        let now = sum(lines)
+        return withAmount(text, now == 0 ? 0 : amountOf(text) + now - sum(drawn))
+    }
+
+    /// Un texte qui dit les frais (livraison, service) : rien pour un panier vide.
+    func fee(_ text: String) -> String {
+        sum(lines) == 0 ? withAmount(text, 0) : text
     }
 
     private func sum(_ lines: [CartLine]) -> Double {

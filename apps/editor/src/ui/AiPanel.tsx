@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, explain, type AiChange, type AiJob, type AiKind, type AiProposal, type AiUsage, type ApiClient } from "../api/client";
 import type { ScreenState } from "@wordmobile/schema";
 import { buildRequest, type Applied } from "../model/ai";
+import { findById } from "../model/tree";
 import type { Design } from "../model/types";
 import type { Place } from "../model/zone";
 import type { CloudLink } from "./CloudPanel";
@@ -22,6 +23,8 @@ import { captureUrl } from "../model/capture";
 import { MAX_IMPORT, MAX_PROMPT, overflows } from "../model/importedPrompt";
 import { ImportedPrompt } from "./ImportedPrompt";
 import { MicButton, MicNote, useDictation, VoiceLang } from "./Dictation";
+import { AskElsewhere } from "./AskElsewhere";
+import { shownName } from "./zone";
 import { StyleMemoryBox, type StyleMemoryState } from "./StyleMemory";
 
 export type AiMode = "generate" | "recreate" | "import" | "screen" | "zone" | "edit" | "insert";
@@ -270,6 +273,9 @@ export function AiPanel({
     }
   };
 
+  // La demande déjà écrite reste là : elle repart d'ici, ou se copie pour Claude ou ChatGPT.
+  const target = zoneId && screen ? findById(screen.root, zoneId) : null;
+  const elsewhere = <AskElsewhere address={new URL("/mcp", api.baseUrl).toString()} request={prompt.trim() ? `Dans WordMobile, projet « ${link?.projectName ?? design.project} », écran « ${screen?.name} »${target ? `, élément « ${shownName(target)} » (${target.id})` : ""} : ${prompt.trim()}` : null} />;
   if (!signedIn || !link) {
     return (
       <div className="ai-panel">
@@ -277,13 +283,16 @@ export function AiPanel({
         <button type="button" onClick={onOpenCloud}>
           {signedIn ? "Projets en ligne" : "Se connecter"}
         </button>
+        {prompt.trim() ? <p className="small">Votre demande est gardée : « {prompt.trim()} »</p> : null}
+        {elsewhere}
       </div>
     );
   }
   if (usage && !usage.enabled) {
     return (
       <div className="ai-panel">
-        <p className="notice">L'IA n'est pas activée sur ce serveur (clé de l'API Claude absente, voir docs/20).</p>
+        <p className="notice">Ici, les demandes passent par Claude ou ChatGPT : l'IA n'est pas activée sur ce serveur.</p>
+        {elsewhere}
       </div>
     );
   }

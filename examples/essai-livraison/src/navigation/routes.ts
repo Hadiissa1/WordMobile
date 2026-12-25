@@ -2,6 +2,8 @@
 export type ScreenId =
   | 'accueil'
   | 'plat'
+  | 'plat-pizza'
+  | 'plat-ramen'
   | 'panier'
   | 'merci'
   | 'paiement';

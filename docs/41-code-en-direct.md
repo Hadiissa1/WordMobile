@@ -112,7 +112,7 @@ SwiftUI se vérifie sur un Mac de GitHub, une ressource rare. L'intégration con
 
 - Essayé sur un vrai téléphone Android en React Native, avec Expo Go. Le reste a été compilé et affiché dans les tests de Flutter et d'Android, et dans le simulateur d'iPhone.
 - Les données restent celles du design ; la recherche et les filtres y cherchent ([document 44](44-boutons-et-recherche.md)). Brancher une API reste le travail du projet, par exemple avec Claude Code.
-- Les icônes sont celles de Feather, de Material ou d'Apple : proches de l'aperçu, pas identiques. En Compose, ce sont celles de l'aperçu.
+- Les icônes sont celles de Feather (et les couverts de Material), de Material ou d'Apple : proches de l'aperçu, pas identiques. En Compose, ce sont celles de l'aperçu.
 - La police est téléchargée depuis Google Fonts quand elle y est connue ; sinon celle du téléphone est utilisée. En Compose et en SwiftUI, il faut poser ses fichiers dans le projet ; son `README.md` dit où.
 - En Flutter et en Compose, deux objets 3D qui se traversent peuvent être mal superposés.
 - En SwiftUI, le geste « glisser pour revenir » n'existe pas : le bouton retour, si.

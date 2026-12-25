@@ -13,7 +13,8 @@
 | « Quantité 1 », « Qté 1 », « x1 » et le prix d'une ligne | Suivent la quantité |
 | Couleur ou taille choisie sur la fiche | Elle suit l'article : « Noir, quantité 1 ». Le même article dans une autre couleur a sa propre ligne |
 | Bouton « Payer » de la page de paiement | Son lien s'ouvre et le panier est vide ; la page suivante garde le montant payé |
-| Total et sous-total, « Payer 79,70 € » dans la page de paiement | Suivent le panier ; les frais dessinés restent comptés |
+| Total et sous-total, « Payer 79,70 € » dans la page de paiement | Suivent le panier ; les frais dessinés restent comptés. Pour un panier vide, le total et les frais disent 0,00 € |
+| « Voir mon panier · 14,90 € », dans n'importe quelle page | Suit le panier, si le montant dessiné est celui du panier |
 | Icône corbeille ou croix, « Retirer » dans une ligne | La ligne part |
 | Icônes ou boutons plus et moins dans une ligne | La quantité change |
 | Plus aucun article | « Votre panier est vide. » |

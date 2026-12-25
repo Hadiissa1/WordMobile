@@ -4,6 +4,7 @@ import { findById } from "../model/tree";
 import { isContainer, type Element } from "../model/types";
 import { zoneOf, type Box, type Place, type Rect, type Zone } from "../model/zone";
 import { typeName } from "./Inspector";
+import { writtenText } from "./TextEdit";
 
 function clip(a: Rect, b: Rect): Rect {
   const left = Math.max(a.left, b.left);
@@ -136,6 +137,12 @@ const QUICK: { key: string; label: string }[] = [
   { key: "button-primary", label: "Bouton" },
 ];
 
+/** Ce que la personne lit sur l'élément ; son identifiant s'il n'a pas de texte. */
+export function shownName(el: Element): string {
+  const text = writtenText(el)?.value.replace(/\s+/g, " ").trim();
+  return !text ? el.id : text.length > 32 ? `${text.slice(0, 31).trimEnd()}…` : text;
+}
+
 export function ZoneBar({ root, selected, place, circling, onCircle, onAdd, onMore, onAskInsert, onAskEdit, onProps, onPlace, onClear }: {
   root: Element;
   selected: Element | null;
@@ -152,15 +159,16 @@ export function ZoneBar({ root, selected, place, circling, onCircle, onAdd, onMo
   onPlace: () => void;
   onClear: () => void;
 }) {
-  const name = (el: Element) => (el.id === root.id ? "l'écran" : `${typeName(el.type)} « ${el.id} »`);
+  const name = (el: Element) => (el.id === root.id ? "l'écran" : `${typeName(el.type)} « ${shownName(el)} »`);
   let text: ReactNode;
   let actions: ReactNode = null;
   if (place) {
     const parent = findById(root, place.parentId);
+    const after = place.afterId ? findById(root, place.afterId) : null;
     const empty = parent && isContainer(parent) && !parent.children.length;
     text = (
       <>
-        <strong>Ajouter ici</strong> <span className="muted">{empty ? "" : place.afterId ? `après « ${place.afterId} », ` : "en premier, "}dans {parent ? name(parent) : ""}</span>
+        <strong>Ajouter ici</strong> <span className="muted">{empty ? "" : place.afterId ? `après « ${after ? shownName(after) : place.afterId} », ` : "en premier, "}dans {parent ? name(parent) : ""}</span>
       </>
     );
     actions = (
@@ -202,7 +210,7 @@ export function ZoneBar({ root, selected, place, circling, onCircle, onAdd, onMo
         <span className="zone-bar-text">{text}</span>
         {place && selected && selected.id !== root.id ? (
           <button type="button" onClick={onAskEdit}>
-            ✦ Modifier « {selected.id} »
+            ✦ Modifier « {shownName(selected)} »
           </button>
         ) : null}
         <button type="button" className={circling ? "active" : undefined} aria-pressed={circling} onClick={onCircle} title="Tracer un rectangle sur le téléphone (Échap pour arrêter)">
