@@ -74,3 +74,16 @@ test("choisir Flutter et le modèle e-commerce, le parcourir, l'enregistrer", { 
     await browser.close();
   }
 });
+
+test("sur un téléphone, rien ne recouvre les boutons du haut", { timeout: 60_000 }, async () => {
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+  try {
+    const p = await browser.newPage({ viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true });
+    await p.goto(EDITOR);
+    // Un vrai toucher : Playwright refuse si un autre élément est posé dessus.
+    await p.getByRole("button", { name: "Se connecter" }).tap({ timeout: 5_000 });
+    await p.getByRole("dialog", { name: "Projets en ligne" }).waitFor();
+  } finally {
+    await browser.close();
+  }
+});

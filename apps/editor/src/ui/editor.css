@@ -640,6 +640,10 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 .start-go > button { min-height: 46px; }
 @media (max-width: 820px) {
   .start { overflow-y: auto; }
+  /* La page défile : la barre garde sa hauteur, sinon la suite recouvre « Se connecter ». */
+  .start > .topbar { flex: none; }
+  .start .cloud { flex-wrap: wrap; }
+  .start .cloud button { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .start-body { display: block; }
   .start-main, .start-first { padding: 20px 16px; overflow: visible; flex: none; }
   .start h1, .page h1 { font-size: 26px; }
