@@ -19,15 +19,23 @@ private struct ProfilePhoto: ViewModifier {
                     if let photo {
                         AsyncImage(url: photo) { $0.resizable().scaledToFill() } placeholder: { Color.clear }
                             .clipShape(RoundedRectangle(cornerRadius: radius))
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
                     }
                 }
                 .tap(label: photo == nil ? "Choisir votre photo" : "Retirer votre photo") {
-                    if photo == nil { choosing = true } else { account.removePhoto() }
+                    if photo == nil {
+                        // Sans cela, choisir la même photo une deuxième fois ne ferait rien.
+                        chosen = nil
+                        choosing = true
+                    } else {
+                        account.removePhoto()
+                    }
                 }
                 .photosPicker(isPresented: $choosing, selection: $chosen, matching: .images)
                 .onChange(of: chosen) {
                     guard let item = chosen else { return }
-                    chosen = nil
+                    choosing = false
                     account.keepPhoto { (try? await item.loadTransferable(type: Data.self)).flatMap(small) }
                 }
         } else {

@@ -114,6 +114,9 @@ final class Achat: Vivant {
         one.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(button("Retirer votre photo").waitForExistence(timeout: 30), "la photo n'est pas partie\(shown)")
         shot("photo")
+        let end = Date.now.addingTimeInterval(15)
+        while !button("Retirer votre photo").isHittable, Date.now < end { RunLoop.current.run(until: .now + 0.3) }
+        XCTAssertTrue(button("Retirer votre photo").isHittable, "la photo est couverte\(shown)")
         press("Retirer votre photo")
         answer("Retirer votre photo", "Retirer")
         XCTAssertTrue(button("Choisir votre photo").waitForExistence(timeout: 15))
