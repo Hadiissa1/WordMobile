@@ -33,7 +33,8 @@ function readDetails(details: unknown): Detail[] {
 export function readOrder(body: unknown): Order {
   const { key, lines, later, shown_cents: shown, details } = (body ?? {}) as Record<string, unknown>;
   if (!isText(key, 100) || key.length < 16) throw refuse('Commande sans clé.');
-  if (!Array.isArray(lines) || lines.length < 1 || lines.length > 50) throw refuse('Une commande a entre 1 et 50 lignes.');
+  if (Array.isArray(lines) && !lines.length) throw refuse('Votre panier est vide.');
+  if (!Array.isArray(lines) || lines.length > 50) throw refuse('Une commande a entre 1 et 50 lignes.');
   if (shown !== undefined && !Number.isInteger(shown)) throw refuse('Le montant est illisible.');
   return {
     key,
