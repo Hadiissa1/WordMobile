@@ -11,7 +11,7 @@ complet ou un exemple blanc.
 
 | Adresse | Page |
 | --- | --- |
-| `/langage` | Le choix du langage, et « Première visite ? » : l'exemple du prototype de Hadi (Atelier, Sac Horizon à 89 €), six étapes à jouer sur place (`src/ui/FirstExample.tsx`) |
+| `/langage` | Le choix du langage. L'exemple « Première visite ? » est sur la page d'accueil ([doc 54](54-page-d-accueil.md)) |
 | `/modeles` | Les modèles. Sans langage choisi, elle renvoie à `/langage` |
 | `/scenario` | Le [scénario guidé](33-interface-studio.md#le-scénario-guidé), étape par étape |
 | `/catalogue` | Le [catalogue des technos](42-catalogue-de-technos.md) |

@@ -62,7 +62,7 @@ describe("scénario guidé", () => {
 
   it("se joue dans le studio, de la page de démarrage à l'export", async () => {
     open();
-    press("Découvrir le scénario");
+    press("Scénario guidé");
     press(/^Commencer le scénario/);
     await screen.findByText(/Design valide/);
     const coach = () => within(screen.getByRole("complementary", { name: "Scénario guidé en cours" }));

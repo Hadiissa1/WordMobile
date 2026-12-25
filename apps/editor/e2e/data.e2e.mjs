@@ -31,7 +31,7 @@ async function openStudio(browser, design) {
   p.on("console", (m) => m.type() === "error" && !m.text().startsWith("Failed to load resource") && problems.push(m.text()));
   p.on("request", (r) => /\.(jpg|png)/.test(r.url()) && outside.push(r.url()));
   await p.addInitScript((d) => localStorage.getItem("wordmobile.draft.v1") ?? localStorage.setItem("wordmobile.draft.v1", d), JSON.stringify({ design, link: null }));
-  await p.goto(EDITOR);
+  await p.goto(`${EDITOR}/langage`);
   await moreTools(p);
   await p.getByRole("tab", { name: "Données" }).click();
   return { p, problems, outside };

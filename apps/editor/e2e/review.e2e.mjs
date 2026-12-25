@@ -22,7 +22,7 @@ test("relire une proposition de l'IA, changement par changement", { skip: proces
     p.on("console", (m) => m.type() === "error" && problems.push(m.text()));
 
     const name = `Soldes ${Date.now()}`;
-    await p.goto(EDITOR);
+    await p.goto(`${EDITOR}/langage`);
     await p.getByText("Je ne sais pas").click();
     await p.locator('[data-template="ecommerce"]').click();
     await p.getByLabel("Nom du projet").fill(name);

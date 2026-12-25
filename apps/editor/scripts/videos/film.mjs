@@ -1,0 +1,189 @@
+// Filme les gestes montrés sur la page d'accueil, sur le vrai éditeur construit.
+//   node apps/editor/scripts/videos/film.mjs <adresse de l'éditeur> <dossier> [sujet...]
+// Écrit, par sujet, des images et `etapes.json` ; montage.py en fait la vidéo.
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { chromium } from "playwright";
+
+const [url, out, ...only] = process.argv.slice(2);
+if (!url || !out) throw new Error("Usage : node film.mjs <adresse> <dossier> [sujet...]");
+const VIEW = { width: 1280, height: 800 };
+
+/** Une prise : chaque étape est une image, une légende et l'endroit touché. */
+class Take {
+  steps = [];
+  constructor(page, dir) {
+    this.page = page;
+    this.dir = dir;
+  }
+  async #shot(step) {
+    const file = `${String(this.steps.length).padStart(2, "0")}.png`;
+    await this.page.screenshot({ path: path.join(this.dir, file) });
+    this.steps.push({ file, ...step });
+  }
+  async #middle(target) {
+    await target.scrollIntoViewIfNeeded();
+    const b = await target.boundingBox();
+    return [b.x + b.width / 2, b.y + b.height / 2];
+  }
+  /** Montre la page ; `at` : l'endroit à regarder de près. */
+  async see(caption, seconds = 2.4, at = null, zoom = 1.5) {
+    await this.page.waitForTimeout(450);
+    await this.#shot({ caption, seconds, look: at ? await this.#middle(at) : null, zoom: at ? zoom : 1 });
+  }
+  /** Montre où toucher, puis touche. */
+  async tap(caption, target, { seconds = 2, zoom = 1.5, twice = false } = {}) {
+    await this.page.waitForTimeout(350);
+    const tap = await this.#middle(target);
+    await this.#shot({ caption, seconds, look: tap, zoom, tap });
+    await (twice ? target.dblclick() : target.click());
+  }
+  /** Écrit un texte peu à peu. */
+  async type(caption, field, text, zoom = 1.5) {
+    const look = await this.#middle(field);
+    for (let i = 1; i <= 5; i++) {
+      await field.fill(text.slice(0, Math.ceil((text.length * i) / 5)));
+      await this.#shot({ caption, seconds: i < 5 ? 0.28 : 1.2, look, zoom, cut: true });
+    }
+  }
+}
+
+const button = (page, name, exact = true) => page.getByRole("button", { name, exact }).filter({ visible: true }).first();
+const part = (page, id) => page.locator(`.phone [data-wm-id="${id}"]`).first();
+
+/** Ouvre le studio sur un modèle, sans le filmer. */
+async function open(page, model = "E-commerce") {
+  await page.goto(`${url}/langage`);
+  await page.getByText("Je ne sais pas").click();
+  await page.getByRole("radio", { name: new RegExp(`^${model}`) }).check();
+  await button(page, "Commencer").click();
+  await page.locator(".badge.ok").waitFor();
+}
+
+/**
+ * Ce que Claude ou ChatGPT aurait écrit par le connecteur : leur propre
+ * fenêtre n'est pas filmée, le résultat est posé dans le design.
+ */
+async function answer(page) {
+  await page.waitForTimeout(500);
+  await page.evaluate(() => {
+    const key = "wordmobile.draft.v1";
+    const draft = JSON.parse(localStorage.getItem(key));
+    const put = (el) => {
+      const at = el.children?.findIndex((c) => c.id === "voir-les-offres") ?? -1;
+      if (at < 0) return el.children?.some(put) ?? false;
+      const title = el.children.find((c) => c.id === "30-sur-la-rentree");
+      el.children.splice(at, 0, { ...title, id: "compte-a-rebours", content: "02 h 14 min 36 s" });
+      return true;
+    };
+    if (!draft.design.screens.some((s) => put(s.root))) throw new Error("bouton introuvable");
+    // L'éditeur réenregistre en quittant la page : on écrit après lui.
+    window.addEventListener("pagehide", () => localStorage.setItem(key, JSON.stringify(draft)));
+  });
+  await page.goto(url);
+  await part(page, "compte-a-rebours").waitFor();
+}
+
+const SCENES = {
+  async creer(t, page) {
+    await page.goto(`${url}/langage`);
+    await t.see("Dites d'abord où ira votre application", 2.6);
+    await t.tap("Vous hésitez ? Touchez « Je ne sais pas »", page.getByText("Je ne sais pas"));
+    await t.tap("Choisissez un modèle proche de votre idée", page.getByText("E-commerce").first());
+    await t.tap("Touchez « Commencer »", button(page, "Commencer"));
+    await page.locator(".badge.ok").waitFor();
+    await t.see("Votre application est là, avec toutes ses pages", 3);
+    await t.tap("Chaque page s'ouvre d'un clic", page.getByRole("button", { name: /^Panier/ }).filter({ visible: true }).first());
+    await t.see("Panier, paiement, compte : tout est déjà relié", 3.2, page.locator(".phone").first(), 1.25);
+  },
+  async modifier(t, page) {
+    await open(page);
+    const title = part(page, "30-sur-la-rentree");
+    await t.see("Tout se change directement sur l'écran", 2.2);
+    await t.tap("Touchez deux fois un texte", title, { twice: true });
+    const field = page.locator(".text-edit");
+    await field.waitFor();
+    await t.type("Écrivez le vôtre", field, "-50 % ce soir");
+    await field.press("Enter");
+    await t.see("C'est changé", 1.6, title);
+    await t.tap("Choisissez un bouton", part(page, "voir-les-offres"));
+    await t.tap("Touchez la pastille de couleur", button(page, "Changer la couleur"));
+    await t.tap("Prenez une couleur", button(page, "Couleur : Teinte de la couleur principale"));
+    await t.see("Le bouton change tout de suite", 2, part(page, "voir-les-offres"));
+    await t.tap("L'onglet « Thème » change toute l'application", page.getByRole("tab", { name: "Thème" }).or(button(page, "Thème")).first());
+    await page.locator("input[type=color]").filter({ visible: true }).first().fill("#0f766e");
+    await t.see("Une couleur ici, et toutes les pages suivent", 3.4);
+  },
+  async ajouter(t, page) {
+    await open(page, "SaaS");
+    await t.see("Il manque quelque chose sur votre page ?", 2.2);
+    await t.tap("Ouvrez « Ajouter »", page.getByRole("tab", { name: "Ajouter" }).or(button(page, "Ajouter")).first());
+    const search = page.getByPlaceholder(/^Rechercher/).filter({ visible: true }).first();
+    await t.type("Cherchez ce que vous voulez", search, "graphique", 1.6);
+    await t.tap("Un clic, et c'est sur la page", button(page, "Graphique en anneau"));
+    await t.see("Votre graphique est posé", 2.6, page.locator('.phone [data-wm-id^="chart"]').last(), 1.35);
+    await t.tap("Vous pouvez aussi ajouter une page", button(page, "+ Écran", false));
+    await t.see("Une nouvelle page, à remplir à votre façon", 3);
+  },
+  async ia(t, page) {
+    await open(page);
+    await t.tap("Choisissez ce que vous voulez changer", part(page, "voir-les-offres"));
+    const ask = page.getByPlaceholder(/^Décrivez/).filter({ visible: true }).first();
+    await t.type("Décrivez votre idée avec vos mots", ask, "Ajoute un compte à rebours au-dessus du bouton");
+    await t.tap("Envoyez", button(page, "Envoyer à l'IA"));
+    await t.tap("Une seule fois : copiez l'adresse de WordMobile", button(page, "Copier l'adresse"), { seconds: 2.8 });
+    await t.see("Ajoutez-la dans les connecteurs de Claude ou de ChatGPT", 3, button(page, "Copiée ✓", false).or(button(page, "Copier ma demande")).first());
+    await t.tap("Copiez votre demande et collez-la dans Claude ou ChatGPT", button(page, "Copier ma demande"), { seconds: 3 });
+    await t.see("Il dessine dans votre projet, avec votre abonnement", 2.4);
+    await answer(page);
+    await t.see("Rouvrez le projet : c'est sur la page, et dans le code", 3.4, part(page, "voir-les-offres"), 1.35);
+  },
+  async tester(t, page) {
+    await open(page, "Livraison");
+    await t.tap("Touchez « Aperçu »", button(page, "Aperçu"));
+    const phone = page.locator(".preview-page .phone, .preview .phone, [class*=preview] .phone").last();
+    await t.see("L'application s'utilise comme sur un vrai téléphone", 2.8);
+    await t.tap("Changez de page", page.getByRole("button", { name: /^02 / }));
+    await t.see("Les boutons, la recherche et le panier marchent", 2.6, phone, 1.3);
+    await t.tap("Voyez-la en mode sombre", page.getByRole("button", { name: /Clair/ }).filter({ visible: true }).last());
+    await t.see("Tout s'adapte", 2.2, phone, 1.2);
+    await t.tap("Ou ouvrez-la sur votre propre téléphone", page.getByRole("button", { name: "Sur téléphone" }).last(), { seconds: 2.6 });
+  },
+  async code(t, page) {
+    await open(page);
+    await t.tap("Touchez « Les deux »", button(page, "Les deux"));
+    await t.see("Le vrai code s'écrit pendant que vous dessinez", 3);
+    const title = part(page, "30-sur-la-rentree");
+    await title.dblclick();
+    const field = page.locator(".text-edit");
+    await field.waitFor();
+    await t.type("Changez un texte à gauche", field, "Soldes d'hiver");
+    await field.press("Enter");
+    await t.see("Le code a changé aussi", 2.6);
+    await t.tap("Prêt ? Touchez « Exporter »", button(page, "Exporter"));
+    await t.see("Téléchargez le projet, ou envoyez-le sur GitHub", 3);
+    await t.tap("« Commencer pas à pas » vous guide jusqu'à la mise en ligne", button(page, "Commencer pas à pas"), { seconds: 2.8 });
+    await t.see("Chaque étape est expliquée", 3);
+  },
+};
+
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+for (const [name, scene] of Object.entries(SCENES)) {
+  if (only.length && !only.includes(name)) continue;
+  const dir = path.join(out, name);
+  await mkdir(dir, { recursive: true });
+  const context = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 2, locale: "fr-FR", permissions: ["clipboard-read", "clipboard-write"] });
+  const page = await context.newPage();
+  page.setDefaultTimeout(6000);
+  const take = new Take(page, dir);
+  try {
+    await scene(take, page);
+  } catch (error) {
+    console.error(`${name}, étape ${take.steps.length} : ${error.message.slice(0, 500)}`);
+    process.exitCode = 1;
+  }
+  await writeFile(path.join(dir, "etapes.json"), JSON.stringify(take.steps));
+  await context.close();
+  console.log(name, take.steps.length, "images");
+}
+await browser.close();

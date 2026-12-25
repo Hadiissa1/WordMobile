@@ -44,7 +44,7 @@ test("créer un écran depuis un prompt importé", { skip: process.env.WM_AI !==
     p.on("request", (r) => r.method() === "POST" && r.url().endsWith("/ai/jobs") && sent.push(r.postDataJSON()));
 
     const name = `Prompt ${Date.now()}`;
-    await p.goto(EDITOR);
+    await p.goto(`${EDITOR}/langage`);
     await p.getByText("Je ne sais pas").click();
     await p.locator('[data-template="ecommerce"]').click();
     await p.getByLabel("Nom du projet").fill(name);

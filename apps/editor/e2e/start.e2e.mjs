@@ -18,16 +18,19 @@ test("choisir Flutter et le modèle e-commerce, le parcourir, l'enregistrer", { 
     p.on("pageerror", (e) => problems.push(e.message));
     p.on("console", (m) => m.type() === "error" && problems.push(m.text()));
 
+    // La première visite s'ouvre sur l'accueil : les vidéos, l'exemple, puis « Créer ».
     await p.goto(EDITOR);
-    const go = p.getByRole("button", { name: "Commencer", exact: true });
-    assert.equal(await go.count(), 0);
-    if (SHOTS) await p.screenshot({ path: `${SHOTS}/langage.png` });
-    // Une page à elle seule, avec l'exemple ; l'adresse des modèles s'ouvre après.
-    assert.equal(new URL(p.url()).pathname, "/langage");
+    await p.getByRole("button", { name: /^Changer une page/ }).click();
+    await p.waitForFunction(() => document.querySelector("video")?.currentTime > 0.3);
     const visit = p.getByRole("region", { name: "Première visite ?" });
     await visit.getByRole("button", { name: "Appliquer le style", exact: true }).click();
     await visit.getByRole("button", { name: "Ajouter au panier" }).scrollIntoViewIfNeeded();
-    if (SHOTS) await p.screenshot({ path: `${SHOTS}/langage-exemple.png`, fullPage: true });
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/accueil.png` });
+    await p.getByRole("link", { name: "Créer mon application" }).first().click();
+    await p.waitForURL("**/langage");
+    const go = p.getByRole("button", { name: "Commencer", exact: true });
+    assert.equal(await go.count(), 0);
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/langage.png` });
     // Au clavier : les langages sont des boutons, les modèles de vrais boutons radio.
     await p.getByRole("button", { name: /Flutter/ }).focus();
     await p.keyboard.press("Enter");
@@ -79,7 +82,7 @@ test("sur un téléphone, rien n'est recouvert et le studio tient dans l'écran"
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   try {
     const p = await browser.newPage({ viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true });
-    await p.goto(EDITOR);
+    await p.goto(`${EDITOR}/langage`);
     // Un vrai toucher : Playwright refuse si un autre élément est posé dessus.
     await p.getByRole("button", { name: "Se connecter" }).tap({ timeout: 5_000 });
     await p.getByRole("dialog", { name: "Projets en ligne" }).waitFor();
@@ -110,7 +113,7 @@ test("dans une petite fenêtre d'ordinateur, la gauche et la droite restent visi
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   try {
     const p = await browser.newPage({ viewport: { width: 800, height: 435 } });
-    await p.goto(EDITOR);
+    await p.goto(`${EDITOR}/langage`);
     await p.getByText("Je ne sais pas").click();
     await p.getByRole("radio", { name: /^E-commerce/ }).check();
     await p.getByRole("button", { name: "Commencer", exact: true }).click();
@@ -131,7 +134,7 @@ test("les pages en images et la petite barre de l'élément choisi", { timeout: 
     const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const problems = [];
     p.on("pageerror", (e) => problems.push(e.message));
-    await p.goto(EDITOR);
+    await p.goto(`${EDITOR}/langage`);
     await p.getByText("Je ne sais pas").click();
     await p.getByRole("radio", { name: /^E-commerce/ }).check();
     await p.getByRole("button", { name: "Commencer", exact: true }).click();

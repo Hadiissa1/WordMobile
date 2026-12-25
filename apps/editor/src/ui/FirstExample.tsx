@@ -1,7 +1,7 @@
 /**
  * L'exemple de la première visite, repris du prototype de Hadi
  * (design/WordMobile-Studio.html, « Mission 01 / Lancer une boutique ») :
- * six étapes qui se jouent sur la page du langage, sans ouvrir le studio.
+ * six étapes qui se jouent sur la page d'accueil, sans ouvrir le studio.
  */
 import { useState } from "react";
 import { ModelArt } from "./ModelArt";

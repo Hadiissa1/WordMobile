@@ -13,6 +13,15 @@ export function Brand() {
   );
 }
 
+/** Le logo, qui ramène à la page d'accueil. Le design en cours reste gardé dans le navigateur. */
+export function HomeLink() {
+  return (
+    <a className="home-link" href="/accueil" aria-label="WordMobile, accueil">
+      <Brand />
+    </a>
+  );
+}
+
 const PATHS = {
   code: "M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5M13.5 4.5l-3 15",
   download: "M12 4v11M7 10.5l5 5 5-5M5 19.5h14",

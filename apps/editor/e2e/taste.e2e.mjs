@@ -26,7 +26,7 @@ test("apprendre le style de la personne, s'en servir, l'oublier", { skip: proces
     p.on("console", (m) => m.type() === "error" && problems.push(m.text()));
 
     const name = `Goûts ${Date.now()}`;
-    await p.goto(EDITOR);
+    await p.goto(`${EDITOR}/langage`);
     await p.getByText("Je ne sais pas").click();
     await p.locator('[data-template="ecommerce"]').click();
     await p.getByLabel("Nom du projet").fill(name);

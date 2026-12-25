@@ -14,26 +14,6 @@ const saved = () => (JSON.parse(localStorage.getItem(KEY) ?? "null") as { design
 const projectName = () => (screen.getByLabelText("Nom du design") as HTMLInputElement).value;
 
 describe("page de démarrage", () => {
-  it("joue l'exemple de la première visite, sans rien créer", () => {
-    open();
-    const visit = within(screen.getByRole("region", { name: "Première visite ?" }));
-    const press = (name: RegExp) => fireEvent.click(visit.getByRole("button", { name }));
-    press(/^Ouvrir le modèle/);
-    expect(visit.getByText("Sac Horizon")).toBeTruthy();
-    press(/^Sélectionner le bouton →/);
-    press(/^Ajouter au panier/);
-    expect(visit.getByRole("button", { name: "Ajouter au panier" }).className).toContain("styled");
-    press(/^Tester le panier →/);
-    press(/^Valider la commande/);
-    expect(visit.getByText("Commande confirmée")).toBeTruthy();
-    press(/^Voir le brief/);
-    expect(visit.getByText("Sac Horizon → Mon panier → Commande confirmée")).toBeTruthy();
-    press(/^Ouvrir E-commerce/);
-    expect(visit.getByText("Étape 2 sur 6")).toBeTruthy();
-    expect(saved()).toBeUndefined();
-    expect(location.pathname).toBe("/langage");
-  });
-
   it("demande le langage, puis ouvre le modèle choisi, déjà relié", async () => {
     open();
     // Rien d'autre à choisir tant que le langage ne l'est pas.
@@ -72,7 +52,7 @@ describe("page de démarrage", () => {
     const at = (path: string) => waitFor(() => expect(window.location.pathname).toBe(path));
     open();
     await at("/langage");
-    fireEvent.click(screen.getByRole("button", { name: "Découvrir le scénario" }));
+    fireEvent.click(screen.getByRole("button", { name: "Scénario guidé" }));
     await at("/scenario");
     fireEvent.click(screen.getByRole("button", { name: "Nouveau projet" }));
     await at("/langage");

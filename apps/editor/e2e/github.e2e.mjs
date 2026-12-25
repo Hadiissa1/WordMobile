@@ -27,7 +27,7 @@ test("l'application dessinée arrive dans une pull request", { timeout: 60_000 }
       return route.fulfill({ status, headers: cors, json: body });
     });
 
-    await p.goto(EDITOR);
+    await p.goto(`${EDITOR}/langage`);
     await p.getByText("React Native", { exact: true }).first().click();
     await p.getByText(/E-commerce/).first().click();
     await p.getByRole("button", { name: "Commencer", exact: true }).click();
