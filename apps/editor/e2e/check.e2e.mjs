@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { moreTools } from "./open.mjs";
 
 const EDITOR = process.env.WM_EDITOR_URL ?? "http://localhost:4173";
 const SHOTS = process.env.WM_SCREENSHOTS;
@@ -98,13 +99,13 @@ test("les modèles de départ n'ont rien à corriger", { timeout: 120_000 }, asy
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   try {
     const { p: list } = await openCheck(browser);
-    await list.getByText("Pas encore décidé").click();
+    await list.getByText("Je ne sais pas").click();
     await list.locator("[data-template]").first().waitFor();
     const ids = await list.locator("[data-template]").evaluateAll((els) => els.map((e) => e.dataset.template));
     assert.ok(ids.length >= 14, ids.join(", "));
     for (const id of ids) {
       const { p, problems } = await openCheck(browser);
-      await p.getByText("Pas encore décidé").click();
+      await p.getByText("Je ne sais pas").click();
       await p.locator(`[data-template="${id}"]`).click();
       await p.getByRole("button", { name: "Commencer", exact: true }).click();
       await p.getByRole("tab", { name: "Vérifier" }).click();
@@ -112,6 +113,7 @@ test("les modèles de départ n'ont rien à corriger", { timeout: 120_000 }, asy
       assert.deepEqual(await items(p), [], id);
       assert.deepEqual(await p.locator(".check-panel .flow-links li").allInnerTexts(), [], id);
       // Les états dessinés à partir de ces écrans non plus (étape 14).
+      await moreTools(p);
       await p.getByRole("tab", { name: "États" }).click();
       const create = p.getByRole("button", { name: "＋ Créer tous les états manquants" });
       assert.equal(await create.count(), id === ids[0] ? 0 : 1, `${id} : seul l'exemple blanc n'a pas besoin d'états`);

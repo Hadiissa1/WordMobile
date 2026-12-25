@@ -7,6 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { chromium } from "playwright";
+import { moreTools, pageNames } from "./open.mjs";
 
 const EDITOR = process.env.WM_EDITOR_URL ?? "http://localhost:4173";
 const API = process.env.WM_API_URL ?? "http://127.0.0.1:8080";
@@ -25,7 +26,7 @@ test("les états oubliés sont repérés, dessinés, et Claude Code ne les prend
     p.on("console", (m) => m.type() === "error" && problems.push(m.text()));
     const name = `États ${Date.now()}`;
     await p.goto(EDITOR);
-    await p.getByText("Pas encore décidé").click();
+    await p.getByText("Je ne sais pas").click();
     await p.getByRole("radio", { name: /^E-commerce/ }).check();
     await p.getByRole("button", { name: "Commencer", exact: true }).click();
     await p.locator(".badge.ok").waitFor();
@@ -40,6 +41,7 @@ test("les états oubliés sont repérés, dessinés, et Claude Code ne les prend
     const tab = (label) => screens.getByRole("button", { name: label, exact: true });
     const pages = await screens.getByRole("button").count();
     await tab("Panier").click();
+    await moreTools(p);
     await p.getByRole("tab", { name: "États" }).click();
 
     // Le panier vide : un clic, et on le voit.
@@ -57,6 +59,7 @@ test("les états oubliés sont repérés, dessinés, et Claude Code ne les prend
       await p.waitForFunction(() => [...document.querySelectorAll(".ai-panel textarea")].some((t) => t.value.startsWith("L'état « erreur » de l'écran « Panier »")));
       await p.locator('.phone [data-wm-id="ai-title"]').waitFor({ timeout: 30_000 });
       assert.equal(await tab("Panier · erreur").getAttribute("aria-current"), "true");
+      await moreTools(p);
       await p.getByRole("tab", { name: "États" }).click();
       assert.equal(await states.locator(".state-missing").count(), 1);
     }
@@ -83,7 +86,7 @@ test("les états oubliés sont repérés, dessinés, et Claude Code ne les prend
     const total = await p.evaluate(() => JSON.parse(Object.values(localStorage).find((v) => v.includes('"screens"'))).design.screens.filter((s) => !s.state).map((s) => s.name));
     for (const page of total) {
       await tab(page).click();
-      for (const label of (await screens.getByRole("button").allTextContents()).filter((n) => n.startsWith(`${page} · `))) {
+      for (const label of (await pageNames(screens)).filter((n) => n.startsWith(`${page} · `))) {
         await tab(label).click();
         const wide = await p.locator(".phone [data-wm-id]").evaluateAll((els) => {
           const edge = document.querySelector(".phone").getBoundingClientRect().right + 1;

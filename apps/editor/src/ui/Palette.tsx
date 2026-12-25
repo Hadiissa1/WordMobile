@@ -1,7 +1,17 @@
 /** Palette d'éléments : par catégories, avec recherche par description. */
 import { useMemo, useState } from "react";
+import { UiIcon, type UiIconName } from "./Brand";
 import type { DragHandlers } from "./dnd";
 import { CATALOG, CATEGORIES, searchCatalog, type CatalogEntry } from "../model/catalog";
+
+const ICONS: Record<string, UiIconName> = { avatar: "image", "object-3d": "scene", "org-chart": "diagram", chip: "button", search: "input", "list-item": "row", banner: "card", "empty-state": "card", "sign-in": "input", "product-card": "card" };
+const PLAIN = new Set<string>(["column", "row", "card", "list", "image", "icon", "drawing", "scene", "table", "diagram", "header", "tabbar"]);
+
+function iconOf({ key, category }: CatalogEntry): UiIconName {
+  if (PLAIN.has(key)) return key as UiIconName;
+  if (key.startsWith("chart-")) return "chart";
+  return ICONS[key] ?? (category === "text" ? "text" : category === "inputs" ? "input" : "button");
+}
 
 export function Palette({ onAdd, dnd }: { onAdd: (entry: CatalogEntry) => void; dnd?: DragHandlers }) {
   const [q, setQ] = useState("");
@@ -41,9 +51,11 @@ export function Palette({ onAdd, dnd }: { onAdd: (entry: CatalogEntry) => void; 
 function Item({ e, onAdd, dnd }: { e: CatalogEntry; onAdd: (entry: CatalogEntry) => void; dnd?: DragHandlers }) {
   return (
     <li>
-      <button type="button" className="palette-item" onClick={() => onAdd(e)} data-palette={e.key} draggable={Boolean(dnd)} onDragStart={(ev) => dnd?.startNew(e.key, ev)} onDragEnd={() => dnd?.end()}>
+      <button type="button" className="palette-item" onClick={() => onAdd(e)} data-palette={e.key} title={e.term} draggable={Boolean(dnd)} onDragStart={(ev) => dnd?.startNew(e.key, ev)} onDragEnd={() => dnd?.end()}>
+        <span className="palette-icon">
+          <UiIcon name={iconOf(e)} />
+        </span>
         <span>{e.name}</span>
-        <span className="term">{e.term}</span>
       </button>
     </li>
   );

@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { openBlank } from "./open.mjs";
+import { moreTools, openBlank } from "./open.mjs";
 
 const EDITOR = process.env.WM_EDITOR_URL ?? "http://localhost:4173";
 const API = process.env.WM_API_URL ?? "http://127.0.0.1:8080";
@@ -62,6 +62,7 @@ test("comparer une ancienne version et une variante, puis les reprendre", { time
     await p.locator(".toast", { hasText: "révision 2" }).waitFor();
 
     // La révision 1 à côté de l'écran en cours.
+    await moreTools(p);
     await p.getByRole("tab", { name: "Historique" }).click();
     await p.getByRole("button", { name: /^Révision 1/ }).click();
     const [left, right] = [p.locator(".compare-picture").nth(0), p.locator(".compare-picture").nth(1)];

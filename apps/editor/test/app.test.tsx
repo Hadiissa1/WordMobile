@@ -26,7 +26,7 @@ describe("éditeur", () => {
   it("garde le dernier changement quand la page se ferme aussitôt", async () => {
     setup();
     await screen.findByText(/Design valide/);
-    fireEvent.click(screen.getByRole("button", { name: /^Titre\s*Heading/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Titre$/ }));
     window.dispatchEvent(new Event("pagehide"));
     expect(localStorage.getItem("wordmobile.draft.v1")).toContain(`"id":"title"`);
   });
@@ -34,7 +34,7 @@ describe("éditeur", () => {
   it("ajoute un élément, le modifie, puis annule", async () => {
     setup();
     await screen.findByText(/Design valide/);
-    fireEvent.click(screen.getByRole("button", { name: /^Titre\s*Heading/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Titre$/ }));
     const title = canvas().querySelector<HTMLElement>('[data-wm-id="title"]')!;
     expect(title.textContent).toBe("Titre");
     // L'élément ajouté est sélectionné : ses propriétés s'affichent.
@@ -135,7 +135,7 @@ describe("éditeur", () => {
     expect(calls[4].init.method).toBe("PUT");
     expect((calls[4].init.headers as Record<string, string>)["If-Match"]).toBeUndefined();
 
-    fireEvent.click(screen.getByRole("button", { name: /^Titre\s*Heading/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Titre$/ }));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Enregistrer" })));
     await screen.findByText(/Rien n'a été écrasé/);
     expect((calls[5].init.headers as Record<string, string>)["If-Match"]).toBe('"1"');

@@ -83,7 +83,7 @@ cargo run -p wordmobile-server -- create-user Hadi       # affiche un jeton wm_.
 CORS_ALLOWED_ORIGINS=http://localhost:5173 cargo run -p wordmobile-server
 ```
 
-Puis dans l'éditeur : « Se connecter » → « Ou avec un jeton d'API » → coller le jeton `wm_...`.
+Puis dans l'éditeur : « Se connecter » → « Pour les développeurs : jeton d'API » → coller le jeton `wm_...`.
 
 ### Réglages (`apps/editor/.env.local`)
 

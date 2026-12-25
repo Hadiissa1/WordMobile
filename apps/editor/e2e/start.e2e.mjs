@@ -94,13 +94,72 @@ test("sur un téléphone, rien n'est recouvert et le studio tient dans l'écran"
     await header.waitFor();
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/studio-telephone.png` });
     await parts.getByRole("button", { name: "Éléments" }).tap();
-    await p.getByRole("tab", { name: "Composants" }).tap();
+    await p.getByRole("tab", { name: "Ajouter", exact: true }).tap();
     await p.locator('[data-palette="chip"]').tap();
     await header.waitFor(); // L'ajout se voit tout de suite.
     await parts.getByRole("button", { name: "Réglages" }).tap();
     await p.getByRole("tab", { name: "Thème" }).tap();
     assert.equal(await header.isVisible(), false);
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("dans une petite fenêtre d'ordinateur, la gauche et la droite restent visibles", { timeout: 60_000 }, async () => {
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+  try {
+    const p = await browser.newPage({ viewport: { width: 800, height: 435 } });
+    await p.goto(EDITOR);
+    await p.getByText("Je ne sais pas").click();
+    await p.getByRole("radio", { name: /^E-commerce/ }).check();
+    await p.getByRole("button", { name: "Commencer", exact: true }).click();
+    await p.locator(".badge.ok").waitFor();
+    for (const part of [".left-panel", ".stage-main .phone", ".workspace > .right", ".workspace > .rail"]) {
+      const box = await p.locator(part).boundingBox();
+      assert.ok(box && box.width > 40 && box.x >= 0 && box.x + box.width <= 801, `${part} ${JSON.stringify(box)}`);
+    }
+    assert.equal(await p.locator(".pane-nav").isVisible(), false);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("les pages en images et la petite barre de l'élément choisi", { timeout: 60_000 }, async () => {
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+  try {
+    const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const problems = [];
+    p.on("pageerror", (e) => problems.push(e.message));
+    await p.goto(EDITOR);
+    await p.getByText("Je ne sais pas").click();
+    await p.getByRole("radio", { name: /^E-commerce/ }).check();
+    await p.getByRole("button", { name: "Commencer", exact: true }).click();
+
+    const pages = p.getByRole("navigation", { name: "Écrans" });
+    await pages.locator(".page-thumb-screen").first().waitFor();
+    await pages.getByRole("button", { name: "Panier", exact: true }).click();
+    assert.equal(await pages.getByRole("button", { name: "Panier", exact: true }).getAttribute("aria-current"), "true");
+    await pages.getByRole("button", { name: "Accueil", exact: true }).click();
+
+    const title = p.locator('.phone [data-wm-id="30-sur-la-rentree"]');
+    const bar = p.getByRole("toolbar", { name: "Élément choisi" });
+    await title.click();
+    // Posée au-dessus, sans couvrir l'élément.
+    const [over, under] = [await bar.boundingBox(), await title.boundingBox()];
+    assert.ok(over.y + over.height <= under.y, JSON.stringify([over, under]));
+    await bar.getByRole("button", { name: "Écrire dedans" }).click();
+    await p.keyboard.type("Soldes");
+    await p.keyboard.press("Enter");
+    assert.equal(await title.textContent(), "Soldes");
+    await bar.getByRole("button", { name: "Changer la couleur" }).click();
+    await bar.getByRole("button", { name: "Mettre : Texte", exact: true }).click();
+    assert.equal(await title.evaluate((el) => getComputedStyle(el).color), "rgb(20, 22, 28)");
+    await bar.getByRole("button", { name: "Faire une copie" }).click();
+    assert.equal(await p.locator(".phone").getByText("Soldes", { exact: true }).count(), 2);
+    await bar.getByRole("button", { name: "Enlever de la page" }).click();
+    assert.equal(await p.locator(".phone").getByText("Soldes", { exact: true }).count(), 1);
+    assert.deepEqual(problems, []);
   } finally {
     await browser.close();
   }

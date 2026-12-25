@@ -52,7 +52,10 @@ const open = async () => {
 const button = (name: string) => screen.getByRole("button", { name });
 
 describe("outil Contrat", () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem("wordmobile.tools", "all");
+  });
 
   it("demande un projet en ligne, puis une capture", async () => {
     const { fetchImpl } = setup({ signedIn: false });

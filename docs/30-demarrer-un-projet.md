@@ -57,7 +57,7 @@ flowchart LR
 | Kotlin Multiplatform | `kotlin-multiplatform` | 🧪 profil de cible, à essayer |
 | .NET MAUI | `dotnet-maui` | 🧪 profil de cible, à essayer |
 | Ionic / Capacitor | `ionic` | 🧪 profil de cible, à essayer |
-| Pas encore décidé | absent | Claude Code reconnaît la techno lui-même |
+| Je ne sais pas, choisissez pour moi (première carte, mise en avant) | absent | Claude Code reconnaît la techno lui-même |
 
 Les guides se lisent, et une équipe ajoute le sien, dans
 [le catalogue](42-catalogue-de-technos.md). Sans guide, le brief nomme la techno et demande de suivre les conventions du

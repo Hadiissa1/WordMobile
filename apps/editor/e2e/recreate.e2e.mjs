@@ -44,7 +44,7 @@ test("recréer un écran depuis une capture", { skip: process.env.WM_AI !== "1" 
 
     const name = `Capture ${Date.now()}`;
     await p.goto(EDITOR);
-    await p.getByText("Pas encore décidé").click();
+    await p.getByText("Je ne sais pas").click();
     await p.locator('[data-template="ecommerce"]').click();
     await p.getByLabel("Nom du projet").fill(name);
     await p.getByRole("button", { name: "Commencer", exact: true }).click();

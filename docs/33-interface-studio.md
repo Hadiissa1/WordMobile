@@ -31,10 +31,32 @@ son identité et ses pages. Les fonctions des étapes 1 à 13 y sont toutes.
 
 ## Ce que la maquette n'avait pas
 
-- **La barre d'icônes de droite** porte les outils : IA, Parcours, Notes,
+- **La colonne d'icônes, à gauche,** porte Pages, Ajouter et Contenu, puis les outils : IA, Parcours, Notes,
   Vérifier, Relire, Projet, Comparer, Historique.
-- **À droite des onglets d'écrans** : le thème clair ou sombre, « Rejouer les
-  animations » et « Sur téléphone ». Le zoom est en bas à droite du téléphone.
+  Au départ, elle montre IA, Parcours, Vérifier et Projet ; « Plus » montre les
+  autres et le navigateur s'en souvient. Un outil ouvert, ou qui a des notes ou
+  des changements à relire, reste toujours visible.
+- **Petite fenêtre d'ordinateur** : la gauche et la droite restent, plus
+  étroites. Une partie à la fois, avec les boutons du bas, seulement sous
+  640 px (téléphone).
+- **Le style du 25 décembre 2026**, choisi par Hadi sur maquette : un grand
+  téléphone sur un fond clair, des cartes blanches autour.
+  - **Pages** montre l'application en images (`PagesPanel.tsx`) ; une vignette
+    n'est dessinée que lorsqu'elle est visible. Ailleurs, et sur un téléphone,
+    les écrans restent en onglets au-dessus du téléphone.
+  - **Une petite barre** se pose au-dessus de l'élément choisi
+    (`SelectionBar.tsx`) : IA, écrire dedans, couleur, copie, enlever.
+  - **À droite**, le style du texte se choisit sur des tuiles « Aa », les
+    couleurs sur des ronds, et la page ouverte par un bouton se voit en image.
+  - **En haut** : téléphone, code ou les deux, clair ou sombre, aperçu, export.
+- **Des dessins d'exemple** remplacent les photos que le design n'a pas encore
+  (`src/render/photos.tsx`), choisis d'après la description de l'image. Ils se
+  voient dans l'éditeur et l'aperçu ; le code écrit garde un cadre avec la
+  description, à remplacer par la vraie photo.
+- **Des mots simples** : les éléments portent leur texte, les couleurs et les
+  tailles un nom français (`tokenName`, `src/ui/fields.tsx`). L'identifiant et
+  le rôle sont en bas du panneau, sous « Pour les développeurs ».
+- **Le zoom** est en bas à droite du téléphone.
 - **La barre de zone** ([doc 29](29-zone-et-visuels.md)) est posée sur la
   barre IA : à la main au-dessus, avec l'IA en dessous.
 

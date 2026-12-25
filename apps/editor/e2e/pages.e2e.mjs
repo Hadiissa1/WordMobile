@@ -8,7 +8,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { chromium } from "playwright";
-import { openBlank } from "./open.mjs";
+import { openBlank, pageNames } from "./open.mjs";
 
 const EDITOR = process.env.WM_EDITOR_URL ?? "http://localhost:4173";
 const API = process.env.WM_API_URL ?? "http://127.0.0.1:8080";
@@ -68,7 +68,7 @@ test("chaque bouton reçoit sa page, le scénario se joue et Claude Code reçoit
     await shown("home").waitFor();
 
     // Aucune page ne déborde du téléphone en largeur.
-    const names = await p.getByLabel("Écrans").getByRole("button").allTextContents();
+    const names = await pageNames(p.getByLabel("Écrans"));
     assert.ok(names.length > 30, names.join(", "));
     await p.getByRole("tab", { name: "Style" }).click();
     for (const n of names.slice(0, -2)) {

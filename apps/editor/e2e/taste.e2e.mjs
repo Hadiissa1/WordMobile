@@ -27,7 +27,7 @@ test("apprendre le style de la personne, s'en servir, l'oublier", { skip: proces
 
     const name = `Goûts ${Date.now()}`;
     await p.goto(EDITOR);
-    await p.getByText("Pas encore décidé").click();
+    await p.getByText("Je ne sais pas").click();
     await p.locator('[data-template="ecommerce"]').click();
     await p.getByLabel("Nom du projet").fill(name);
     await p.getByRole("button", { name: "Commencer", exact: true }).click();
@@ -41,7 +41,7 @@ test("apprendre le style de la personne, s'en servir, l'oublier", { skip: proces
 
     const restyle = async (id) => {
       await p.getByRole("tab", { name: "Style", exact: true }).click();
-      await p.locator(`.phone [data-wm-id="${id}"]`).click({ position: { x: 4, y: 4 } });
+      await p.locator(`.phone [data-wm-id="${id}"]`).click({ position: { x: 150, y: 4 } }); // loin du coin, qui peut être très arrondi
       await p.getByRole("tab", { name: "IA", exact: true }).click();
       await p.getByRole("radio", { name: `Restyler la sélection « ${id} »` }).check();
       await p.getByLabel(/Votre demande/).fill("Plus doux");
@@ -58,7 +58,7 @@ test("apprendre le style de la personne, s'en servir, l'oublier", { skip: proces
     await p.getByText("Aucun changement à relire sur cet écran.").waitFor();
     // Même carte, coins remis à la main : la proposition suivante a de quoi changer.
     await p.getByRole("tab", { name: "Style", exact: true }).click();
-    await p.locator(`.phone [data-wm-id="${card}"]`).click({ position: { x: 40, y: 4 } });
+    await p.locator(`.phone [data-wm-id="${card}"]`).click({ position: { x: 150, y: 4 } });
     await p.getByLabel("Arrondi").selectOption("radius.md");
     await restyle(card);
     await p.getByRole("button", { name: "Tout accepter" }).click();
@@ -74,7 +74,7 @@ test("apprendre le style de la personne, s'en servir, l'oublier", { skip: proces
 
     // La demande suivante emporte ce goût jusqu'à l'IA.
     await p.getByRole("tab", { name: "Style", exact: true }).click();
-    await p.locator(`.phone [data-wm-id="${card}"]`).click({ position: { x: 40, y: 4 } });
+    await p.locator(`.phone [data-wm-id="${card}"]`).click({ position: { x: 150, y: 4 } });
     await p.getByLabel("Arrondi").selectOption("radius.md");
     await restyle(card);
     await p.locator(".review-item", { hasText: "Goûts suivis - aime : Cartes : coins en pilule" }).waitFor();

@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { moreTools } from "./open.mjs";
 
 const EDITOR = process.env.WM_EDITOR_URL ?? "http://localhost:4173";
 const API = process.env.WM_API_URL ?? "http://127.0.0.1:8080";
@@ -31,6 +32,7 @@ async function openStudio(browser, design) {
   p.on("request", (r) => /\.(jpg|png)/.test(r.url()) && outside.push(r.url()));
   await p.addInitScript((d) => localStorage.getItem("wordmobile.draft.v1") ?? localStorage.setItem("wordmobile.draft.v1", d), JSON.stringify({ design, link: null }));
   await p.goto(EDITOR);
+  await moreTools(p);
   await p.getByRole("tab", { name: "Données" }).click();
   return { p, problems, outside };
 }
@@ -90,6 +92,7 @@ test("les exemples envoyés par Claude Code arrivent dans l'éditeur", { timeout
     await p.getByRole("button", { name: "Créer avec le design actuel" }).click();
     const project = await (await created).json();
     await p.locator(".toast", { hasText: "révision 1" }).waitFor();
+    await moreTools(p);
     await p.getByRole("tab", { name: "Données" }).click();
     await p.getByText(/Envoie des exemples de données/).waitFor();
 

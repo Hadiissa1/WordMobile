@@ -22,6 +22,7 @@ import {
   outdentElement,
   removeElement,
   updateElement,
+  updateStyle,
 } from "../model/tree";
 import type { ScreenState } from "@wordmobile/schema";
 import { DEVICES, type DeviceId, type Design, type Element, type Screen, type Tokens } from "../model/types";
@@ -65,7 +66,9 @@ import { CloudPanel, type CloudLink } from "./CloudPanel";
 import { Inspector, MotionPanel } from "./Inspector";
 import { IssuesPanel } from "./IssuesPanel";
 import { Layers } from "./Layers";
+import { PagesPanel } from "./PagesPanel";
 import { Palette } from "./Palette";
+import { useWide } from "./useWide";
 import { Brand, UiIcon, type UiIconName } from "./Brand";
 import { PromptBar } from "./PromptBar";
 import { PreviewPage } from "./PreviewPage";
@@ -82,11 +85,20 @@ import { findTarget } from "../model/targets";
 import { StartPage, type StartStep } from "./StartPage";
 import { placeAt, usePlace, type Place as PagePlace } from "./usePlace";
 import { ServicesField } from "./ServicesField";
+import type { SelectionActions } from "./SelectionBar";
 import { TargetField } from "./TargetField";
 import { CatalogPage } from "./CatalogPage";
 import { useTeamGuides } from "./useTeamGuides";
 import { TokensPanel } from "./TokensPanel";
 
+const TOOLS_KEY = "wordmobile.tools";
+const readTools = () => {
+  try {
+    return localStorage.getItem(TOOLS_KEY) === "all";
+  } catch {
+    return false;
+  }
+};
 const DRAFT_KEY = "wordmobile.draft.v1";
 
 interface Draft {
@@ -144,19 +156,28 @@ function loadDraft(): Draft | null {
 
 type RightTab = "props" | "tokens" | "motion" | "ai" | "flow" | "states" | "notes" | "check" | "review" | "project" | "data" | "compare" | "contract" | "history";
 
-/** Les outils, dans la barre d'icônes de droite. Style, Thème et Animation sont au-dessus du panneau. */
-const TOOLS: { id: RightTab; label: string; icon: UiIconName }[] = [
+/** Les outils, dans la barre d'icônes, sous Pages, Ajouter et Contenu. Style, Thème et Animation sont au-dessus du panneau. */
+/** `more` : rangé derrière « Plus » tant que la personne ne l'a pas ouvert. */
+const TOOLS: { id: RightTab; label: string; icon: UiIconName; more?: true }[] = [
   { id: "ai", label: "IA", icon: "spark" },
   { id: "flow", label: "Parcours", icon: "flow" },
-  { id: "states", label: "États", icon: "states" },
-  { id: "notes", label: "Notes", icon: "note" },
+  { id: "states", label: "États", icon: "states", more: true },
+  { id: "notes", label: "Notes", icon: "note", more: true },
   { id: "check", label: "Vérifier", icon: "check" },
-  { id: "review", label: "Relire", icon: "review" },
+  { id: "review", label: "Relire", icon: "review", more: true },
   { id: "project", label: "Projet", icon: "project" },
-  { id: "data", label: "Données", icon: "data" },
-  { id: "compare", label: "Comparer", icon: "compare" },
-  { id: "contract", label: "Contrat", icon: "contract" },
-  { id: "history", label: "Historique", icon: "history" },
+  { id: "data", label: "Données", icon: "data", more: true },
+  { id: "compare", label: "Comparer", icon: "compare", more: true },
+  { id: "contract", label: "Contrat", icon: "contract", more: true },
+  { id: "history", label: "Historique", icon: "history", more: true },
+];
+
+/** Ce que montre le panneau de gauche. */
+type LeftTab = "pages" | "add" | "layers";
+const LEFT: { id: LeftTab; label: string; icon: UiIconName }[] = [
+  { id: "pages", label: "Pages", icon: "pages" },
+  { id: "add", label: "Ajouter", icon: "plus" },
+  { id: "layers", label: "Contenu", icon: "layers" },
 ];
 
 /** Sur un téléphone : une partie du studio à la fois. */
@@ -185,7 +206,10 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const savedCode = useRef<EditedCode | null>(null);
   const [serverIssues, setServerIssues] = useState<Issue[] | null>(null);
   const [theme, setTheme] = useState<Theme>(screen?.theme ?? "light");
-  const [leftTab, setLeftTab] = useState<"add" | "layers">("add");
+  const wide = useWide();
+  const [leftTab, setLeftTab] = useState<LeftTab>(wide ? "pages" : "add");
+  // Les pages en images remplacent les onglets d'écrans, sauf sur un téléphone.
+  const inPictures = wide && leftTab === "pages";
   const [rightTab, setTab] = useState<RightTab>("props");
   // Sur un téléphone, le studio montre une partie à la fois (barre du bas).
   const [pane, setPane] = useState<Pane>("stage");
@@ -203,7 +227,9 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const [fit, setFit] = useState(1);
   const [run, setRun] = useState(0);
   // Une longue liste d'écrans défile : l'écran ouvert reste visible.
-  const activeScreen = useCallback((el: HTMLButtonElement | null) => el?.scrollIntoView?.({ block: "nearest", inline: "nearest" }), []);
+  const activeScreen = useCallback((el: HTMLButtonElement | null) => {
+    el?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, []);
   const [aiBusy, setAiBusy] = useState(false);
   const [guide, setGuide] = useState<{ step: number; start: Design } | null>(null);
   const [cloudOpen, setCloudOpen] = useState(false);
@@ -495,6 +521,15 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const [chosen, setChosen] = useState<{ place: Place; root: Element; selected: string | null } | null>(null);
   const [circling, setCircling] = useState(false);
   const [ask, setAsk] = useState<AiAsk | null>(null);
+  const [allTools, setAllTools] = useState(readTools);
+  const showTools = () => {
+    setAllTools(!allTools);
+    try {
+      localStorage.setItem(TOOLS_KEY, allTools ? "base" : "all");
+    } catch {
+      // Stockage refusé : le choix ne dure que cette visite.
+    }
+  };
   const place = chosen && screen && chosen.root === screen.root && chosen.selected === selected ? chosen.place : null;
 
   const choose = useCallback(
@@ -581,6 +616,13 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     }),
     [screen, setRoot],
   );
+
+  const selectionActions: SelectionActions = {
+    onAi: () => askAi("edit"),
+    onColor: (id, field, ref) => setRoot(updateStyle(screen.root, id, { [field]: ref }), `${id}:style.${field}`),
+    onCopy: layerActions.duplicate,
+    onRemove: layerActions.remove,
+  };
 
   /** Une page derrière chaque bouton, ou derrière un seul élément ; annulable d'un coup. */
   const addPages = (only?: { screenId: string; elementId: string }) => {
@@ -674,8 +716,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     savedDesign.current = null;
     setRightTab("props");
     setPane("stage");
-    // Un écran vide se remplit ; un modèle se découvre par ses calques.
-    setLeftTab(d.screens.length > 1 ? "layers" : "add");
+    // Un écran vide se remplit ; un modèle se découvre par ses pages.
+    setLeftTab(d.screens.length > 1 ? (wide ? "pages" : "layers") : "add");
   };
 
   /** Scénario guidé : la boutique d'exemple, ouverte sur la fiche produit. */
@@ -1003,16 +1045,15 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const zoomBy = (d: number) => setZoom((z) => Math.min(2, Math.max(0.3, Math.round(((z ?? fit) + d) * 10) / 10)));
 
   return (
-    <div className="app">
+    <div className="app studio">
       <header className="topbar">
         <Brand />
-        <span className="crumb" aria-hidden="true">
-          /
-        </span>
-        <input className="project-name" aria-label="Nom du design" value={design.project} onChange={(e) => e.target.value.trim() && dispatch({ type: "edit", design: { ...design, project: e.target.value }, mergeKey: "project" })} />
-        <button type="button" className="target-chip" onClick={() => setRightTab("project")} title="Le langage du projet : il se change dans l'onglet Projet">
-          {target?.name ?? teamGuides.items.find((g) => g.stored.target === design.target)?.stored.profile.name ?? design.target ?? "Choisir le langage"}
-        </button>
+        <div className="project">
+          <input className="project-name" aria-label="Nom du design" value={design.project} onChange={(e) => e.target.value.trim() && dispatch({ type: "edit", design: { ...design, project: e.target.value }, mergeKey: "project" })} />
+          <button type="button" className="target-chip" onClick={() => setRightTab("project")} title="Le langage du projet : il se change dans l'onglet Projet">
+            {target?.name ?? teamGuides.items.find((g) => g.stored.target === design.target)?.stored.profile.name ?? design.target ?? "Choisir le langage"}
+          </button>
+        </div>
         <div className="toolbar" role="toolbar" aria-label="Actions">
           <button type="button" className="quiet square" onClick={undo} disabled={!state.past.length} aria-label="Annuler (Ctrl+Z)" title="Annuler (Ctrl+Z)">
             <UiIcon name="undo" />
@@ -1020,11 +1061,11 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           <button type="button" className="quiet square" onClick={redo} disabled={!state.future.length} aria-label="Rétablir (Ctrl+Maj+Z)" title="Rétablir (Ctrl+Maj+Z)">
             <UiIcon name="redo" />
           </button>
-          <button type="button" onClick={() => setStarting({ first: false, step: "language", target: design.target })} title="Choisir un langage et un modèle">
-            Nouveau
+          <button type="button" onClick={() => setStarting({ first: false, step: "language", target: design.target })} title="Nouveau : choisir un langage et un modèle">
+            <UiIcon name="file" size={18} /> <span className="word">Nouveau</span>
           </button>
           <button type="button" onClick={() => fileInput.current?.click()} disabled={!validatorReady} title="Ouvrir un fichier .wordmobile.json">
-            Ouvrir…
+            <UiIcon name="project" size={18} /> <span className="word">Ouvrir…</span>
           </button>
           <input
             ref={fileInput}
@@ -1037,6 +1078,26 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
               if (f) guarded("Ouvrir ce fichier remplace le design en cours. Continuer ?", () => void importFile(f));
             }}
           />
+        </div>
+        <div className="stage-bar" role="toolbar" aria-label="Affichage">
+          {onCanvas && rightTab !== "contract" && !guide ? (
+            <div className="view-choice" role="group" aria-label="Vue">
+              {VIEWS.map((v) => (
+                <button key={v.id} type="button" aria-pressed={view === v.id} title={v.title} onClick={() => code.setView(v.id)}>
+                  {v.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <button type="button" className="square" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} title={`Aperçu clair ou sombre (en ce moment : ${theme === "dark" ? "sombre" : "clair"})`}>
+            <UiIcon name={theme === "dark" ? "moon" : "sun"} size={18} />
+            <span className="sr-only">{theme === "dark" ? "☾ Sombre" : "☀ Clair"}</span>
+          </button>
+          {onCanvas ? (
+            <button type="button" className="square replay" aria-label="Rejouer les animations" title="Rejouer les animations d'apparition de l'écran (coupées si votre système demande de réduire les animations)" onClick={() => setRun((n) => n + 1)}>
+              <UiIcon name="replay" size={18} />
+            </button>
+          ) : null}
         </div>
         <div className="cloud">
           <ValidationBadge report={report} error={validatorError} />
@@ -1051,14 +1112,17 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
               </button>
             </>
           ) : null}
+          <button type="button" onClick={() => setPhoneOpen(true)} title="Voir le design en direct sur un vrai téléphone">
+            <UiIcon name="phone" size={18} /> <span className="word">{phone.live ? (phone.live.watching ? "● Téléphone connecté" : "○ Téléphone attendu") : "Sur téléphone"}</span>
+          </button>
           <button type="button" onClick={() => setPage("preview")} title="Tester l'application en plein écran">
-            <UiIcon name="play" size={16} /> Aperçu
+            <UiIcon name="play" size={16} /> <span className="name">Aperçu</span>
           </button>
           <button type="button" className="primary" onClick={() => setPage("export")} title="Le brief pour Claude Code et le fichier du design">
             Exporter
           </button>
           <button type="button" onClick={() => setCloudOpen(true)}>
-            {session ? "Projets en ligne" : "Se connecter"}
+            <UiIcon name="user" size={18} /> <span className="name">{session ? "Projets en ligne" : "Se connecter"}</span>
           </button>
         </div>
       </header>
@@ -1079,14 +1143,29 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
 
       <main className={`workspace pane-${pane}`}>
         <aside className="left">
-          <div className="tabs" role="tablist">
-            <button role="tab" aria-selected={leftTab === "layers"} onClick={() => setLeftTab("layers")}>
-              Calques
-            </button>
-            <button role="tab" aria-selected={leftTab === "add"} onClick={() => setLeftTab("add")}>
-              Composants
-            </button>
+          <div className="tabs" role="tablist" aria-label="À gauche">
+            {LEFT.map((t) => (
+              <button key={t.id} role="tab" aria-selected={leftTab === t.id} onClick={() => setLeftTab(t.id)}>
+                <UiIcon name={t.icon} />
+                <span>{t.label}</span>
+              </button>
+            ))}
           </div>
+          <div className="left-panel">
+          {leftTab === "pages" ? (
+            <PagesPanel
+              label={inPictures ? "Écrans" : "Pages en images"}
+              screens={design.screens.map((s, index) => ({ screen: s, index })).filter((x) => isListed(screen, x.screen))}
+              tokens={design.tokens}
+              theme={theme}
+              current={screenIndex}
+              onOpen={(index) => {
+                dispatch({ type: "screen", index });
+                setPane("stage");
+              }}
+              onAdd={addScreen}
+            />
+          ) : null}
           {leftTab === "add" ? (
             <Palette
               onAdd={(entry) => {
@@ -1095,22 +1174,23 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
               }}
               dnd={dnd}
             />
-          ) : (
+          ) : leftTab === "layers" ? (
             <>
-              <h3 className="layers-title">Arborescence</h3>
+              <h3 className="layers-title">Éléments de l'écran</h3>
               <Layers root={screen.root} selected={selected} flagged={flagged} actions={layerActions} dnd={dnd} />
               <button type="button" className="add-element" onClick={openPalette}>
                 + Ajouter un élément
               </button>
             </>
-          )}
+          ) : null}
           <button type="button" className="link guide-link" onClick={() => setPage("guide")}>
             Guide du studio
           </button>
+          </div>
         </aside>
 
         <section className="center">
-          <div className="screen-bar">
+          {inPictures ? null : <div className="screen-bar">
             <nav className="screens" aria-label="Écrans">
               {design.screens.map((s, i) => isListed(screen, s) && (
                 <button key={`${s.id}-${i}`} ref={i === screenIndex ? activeScreen : undefined} type="button" className={i === screenIndex ? "active" : undefined} aria-current={i === screenIndex ? "true" : undefined} onClick={() => dispatch({ type: "screen", index: i })}>
@@ -1121,29 +1201,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             <button type="button" className="quiet add-screen" onClick={addScreen} title="Ajouter un écran">
               + Écran
             </button>
-            <div className="stage-bar" role="toolbar" aria-label="Affichage">
-            <button type="button" className="quiet" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} title="Aperçu clair ou sombre">
-              {theme === "dark" ? "☾ Sombre" : "☀ Clair"}
-            </button>
-            {onCanvas ? (
-              <button type="button" className="quiet square" aria-label="Rejouer les animations" title="Rejouer les animations d'apparition de l'écran (coupées si votre système demande de réduire les animations)" onClick={() => setRun((n) => n + 1)}>
-                <UiIcon name="play" size={16} />
-              </button>
-            ) : null}
-            {onCanvas && rightTab !== "contract" && !guide ? (
-              <div className="view-choice" role="group" aria-label="Vue">
-                {VIEWS.map((v) => (
-                  <button key={v.id} type="button" aria-pressed={view === v.id} title={v.title} onClick={() => code.setView(v.id)}>
-                    {v.label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-            <button type="button" className="quiet" onClick={() => setPhoneOpen(true)} title="Voir le design en direct sur un vrai téléphone">
-              {phone.live ? (phone.live.watching ? "● Téléphone connecté" : "○ Téléphone attendu") : "Sur téléphone"}
-            </button>
-            </div>
-          </div>
+          </div>}
           {rightTab === "compare" ? (
             <CompareView state={comparison} screen={screen} tokens={design.tokens} theme={theme} picked={picked} onPick={pick} />
           ) : rightTab === "contract" ? (
@@ -1162,7 +1220,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             <div className={`stage-split view-${view}`}>
               {view === "code" ? null : (
                 <div className="stage-main">
-                  <Canvas screen={screen} dnd={dnd} tokens={design.tokens} theme={theme} selected={selected} flagged={flagged} onSelect={choose} onNotes={showNotes} onWrite={(id, { field, value }) => setRoot(updateElement(screen.root, id, { [field]: value }), undefined, id)} place={place} circling={circling} onZone={chooseZone} zoom={zoom} onFit={setFit} run={run} />
+                  <Canvas screen={screen} dnd={dnd} tokens={design.tokens} theme={theme} selected={selected} flagged={flagged} onSelect={choose} onNotes={showNotes} onWrite={(id, { field, value }) => setRoot(updateElement(screen.root, id, { [field]: value }), undefined, id)} place={place} circling={circling} onZone={chooseZone} zoom={zoom} onFit={setFit} actions={selectionActions} run={run} />
                   <div className="dock">
                     <div className="stage-zoom" role="toolbar" aria-label="Zoom">
                       <button type="button" className="quiet square" aria-label="Réduire" title="Réduire" onClick={() => zoomBy(-0.1)}>
@@ -1377,7 +1435,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           ) : null}
           {rightTab === "props" ? (
             selectedEl ? (
-              <Inspector key={`${screenIndex}`} screens={design.screens} root={screen.root} el={selectedEl} tokens={design.tokens} theme={theme} commit={setRoot} onCreatePage={needsPage(screen, selectedEl.id) ? () => addPages({ screenId: screen.id, elementId: selectedEl.id }) : undefined} />
+              <Inspector key={`${screenIndex}`} screens={design.screens} thumbs={wide} root={screen.root} el={selectedEl} tokens={design.tokens} theme={theme} commit={setRoot} onCreatePage={needsPage(screen, selectedEl.id) ? () => addPages({ screenId: screen.id, elementId: selectedEl.id }) : undefined} />
             ) : (
               <ScreenSettings screen={screen} taken={design.screens.filter((s) => s !== screen).map((s) => s.id)} canRemove={withoutScreen(design, screen.id).screens.length > 0} onChange={setScreen} onRemove={removeScreen} onPreviewTheme={setTheme} />
             )
@@ -1385,7 +1443,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
         </aside>
 
         <div className="rail" role="tablist" aria-label="Outils" aria-orientation="vertical">
-          {TOOLS.map((t) => (
+          {TOOLS.filter((t) => !t.more || allTools || rightTab === t.id || (t.id === "notes" && openCount) || (t.id === "review" && review.total)).map((t) => (
             <button key={t.id} role="tab" aria-selected={rightTab === t.id} onClick={() => setRightTab(t.id)}>
               <UiIcon name={t.icon} />
               <span>
@@ -1395,6 +1453,10 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
               </span>
             </button>
           ))}
+          <button type="button" aria-expanded={allTools} title={allTools ? "Garder les outils de base" : "États, notes, relecture, données, comparaison, contrat, historique"} onClick={showTools}>
+            <UiIcon name="more" />
+            <span>{allTools ? "Moins" : "Plus"}</span>
+          </button>
         </div>
       </main>
       <nav className="pane-nav" aria-label="Parties du studio">
@@ -1441,7 +1503,7 @@ function ValidationBadge({ report, error }: { report: Report | null; error: stri
   if (!report) return <span className="badge">Vérification…</span>;
   return report.ok ? (
     <span className="badge ok" title="Le design respecte le format (validateur Rust en WebAssembly)">
-      ✓ Design valide
+      ✓ <span className="word">Design valide</span>
     </span>
   ) : (
     <span className="badge bad">

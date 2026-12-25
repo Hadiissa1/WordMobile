@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { openBlank } from "./open.mjs";
+import { moreTools, openBlank } from "./open.mjs";
 
 const EDITOR = process.env.WM_EDITOR_URL ?? "http://localhost:4173";
 const API = process.env.WM_API_URL ?? "http://127.0.0.1:8080";
@@ -48,6 +48,7 @@ test("envoyer la capture de l'écran réel et voir les écarts", { timeout: 90_0
     await p.getByLabel("Nom du nouveau projet").fill(name);
     await p.getByRole("button", { name: "Créer avec le design actuel" }).click();
     await p.locator(".toast", { hasText: "révision 1" }).waitFor();
+    await moreTools(p);
     await p.getByRole("tab", { name: "Comparer" }).click();
     await p.getByText("Pas encore de capture de l'écran réel.").waitFor();
 

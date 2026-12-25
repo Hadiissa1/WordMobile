@@ -99,9 +99,9 @@ describe("glisser-déposer dans l'éditeur", () => {
   it("déplace un élément du téléphone dans une carte, puis annule", async () => {
     setup();
     await screen.findByText(/Design valide/);
-    fireEvent.click(screen.getByRole("button", { name: /^Titre\s*Heading/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Titre$/ }));
     fireEvent.click(phone()); // désélectionne (clic sur le canevas)
-    fireEvent.click(screen.getByRole("button", { name: /^Carte\s*Card/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Carte$/ }));
     expect(ids2("content")).toEqual(["title", "card"]);
     const dt = dataTransfer();
     fireEvent.dragStart(phone().querySelector('[data-wm-id="title"]')!, { dataTransfer: dt });
@@ -118,7 +118,7 @@ describe("glisser-déposer dans l'éditeur", () => {
   it("ne range pas une carte dans elle-même", async () => {
     setup();
     await screen.findByText(/Design valide/);
-    fireEvent.click(screen.getByRole("button", { name: /^Carte\s*Card/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Carte$/ }));
     const card = phone().querySelector('[data-wm-id="card"]')!;
     const dt = dataTransfer();
     fireEvent.dragStart(card, { dataTransfer: dt });
@@ -131,10 +131,10 @@ describe("glisser-déposer dans l'éditeur", () => {
   it("déplace par les calques", async () => {
     setup();
     await screen.findByText(/Design valide/);
-    fireEvent.click(screen.getByRole("button", { name: /^Titre\s*Heading/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Titre$/ }));
     fireEvent.click(screen.getByRole("button", { name: /^Paragraphe/ }));
     expect(ids2("content")).toEqual(["title", "text"]);
-    fireEvent.click(screen.getByRole("tab", { name: "Calques" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Contenu" }));
     const dt = dataTransfer();
     fireEvent.dragStart(document.querySelector('[data-layer="text"]')!, { dataTransfer: dt });
     // Lâché sur le titre : taille inconnue dans jsdom → après lui. On vise donc le conteneur.
