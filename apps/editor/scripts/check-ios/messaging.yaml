@@ -5,8 +5,12 @@ appId: host.exp.Exponent
     visible: { id: "conversations" }
     timeout: 60000
 - takeScreenshot: messaging-1-accueil
-- tapOn: { id: "zoe-lambert-2" }
-- extendedWaitUntil: { visible: { id: "champ-message" }, timeout: 10000 }
+# Juste après l'ouverture, un simulateur lent perd parfois le premier toucher.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: { id: "zoe-lambert-2" }
+      - extendedWaitUntil: { visible: { id: "champ-message" }, timeout: 10000 }
 - tapOn: { id: "champ-message" }
 - inputText: "Bonjour"
 - waitForAnimationToEnd
