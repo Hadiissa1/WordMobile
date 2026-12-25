@@ -33,9 +33,9 @@ const Layout = {
   scroll: z.boolean().optional(),
 };
 
-export const ENTER_EFFECTS = ["fade", "fadeUp", "slideUp", "scaleIn", "countUp"] as const;
+export const ENTER_EFFECTS = ["fade", "fadeUp", "slideUp", "scaleIn", "slideLeft", "slideRight", "dropIn", "flipIn", "countUp"] as const;
 export const PRESS_EFFECTS = ["pressScale"] as const;
-export const LOOP_EFFECTS = ["pulse"] as const;
+export const LOOP_EFFECTS = ["pulse", "float"] as const;
 
 const Enter = z.strictObject({ effect: z.enum(ENTER_EFFECTS), timing: MotionRef, delay: Millis(2000).optional() });
 const Press = z.strictObject({ effect: z.enum(PRESS_EFFECTS), timing: MotionRef });

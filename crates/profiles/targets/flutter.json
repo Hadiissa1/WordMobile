@@ -147,8 +147,13 @@
    "fadeUp": "FadeTransition + SlideTransition avec Tween<Offset>(begin: Offset(0, 0.1), end: Offset.zero) : l'élément monte un peu en apparaissant.",
    "slideUp": "SlideTransition depuis Offset(0, 1) (le bas de l'écran). Pour une vraie feuille du bas, showModalBottomSheet anime déjà l'entrée.",
    "scaleIn": "ScaleTransition de 0.9 à 1 avec FadeTransition.",
+   "slideLeft": "FadeTransition + translation horizontale de 40 px à 0 : l'élément vient de la droite.",
+   "slideRight": "Comme slideLeft, de -40 px à 0 : l'élément vient de la gauche.",
+   "dropIn": "FadeTransition + translation verticale de -40 px à 0 : l'élément tombe d'en haut.",
+   "flipIn": "FadeTransition + Transform avec Matrix4 (setEntry(3, 2, 0.001) puis rotateX de 80° à 0).",
    "countUp": "Texte seulement : le nombre du texte défile de 0 à sa valeur. TweenAnimationBuilder<double>(tween: Tween(begin: 0, end: valeur), duration, curve) qui reconstruit le Text. Garder le format du texte (espaces, virgule, unité) et des chiffres de même largeur : FontFeature.tabularFigures().",
    "pulse": "Boucle tant que l'élément est affiché : FadeTransition de 1 à 0.45, AnimationController(duration)..repeat(reverse: true). Un seul contrôleur pour tout le bloc de chargement, libéré dans dispose.",
+   "float": "Boucle tant que l'élément est affiché : translation verticale de 0 à -8 px, AnimationController(duration)..repeat(reverse: true), libéré dans dispose.",
    "pressScale": "AnimatedScale(scale: pressed ? 0.97 : 1, duration, curve) ; pressed change avec onTapDown / onTapUp / onTapCancel d'un GestureDetector, ou avec le WidgetStateController d'un bouton Material.",
    "stagger": "Un contrôleur par parent ; l'enfant numéro i utilise un Interval qui commence à i * stagger ms (ou un délai i * stagger). Limiter aux premiers éléments visibles d'une ListView."
   },

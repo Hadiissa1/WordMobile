@@ -38,7 +38,17 @@ pub const SCHEMA_VERSION: &str = "0.2";
 pub const SUPPORTED_VERSIONS: &[&str] = &["0.1", "0.2"];
 
 /// Effets d'apparition (`motion.enter.effect`). [`COUNT_UP`] ne va que sur un texte.
-pub const ENTER_EFFECTS: &[&str] = &["fade", "fadeUp", "slideUp", "scaleIn", COUNT_UP];
+pub const ENTER_EFFECTS: &[&str] = &[
+    "fade",
+    "fadeUp",
+    "slideUp",
+    "scaleIn",
+    "slideLeft",
+    "slideRight",
+    "dropIn",
+    "flipIn",
+    COUNT_UP,
+];
 
 /// Le premier nombre d'un texte défile depuis zéro.
 pub const COUNT_UP: &str = "countUp";
@@ -47,7 +57,7 @@ pub const COUNT_UP: &str = "countUp";
 pub const PRESS_EFFECTS: &[&str] = &["pressScale"];
 
 /// Effets qui durent tant que l'élément est affiché (`motion.loop.effect`).
-pub const LOOP_EFFECTS: &[&str] = &["pulse"];
+pub const LOOP_EFFECTS: &[&str] = &["pulse", "float"];
 
 /// États d'un écran en plus de son état normal (`screen.state.kind`).
 pub const STATE_KINDS: &[&str] = &["loading", "empty", "error"];

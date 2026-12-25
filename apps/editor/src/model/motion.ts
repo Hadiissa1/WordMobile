@@ -3,13 +3,13 @@
  * d'un design 0.1 en 0.2. Mêmes règles que le validateur Rust
  * (`motion_fields`, `ENTER_EFFECTS`...) : c'est lui qui a le dernier mot.
  */
-import type { Design, Tokens } from "./types";
+import type { Design, Element, Tokens } from "./types";
 
 export const SCHEMA_VERSION = "0.2";
 
 export type Easing = "linear" | "ease-in" | "ease-out" | "ease-in-out" | "spring";
-export type EnterEffect = "fade" | "fadeUp" | "slideUp" | "scaleIn" | "countUp";
-export type LoopEffect = "pulse";
+export type EnterEffect = "fade" | "fadeUp" | "slideUp" | "scaleIn" | "slideLeft" | "slideRight" | "dropIn" | "flipIn" | "countUp";
+export type LoopEffect = "pulse" | "float";
 export type MotionField = "enter" | "press" | "stagger" | "loop";
 export type MotionTokens = NonNullable<Tokens["motion"]>;
 
@@ -34,6 +34,10 @@ export const ENTER_EFFECTS: { value: EnterEffect; label: string }[] = [
   { value: "fadeUp", label: "fondu en montant" },
   { value: "slideUp", label: "arrive du bas" },
   { value: "scaleIn", label: "grandit" },
+  { value: "slideLeft", label: "vient de la droite" },
+  { value: "slideRight", label: "vient de la gauche" },
+  { value: "dropIn", label: "tombe d'en haut" },
+  { value: "flipIn", label: "bascule" },
   { value: "countUp", label: "le nombre défile depuis 0" },
 ];
 
@@ -41,6 +45,11 @@ export const ENTER_EFFECTS: { value: EnterEffect; label: string }[] = [
 export function enterEffects(type: string) {
   return ENTER_EFFECTS.filter((e) => e.value !== "countUp" || type === "text");
 }
+
+export const LOOP_EFFECTS: { value: LoopEffect; label: string }[] = [
+  { value: "pulse", label: "pulse (chargement)" },
+  { value: "float", label: "flotte doucement" },
+];
 
 export const MAX_MOTION_MS = 2000;
 export const MAX_STAGGER_MS = 500;
@@ -51,6 +60,11 @@ export function motionFields(type: string): readonly MotionField[] {
   if (type === "column" || type === "list") return ["enter", "stagger", "loop"];
   if (type === "button" || type === "image" || type === "icon") return ["enter", "press"];
   return ["enter"];
+}
+
+/** La boucle d'un élément : seuls les conteneurs en ont une. */
+export function loopOf(el: Element) {
+  return el.motion && "loop" in el.motion ? el.motion.loop : undefined;
 }
 
 export function motionRefs(tokens: Tokens): string[] {

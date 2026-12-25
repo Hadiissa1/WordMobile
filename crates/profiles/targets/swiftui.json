@@ -151,8 +151,13 @@
    "fadeUp": "Comme fade, avec offset(y: visible ? 0 : 24).",
    "slideUp": "transition(.move(edge: .bottom)) ; pour une vraie feuille, sheet avec presentationDetents anime déjà l'entrée.",
    "scaleIn": "Comme fade, avec scaleEffect(visible ? 1 : 0.9).",
+   "slideLeft": "Comme fade, avec offset(x: visible ? 0 : 40) : l'élément vient de la droite.",
+   "slideRight": "Comme fade, avec offset(x: visible ? 0 : -40) : l'élément vient de la gauche.",
+   "dropIn": "Comme fade, avec offset(y: visible ? 0 : -40) : l'élément tombe d'en haut.",
+   "flipIn": "Comme fade, avec rotation3DEffect(.degrees(visible ? 0 : 80), axis: (x: 1, y: 0, z: 0)).",
    "countUp": "Texte seulement : le nombre défile de 0 à sa valeur. Une vue qui suit Animatable (animatableData) et reformate le texte, avec monospacedDigit(). contentTransition(.numericText()) anime les chiffres d'un changement, mais ne passe pas par chaque valeur.",
    "pulse": "Boucle tant que l'élément est affiché : opacity de 1 à 0.45 avec Animation.easeInOut(duration:).repeatForever(autoreverses: true). redacted(reason: .placeholder) dessine les blocs gris.",
+   "float": "offset(y: monte ? -8 : 0) avec withAnimation(....repeatForever(autoreverses: true)) lancé dans onAppear.",
    "pressScale": "Dans le ButtonStyle : scaleEffect(configuration.isPressed ? 0.97 : 1).animation(motion, value: configuration.isPressed).",
    "stagger": "delay(Double(i) * stagger) pour l'enfant numéro i, limité aux premiers éléments visibles d'une liste."
   },

@@ -168,7 +168,11 @@
       "align": "center",
       "justify": "between",
       "motion": {
-       "stagger": 80
+       "stagger": 80,
+       "loop": {
+        "effect": "float",
+        "timing": "motion.normal"
+       }
       },
       "children": [
        {
@@ -177,7 +181,7 @@
         "content": "Un texte assez long qui doit passer à la ligne sans déborder de l'écran du téléphone",
         "motion": {
          "enter": {
-          "effect": "fadeUp",
+          "effect": "flipIn",
           "timing": "motion.normal"
          }
         }
@@ -275,7 +279,7 @@
         },
         "motion": {
          "enter": {
-          "effect": "fadeUp",
+          "effect": "slideLeft",
           "timing": "motion.normal"
          },
          "press": {
@@ -319,7 +323,7 @@
         },
         "motion": {
          "enter": {
-          "effect": "fadeUp",
+          "effect": "slideRight",
           "timing": "motion.normal"
          },
          "press": {
@@ -363,7 +367,7 @@
         },
         "motion": {
          "enter": {
-          "effect": "fadeUp",
+          "effect": "dropIn",
           "timing": "motion.normal"
          },
          "press": {

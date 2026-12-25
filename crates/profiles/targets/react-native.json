@@ -147,8 +147,13 @@
    "fadeUp": "entering={FadeInDown...} : dans Reanimated, FadeInDown part de 25 px plus bas et monte. Ne pas confondre avec FadeInUp, qui descend.",
    "slideUp": "entering={SlideInDown...} : l'élément arrive du bas de l'écran (feuille, bannière du bas).",
    "scaleIn": "entering={ZoomIn...} : l'élément grandit depuis le centre en apparaissant.",
+   "slideLeft": "entering={FadeInRight...} : dans Reanimated, FadeInRight part de la droite.",
+   "slideRight": "entering={FadeInLeft...} : l'élément vient de la gauche.",
+   "dropIn": "entering={FadeInUp...} : dans Reanimated, FadeInUp part d'en haut et descend.",
+   "flipIn": "entering={FlipInEasyX...} : l'élément bascule en apparaissant.",
    "countUp": "Texte seulement : le nombre du texte défile de 0 à sa valeur. useSharedValue(0) + withTiming(1, { duration, easing }), et useAnimatedReaction qui met à jour le texte (scheduleOnRN ou runOnJS). Garder le format du texte (espaces, virgule, unité) et des chiffres de même largeur : fontVariant: ['tabular-nums'].",
    "pulse": "Boucle tant que l'élément est affiché : opacity 1 → 0.45 → 1 avec withRepeat(withTiming(0.45, { duration, easing }), -1, true). Une seule valeur partagée pour tout le bloc de chargement, arrêtée avec cancelAnimation quand le contenu arrive.",
+   "float": "translateY de 0 à -8 avec withRepeat(withTiming(-8, { duration, easing }), -1, true), arrêté par cancelAnimation quand l'élément s'en va.",
    "pressScale": "Pressable + useSharedValue(1) : onPressIn → withTiming(0.97, {duration, easing}), onPressOut → retour à 1 ; transform: [{ scale }] via useAnimatedStyle. Avec la courbe spring : withSpring.",
    "stagger": "Pour l'enfant numéro i : delay(i * stagger), en plus du delay propre de l'enfant. Dans une FlatList, utiliser l'index de renderItem et limiter aux premiers éléments visibles."
   },

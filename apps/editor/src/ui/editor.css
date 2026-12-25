@@ -289,17 +289,27 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 .wm-enter-fadeUp { animation-name: wm-fade-up; }
 .wm-enter-slideUp { animation-name: wm-slide-up; }
 .wm-enter-scaleIn { animation-name: wm-scale-in; }
+.wm-enter-slideLeft { animation-name: wm-slide-left; }
+.wm-enter-slideRight { animation-name: wm-slide-right; }
+.wm-enter-dropIn { animation-name: wm-drop-in; }
+.wm-enter-flipIn { animation-name: wm-flip-in; }
 @keyframes wm-fade { from { opacity: 0; } }
 @keyframes wm-fade-up { from { opacity: 0; transform: translateY(16px); } }
 @keyframes wm-slide-up { from { transform: translateY(100vh); } }
 @keyframes wm-scale-in { from { opacity: 0; transform: scale(0.9); } }
+@keyframes wm-slide-left { from { opacity: 0; transform: translateX(40px); } }
+@keyframes wm-slide-right { from { opacity: 0; transform: translateX(-40px); } }
+@keyframes wm-drop-in { from { opacity: 0; transform: translateY(-40px); } }
+@keyframes wm-flip-in { from { opacity: 0; transform: perspective(600px) rotateX(80deg); } }
 /* Chargement : un aller dure le rythme choisi, puis autant au retour. */
 .wm-loop-pulse { animation: wm-pulse var(--wm-loop-dur, 800ms) var(--wm-loop-ease, ease-in-out) infinite alternate; }
 @keyframes wm-pulse { to { opacity: 0.45; } }
+.wm-loop-float { animation: wm-float var(--wm-loop-dur, 1600ms) var(--wm-loop-ease, ease-in-out) infinite alternate; }
+@keyframes wm-float { to { transform: translateY(-8px); } }
 .wm-press { transition: transform var(--wm-press-dur, 150ms) var(--wm-press-ease, ease-out); }
 .wm-press:active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) {
-  .wm-enter, .wm-loop-pulse { animation: none; }
+  .wm-enter, .wm-loop-pulse, .wm-loop-float { animation: none; }
   .wm-press, .wm-press:active { transition: none; transform: none; }
 }
 
@@ -1120,3 +1130,53 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
   .studio .dock { background: linear-gradient(rgba(236, 231, 255, 0), #ece7ff 34%); }
   .studio .rail { scrollbar-width: none; }
 }
+
+/* La bibliothèque : animations, styles, demandes. Les petites démonstrations tournent en boucle. */
+.library { display: flex; flex-direction: column; gap: 10px; }
+.library h3 { margin: 10px 0 0; }
+.library h4 { margin: 12px 0 6px; }
+.library p { margin: 0; }
+.library-shelves, .library-scope { display: flex; padding: 3px; gap: 2px; border-radius: 12px; background: var(--field); }
+.library-shelves button, .library-scope button { flex: 1; min-width: 0; padding: 7px 2px; border-color: transparent; border-radius: 9px; background: none; font-size: 12px; }
+.library-shelves button[aria-selected="true"], .library-scope button[aria-pressed="true"] { background: var(--panel); color: var(--accent); box-shadow: 0 1px 4px #191b291f; }
+.library-grid, .library-styles, .library-sites { list-style: none; margin: 0; padding: 0; }
+.library-grid, .library-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.library-grid li, .library-styles li { display: flex; min-width: 0; }
+.library-grid button { display: flex; flex-direction: column; align-items: stretch; gap: 3px; width: 100%; padding: 6px 6px 10px; border-radius: 14px; text-align: center; white-space: normal; font-size: 12.5px; line-height: 1.25; }
+.library-grid button:hover:not(:disabled) { border-color: #c9bcff; }
+.library-grid button > span:last-child { color: var(--muted); font-size: 11px; font-weight: 400; }
+.library-styles button { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; padding: 6px 4px 8px; border-radius: 14px; font-size: 12px; white-space: normal; }
+.library-ask { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 6px; }
+.library-ask summary { padding: 10px 12px; font-weight: 600; cursor: pointer; }
+.library-ask p { padding: 0 12px; line-height: 1.45; }
+.library-ask button { display: flex; align-items: center; gap: 6px; margin: 10px 12px 12px; }
+.library-sites { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.library-sites a { color: var(--accent); font-weight: 600; }
+
+.demo { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 58px; margin-bottom: 4px; border-radius: 10px; background: var(--accent-soft); overflow: hidden; }
+.demo i { width: 46px; height: 11px; border-radius: 4px; background: #8a6ff0; animation: 2.8s ease-out infinite; }
+.demo i.big { width: 34px; height: 34px; border-radius: 10px; }
+.demo i.demo-at-1 { animation-delay: 0.16s; }
+.demo i.demo-at-2 { animation-delay: 0.32s; }
+.demo .demo-fade { animation-name: demo-fade; }
+.demo .demo-fadeUp { animation-name: demo-up; }
+.demo .demo-slideUp { animation-name: demo-sheet; }
+.demo .demo-dropIn { animation-name: demo-drop; }
+.demo .demo-slideLeft { animation-name: demo-left; }
+.demo .demo-slideRight { animation-name: demo-right; }
+.demo .demo-scaleIn { animation-name: demo-pop; }
+.demo .demo-flipIn { animation-name: demo-flip; }
+.demo .demo-press { animation-name: demo-press; }
+.demo .demo-float { animation: wm-float 1.2s ease-in-out infinite alternate; }
+.demo-count::after { content: "128"; color: var(--accent); font-size: 24px; font-variant-numeric: tabular-nums; animation: demo-count 2.8s steps(1) infinite; }
+@keyframes demo-fade { 0%, 8% { opacity: 0; } 35%, 100% { opacity: 1; } }
+@keyframes demo-up { 0%, 8% { opacity: 0; transform: translateY(16px); } 30%, 100% { opacity: 1; transform: none; } }
+@keyframes demo-sheet { 0%, 8% { transform: translateY(60px); } 32%, 100% { transform: none; } }
+@keyframes demo-drop { 0%, 8% { opacity: 0; transform: translateY(-30px); } 24% { opacity: 1; transform: translateY(4px); } 32%, 100% { transform: none; } }
+@keyframes demo-left { 0%, 8% { opacity: 0; transform: translateX(32px); } 30%, 100% { opacity: 1; transform: none; } }
+@keyframes demo-right { 0%, 8% { opacity: 0; transform: translateX(-32px); } 30%, 100% { opacity: 1; transform: none; } }
+@keyframes demo-pop { 0%, 8% { opacity: 0; transform: scale(0.6); } 22% { opacity: 1; transform: scale(1.1); } 30%, 100% { transform: none; } }
+@keyframes demo-flip { 0%, 8% { opacity: 0; transform: perspective(200px) rotateX(85deg); } 32%, 100% { opacity: 1; transform: none; } }
+@keyframes demo-press { 0%, 20%, 45%, 100% { transform: none; } 30% { transform: scale(0.84); } }
+@keyframes demo-count { 0% { content: "0"; } 6% { content: "17"; } 12% { content: "46"; } 18% { content: "81"; } 24% { content: "109"; } 30%, 100% { content: "128"; } }
+@media (prefers-reduced-motion: reduce) { .demo i, .demo .demo-float, .demo-count::after { animation: none; } }
