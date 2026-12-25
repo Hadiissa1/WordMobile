@@ -8,6 +8,8 @@ export async function openBlank(page, url) {
 
 /** Montre les outils du studio rangés derrière « Plus ». */
 export async function moreTools(page) {
+  // Le studio d'abord : compter trop tôt laisserait les outils rangés.
+  await page.getByRole("tablist", { name: "Outils" }).waitFor();
   const more = page.getByRole("button", { name: "Plus", exact: true });
   if (await more.count()) await more.click();
 }
