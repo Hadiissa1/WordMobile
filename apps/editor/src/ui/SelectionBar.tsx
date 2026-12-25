@@ -31,7 +31,9 @@ export function SelectionBar({ phone, el, tokens, theme, scale, onWrite, actions
       if (bottom < top) return setAt(null);
       const above = top - r.top - own.offsetHeight - GAP;
       const y = above >= 4 ? above : Math.min(bottom - r.top + GAP, r.height - own.offsetHeight - 4);
-      const x = (b.left + b.right) / 2 - r.left - own.offsetWidth / 2;
+      // Un élément large : la barre va vers la droite et dépasse du téléphone, pour laisser lire et toucher ce qu'il y a dessus.
+      const wide = b.width > p.width / 2;
+      const x = wide ? p.right - r.left + 28 - own.offsetWidth : (b.left + b.right) / 2 - r.left - own.offsetWidth / 2;
       setAt({ left: Math.max(4, Math.min(x, r.width - own.offsetWidth - 4)) + room.scrollLeft, top: y + room.scrollTop });
     };
     put();

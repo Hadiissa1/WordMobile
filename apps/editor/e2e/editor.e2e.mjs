@@ -107,7 +107,8 @@ test("concevoir un écran, l'enregistrer en ligne, gérer un conflit", { timeout
 
     // La première enregistre à son tour : conflit, rien n'est écrasé.
     await p.getByRole("tab", { name: "Style" }).click();
-    await p.locator('.phone [data-wm-id="title"]').click();
+    // La bannière est choisie : sa petite barre couvre la droite du titre, le début reste libre.
+    await p.locator('.phone [data-wm-id="title"]').click({ position: { x: 8, y: 8 } });
     await p.locator(".inspector textarea").fill("Version de A");
     await p.getByRole("button", { name: "Enregistrer", exact: true }).click();
     await p.getByText("Rien n'a été écrasé").waitFor();
