@@ -18,8 +18,8 @@ test("la boutique de Lina, du langage au brief", { timeout: 60_000 }, async () =
     p.on("console", (m) => m.type() === "error" && problems.push(m.text()));
     const shot = async (name) => SHOTS && p.screenshot({ path: `${SHOTS}/${name}.png` });
 
-    await p.goto(EDITOR);
-    await p.getByRole("button", { name: "Découvrir le scénario" }).click();
+    await p.goto(`${EDITOR}/langage`);
+    await p.getByRole("button", { name: "Scénario guidé" }).click();
     await shot("guide");
     await p.getByRole("button", { name: /^Commencer le scénario/ }).click();
     await p.locator(".badge.ok").waitFor();

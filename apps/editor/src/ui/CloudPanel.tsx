@@ -17,7 +17,7 @@ export interface CloudLink {
   revision: number | null;
 }
 
-export function CloudPanel({ auth, api, session, link, onOpen, onCreate, onClose }: { auth: Auth; api: ApiClient; session: SessionInfo | null; link: CloudLink | null; onOpen: (p: Project) => void; onCreate?: (orgId: string, name: string) => Promise<void>; onClose: () => void }) {
+export function CloudPanel({ auth, api, session, link, onOpen, onCreate, onClose, returnTo }: { auth: Auth; api: ApiClient; session: SessionInfo | null; link: CloudLink | null; onOpen: (p: Project) => void; onCreate?: (orgId: string, name: string) => Promise<void>; onClose: () => void; /** Page où revenir après la connexion ; par défaut, celle-ci. */ returnTo?: string }) {
   return (
     <div className="dialog-backdrop" role="presentation" onClick={onClose}>
       <div className="dialog" role="dialog" aria-modal="true" aria-label="Projets en ligne" onClick={(e) => e.stopPropagation()}>
@@ -27,13 +27,13 @@ export function CloudPanel({ auth, api, session, link, onOpen, onCreate, onClose
             ✕
           </button>
         </header>
-        {session ? <Projects auth={auth} api={api} session={session} link={link} onOpen={onOpen} onCreate={onCreate} /> : <SignIn auth={auth} server={api.baseUrl} />}
+        {session ? <Projects auth={auth} api={api} session={session} link={link} onOpen={onOpen} onCreate={onCreate} /> : <SignIn auth={auth} server={api.baseUrl} returnTo={returnTo} />}
       </div>
     </div>
   );
 }
 
-function SignIn({ auth, server }: { auth: Auth; server: string }) {
+function SignIn({ auth, server, returnTo }: { auth: Auth; server: string; returnTo?: string }) {
   const [email, setEmail] = useState("");
   const [token, setToken] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -50,7 +50,7 @@ function SignIn({ auth, server }: { auth: Auth; server: string }) {
               setBusy(true);
               setMsg(null);
               try {
-                await auth.signInWithEmail(email.trim());
+                await auth.signInWithEmail(email.trim(), returnTo);
                 setMsg({ ok: true, text: "Lien envoyé. Ouvrez l'e-mail dans ce même navigateur." });
               } catch (err) {
                 setMsg({ ok: false, text: `Échec : ${(err as Error).message}` });
@@ -70,7 +70,7 @@ function SignIn({ auth, server }: { auth: Auth; server: string }) {
           {auth.config.providers.length ? (
             <div className="providers">
               {auth.config.providers.map((p) => (
-                <button key={p} type="button" onClick={() => auth.signInWithProvider(p).catch((err) => setMsg({ ok: false, text: (err as Error).message }))}>
+                <button key={p} type="button" onClick={() => auth.signInWithProvider(p, returnTo).catch((err) => setMsg({ ok: false, text: (err as Error).message }))}>
                   Continuer avec {PROVIDER_NAMES[p]}
                 </button>
               ))}

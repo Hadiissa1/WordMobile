@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Image, ou emplacement coloré tant que le design n'a pas d'adresse d'image.
+/// Image ; tant que le design n'a pas son adresse, un dessin d'exemple ou un
+/// emplacement coloré.
 struct AppPicture: View {
     let alt: String
     var src: String?
@@ -35,10 +36,19 @@ struct AppPicture: View {
                     if let image = phase.image {
                         image.resizable().aspectRatio(contentMode: fit)
                     } else if phase.error != nil {
-                        empty
+                        missing
                     }
                 }
             }
+        } else {
+            missing
+        }
+    }
+
+    @ViewBuilder
+    private var missing: some View {
+        if let drawing = PhotoDrawingData.of(alt) {
+            Color.clear.overlay { PhotoDrawing(drawing: drawing) }
         } else {
             empty
         }

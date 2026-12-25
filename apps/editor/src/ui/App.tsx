@@ -1,4 +1,5 @@
 /** L'éditeur WordMobile : canevas mobile, palette, calques, propriétés, tokens. */
+import { DRAFT_KEY } from "../model/draft";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { ApiClient, ApiError, explain, type AiProposal, type Project } from "../api/client";
 import { Auth, readAuthConfig, type SessionInfo } from "../auth/session";
@@ -69,7 +70,7 @@ import { Layers } from "./Layers";
 import { PagesPanel } from "./PagesPanel";
 import { Palette } from "./Palette";
 import { useWide } from "./useWide";
-import { Brand, UiIcon, type UiIconName } from "./Brand";
+import { HomeLink, UiIcon, type UiIconName } from "./Brand";
 import { PromptBar } from "./PromptBar";
 import { PreviewPage } from "./PreviewPage";
 import { ExportPage } from "./ExportPage";
@@ -99,7 +100,6 @@ const readTools = () => {
     return false;
   }
 };
-const DRAFT_KEY = "wordmobile.draft.v1";
 
 interface Draft {
   design: Design;
@@ -232,7 +232,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   }, []);
   const [aiBusy, setAiBusy] = useState(false);
   const [guide, setGuide] = useState<{ step: number; start: Design } | null>(null);
-  const [cloudOpen, setCloudOpen] = useState(false);
+  // « Mes projets » sur la page d'accueil, ou retour de connexion avant d'avoir rien commencé.
+  const [cloudOpen, setCloudOpen] = useState(() => location.hash === "#projets" || (!draft && new URLSearchParams(location.search).has("code")));
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [toast, setToast] = useState<Toast>(null);
@@ -1047,7 +1048,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   return (
     <div className="app studio">
       <header className="topbar">
-        <Brand />
+        <HomeLink />
         <div className="project">
           <input className="project-name" aria-label="Nom du design" value={design.project} onChange={(e) => e.target.value.trim() && dispatch({ type: "edit", design: { ...design, project: e.target.value }, mergeKey: "project" })} />
           <button type="button" className="target-chip" onClick={() => setRightTab("project")} title="Le langage du projet : il se change dans l'onglet Projet">

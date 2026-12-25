@@ -3,9 +3,10 @@ import { Image, StyleSheet, Text } from 'react-native';
 import { font, useColors } from '../theme';
 import { Icon } from './Icon';
 import { Press, type PressProps } from './motion';
+import { drawingFor, PhotoDrawing } from './PhotoDrawing';
 
 type Props = Omit<PressProps, 'children'> & {
-  /** Adresse https de l'image ; sans elle, un emplacement coloré. */
+  /** Adresse https de l'image ; sans elle, un dessin d'exemple ou un emplacement coloré. */
   src?: string;
   alt: string;
   fit?: 'cover' | 'contain';
@@ -16,11 +17,14 @@ export function Picture({ src, alt, fit = 'cover', color, style, onPress, ...res
   const c = useColors();
   const ink = color ?? c.muted;
   const { width } = StyleSheet.flatten([style]) ?? {};
+  const drawing = src ? undefined : drawingFor(alt);
   const small = typeof width === 'number' && width < 100;
   return (
     <Press accessibilityRole={onPress ? 'imagebutton' : 'image'} accessibilityLabel={alt} disabled={!onPress} onPress={onPress} {...rest} style={[styles.box, style]}>
       {src ? (
         <Image source={{ uri: src }} resizeMode={fit} style={StyleSheet.absoluteFill} />
+      ) : drawing ? (
+        <PhotoDrawing drawing={drawing} />
       ) : (
         <>
           <Icon name="image" size={28} color={ink} />

@@ -43,7 +43,7 @@ test("recréer un écran depuis une capture", { skip: process.env.WM_AI !== "1" 
     p.on("request", (r) => r.method() === "POST" && r.url().endsWith("/ai/jobs") && sent.push(r.postDataJSON()));
 
     const name = `Capture ${Date.now()}`;
-    await p.goto(EDITOR);
+    await p.goto(`${EDITOR}/langage`);
     await p.getByText("Je ne sais pas").click();
     await p.locator('[data-template="ecommerce"]').click();
     await p.getByLabel("Nom du projet").fill(name);

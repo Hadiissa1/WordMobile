@@ -1,10 +1,23 @@
 import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import { draftName } from "./model/draft";
 
-// Trois pages. Chacune ne charge que son code : le téléphone n'a besoin ni
+// Quatre pages. Chacune ne charge que son code : le téléphone n'a besoin ni
 // de l'éditeur ni du validateur WebAssembly.
+/**
+ * `/` mène à la page d'accueil tant que rien n'est commencé. Un retour de
+ * connexion porte une fin d'adresse : c'est l'éditeur qui le reçoit.
+ */
+const nothingStarted = () => !draftName() && !window.location.search && !/(access_token|error)=/.test(window.location.hash);
+
+async function home(): Promise<ReactNode> {
+  const { HomePage } = await import("./ui/HomePage");
+  return <HomePage />;
+}
+
 async function page(): Promise<ReactNode> {
-  switch (window.location.pathname.replace(/\/+$/, "")) {
+  const path = window.location.pathname.replace(/\/+$/, "");
+  switch (path) {
     // Consentement OAuth (Claude Code qui se connecte au serveur MCP).
     case "/oauth/consent": {
       const [{ ConsentPage }, { Auth, readAuthConfig }] = await Promise.all([import("./ui/ConsentPage"), import("./auth/session")]);
@@ -17,7 +30,10 @@ async function page(): Promise<ReactNode> {
       window.addEventListener("hashchange", () => window.location.reload());
       return <PhonePage secret={window.location.hash.slice(1)} />;
     }
+    case "/accueil":
+      return home();
     default: {
+      if (path === "" && nothingStarted()) return home();
       const { App } = await import("./ui/App");
       return <App />;
     }

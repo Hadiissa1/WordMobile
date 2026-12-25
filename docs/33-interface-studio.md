@@ -18,7 +18,7 @@ son identité et ses pages. Les fonctions des étapes 1 à 13 y sont toutes.
 | 03 Thème, 04 Mouvement | Onglets **Style**, **Thème** et **Animation** en haut à droite |
 | 08 et 09 Aperçu | **Aperçu** : plein écran sombre, iPhone 15 ou Pixel 8, les liens marchent |
 | 10 à 12 Export, Claude Code | **Exporter** : brief à copier, commande `claude mcp add`, fichier à télécharger |
-| Langage, galerie | Deux pages, `/langage` avec l'exemple « Première visite ? », puis `/modeles` et ses illustrations ([doc 30](30-demarrer-un-projet.md)) |
+| Langage, galerie | Deux pages, `/langage`, puis `/modeles` et ses illustrations ([doc 30](30-demarrer-un-projet.md)) |
 | Scénario de Lina | **Scénario guidé**, joué dans le vrai studio |
 
 ## Ce qui vient de la première interface
@@ -50,9 +50,11 @@ son identité et ses pages. Les fonctions des étapes 1 à 13 y sont toutes.
     couleurs sur des ronds, et la page ouverte par un bouton se voit en image.
   - **En haut** : téléphone, code ou les deux, clair ou sombre, aperçu, export.
 - **Des dessins d'exemple** remplacent les photos que le design n'a pas encore
-  (`src/render/photos.tsx`), choisis d'après la description de l'image. Ils se
-  voient dans l'éditeur et l'aperçu ; le code écrit garde un cadre avec la
-  description, à remplacer par la vraie photo.
+  (`src/model/photos.ts`), choisis d'après la description de l'image. Ils sont
+  les mêmes dans l'éditeur, l'aperçu et le code des quatre langages
+  (`src/codegen/photos.ts`) : l'application écrite n'emporte que ceux que ses
+  textes appellent. Une vraie photo prend leur place ; une description sans mot
+  connu garde un cadre avec son texte.
 - **Des mots simples** : les éléments portent leur texte, les couleurs et les
   tailles un nom français (`tokenName`, `src/ui/fields.tsx`). L'identifiant et
   le rôle sont en bas du panneau, sous « Pour les développeurs ».

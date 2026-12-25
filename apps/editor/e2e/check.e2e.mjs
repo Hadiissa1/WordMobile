@@ -39,7 +39,8 @@ async function openCheck(browser, design) {
   p.on("pageerror", (e) => problems.push(e.message));
   p.on("console", (m) => m.type() === "error" && problems.push(m.text()));
   if (design) await p.addInitScript((d) => localStorage.setItem("wordmobile.draft.v1", d), JSON.stringify({ design, link: null }));
-  await p.goto(EDITOR);
+  // Un design déjà commencé ouvre le studio, sans passer par le choix du langage.
+  await p.goto(design ? EDITOR : `${EDITOR}/langage`);
   return { p, problems };
 }
 /** Attend la fin des mesures, pour cet écran et les autres. */

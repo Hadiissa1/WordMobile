@@ -12,8 +12,7 @@ import { findTarget, TARGETS } from "../model/targets";
 import { TEMPLATES } from "../model/templates";
 import { DEVICES, type Design, type DeviceId, type Screen } from "../model/types";
 import { ScreenView } from "../render/Renderer";
-import { Brand } from "./Brand";
-import { FirstExample } from "./FirstExample";
+import { HomeLink } from "./Brand";
 import { ModelArt } from "./ModelArt";
 
 const BLANK = "blank";
@@ -57,7 +56,7 @@ export const Thumb = memo(function Thumb({ design, screen, width, height }: { de
 });
 
 /** Les téléphones de l'accueil : de vrais écrans de modèles, pas des images. */
-const SHOWN = ["food", "ecommerce", "travel"].flatMap((id) => {
+export const SHOWN = ["food", "ecommerce", "travel"].flatMap((id) => {
   const design = TEMPLATES.find((t) => t.id === id)?.make("iphone-15");
   return design ? [{ design, screen: design.screens[0] }] : [];
 });
@@ -152,7 +151,7 @@ export function StartPage({
   return (
     <div className="start">
       <header className="topbar">
-        <Brand />
+        <HomeLink />
         {step === "model" ? (
           <button type="button" className="target-chip" onClick={() => onStep("language", target)} title="Changer de langage">
             {chosen ?? "Langage pas encore décidé"}
@@ -189,26 +188,11 @@ export function StartPage({
 
       {step === "language" ? (
         <main className="start-main start-first">
-          <section className="start-hero">
-            <div>
-              <Steps at={1} />
-              <h1 ref={heading} tabIndex={-1}>
-                Créez votre application mobile
-              </h1>
-              <p className="start-lead">Dessinez vos écrans, touchez-les pour les essayer. WordMobile écrit le vrai code en même temps.</p>
-              <ol className="start-how">
-                <li>Choisissez un modèle</li>
-                <li>Changez les textes, les couleurs et les pages</li>
-                <li>Essayez, puis récupérez votre application</li>
-              </ol>
-            </div>
-            <div className="start-phones" aria-hidden="true">
-              {SHOWN.map(({ design, screen }) => (
-                <Thumb key={screen.id} design={design} screen={screen} width={168} />
-              ))}
-            </div>
-          </section>
-          <h2 className="start-question">Quel langage pour votre application ?</h2>
+          <Steps at={1} />
+          <h1 ref={heading} tabIndex={-1}>
+            Quel langage pour votre application ?
+          </h1>
+          <p className="start-lead">Vous pourrez en changer plus tard, votre dessin restera le même.</p>
           <div className="start-languages">
             {language(null, "Je ne sais pas", "Choisissez pour moi", "Conseillé pour commencer")}
             {TARGETS.map((t) => language(t.id, t.language, t.name, `${t.platforms} · ${codeTargetOf(t.id) ? "code complet" : "guide"}`))}
@@ -221,7 +205,6 @@ export function StartPage({
           <button type="button" className="link start-catalog" onClick={onCatalog}>
             Voir le guide de chaque techno, ou en ajouter une
           </button>
-          <FirstVisit onGuide={onGuide} />
         </main>
       ) : (
       <div className="start-body">
@@ -291,24 +274,6 @@ export function StartPage({
       </div>
       )}
     </div>
-  );
-}
-
-/** L'exemple pour qui découvre : le même écran avant, après, puis le message pour Claude Code. */
-function FirstVisit({ onGuide }: { onGuide: () => void }) {
-  return (
-    <section className="start-visit" aria-labelledby="visite">
-      <div className="start-visit-head">
-        <div>
-          <h2 id="visite">Première visite ?</h2>
-          <p>Suivez la création d'une boutique, du modèle au panier.</p>
-        </div>
-        <button type="button" className="primary" onClick={onGuide}>
-          Découvrir le scénario
-        </button>
-      </div>
-      <FirstExample />
-    </section>
   );
 }
 

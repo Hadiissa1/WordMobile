@@ -22,6 +22,7 @@ import {
   type CodeFile, type Dir, type FullTheme, type GeneratedProject, type Line, type Live,
 } from "./common";
 import { flutterKit as KIT } from "./kits";
+import { dartPhotos } from "./photos";
 import type { Catalog, More } from "./catalog";
 import { accountFields, laterOf, onlineOf, saidBy, type Online } from "./online";
 
@@ -1095,6 +1096,7 @@ export function flutterProject(design: Design, only?: string): GeneratedProject 
     return [write(file, name, page, states), ...states.map((s) => write(s.file, s.name, s.screen, []))];
   });
   if (used.has("app_header")) used.add("app_toggle");
+  if (used.has("app_picture")) used.add("photo_drawing");
   if (["app_button", "app_picture", "app_toggle"].some((w) => used.has(w))) used.add("motion");
   if (["app_button", "app_input", "app_picture", "app_header", "app_tab_bar"].some((w) => used.has(w))) used.add("box_style");
   const cart = cartIn(design);
@@ -1158,7 +1160,7 @@ void main() {
     .replace(/^ {2}image_picker: .*\n/m, used.has("profile_photo") ? "$&" : "")
     .replace(/^ {2}flutter_secure_storage: .*\n/m, accounts ? "$&" : "")
     .replace(/^ {2}url_launcher: .*\n/m, orders ? "$&" : "")
-    .replace(/^ {2}flutter_svg: .*\n/m, used.has("drawing") ? "$&" : "")
+    .replace(/^ {2}flutter_svg: .*\n/m, used.has("drawing") || used.has("photo_drawing") ? "$&" : "")
     .replace(/^ {2}shared_preferences: .*\n/m, saves ? "$&" : "")
     .replace(/^ {2}google_fonts: .*\n/m, googleFont(design.tokens.font.family) ? "$&" : "");
   const run = ["flutter create --platforms=android,ios .", "flutter run"];
@@ -1172,6 +1174,7 @@ void main() {
       file("lib/main.dart", main),
       file("lib/theme.dart", themeFile(design.tokens, names)),
       file("lib/navigation.dart", KIT["lib/navigation.dart"]),
+      ...(used.has("app_picture") ? [file("lib/photos.dart", dartPhotos(design))] : []),
       ...(saves ? [file("lib/saved.dart", KIT["lib/saved.dart"])] : []),
       ...(adds ? [file("lib/added.dart", KIT["lib/added.dart"])] : []),
       ...(answers ? [file("lib/answers.dart", KIT["lib/answers.dart"])] : []),

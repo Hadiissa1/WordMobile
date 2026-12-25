@@ -18,7 +18,7 @@ async function openShop(browser, language) {
   const problems = [];
   p.on("pageerror", (e) => problems.push(e.message));
   p.on("console", (m) => m.type() === "error" && problems.push(m.text()));
-  await p.goto(EDITOR);
+  await p.goto(`${EDITOR}/langage`);
   await p.getByText(language, { exact: true }).first().click();
   await p.getByText(/E-commerce/).first().click();
   await p.getByRole("button", { name: "Commencer", exact: true }).click();

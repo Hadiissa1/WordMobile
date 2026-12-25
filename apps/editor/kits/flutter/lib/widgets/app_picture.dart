@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../theme.dart';
 import 'box_style.dart';
 import 'motion.dart';
+import 'photo_drawing.dart';
 
-/// Image, ou emplacement coloré tant que le design n'a pas d'adresse d'image.
+/// Image ; tant que le design n'a pas son adresse, un dessin d'exemple ou un
+/// emplacement coloré.
 class AppPicture extends StatelessWidget {
   const AppPicture({
     super.key,
@@ -29,7 +31,8 @@ class AppPicture extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = ink ?? AppColors.of(context).muted;
     final small = (box.width ?? 100) < 100;
-    final empty = Center(
+    final drawing = drawingFor(alt);
+    final frame = Center(
       widthFactor: 1,
       heightFactor: 1,
       child: Column(
@@ -49,6 +52,7 @@ class AppPicture extends StatelessWidget {
         ],
       ),
     );
+    final empty = drawing == null ? frame : PhotoDrawing(drawing);
     final picture = Container(
       width: box.width,
       height: box.height,

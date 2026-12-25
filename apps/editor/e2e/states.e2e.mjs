@@ -25,7 +25,7 @@ test("les états oubliés sont repérés, dessinés, et Claude Code ne les prend
     p.on("pageerror", (e) => problems.push(e.message));
     p.on("console", (m) => m.type() === "error" && problems.push(m.text()));
     const name = `États ${Date.now()}`;
-    await p.goto(EDITOR);
+    await p.goto(`${EDITOR}/langage`);
     await p.getByText("Je ne sais pas").click();
     await p.getByRole("radio", { name: /^E-commerce/ }).check();
     await p.getByRole("button", { name: "Commencer", exact: true }).click();

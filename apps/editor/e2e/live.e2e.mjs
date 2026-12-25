@@ -20,7 +20,7 @@ for (const [template, run] of [[/^E-commerce/, tryShop], [/^Messagerie/, tryChat
       const problems = [];
       p.on("pageerror", (e) => problems.push(e.message));
       p.on("console", (m) => m.type() === "error" && !m.text().startsWith("Failed to load resource") && problems.push(m.text()));
-      await p.goto(EDITOR);
+      await p.goto(`${EDITOR}/langage`);
       await p.getByRole("button", { name: /React Native/ }).click();
       await p.getByRole("radio", { name: template }).check({ force: true });
       await p.getByRole("button", { name: "Commencer", exact: true }).click();

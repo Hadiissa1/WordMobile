@@ -19,7 +19,7 @@ test("tout ce qui se touche répond, dans chaque modèle", { timeout: 600_000 },
       page.setDefaultTimeout(8_000);
       const problems = [];
       page.on("pageerror", (e) => problems.push(e.message));
-      await page.goto(EDITOR);
+      await page.goto(`${EDITOR}/langage`);
       await page.getByRole("button", { name: /React Native/ }).click();
       await page.getByRole("radio", { name: new RegExp(`^${plan.name}`) }).check({ force: true });
       await page.getByRole("button", { name: "Commencer", exact: true }).click();

@@ -7,12 +7,13 @@
  * Les images ne sont jamais chargées depuis une adresse externe : un design
  * partagé ne peut pas pister la personne qui l'ouvre.
  */
-import { drawingFor, PhotoDrawing } from "./photos";
 import type { CSSProperties, DragEvent, KeyboardEvent, MouseEvent, ReactNode } from "react";
 import { isContainer, type Element, type ElementOf, type Style, type Tokens } from "../model/types";
 import { resolveColor, resolveFont, resolveSize, type Theme } from "../model/tokens";
 import { cssEasing, resolveMotion } from "../model/motion";
 import { openNotes } from "../model/notes";
+import { drawingFor } from "../model/photos";
+import { PhotoDrawing } from "./photos";
 import type { ChangeKind } from "../model/history";
 import { headerToggle, type ToggleKind } from "../model/behavior";
 import { actionOf, iconOf, type Transition } from "../model/links";
