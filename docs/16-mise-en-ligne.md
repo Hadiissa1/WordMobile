@@ -39,7 +39,7 @@ Compter environ une heure la première fois. Tout se fait dans les tableaux de b
 
 - [ ] Créer un projet, **région Francfort** (`eu-central-1`), avec un mot de passe de base long et aléatoire, gardé dans un gestionnaire de mots de passe.
 - [ ] **Fermer l'API REST automatique** : *Integrations → Data API → Overview*, désactiver **Enable Data API**. WordMobile ne s'en sert pas : tout passe par le serveur Rust. Le serveur referme de toute façon les droits de cette API au démarrage (voir plus bas), mais la couper supprime la porte elle-même ([Supabase, Data API](https://supabase.com/docs/guides/database/data-api)).
-- [ ] **Forcer le chiffrement** : *Database → Settings → SSL Configuration*, activer **Enforce SSL on incoming connections**, et télécharger le certificat racine (CA) ([Supabase, SSL](https://supabase.com/docs/guides/platform/ssl-enforcement)).
+- [ ] **Forcer le chiffrement** : *Database → Settings → SSL Configuration*, activer **Enforce SSL on incoming connections** ([Supabase, SSL](https://supabase.com/docs/guides/platform/ssl-enforcement)).
 - [ ] **Clés de signature asymétriques** pour les jetons de connexion : *Authentication → JWT Keys* (« JWT Signing Keys »), passer à ES256 ou RS256. L'ancien secret partagé HS256 est refusé par le serveur ([Supabase, JWT Signing Keys](https://supabase.com/docs/guides/auth/signing-keys)).
 - [ ] Copier la **chaîne de connexion du pooler en mode session** : *Connect → Session pooler*. Elle ressemble à `postgresql://postgres.<ref>:<mot de passe>@aws-0-eu-central-1.pooler.supabase.com:5432/postgres`.
 
@@ -49,15 +49,14 @@ Pourquoi le **mode session** : Render n'a pas d'IPv6 en sortie, et la connexion 
 
 - [ ] *New → Blueprint*, choisir le dépôt `Hadiissa1/WordMobile`. Render lit `render.yaml` et propose deux services : `wordmobile-api` et `wordmobile-limits`.
 - [ ] Renseigner les valeurs demandées (une seule fois) :
-  - `DATABASE_URL` : la chaîne du pooler, **avec** `?sslmode=verify-full&sslrootcert=/etc/secrets/supabase-ca.crt` à la fin ;
+  - `DATABASE_URL` : la chaîne du pooler, telle quelle, avec le mot de passe de la base à la place de `[YOUR-PASSWORD]`. Le serveur contient le certificat racine public de Supabase : il chiffre et vérifie la connexion sans autre réglage ;
   - `OIDC_ISSUER` : `https://<ref>.supabase.co/auth/v1` ;
   - `CORS_ALLOWED_ORIGINS` : l'adresse de l'éditeur une fois en ligne (partie 2 bis) ; vide en attendant ;
   - `PUBLIC_URL` : l'adresse du service, `https://<service>.onrender.com` (étape 3 : annonce le serveur MCP à Claude Code, voir la partie 7) ;
   - `OTEL_EXPORTER_OTLP_ENDPOINT` et `OTEL_EXPORTER_OTLP_HEADERS` : laisser vides pour l'instant (étape 5).
-- [ ] Dans *wordmobile-api → Environment → Secret Files*, ajouter le certificat Supabase sous le nom `supabase-ca.crt` (Render le place dans `/etc/secrets/`).
 - [ ] Vérifier : `https://<service>.onrender.com/ready` répond `{"status":"ready","rate_limits":"redis"}`.
 
-Si `/ready` échoue avec une erreur de certificat dans les journaux Render, remplacer `verify-full&sslrootcert=...` par `sslmode=require` : la connexion reste chiffrée, mais le certificat n'est plus vérifié. C'est un pis-aller à signaler.
+Si `/ready` échoue avec une erreur de certificat dans les journaux Render, ajouter `?sslmode=require` à la fin de `DATABASE_URL` : la connexion reste chiffrée, mais le certificat n'est plus vérifié. C'est un pis-aller à signaler.
 
 Déploiements : `autoDeployTrigger: checksPass` fait que Render ne déploie un commit de `main` que **si la CI est verte**. Le service gratuit s'endort après 15 minutes sans trafic et met environ une minute à se réveiller ([Render, offre gratuite](https://render.com/docs/free)).
 
