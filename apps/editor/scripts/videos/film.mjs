@@ -27,6 +27,12 @@ class Take {
     return [b.x + b.width / 2, b.y + b.height / 2];
   }
   /** Montre la page ; `at` : l'endroit à regarder de près. */
+  shot(step) {
+    return this.#shot(step);
+  }
+  middle(target) {
+    return this.#middle(target);
+  }
   async see(caption, seconds = 2.4, at = null, zoom = 1.5) {
     await this.page.waitForTimeout(450);
     await this.#shot({ caption, seconds, look: at ? await this.#middle(at) : null, zoom: at ? zoom : 1 });
@@ -46,6 +52,22 @@ class Take {
       await this.#shot({ caption, seconds: i < 5 ? 0.28 : 1.2, look, zoom, cut: true });
     }
   }
+}
+
+/** Rejoue les animations du téléphone image par image, pour qu'elles se voient dans la vidéo. */
+async function play(t, caption, look, zoom = 1.3, last = 1100) {
+  const running = await t.page.evaluate(() => {
+    window.filmed = document.getAnimations().filter((a) => a.effect?.target?.closest?.(".phone"));
+    window.filmed.forEach((a) => a.pause());
+    return window.filmed.length;
+  });
+  if (!running) throw new Error("aucune animation à filmer");
+  const at = await t.middle(look);
+  for (let ms = 0; ms <= last; ms += 66) {
+    await t.page.evaluate((now) => window.filmed.forEach((a) => (a.currentTime = now)), ms);
+    await t.shot({ caption, seconds: ms + 66 > last ? 1.3 : 0.1, look: at, zoom, cut: true });
+  }
+  await t.page.evaluate(() => window.filmed.forEach((a) => a.play()));
 }
 
 const button = (page, name, exact = true) => page.getByRole("button", { name, exact }).filter({ visible: true }).first();
@@ -166,6 +188,28 @@ const SCENES = {
     await t.see("Chaque étape est expliquée", 3);
   },
 };
+
+Object.assign(SCENES, {
+  async idees(t, page) {
+    await open(page);
+    const phone = page.locator(".phone").first();
+    await t.tap("Ouvrez « Idées », à gauche", page.getByRole("tab", { name: "Idées" }));
+    await t.tap("Choisissez un mouvement pour la page", button(page, "Magazine", false));
+    await play(t, "La page s'anime tout de suite", phone);
+    await t.tap("Touchez un élément", part(page, "voir-les-offres"));
+    await t.tap("Donnez-lui son animation", button(page, "Pop", false));
+    await play(t, "Il apparaît avec un petit rebond", part(page, "voir-les-offres"), 1.7, 700);
+    await t.tap("« Styles » change toute l'application", page.getByRole("tab", { name: "Styles", exact: true }));
+    await page.waitForTimeout(500);
+    await t.tap("Prenez celui qui vous plaît", button(page, "Forêt", false));
+    await t.see("Toutes les pages suivent, vos textes restent", 2.4, phone, 1.2);
+    await t.tap("« Demandes » : des phrases prêtes", page.getByRole("tab", { name: "Demandes" }));
+    await t.tap("Ouvrez celle qui vous intéresse", page.getByText("Une arrivée en douceur"));
+    await t.tap("Copiez-la, puis collez-la dans Claude ou ChatGPT", button(page, "Copier la demande"), { seconds: 2.8 });
+    await t.tap("Et le code ? Touchez « Les deux »", button(page, "Les deux"));
+    await t.see("Les animations y sont déjà", 3);
+  },
+});
 
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 for (const [name, scene] of Object.entries(SCENES)) {

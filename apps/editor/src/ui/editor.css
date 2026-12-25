@@ -1132,12 +1132,12 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 }
 
 /* La bibliothèque : animations, styles, demandes. Les petites démonstrations tournent en boucle. */
-.library { display: flex; flex-direction: column; gap: 10px; }
+.library { container-type: inline-size; display: flex; flex-direction: column; gap: 10px; }
 .library h3 { margin: 10px 0 0; }
 .library h4 { margin: 12px 0 6px; }
 .library p { margin: 0; }
-.library-shelves, .library-scope { display: flex; padding: 3px; gap: 2px; border-radius: 12px; background: var(--field); }
-.library-shelves button, .library-scope button { flex: 1; min-width: 0; padding: 7px 2px; border-color: transparent; border-radius: 9px; background: none; font-size: 12px; }
+.library-shelves, .library-scope { display: flex; padding: 3px; gap: 0; border-radius: 12px; background: var(--field); }
+.library-shelves button, .library-scope button { flex: 1 1 auto; min-width: 0; padding: 7px clamp(1px, 2cqi, 4px); border-color: transparent; border-radius: 9px; background: none; font-size: clamp(10px, 7cqi, 12px); }
 .library-shelves button[aria-selected="true"], .library-scope button[aria-pressed="true"] { background: var(--panel); color: var(--accent); box-shadow: 0 1px 4px #191b291f; }
 .library-grid, .library-styles, .library-sites { list-style: none; margin: 0; padding: 0; }
 .library-grid, .library-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
