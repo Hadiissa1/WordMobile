@@ -13,6 +13,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type Provider = "github" | "google" | "gitlab" | "azure" | "apple";
+/** Refus fréquents de l'envoi d'e-mail, en clair (codes de Supabase Auth). */
+const EMAIL_ERRORS: Record<string, string> = {
+  over_email_send_rate_limit: "trop d'e-mails envoyés en une heure. Attendez un peu, ou connectez-vous autrement.",
+  over_request_rate_limit: "trop d'essais. Attendez quelques minutes.",
+  email_address_not_authorized: "l'envoi d'e-mails n'est pas encore ouvert à cette adresse.",
+};
+
 const KNOWN_PROVIDERS: readonly Provider[] = ["github", "google", "gitlab", "azure", "apple"];
 
 export interface SessionInfo {
@@ -109,7 +116,7 @@ export class Auth {
   async signInWithEmail(email: string, returnTo = window.location.origin + window.location.pathname): Promise<void> {
     const c = await this.supabase();
     const { error } = await c.auth.signInWithOtp({ email, options: { emailRedirectTo: returnTo } });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error((error.code && EMAIL_ERRORS[error.code]) || error.message);
   }
 
   async signInWithProvider(provider: Provider, returnTo = window.location.origin + window.location.pathname): Promise<void> {

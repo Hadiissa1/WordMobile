@@ -22,4 +22,15 @@ describe("connexion", () => {
     expect(await auth.accessToken()).toBeNull();
     expect(seen).toEqual([{ kind: "token", label: "jeton d'API" }, null]);
   });
+
+  it("dit en clair pourquoi l'e-mail n'est pas parti", async () => {
+    const auth = new Auth(readAuthConfig({ VITE_SUPABASE_URL: "https://x.supabase.co", VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_x" }));
+    const real = globalThis.fetch;
+    globalThis.fetch = async () => new Response(JSON.stringify({ code: "over_email_send_rate_limit", message: "email rate limit exceeded" }), { status: 429, headers: { "content-type": "application/json", "x-supabase-api-version": "2024-01-01" } });
+    try {
+      await expect(auth.signInWithEmail("lina@exemple.fr", "https://app.test/")).rejects.toThrow("trop d'e-mails");
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
 });
