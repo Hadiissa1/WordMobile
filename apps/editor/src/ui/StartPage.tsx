@@ -5,9 +5,10 @@
  * avec « Nouveau ».
  */
 import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { codeTargetOf } from "../codegen";
 import { blankDesign } from "../model/blank";
 import type { TeamGuide } from "../model/targetCatalog";
-import { findTarget, isTested, TARGETS } from "../model/targets";
+import { findTarget, TARGETS } from "../model/targets";
 import { TEMPLATES } from "../model/templates";
 import { DEVICES, type Design, type DeviceId, type Screen } from "../model/types";
 import { ScreenView } from "../render/Renderer";
@@ -53,6 +54,12 @@ export const Thumb = memo(function Thumb({ design, screen, width, height }: { de
       </span>
     </span>
   );
+});
+
+/** Les téléphones de l'accueil : de vrais écrans de modèles, pas des images. */
+const SHOWN = ["food", "ecommerce", "travel"].flatMap((id) => {
+  const design = TEMPLATES.find((t) => t.id === id)?.make("iphone-15");
+  return design ? [{ design, screen: design.screens[0] }] : [];
 });
 
 export type StartStep = "language" | "model";
@@ -119,13 +126,13 @@ export function StartPage({
     onStart({ ...choice.design, project: project.trim(), ...(target ? { target } : {}) });
   };
 
-  const language = (id: string | null, title: string, detail: string, note: string, small = false) => {
+  const language = (id: string | null, title: string, detail: string, note: string) => {
     const tile = TILES[id ?? ""] ?? { short: "?", tone: "gray" };
     return (
       <button
         key={id ?? "none"}
         type="button"
-        className={`start-language${small ? " small-card" : ""}${target === id ? " picked" : ""}`}
+        className={`start-language${id === null ? " easy" : ""}${target === id ? " picked" : ""}`}
         aria-pressed={target === id}
         onClick={() => onStep("model", id)}
       >
@@ -136,9 +143,6 @@ export function StartPage({
           <strong>{title}</strong>
           <span className="muted">{detail}</span>
           <span className={`start-note ${tile.tone}`}>{note}</span>
-        </span>
-        <span className="start-arrow" aria-hidden="true">
-          →
         </span>
       </button>
     );
@@ -185,21 +189,35 @@ export function StartPage({
 
       {step === "language" ? (
         <main className="start-main start-first">
-          <Steps at={1} />
-          <h1 ref={heading} tabIndex={-1}>
-            Créez votre application mobile
-          </h1>
-          <p className="start-lead">Dessinez vos écrans et essayez-les tout de suite : WordMobile écrit le vrai code en même temps.</p>
-          <div className="start-languages easy">{language(null, "Je ne sais pas, choisissez pour moi", "Le plus simple pour commencer", "Se change plus tard")}</div>
-          <h2 className="start-known">Je connais mon langage</h2>
+          <section className="start-hero">
+            <div>
+              <Steps at={1} />
+              <h1 ref={heading} tabIndex={-1}>
+                Créez votre application mobile
+              </h1>
+              <p className="start-lead">Dessinez vos écrans, touchez-les pour les essayer. WordMobile écrit le vrai code en même temps.</p>
+              <ol className="start-how">
+                <li>Choisissez un modèle</li>
+                <li>Changez les textes, les couleurs et les pages</li>
+                <li>Essayez, puis récupérez votre application</li>
+              </ol>
+            </div>
+            <div className="start-phones" aria-hidden="true">
+              {SHOWN.map(({ design, screen }) => (
+                <Thumb key={screen.id} design={design} screen={screen} width={168} />
+              ))}
+            </div>
+          </section>
+          <h2 className="start-question">Quel langage pour votre application ?</h2>
           <div className="start-languages">
-            {TARGETS.slice(0, MAIN).map((t) => language(t.id, t.language, t.name, isTested(t.id) ? `${t.platforms} · Guide essayé` : t.platforms))}
+            {language(null, "Je ne sais pas", "Choisissez pour moi", "Conseillé pour commencer")}
+            {TARGETS.map((t) => language(t.id, t.language, t.name, `${t.platforms} · ${codeTargetOf(t.id) ? "code complet" : "guide"}`))}
+            {teams.map((g) => language(g.stored.target, g.stored.profile.language, g.stored.profile.name, `Guide de ${g.org.name}`))}
+            {other ? language(other, other, "Techno du design ouvert", "Gardée telle quelle") : null}
           </div>
-          <div className="start-languages others">
-            {TARGETS.slice(MAIN).map((t) => language(t.id, t.language, t.name, t.platforms, true))}
-            {teams.map((g) => language(g.stored.target, g.stored.profile.language, g.stored.profile.name, `Guide de ${g.org.name}`, true))}
-            {other ? language(other, other, "Techno du design ouvert", "Gardée telle quelle", true) : null}
-          </div>
+          <p className="muted small start-legend">
+            « Code complet » : WordMobile écrit toute l'application. « Guide » : il prépare les écrans et les consignes, et Claude Code écrit le code.
+          </p>
           <button type="button" className="link start-catalog" onClick={onCatalog}>
             Voir le guide de chaque techno, ou en ajouter une
           </button>
@@ -275,9 +293,6 @@ export function StartPage({
     </div>
   );
 }
-
-/** Les quatre langages de la maquette ; les autres suivent, en plus petit. */
-const MAIN = 4;
 
 /** L'exemple pour qui découvre : le même écran avant, après, puis le message pour Claude Code. */
 function FirstVisit({ onGuide }: { onGuide: () => void }) {
