@@ -78,7 +78,7 @@ Ces trois adresses sont publiques et écrites dans `scripts/editor-online.env`. 
 
 **Ou avec Cloudflare** (`wrangler.jsonc`) :
 
-- [ ] *Workers & Pages → Create → Import a repository*, choisir `WordMobile`, mettre le nom `wordmobile-editeur`, **vider Build command** (Cloudflare propose `pnpm run build`, qui échoue faute de validateur), garder **Deploy command** `npx wrangler deploy`, puis déployer. Cloudflare construit l'éditeur lui-même.
+- [ ] *Workers & Pages → Create → Import a repository*, choisir `WordMobile`, mettre le nom `wordmobile-editeur`, garder les réglages proposés (**Build command** `pnpm run build`, **Deploy command** `npx wrangler deploy`), puis déployer. Cloudflare construit l'éditeur lui-même.
 
 Ensuite, avec l'adresse obtenue :
 
