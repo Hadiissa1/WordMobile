@@ -84,7 +84,8 @@ Ensuite, avec l'adresse obtenue :
 
 - [ ] Sur Render, `CORS_ALLOWED_ORIGINS` = `https://<éditeur>`, sans `/` à la fin.
 - [ ] Sur Supabase, *Authentication → URL Configuration* : **Site URL** = `https://<éditeur>`, et `https://<éditeur>/**` dans **Redirect URLs**.
-- [ ] Vérifier : ouvrir l'éditeur, **Se connecter** par e-mail, puis enregistrer un design en ligne.
+- [ ] **Connexion avec GitHub**. Sans elle, l'envoi d'e-mails inclus dans Supabase est limité à quelques messages par heure et aux membres de votre équipe Supabase ([limites](https://supabase.com/docs/guides/auth/rate-limits)). Sur GitHub, créer une *OAuth App* (*Settings → Developer settings*) avec **Redirect URI** (ou *Authorization callback URL*) = `https://<projet>.supabase.co/auth/v1/callback` ; copier son identifiant et son secret dans Supabase, *Authentication → Providers → GitHub*. Le secret ne va nulle part ailleurs. Le bouton vient de `VITE_SUPABASE_PROVIDERS` (`scripts/editor-online.env`).
+- [ ] Vérifier : ouvrir l'éditeur, **Se connecter**, puis enregistrer un design en ligne.
 
 La construction est essayée sur une machine sans Rust ; pas encore chez Vercel ni chez Cloudflare.
 
