@@ -17,6 +17,7 @@ import {
 import { accountsIn, type ScreenAccount } from "../model/account";
 import { catalogOf, partOf, type Catalog, type More, type ScreenCatalog } from "./catalog";
 import { reactNativeKit as KIT } from "./kits";
+import { tsPhotos } from "./photos";
 import { accountFields, laterOf } from "./online";
 import { PAPER } from "./server";
 
@@ -1053,6 +1054,7 @@ export function reactNativeProject(design: Design, only?: string): GeneratedProj
   });
   // Ce que les composants utilisent entre eux.
   if (used.has("Header")) used.add("Toggle");
+  if (used.has("Picture")) used.add("PhotoDrawing");
   if (["Button", "Input", "Picture", "Header", "TabBar", "SearchResults", "Toggle", "CartLines", "AddedLines"].some((c) => used.has(c))) used.add("Icon");
   const cart = cartIn(design);
   const { all, sheets } = articlesIn(design);
@@ -1146,6 +1148,7 @@ export function reactNativeProject(design: Design, only?: string): GeneratedProj
       file("src/components/Frame.tsx", KIT["src/components/Frame.tsx"]),
       file("src/components/motion.tsx", KIT["src/components/motion.tsx"]),
       ...[...used].sort().map((c) => file(`src/components/${c}.tsx`, KIT[`src/components/${c === "Icon" && food ? "Icon.food" : c}.tsx`])),
+      ...(used.has("Picture") ? [file("src/photos.ts", tsPhotos(design))] : []),
       ...(saves ? [file("src/saved.ts", KIT["src/saved.ts"])] : []),
       ...(adds ? [file("src/added.ts", KIT["src/added.ts"])] : []),
       ...(answers ? [file("src/answers.ts", KIT["src/answers.ts"])] : []),

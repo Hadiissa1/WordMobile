@@ -24,6 +24,7 @@ import type { Catalog, More } from "./catalog";
 import { accountFields, laterOf, onlineOf, saidBy, type Online } from "./online";
 import { inside, place, ROOT, scrolls, shares, type Ctx } from "./flex";
 import { composeKit as KIT } from "./kits";
+import { kotlinPhotos } from "./photos";
 import { diagramMarks, marks, type Mark } from "./shapes";
 
 const print = printer(KOTLIN);
@@ -834,7 +835,7 @@ export function composeProject(design: Design, only?: string): GeneratedProject 
 
   const code = screens.map((f) => f.content).join("\n");
   const has = (word: string) => new RegExp(`\\b${word}\\(`).test(code.replace(/"(?:\\.|[^"\\])*"/g, '""'));
-  const optional: Record<string, string> = { AddedLines: "AddedLines", AppButton: "AppButton", AppInput: "AppInput", AppPicture: "AppPicture", AppHeader: "AppHeader", AppTabBar: "AppTabBar", AppTable: "AppTable", AppToggle: "(?:AppToggle|AppHeader)", CartLines: "CartLines", NoOrders: "NoOrders", ProfilePhoto: "profilePhoto", Search: "search", SearchResults: "SearchResults", Sent: "Sent", Chart: "Chart", CountUp: "CountUp", Drawing: "Drawing", Scene: "Scene" };
+  const optional: Record<string, string> = { AddedLines: "AddedLines", AppButton: "AppButton", AppInput: "AppInput", AppPicture: "AppPicture", AppHeader: "AppHeader", AppTabBar: "AppTabBar", AppTable: "AppTable", AppToggle: "(?:AppToggle|AppHeader)", CartLines: "CartLines", NoOrders: "NoOrders", PhotoDrawing: "AppPicture", ProfilePhoto: "profilePhoto", Search: "search", SearchResults: "SearchResults", Sent: "Sent", Chart: "Chart", CountUp: "CountUp", Drawing: "Drawing", Scene: "Scene" };
   const components = Object.keys(KIT)
     .filter((p) => p.startsWith("components/"))
     .filter((p) => {
@@ -936,6 +937,7 @@ ${
       ...screens.map((f) => ({ ...f, path: `${src}/${f.path}`, content: mine(f.content) })),
       file(`${src}/theme/Theme.kt`, themeFile(design.tokens, names)),
       ...components.map((p) => file(`${src}/${p}`, KIT[p])),
+      ...(components.includes("components/AppPicture.kt") ? [file(`${src}/data/Photos.kt`, kotlinPhotos(design))] : []),
       ...data.map((n) => file(`${src}/data/${n}.kt`, KIT[`data/${n}.kt`])),
       ...(cart ? [...(online ? [file(`${src}/data/Cart.kt`, emptyCart(catalog ? onlineCart(KIT["data/Cart.kt"]) : KIT["data/Cart.kt"]))] : []), file(`${src}/data/CartItems.kt`, cartFile(cart.lines, online ? cart.fees : undefined))] : []),
       ...(sheets.size ? [file(`${src}/data/ArticleSheet.kt`, (opened ? withLines : String)(!catalog ? KIT["data/ArticleSheet.kt"] : accounts ? withOrders(KIT["data/ArticleSheet.online.kt"]) : KIT["data/ArticleSheet.online.kt"])), file(`${src}/data/Articles.kt`, articlesFile([...all.values()], catalog))] : []),

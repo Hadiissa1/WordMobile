@@ -32,7 +32,7 @@ import com.example.app.theme.AppColors
 import com.example.app.theme.AppText
 import com.example.app.theme.MotionToken
 
-/** Image, ou emplacement coloré tant que le design n'a pas d'adresse d'image. */
+/** Image ; tant que le design n'a pas son adresse, un dessin d'exemple ou un emplacement coloré. */
 @Composable
 fun AppPicture(
     alt: String,
@@ -46,6 +46,7 @@ fun AppPicture(
     onClick: (() -> Unit)? = null,
 ) {
     var failed by remember(src) { mutableStateOf(false) }
+    val drawing = remember(alt) { drawingFor(alt) }
     val color = ink ?: AppColors.current.muted
     val touch = if (onClick == null && press == null) Modifier else Modifier.tap(press) { onClick?.invoke() }
     Box(
@@ -69,6 +70,8 @@ fun AppPicture(
                 contentScale = fit,
                 onError = { failed = true },
             )
+        } else if (drawing != null) {
+            PhotoDrawing(drawing, Modifier.fillMaxSize())
         } else {
             Column(
                 modifier = Modifier.clearAndSetSemantics {},

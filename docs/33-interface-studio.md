@@ -50,9 +50,11 @@ son identité et ses pages. Les fonctions des étapes 1 à 13 y sont toutes.
     couleurs sur des ronds, et la page ouverte par un bouton se voit en image.
   - **En haut** : téléphone, code ou les deux, clair ou sombre, aperçu, export.
 - **Des dessins d'exemple** remplacent les photos que le design n'a pas encore
-  (`src/render/photos.tsx`), choisis d'après la description de l'image. Ils se
-  voient dans l'éditeur et l'aperçu ; le code écrit garde un cadre avec la
-  description, à remplacer par la vraie photo.
+  (`src/model/photos.ts`), choisis d'après la description de l'image. Ils sont
+  les mêmes dans l'éditeur, l'aperçu et le code des quatre langages
+  (`src/codegen/photos.ts`) : l'application écrite n'emporte que ceux que ses
+  textes appellent. Une vraie photo prend leur place ; une description sans mot
+  connu garde un cadre avec son texte.
 - **Des mots simples** : les éléments portent leur texte, les couleurs et les
   tailles un nom français (`tokenName`, `src/ui/fields.tsx`). L'identifiant et
   le rôle sont en bas du panneau, sous « Pour les développeurs ».
