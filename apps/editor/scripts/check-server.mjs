@@ -45,7 +45,7 @@ async function check(hosting, index) {
   const site = "https://boutique.example";
   // Un service d'e-mails pour Vercel, l'autre ailleurs.
   const mailer = hosting === "vercel" ? "resend" : "brevo";
-  writeFileSync(join(cwd, ".env"), `DATABASE_URL=${url}\nCLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=${url}\nALLOWED_ORIGIN=${site}\nPUBLIC_URL=http://127.0.0.1:${port}\n${Object.entries({ ...KEYS, EMAIL_SERVICE: mailer }).map(([k, v]) => `${k}=${v}\n`).join("")}`);
+  writeFileSync(join(cwd, ".env"), `DATABASE_URL=${url}\nCLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=${url}\nALLOWED_ORIGIN=${site}\nPUBLIC_URL=http://127.0.0.1:${port}\n${Object.entries({ ...KEYS, EMAIL_SERVICE: mailer, ...(hosting === "docker" ? { CLIENT_IP_HEADER: "X-Real-IP" } : {}) }).map(([k, v]) => `${k}=${v}\n`).join("")}`);
   const stripe = await fakeStripe();
 
   await npm("run", "typecheck");
@@ -266,6 +266,21 @@ async function check(hosting, index) {
     const cors = (origin) => fetch(`${api}/articles`, { headers: { Origin: origin } }).then((r) => r.headers.get("access-control-allow-origin"));
     assert.equal(await cors("https://ailleurs.example"), null);
     if (hosting !== "cloudflare") assert.equal(await cors(site), site);
+
+    // En masse : un visiteur est arrêté, les autres non. Ici, wrangler écrit lui-même l'adresse.
+    if (hosting !== "cloudflare") {
+      const by = async (address) => (await post("{}", { [hosting === "render" ? "CF-Connecting-IP" : "X-Real-IP"]: address })).status;
+      const many = await Promise.all(Array.from({ length: 23 }, () => by("203.0.113.7")));
+      assert.equal(many.filter((s) => s === 429).length, 3, "vingt commandes, puis il faut attendre");
+      assert.equal(await by("203.0.113.8"), 400, "un autre visiteur passe");
+      for (let i = 0; i < 20; i++) await by(`2001:db8:0:1::${i}`);
+      assert.equal(await by("2001:db8:0:1:ffff::1"), 429, "le même réseau en IPv6");
+      assert.equal(await by("2001:db8:0:2::1"), 400);
+      await query(url, "update visits set started_at = now() - interval '11 minutes'");
+      assert.equal(await by("203.0.113.7"), 400, "le temps passé, il peut revenir");
+      const [{ hidden }] = await query(url, "select not exists (select 1 from visits where who like '%.%') as hidden");
+      assert.ok(hidden, "l'adresse n'est pas gardée");
+    }
 
     const [{ orders, lines }] = await query(url, "select (select count(*)::int from orders) as orders, (select count(*)::int from order_lines) as lines");
     assert.deepEqual({ orders, lines }, { orders: 4, lines: 7 });

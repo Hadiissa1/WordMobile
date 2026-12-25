@@ -84,7 +84,7 @@ try {
   await page.waitForTimeout(300);
   await open("Panier");
   await see("Bougie").waitFor();
-  await see("42,00 €").waitFor();
+  await gone("Sac en toile");
 
   // Sans connexion, les derniers articles lus restent.
   cut = true;

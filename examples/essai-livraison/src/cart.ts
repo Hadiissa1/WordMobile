@@ -8,6 +8,9 @@ export type CartLine = Article & { id: string; quantity: number; option?: string
 /** Ce qui a changé depuis le panier dessiné. */
 type Changes = { quantities: Record<string, number>; added: CartLine[]; paid?: number };
 
+/** Avec un serveur, un vrai client commence avec un panier vide. */
+const ONLINE = !!process.env.EXPO_PUBLIC_API_URL;
+
 const sum = (lines: CartLine[]) => lines.reduce((n, l) => n + amountOf(l.price) * l.quantity, 0);
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -15,7 +18,7 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 export function useCart() {
   const [changes, keep] = useSaved<Changes>('cart', { quantities: {}, added: [] });
   const { quantities, added } = changes;
-  const lines = [...drawn.map((l) => ({ ...l, quantity: quantities[l.id] ?? l.quantity })), ...added];
+  const lines = [...drawn.map((l) => ({ ...l, quantity: quantities[l.id] ?? (ONLINE ? 0 : l.quantity) })), ...added];
   const quantity = (id: string) => lines.find((l) => l.id === id)?.quantity ?? 0;
 
   /** `by` : un de plus, un de moins, ou 0 pour retirer la ligne. */

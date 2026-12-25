@@ -142,6 +142,7 @@ function env(s: Services): string {
     "EMAIL_KEY=",
     'EMAIL_FROM=""',
     ...(knowsItself(s) ? [] : ["# Adresse publique de ce serveur, mise dans ces e-mails.", "PUBLIC_URL="]),
+    ...(s.hosting === "docker" ? ["# Derrière un relais (Caddy, nginx) : l'en-tête où il écrit l'adresse du visiteur, comme X-Real-IP.", "CLIENT_IP_HEADER="] : []),
     "",
   ].join("\n");
 }
@@ -373,8 +374,13 @@ téléphones y écrivent souvent. Vous pouvez aussi mettre l'adresse \`https://\
   un client en reçoit trois par heure au plus.
 - Le total compte les articles et la table \`fees\` (livraison, service), remplie depuis le
   dessin.${rows.length ? ` Si vous changez ces frais, changez aussi \`fees\` dans \`${LINKS[app.target].fees}\` de l'application.` : ""}
-- \`POST /orders\`, \`/account\`, \`/session\` et \`/password/forgot\` sont ouverts à tous : ajoutez une limite de demandes chez votre hébergeur
-  avant de publier l'application.
+- Un même visiteur envoie 20 commandes au plus en dix minutes, crée dix comptes par heure, essaie
+  30 connexions en dix minutes. Au-delà, le serveur répond 429. Ces limites se règlent dans
+  \`src/limits.ts\` ; le compte est dans la table \`visits\`, effacée au fil du temps.${s.hosting === "docker" ? `
+- Derrière un relais (Caddy, nginx), donnez dans \`CLIENT_IP_HEADER\` l'en-tête où il écrit
+  l'adresse du visiteur, comme \`X-Real-IP\`. Sans lui, tous les clients comptent ensemble.` : ""}
+- Ces limites arrêtent une personne ou un robot, pas une attaque venue de milliers
+  d'adresses : celle-là s'arrête chez l'hébergeur.
 `;
 }
 
@@ -399,11 +405,13 @@ export function serverFiles(design: Design, s: Services, app: GeneratedProject):
     file("src/email.ts", KIT["src/email.ts"]),
     file("src/passwords.ts", KIT["src/passwords.ts"]),
     file("src/givePhoto.ts", KIT["src/givePhoto.ts"]),
+    file("src/limits.ts", KIT["src/limits.ts"]),
     file("src/orders.ts", KIT["src/orders.ts"]),
     file("src/payments.ts", KIT["src/payments.ts"]),
     file("src/photos.ts", KIT["src/photos.ts"]),
     file("src/pool.ts", KIT["src/pool.ts"]),
     file("src/db.ts", hosting === "cloudflare" ? KIT["cloudflare/db.ts"] : KIT["node/db.ts"].replace("__MAX__", hosting === "vercel" ? "3" : "10")),
+    file("src/visitor.ts", KIT[`visitor/${hosting}.ts`]),
     file("src/index.ts", serves ? KIT["node/serve.ts"] : hosting === "vercel" ? KIT["vercel/index.ts"] : "export { default } from './app.js';\n"),
     ...(hosting === "vercel" ? [file("scripts/dev.ts", KIT["node/serve.ts"].replace("./app.js", "../src/app.js"))] : []),
     ...(hosting === "cloudflare" ? [file("wrangler.jsonc", named("cloudflare/wrangler.jsonc"))] : []),

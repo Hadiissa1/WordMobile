@@ -1,6 +1,6 @@
 import type { CartLine } from './cart';
 
-/** Le panier dessiné, à la première ouverture. Videz cette liste pour partir d'un panier vide. */
+/** Le panier dessiné. Avec un serveur, il commence vide ; ces lignes ne servent qu'à compter les totaux. */
 export const drawn: CartLine[] = [
   { id: 'cart-item', title: 'Bowl poulet signature', price: '14,90 €', quantity: 1 },
 ];

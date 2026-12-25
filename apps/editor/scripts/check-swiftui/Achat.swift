@@ -65,6 +65,10 @@ final class Achat: Vivant {
     }
 
     func testAchat() {
+        // Un vrai client commence avec un panier vide.
+        press("Panier")
+        seen("Votre panier est vide.")
+
         // Les articles : un nom, un prix, un retrait, un ajout.
         press("Catalogue")
         seen("Bougie")
@@ -81,7 +85,7 @@ final class Achat: Vivant {
         // Une seule fois : le catalogue, qui dit aussi ce prix, est parti.
         count("12 €", 1)
         press("ajouter-au-panier")
-        count("91,70\u{a0}€", 2)
+        count("12,00\u{a0}€", 2)
 
         // Personne n'est connecté : ni nom, ni commande d'exemple.
         press("Compte")
@@ -128,7 +132,7 @@ final class Achat: Vivant {
         fill("Adresse", "12 rue des Lilas, Lyon")
         press("payer-79-70")
         onPage("Annuler")
-        seen("Payer 91,70")
+        seen("Payer 12,00")
         press("payer-79-70")
         onPage("Payer")
         seen("Merci\u{a0}!")
@@ -144,9 +148,9 @@ final class Achat: Vivant {
         seen("1 commande")
         press("mes-commandes-2")
         seen("Payée, passée le")
-        seen("91,70")
+        seen("12,00")
         text("Commande nº").tap()
-        XCTAssertTrue(text("Payée, passée le").waitForNonExistence(timeout: 10) || text("91,70").exists)
+        XCTAssertTrue(text("Payée, passée le").waitForNonExistence(timeout: 10) || text("12,00").exists)
         press("Retour")
         press("Retour")
 

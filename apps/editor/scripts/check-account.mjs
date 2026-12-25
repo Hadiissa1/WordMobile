@@ -52,6 +52,12 @@ try {
   const see = (text) => page.getByText(text).locator("visible=true").last().waitFor();
   const press = (text) => page.getByText(text, { exact: true }).locator("visible=true").last().click();
   const type = (label, text) => page.getByLabel(label, { exact: true }).locator("visible=true").last().fill(text);
+  const add = async (title) => {
+    await open("catalog");
+    await press(title);
+    await press("Ajouter au panier");
+    await page.waitForTimeout(300);
+  };
   const answer = async (n) => {
     while (said.length <= n) await page.waitForTimeout(50);
     return said[n];
@@ -89,16 +95,21 @@ try {
   assert.deepEqual(await mine.evaluate((img) => [img.naturalWidth, img.naturalHeight]), [400, 400]);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace(/\.png$/, "-photo.png") });
 
+  // Un vrai client commence avec un panier vide, et le remplit.
+  await open("cart");
+  await see("Votre panier est vide.");
+  await add("Coussin en lin");
+  await add("Coussin en lin");
   await checkout();
   await page.getByText(/^Payer/).locator("visible=true").last().click();
   // Il renonce : le panier reste, et la commande n'est pas dans les siennes.
-  await page.getByText("7970 eur").waitFor();
+  await page.getByText("4980 eur").waitFor();
   await page.getByText("Annuler").click();
   await at("tabbar").waitFor();
   await open("account");
   await see("0 commande");
   await checkout();
-  await page.getByText("Payer 79,70 €").locator("visible=true").last().click();
+  await page.getByText("Payer 49,80 €").locator("visible=true").last().click();
   await page.getByText("Payer", { exact: true }).click();
   const thanks = await answer(1);
   assert.match(thanks, /Merci/);
@@ -110,7 +121,7 @@ try {
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   await press(`Commande nº ${number}`);
   await see(/^Payée, passée le/);
-  await see("79,70 €");
+  await see("49,80 €");
 
   await open("account");
   await see("1 commande");
@@ -150,9 +161,7 @@ try {
   // À la livraison : pas de page de paiement.
   await open("catalog");
   await page.waitForFunction(() => [...document.images].some((i) => i.src.includes("/photos/") && i.naturalWidth > 0));
-  await press("Coussin en lin");
-  await press("Ajouter au panier");
-  await page.waitForTimeout(300);
+  await add("Coussin en lin");
   await checkout();
   await press("Paiement à la livraison");
   await page.getByText(/^Payer/).locator("visible=true").last().click();

@@ -768,7 +768,7 @@ const articlesFile = (list: Article[], catalog: Catalog | null): string => {
 };
 
 const cartFile = (lines: CartLine[], fees?: number): string =>
-  ["package com.example.app.data", "", "/** Les lignes du panier telles que dessinées. Remplacez-les par vos données. */", "val drawn = listOf(", ...lines.map((l) => `    CartLine(${str(l.id)}, ${str(l.title)}, ${str(l.price)}, ${l.quantity}${l.option ? `, ${str(l.option)}` : ""}),`), ")", ...(fees === undefined ? [] : ["", "/** Ce que le total compte en plus des articles (livraison, service). Le serveur a le même montant, table `fees`. */", `const val FEES = ${double(fees)}`]), ""].join("\n");
+  ["package com.example.app.data", "", fees === undefined ? "/** Les lignes du panier telles que dessinées. Remplacez-les par vos données. */" : "/** Le panier dessiné. Avec un serveur, il commence vide ; ces lignes ne servent qu'à compter les totaux. */", "val drawn = listOf(", ...lines.map((l) => `    CartLine(${str(l.id)}, ${str(l.title)}, ${str(l.price)}, ${l.quantity}${l.option ? `, ${str(l.option)}` : ""}),`), ")", ...(fees === undefined ? [] : ["", "/** Ce que le total compte en plus des articles (livraison, service). Le serveur a le même montant, table `fees`. */", `const val FEES = ${double(fees)}`]), ""].join("\n");
 
 /** Les fiches, celles des commandes du client comprises. */
 const withOrders = (kit: string): string => kit.replace("= Catalog.article(id)", "= Catalog.article(id, Account.orders)");
@@ -777,6 +777,12 @@ const onlineCart = (kit: string): string =>
   kit
     .replace("            return drawn.map { it.copy(quantity = now.optInt(it.id, it.quantity)) } + added", "            return (drawn.map { it.copy(quantity = now.optInt(it.id, it.quantity)) } + added).map(::renewed)")
     .replace("    val isEmpty: Boolean", "    /** Au nom et au prix du moment. */\n    private fun renewed(line: CartLine): CartLine {\n        val (title, price) = Catalog.line(line.title, line.price)\n        return line.copy(title = title, price = price)\n    }\n\n$&");
+
+/** Avec un serveur, un vrai client commence avec un panier vide. */
+const emptyCart = (kit: string): string =>
+  kit
+    .replace(/( +)return .*drawn\.map/, "$1// Avec un serveur, un vrai client commence avec un panier vide.\n$&")
+    .replace("now.optInt(it.id, it.quantity)", "now.optInt(it.id, if (Server.isOn) 0 else it.quantity)");
 
 /** La page de paiement ramène dans l'application déjà ouverte. */
 const comesBack = (manifest: string): string =>
@@ -836,7 +842,7 @@ export function composeProject(design: Design, only?: string): GeneratedProject 
     });
 
   const saves = !!cart || !!catalog || !!accounts || adds || answers || has("Sent") || components.includes("components/AppToggle.kt");
-  const data = [saves && "Saved", adds && "Added", answers && "Answers", (cart || sheets.size || answers || accounts) && "Money", cart && !catalog && "Cart", opened && "AddedArticle", server && "ServerAddress", server && "Server", catalog && "Catalog", accounts && "Account", accounts && "Vault", orders && "Orders"].filter((n): n is string => !!n);
+  const data = [saves && "Saved", adds && "Added", answers && "Answers", (cart || sheets.size || answers || accounts) && "Money", cart && !online && "Cart", opened && "AddedArticle", server && "ServerAddress", server && "Server", catalog && "Catalog", accounts && "Account", accounts && "Vault", orders && "Orders"].filter((n): n is string => !!n);
 
   // Un mot réservé de Java ne peut pas nommer un paquet.
   const last = slug.replace(/-/g, "");
@@ -930,7 +936,7 @@ ${
       file(`${src}/theme/Theme.kt`, themeFile(design.tokens, names)),
       ...components.map((p) => file(`${src}/${p}`, KIT[p])),
       ...data.map((n) => file(`${src}/data/${n}.kt`, KIT[`data/${n}.kt`])),
-      ...(cart ? [...(catalog ? [file(`${src}/data/Cart.kt`, onlineCart(KIT["data/Cart.kt"]))] : []), file(`${src}/data/CartItems.kt`, cartFile(cart.lines, online ? cart.fees : undefined))] : []),
+      ...(cart ? [...(online ? [file(`${src}/data/Cart.kt`, emptyCart(catalog ? onlineCart(KIT["data/Cart.kt"]) : KIT["data/Cart.kt"]))] : []), file(`${src}/data/CartItems.kt`, cartFile(cart.lines, online ? cart.fees : undefined))] : []),
       ...(sheets.size ? [file(`${src}/data/ArticleSheet.kt`, (opened ? withLines : String)(!catalog ? KIT["data/ArticleSheet.kt"] : accounts ? withOrders(KIT["data/ArticleSheet.online.kt"]) : KIT["data/ArticleSheet.online.kt"])), file(`${src}/data/Articles.kt`, articlesFile([...all.values()], catalog))] : []),
       file(`${src}/components/AppIcons.kt`, icons.file()),
       file(`${src}/navigation/Navigation.kt`, KIT["navigation/Navigation.kt"]),

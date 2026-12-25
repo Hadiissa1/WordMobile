@@ -95,6 +95,16 @@ create table if not exists order_lines (
 );
 create index if not exists order_lines_order on order_lines (order_id);
 
+-- Les demandes récentes de chaque visiteur (une empreinte de son adresse), pour refuser les envois en masse.
+create table if not exists visits (
+  what text not null,
+  who text not null,
+  count integer not null default 1,
+  started_at timestamptz not null default now(),
+  primary key (what, who)
+);
+create index if not exists visits_started on visits (started_at);
+
 -- Seul le serveur lit ces tables. Sans cette protection, un hébergeur qui ouvre
 -- une API sur la base (Supabase) les montrerait à tout le monde.
 alter table articles enable row level security;
@@ -105,3 +115,4 @@ alter table resets enable row level security;
 alter table photos enable row level security;
 alter table orders enable row level security;
 alter table order_lines enable row level security;
+alter table visits enable row level security;

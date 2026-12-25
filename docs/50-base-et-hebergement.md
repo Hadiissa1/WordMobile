@@ -88,5 +88,5 @@ Les deux champs vont ensemble. Aucun autre n'est accepté : une adresse ou un mo
 - Un article ajouté n'apparaît que dans une liste. Le reste de sa fiche (description, avis, couleurs) est celui du dessin.
 - Seuls les articles qui ouvrent une fiche suivent la base ; les autres textes restent ceux du dessin.
 - Les articles sont lus en une fois, 500 au plus.
-- `POST /orders`, `/account`, `/session` et `/password/forgot` sont ouverts à tous : une limite de demandes est à régler chez l'hébergeur avant de publier.
+- Le serveur refuse les demandes en masse d'un même visiteur (20 commandes en dix minutes, dix comptes par heure ; `src/limits.ts`). Une attaque venue de milliers d'adresses s'arrête chez l'hébergeur. L'adresse du visiteur est celle que donne chaque hébergeur ; avec Docker derrière un relais, elle se règle dans `CLIENT_IP_HEADER`.
 - MySQL, MongoDB, Firebase et D1 de Cloudflare ne sont pas proposés.

@@ -120,6 +120,9 @@ class ServeurTest {
         }
         rule.runOnIdle { Server.refresh() }
 
+        // Un vrai client commence avec un panier vide.
+        rule.runOnIdle { assertTrue(Cart.isEmpty) }
+
         // Les articles : un nom, un prix, un retrait, un ajout.
         see("Bougie")
         see("Veste en jean")
@@ -198,10 +201,10 @@ class ServeurTest {
 
         go(Route.Orders)
         see("Payée, passée le")
-        see("91,70")
+        see("12,00")
         val number = Regex("""\d+""").find(Account.orders.single().title)!!.value
         press("Commande nº $number")
-        see("91,70")
+        see("12,00")
 
         // À la livraison : pas de page de paiement.
         rule.runOnIdle { Cart.add("Coussin en lin", "24,90 €") }

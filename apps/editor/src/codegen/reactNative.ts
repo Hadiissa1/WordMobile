@@ -991,7 +991,7 @@ const cartFile = (lines: CartLine[], fees?: number): string =>
   [
     "import type { CartLine } from './cart';",
     "",
-    "/** Le panier dessiné, à la première ouverture. Videz cette liste pour partir d'un panier vide. */",
+    fees === undefined ? "/** Le panier dessiné, à la première ouverture. */" : "/** Le panier dessiné. Avec un serveur, il commence vide ; ces lignes ne servent qu'à compter les totaux. */",
     "export const drawn: CartLine[] = [",
     ...lines.map((l) => `  { id: ${tsString(l.id)}, title: ${tsString(l.title)}, price: ${tsString(l.price)}, quantity: ${l.quantity}${l.option ? `, option: ${tsString(l.option)}` : ""} },`),
     "];",
@@ -1005,6 +1005,12 @@ const onlineCart = (kit: string): string =>
     .replace("import { drawn } from './cartItems';", "$&\nimport { useCatalog } from './catalog';")
     .replace("  const { quantities, added } = changes;", "  const { line } = useCatalog();\n  const { quantities } = changes;\n  const added = changes.added.map(line);")
     .replace("drawn.map((l) => ({ ...l, quantity: quantities[l.id] ?? l.quantity }))", "drawn.map((l) => line({ ...l, quantity: quantities[l.id] ?? l.quantity }))");
+
+/** Avec un serveur, un vrai client commence avec un panier vide. */
+const emptyCart = (kit: string): string =>
+  kit
+    .replace("quantities[l.id] ?? l.quantity", "quantities[l.id] ?? (ONLINE ? 0 : l.quantity)")
+    .replace("const sum = ", "/** Avec un serveur, un vrai client commence avec un panier vide. */\nconst ONLINE = !!process.env.EXPO_PUBLIC_API_URL;\n\n$&");
 
 /** La même commande, au nom du client connecté. */
 const signedApi = (kit: string): string =>
@@ -1145,7 +1151,7 @@ export function reactNativeProject(design: Design, only?: string): GeneratedProj
       ...(sheets.size ? [file("src/article.ts", (opened ? withLines : String)(KIT[catalog ? "src/article.online.ts" : "src/article.ts"])), ...(opened ? [file("src/addedArticle.ts", KIT["src/addedArticle.ts"])] : []), file("src/articles.ts", articlesFile([...all.values()], catalog))] : []),
       ...(accounts ? [file("src/account.ts", KIT["src/account.ts"])] : []),
       ...(catalog ? [file("src/catalog.ts", KIT["src/catalog.ts"])] : []),
-      ...(cart ? [file("src/cart.ts", catalog ? onlineCart(KIT["src/cart.ts"]) : KIT["src/cart.ts"]), file("src/cartItems.ts", cartFile(cart.lines, design.services && cart.fees)), ...(design.services ? [file("src/api.ts", accounts ? signedApi(KIT["src/api.ts"]) : KIT["src/api.ts"])] : [])] : []),
+      ...(cart ? [file("src/cart.ts", design.services ? emptyCart(catalog ? onlineCart(KIT["src/cart.ts"]) : KIT["src/cart.ts"]) : KIT["src/cart.ts"]), file("src/cartItems.ts", cartFile(cart.lines, design.services && cart.fees)), ...(design.services ? [file("src/api.ts", accounts ? signedApi(KIT["src/api.ts"]) : KIT["src/api.ts"])] : [])] : []),
       ...(used.has("SearchResults") ? [file("src/search.ts", KIT["src/search.ts"])] : []),
       file("index.ts", KIT["index.ts"]),
       file("package.json", `${JSON.stringify(pkg, null, 2)}\n`),
