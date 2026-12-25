@@ -24,6 +24,7 @@ import 'package:ma_boutique/screens/settings_screen.dart';
 import 'package:ma_boutique/screens/signup_screen.dart';
 import 'package:ma_boutique/server.dart';
 import 'package:ma_boutique/theme.dart';
+import 'package:ma_boutique/widgets/app_picture.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -113,7 +114,10 @@ void main() {
     await see(find.text('Bougie'));
     expect(find.text('Veste en jean'), findsOneWidget);
     expect(find.textContaining('Veste légère'), findsNothing);
-    expect(find.text('Photo : Veste en jean'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((w) => w is AppPicture && w.alt == 'Photo : Veste en jean'),
+      findsOneWidget,
+    );
     expect(find.text('Lampe de bureau'), findsNothing);
     expect(catalog.src('coussin-en-lin'), startsWith('$serverUrl/photos/'));
     expect(find.textContaining('42,00'), findsOneWidget);
