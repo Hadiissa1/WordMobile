@@ -64,6 +64,8 @@ Déploiements : `autoDeployTrigger: checksPass` fait que Render ne déploie un c
 
 L'éditeur est un site de fichiers. `scripts/build-editor.sh` le construit, et installe Rust chez l'hébergeur s'il manque. Il refuse de construire si un réglage manque ou si une clé secrète est donnée à la place de la clé publique.
 
+Ces trois adresses sont publiques et écrites dans `scripts/editor-online.env`. Pour un autre serveur ou un autre projet Supabase, les changer là, ou les donner chez l'hébergeur, qui passe en premier :
+
 | Réglage | Valeur |
 | --- | --- |
 | `VITE_API_URL` | `https://<service>.onrender.com` (partie 2) |
@@ -72,11 +74,11 @@ L'éditeur est un site de fichiers. `scripts/build-editor.sh` le construit, et i
 
 **Avec Vercel** (`vercel.json`) :
 
-- [ ] *Add New → Project*, importer `Hadiissa1/WordMobile`, laisser **Root Directory** à la racine, ajouter les trois réglages, puis **Deploy**. Seule la branche `main` est ensuite mise en ligne.
+- [ ] *Add New → Project*, importer `Hadiissa1/WordMobile`, laisser **Root Directory** à la racine, puis **Deploy**. Seule la branche `main` est ensuite mise en ligne.
 
-**Ou avec Cloudflare** (`apps/editor/wrangler.jsonc`) :
+**Ou avec Cloudflare** (`wrangler.jsonc`) :
 
-- [ ] *Workers & Pages → Create → Import a repository*, puis **Build command** `sh scripts/build-editor.sh`, **Deploy command** `npx wrangler deploy --config apps/editor/wrangler.jsonc`, et les trois réglages dans les **Build variables**.
+- [ ] *Workers & Pages → Create → Import a repository*, choisir `WordMobile`, garder le nom `wordmobile-editeur` et les réglages proposés (**Deploy command** : `npx wrangler deploy`), puis déployer. Cloudflare construit l'éditeur lui-même.
 
 Ensuite, avec l'adresse obtenue :
 

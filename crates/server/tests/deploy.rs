@@ -97,3 +97,41 @@ async fn a_table_left_open_blocks_startup() {
     assert!(e.is_safe(), "la fermeture au démarrage la retire : {e:?}");
     t.cleanup().await;
 }
+
+/// Chez Supabase, le rôle de connexion n'est pas superutilisateur : il a créé
+/// `wordmobile_app`, l'administre, mais n'a pas reçu le droit de le prendre.
+#[tokio::test]
+async fn a_login_that_is_not_superuser_can_start() {
+    let t = TestApp::new().await;
+    let name = format!("wm_login_{}", uuid::Uuid::new_v4().simple());
+    for sql in [
+        format!("CREATE ROLE {name} LOGIN CREATEROLE PASSWORD 'essai'"),
+        format!("GRANT wordmobile_app TO {name} WITH ADMIN TRUE, INHERIT FALSE, SET FALSE"),
+        format!("CREATE DATABASE {name} OWNER {name}"),
+    ] {
+        sqlx::query(&sql).execute(&t.db).await.unwrap();
+    }
+    let options = (*t.db.connect_options())
+        .clone()
+        .username(&name)
+        .password("essai")
+        .database(&name);
+    let login = sqlx::PgPool::connect_with(options.clone()).await.unwrap();
+    db::migrate(&login).await.unwrap();
+    assert!(db::check_deployment(&login).await.unwrap().is_safe());
+    let app = db::connect_with(&t.config, options).await;
+    let started = app.as_ref().map(|_| ()).map_err(|e| e.to_string());
+    if let Ok(app) = app {
+        app.close().await;
+    }
+    login.close().await;
+    for sql in [
+        format!("DROP DATABASE {name} WITH (FORCE)"),
+        format!("DROP OWNED BY {name} CASCADE"),
+        format!("DROP ROLE {name}"),
+    ] {
+        sqlx::query(&sql).execute(&t.db).await.unwrap();
+    }
+    t.cleanup().await;
+    assert_eq!(started, Ok(()));
+}
