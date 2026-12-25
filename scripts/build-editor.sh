@@ -5,6 +5,11 @@
 set -eu
 cd "$(dirname "$0")/.."
 
+# Les adresses de WordMobile en ligne, sauf celles que l'hébergeur donne déjà.
+while IFS='=' read -r name value; do
+  case "$name" in VITE_*) eval "[ -n \"\${$name:-}\" ] || export $name='$value'" ;; esac
+done < scripts/editor-online.env
+
 # Sans ces adresses, l'éditeur en ligne chercherait un serveur sur l'ordinateur du visiteur.
 for name in VITE_API_URL VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY; do
   eval "value=\${$name:-}"
