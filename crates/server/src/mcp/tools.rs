@@ -305,6 +305,7 @@ pub(super) async fn call(
         "update_element" => draw::update_element(state, user, args),
         "insert_element" => draw::insert_element(state, user, args),
         "link_element" => draw::link_element(state, user, args),
+        "set_services" => draw::set_services(state, user, args),
         _ => {
             return Err(RpcError::new(
                 INVALID_PARAMS,

@@ -101,6 +101,8 @@ async fn an_app_is_created_then_changed_from_a_conversation() {
     assert!(text.contains("# Règles de design") && text.contains("link_element"));
     assert!(!text.contains("# Sécurité") && !text.contains("# Réponse"));
     assert_eq!(guide["default_tokens"]["color"]["primary"], "#2563EB");
+    let icons = guide["icons"].as_array().unwrap();
+    assert!(icons.contains(&json!("cart")), "{guide}");
 
     let p = create(&t, &a.token).await;
     let (rev, design) = saved(&t, p).await;
@@ -399,4 +401,35 @@ async fn an_oauth_app_draws_and_is_named_in_the_audit_log() {
     .unwrap();
     assert_eq!(who, "chatgpt-1234");
     t.cleanup().await;
+}
+
+#[tokio::test]
+async fn services_are_chosen_later_without_touching_the_screens() {
+    let t = TestApp::new().await;
+    let a = t.user("Hadi").await;
+    let p = create(&t, &a.token).await;
+    let (_, before) = saved(&t, p).await;
+
+    let args = json!({ "project_id": p, "database": "supabase", "hosting": "render" });
+    let r = ok(&t, &a.token, "set_services", args).await;
+    assert_eq!(r["revision"], 2);
+    let (rev, after) = saved(&t, p).await;
+    assert_eq!(rev, 2);
+    assert_eq!(
+        after["services"],
+        json!({ "database": "supabase", "hosting": "render" })
+    );
+    assert_eq!(after["screens"], before["screens"]);
+
+    // Un choix inconnu est refusé, et rien ne change.
+    let args = json!({ "project_id": p, "database": "oracle", "hosting": "render" });
+    let e = refused(&t, &a.token, "set_services", args).await;
+    assert!(e.contains("services.database"), "{e}");
+    assert_eq!(saved(&t, p).await.0, 2);
+
+    // Une autre équipe n'y touche pas.
+    let b = t.user("Lina").await;
+    let args = json!({ "project_id": p, "database": "neon", "hosting": "vercel" });
+    refused(&t, &b.token, "set_services", args).await;
+    assert_eq!(saved(&t, p).await.0, 2);
 }

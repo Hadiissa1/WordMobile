@@ -30,7 +30,7 @@ const member = (o: string, k: string) => (plain.test(k) ? `${o}.${k}` : `${o}[${
 const FEATHER: Record<string, string> = {
   profile: "user", account: "user", cart: "shopping-cart", bag: "shopping-bag", favorite: "heart", notifications: "bell", gear: "settings",
   back: "chevron-left", add: "plus", close: "x", more: "more-horizontal", email: "mail", pin: "map-pin", chat: "message-circle", card: "credit-card",
-  chart: "bar-chart-2", food: "coffee", sparkle: "zap", refresh: "refresh-cw", share: "share-2",
+  chart: "bar-chart-2", food: "coffee", utensils: "coffee", restaurant: "coffee", pizza: "coffee", soup: "coffee", sparkle: "zap", refresh: "refresh-cw", share: "share-2",
 };
 const feather = (name: string) => (Object.hasOwn(FEATHER, name) ? FEATHER[name] : name);
 
