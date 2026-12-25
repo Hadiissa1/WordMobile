@@ -6,6 +6,7 @@ import { findById } from "../model/tree";
 import { placeIn, type Place, type Zone } from "../model/zone";
 import { ScreenView } from "../render/Renderer";
 import type { DragHandlers } from "./dnd";
+import { TextEdit, writtenText, type WrittenText } from "./TextEdit";
 import { FRAME, usePhoneScale } from "./usePhoneScale";
 import { measureBoxes, phonePoint, PlaceMarker, ZoneOverlay } from "./zone";
 
@@ -19,6 +20,8 @@ export interface CanvasProps {
   /** `place` : le clic est tombé sur une partie vide d'un conteneur. */
   onSelect: (id: string | null, place?: Place) => void;
   onNotes?: (id: string) => void;
+  /** Texte écrit directement sur le téléphone. */
+  onWrite?: (id: string, written: WrittenText) => void;
   /** Place vide choisie : le repère « + ici ». */
   place?: Place | null;
   /** On est en train d'entourer une zone. */
@@ -32,8 +35,9 @@ export interface CanvasProps {
   run?: number;
 }
 
-export function Canvas({ screen, tokens, theme, selected, flagged, onSelect, onNotes, dnd, place, circling, onZone, zoom, onFit, run = 0 }: CanvasProps) {
+export function Canvas({ screen, tokens, theme, selected, flagged, onSelect, onNotes, onWrite, dnd, place, circling, onZone, zoom, onFit, run = 0 }: CanvasProps) {
   const [phone, setPhone] = useState<HTMLDivElement | null>(null);
+  const [writing, setWriting] = useState<string | null>(null);
   const click = useRef({ clientX: 0, clientY: 0 });
   const device = DEVICES[screen.device] ?? DEVICES["iphone-15"];
   const { box, scale: fit } = usePhoneScale(device);
@@ -45,12 +49,29 @@ export function Canvas({ screen, tokens, theme, selected, flagged, onSelect, onN
     const { x, y } = phonePoint(phone, click.current);
     onSelect(id, placeIn(measureBoxes(phone), id, x, y));
   };
+  const written = writing ? findById(screen.root, writing) : null;
+  const write = (target: EventTarget) => {
+    const id = target instanceof HTMLElement ? target.closest<HTMLElement>("[data-wm-id]")?.dataset.wmId : undefined;
+    const el = id ? findById(screen.root, id) : null;
+    if (onWrite && !circling && el && writtenText(el)) setWriting(el.id);
+  };
   return (
     <div className={`canvas${zoom ? " zoomed" : ""}`} ref={box} onClick={() => onSelect(null)}>
       <div className="phone-room" style={{ width: (device.width + FRAME) * scale, height: (device.height + FRAME) * scale }}>
-      <div className="phone" ref={setPhone} style={{ width: device.width, height: device.height, transform: `scale(${scale})` }} data-theme={theme} onClickCapture={(e) => (click.current = { clientX: e.clientX, clientY: e.clientY })}>
+      <div className="phone" ref={setPhone} style={{ width: device.width, height: device.height, transform: `scale(${scale})` }} data-theme={theme} onClickCapture={(e) => (click.current = { clientX: e.clientX, clientY: e.clientY })} onDoubleClick={(e) => write(e.target)}>
         <ScreenView key={`${screen.id}-${run}`} root={screen.root} tokens={tokens} theme={theme} selected={selected} flagged={flagged} onSelect={pick} onNotes={onNotes} dnd={dnd} animate />
         {place && !dnd?.indicator ? <PlaceMarker phone={phone} root={screen.root} place={place} /> : null}
+        {phone && written ? (
+          <TextEdit
+            key={`${screen.id}-${written.id}`}
+            phone={phone}
+            el={written}
+            onDone={(text) => {
+              setWriting(null);
+              if (text) onWrite?.(written.id, text);
+            }}
+          />
+        ) : null}
         {circling && onZone ? <ZoneOverlay phone={() => phone} onZone={onZone} /> : null}
       </div>
       </div>

@@ -219,7 +219,7 @@ describe("éditeur", () => {
     await start("title", "body");
     fireEvent.click(el("title")!);
     fireEvent.click(bar().getByRole("button", { name: "+ Ajouter après" }));
-    expect(bar().getByText(/après « title »/)).toBeTruthy();
+    expect(bar().getByText(/après « [^»]+ »/)).toBeTruthy();
     expect(screen.getByTestId("place-marker")).toBeTruthy();
     fireEvent.click(bar().getByRole("button", { name: "Tableau" }));
     expect([...el("content")!.children].map((c) => (c as HTMLElement).dataset.wmId)).toEqual(["title", "table", "text"]);

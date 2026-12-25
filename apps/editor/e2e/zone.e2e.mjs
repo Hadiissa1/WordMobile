@@ -48,7 +48,7 @@ test("à la main : place vide, zone entourée, réglages", { timeout: 60_000 }, 
     const content = await p.locator('.phone [data-wm-id="content"]').boundingBox();
     await p.mouse.click(content.x + content.width / 2, content.y + content.height * 0.7);
     await p.getByTestId("place-marker").waitFor();
-    await bar(p).getByText("après « text »").waitFor();
+    await bar(p).getByText(/après « .+ »/).waitFor();
     await bar(p).getByRole("button", { name: "Diagramme" }).click();
     assert.deepEqual(await kids(p, "content"), ["title", "text", "diagram"]);
     assert.equal(await p.getByTestId("place-marker").count(), 0);

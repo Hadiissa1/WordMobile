@@ -105,6 +105,35 @@ describe("studio", () => {
     press("Envoyer à l'IA");
     expect(screen.getByRole("tab", { name: "IA" }).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByText(/L'IA travaille sur un projet en ligne/)).toBeTruthy();
+    // Le texte tapé n'est pas perdu, et peut partir par Claude ou ChatGPT.
+    expect(screen.getByText(/Votre demande est gardée : « Plus chaleureux »/)).toBeTruthy();
+    expect(screen.getByText(/^Dans WordMobile, projet « .+ : Plus chaleureux$/)).toBeTruthy();
+    expect(screen.getByText("http://api.test/mcp")).toBeTruthy();
+  });
+
+  it("un double-clic écrit dans le texte, sur le téléphone", async () => {
+    draft();
+    open();
+    await screen.findByText(/Design valide/);
+    const button = () => document.querySelector('.phone [data-wm-id="promo-cta"]')!;
+    const field = () => screen.queryByLabelText("Texte de l'élément") as HTMLTextAreaElement | null;
+    const before = button().textContent!;
+    fireEvent.doubleClick(button());
+    expect(field()!.value).toBe(before);
+    fireEvent.change(field()!, { target: { value: "J'en profite" } });
+    fireEvent.keyDown(field()!, { key: "Enter" });
+    expect(field()).toBeNull();
+    expect(button().textContent).toBe("J'en profite");
+    // Échap laisse le texte tel quel.
+    fireEvent.doubleClick(button());
+    fireEvent.change(field()!, { target: { value: "Oups" } });
+    fireEvent.keyDown(field()!, { key: "Escape" });
+    expect(button().textContent).toBe("J'en profite");
+    press("Annuler (Ctrl+Z)");
+    expect(button().textContent).toBe(before);
+    // Une image n'a pas de texte à écrire.
+    fireEvent.doubleClick(document.querySelector('.phone [data-wm-type="image"], .phone [data-wm-type="icon"]')!);
+    expect(field()).toBeNull();
   });
 
   it("avec un projet en ligne, elle part tout de suite sur la sélection", async () => {

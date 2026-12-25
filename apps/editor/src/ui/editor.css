@@ -168,6 +168,9 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 .canvas-caption { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; color: var(--muted); font-size: 12px; pointer-events: none; }
 
 .wm-screen { position: relative; }
+/* Un téléphone ne montre pas de barres de défilement ; Windows, si. */
+.wm-screen, .wm-screen * { scrollbar-width: none; }
+.text-edit { position: absolute; z-index: 6; margin: 0; padding: 4px 8px; min-height: 0; resize: none; color: #191b29; background: #fff; border: 2px solid var(--accent); border-radius: 8px; box-shadow: 0 8px 24px rgba(20, 20, 40, .2); }
 .wm-screen > .wm-el { flex: 1 1 auto; min-height: 0; }
 .wm-el { position: relative; cursor: default; }
 .wm-el:hover { outline: 1px dashed rgba(98, 69, 231, 0.55); outline-offset: -1px; }
@@ -836,10 +839,11 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 .view-code .prompt-bar { margin-top: 10px; }
 .stage-main { container: stage / inline-size; }
 /* Étroit : le zoom se range au bord et la barre passe sur deux lignes. */
-@container stage (max-width: 580px) {
+@container stage (max-width: 680px) {
   .stage-zoom { flex-direction: column-reverse; right: 8px; }
   .stage-zoom button:nth-child(2) { min-width: 0; padding: 0 4px; font-size: 11px; }
-  .zone-bar { flex-wrap: wrap; gap: 4px; padding-block: 6px; }
+  /* La place des boutons est gardée d'avance : choisir un élément ne fait pas bouger le téléphone. */
+  .zone-bar, .dock > .zone-bar { flex-wrap: wrap; gap: 4px; padding-block: 6px; min-height: 80px; align-content: center; }
   .zone-bar-head { flex-basis: 100%; }
   .zone-bar-actions { max-width: 100%; }
 }
@@ -963,3 +967,9 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
   .catalog { grid-template-columns: minmax(0, 1fr); }
   .catalog-map div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
+
+.ask-elsewhere { margin-top: 16px; font-size: 13px; }
+.ask-elsewhere p { margin: 4px 0; }
+.ask-elsewhere ol { margin: 8px 0; padding-left: 18px; display: grid; gap: 12px; }
+.ask-elsewhere code { display: block; margin: 6px 0; overflow-wrap: anywhere; font-size: 12px; }
+.ask-elsewhere blockquote { margin: 6px 0; padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); overflow-wrap: anywhere; }

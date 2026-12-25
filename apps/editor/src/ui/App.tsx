@@ -21,12 +21,13 @@ import {
   moveElementTo,
   outdentElement,
   removeElement,
+  updateElement,
 } from "../model/tree";
 import type { ScreenState } from "@wordmobile/schema";
 import { DEVICES, type DeviceId, type Design, type Element, type Screen, type Tokens } from "../model/types";
 import { canOpen, loadValidator, validateDesign, validateText, type Issue, type Report } from "../validator";
 import { Canvas } from "./Canvas";
-import { ZoneBar } from "./zone";
+import { shownName, ZoneBar } from "./zone";
 import { fitTo, placeIndex, placeNear, type Place, type Zone } from "../model/zone";
 import { AiPanel, type AiAsk, type AiMode } from "./AiPanel";
 import { ComparePanel, CompareView } from "./ComparePanel";
@@ -998,7 +999,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   };
   // Le scénario guidé se joue sur le téléphone.
   const view = guide ? "phone" : code.view;
-  const promptBar = <PromptBar target={place ? "un ajout à la place choisie" : selectedEl && selectedEl.id !== screen.root.id ? `« ${selectedEl.id} »` : `l'écran « ${screen.name} »`} busy={aiBusy} onAsk={promptAi} />;
+  const promptBar = <PromptBar target={place ? "un ajout à la place choisie" : selectedEl && selectedEl.id !== screen.root.id ? `« ${shownName(selectedEl)} »` : `l'écran « ${screen.name} »`} busy={aiBusy} onAsk={promptAi} />;
   const zoomBy = (d: number) => setZoom((z) => Math.min(2, Math.max(0.3, Math.round(((z ?? fit) + d) * 10) / 10)));
 
   return (
@@ -1161,7 +1162,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             <div className={`stage-split view-${view}`}>
               {view === "code" ? null : (
                 <div className="stage-main">
-                  <Canvas screen={screen} dnd={dnd} tokens={design.tokens} theme={theme} selected={selected} flagged={flagged} onSelect={choose} onNotes={showNotes} place={place} circling={circling} onZone={chooseZone} zoom={zoom} onFit={setFit} run={run} />
+                  <Canvas screen={screen} dnd={dnd} tokens={design.tokens} theme={theme} selected={selected} flagged={flagged} onSelect={choose} onNotes={showNotes} onWrite={(id, { field, value }) => setRoot(updateElement(screen.root, id, { [field]: value }), undefined, id)} place={place} circling={circling} onZone={chooseZone} zoom={zoom} onFit={setFit} run={run} />
                   <div className="dock">
                     <div className="stage-zoom" role="toolbar" aria-label="Zoom">
                       <button type="button" className="quiet square" aria-label="Réduire" title="Réduire" onClick={() => zoomBy(-0.1)}>
