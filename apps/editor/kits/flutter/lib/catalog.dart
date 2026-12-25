@@ -33,10 +33,17 @@ class Listed {
   }
 }
 
-/// Relit les articles. Sans connexion, les derniers lus restent.
+/// Relit les articles. Sans connexion, les derniers lus restent ; un serveur
+/// gratuit endormi met une minute à se réveiller, alors on redemande.
 Future<void> refreshCatalog() async {
-  final (:data, status: _, error: _) = await ask('GET', '/articles');
-  if (data?['articles'] case final List<Object?> rows) saved['catalog'] = rows;
+  for (var attempt = 1; attempt <= 5; attempt++) {
+    final (:data, status: _, error: _) = await ask('GET', '/articles');
+    if (data?['articles'] case final List<Object?> rows) {
+      saved['catalog'] = rows;
+      return;
+    }
+    if (attempt < 5) await Future<void>.delayed(const Duration(seconds: 5));
+  }
 }
 
 /// Les articles de la base, les mêmes dans tous les écrans ; sans elle, ceux du

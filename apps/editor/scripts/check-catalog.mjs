@@ -91,7 +91,12 @@ try {
   await open("Catalogue");
   await see("Théière").waitFor();
   await see("42,00 €").waitFor();
-  console.log("articles de la base : prix, nom, retrait, ajout, recherche, fiche, panier, hors connexion");
+
+  // Le serveur se réveille : l'écran ouvert se met à jour tout seul.
+  rows = [...rows, row("plaid", "Plaid", "Maison", "49,00 €", 4900)];
+  cut = false;
+  await see("Plaid").waitFor({ timeout: 15_000 });
+  console.log("articles de la base : prix, nom, retrait, ajout, recherche, fiche, panier, hors connexion, réveil du serveur");
 } finally {
   await browser.close();
   site.close();

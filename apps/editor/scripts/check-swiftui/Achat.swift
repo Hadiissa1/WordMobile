@@ -71,7 +71,8 @@ final class Achat: Vivant {
 
         // Les articles : un nom, un prix, un retrait, un ajout.
         press("Catalogue")
-        seen("Bougie")
+        // Une demande manquée est refaite cinq secondes plus tard.
+        XCTAssertTrue(text("Bougie").waitForExistence(timeout: 60), "articles de la base absents\(shown)")
         seen("Veste en jean")
         seen("42,00")
         seen("Photo : Veste en jean")
@@ -115,8 +116,12 @@ final class Achat: Vivant {
         press("Choisir votre photo")
         let one = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'")).firstMatch
         XCTAssertTrue(one.waitForExistence(timeout: 40), "aucune photo : \(app.images.allElementsBoundByIndex.map(\.label))\(shown)")
-        one.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(button("Retirer votre photo").waitForExistence(timeout: 30), "la photo n'est pas partie\(shown)")
+        // La galerie d'iOS montre ses photos avant d'écouter le doigt : tant qu'elle reste, on touche encore.
+        for _ in 1...4 where one.exists && one.isHittable {
+            one.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            if one.waitForNonExistence(timeout: 10) { break }
+        }
+        XCTAssertTrue(button("Retirer votre photo").waitForExistence(timeout: 40), "la photo n'est pas partie\(shown)")
         shot("photo")
         let end = Date.now.addingTimeInterval(15)
         while !button("Retirer votre photo").isHittable, Date.now < end { RunLoop.current.run(until: .now + 0.3) }
