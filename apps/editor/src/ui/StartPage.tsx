@@ -187,9 +187,11 @@ export function StartPage({
         <main className="start-main start-first">
           <Steps at={1} />
           <h1 ref={heading} tabIndex={-1}>
-            Avec quel langage voulez-vous créer votre app ?
+            Créez votre application mobile
           </h1>
-          <p className="start-lead">Claude Code s'en sert pour écrire vos écrans dans la bonne techno. Il se change plus tard, onglet Projet.</p>
+          <p className="start-lead">Dessinez vos écrans et essayez-les tout de suite : WordMobile écrit le vrai code en même temps.</p>
+          <div className="start-languages easy">{language(null, "Je ne sais pas, choisissez pour moi", "Le plus simple pour commencer", "Se change plus tard")}</div>
+          <h2 className="start-known">Je connais mon langage</h2>
           <div className="start-languages">
             {TARGETS.slice(0, MAIN).map((t) => language(t.id, t.language, t.name, isTested(t.id) ? `${t.platforms} · Guide essayé` : t.platforms))}
           </div>
@@ -197,7 +199,6 @@ export function StartPage({
             {TARGETS.slice(MAIN).map((t) => language(t.id, t.language, t.name, t.platforms, true))}
             {teams.map((g) => language(g.stored.target, g.stored.profile.language, g.stored.profile.name, `Guide de ${g.org.name}`, true))}
             {other ? language(other, other, "Techno du design ouvert", "Gardée telle quelle", true) : null}
-            {language(null, "Pas encore décidé", "À choisir plus tard", "Onglet Projet", true)}
           </div>
           <button type="button" className="link start-catalog" onClick={onCatalog}>
             Voir le guide de chaque techno, ou en ajouter une

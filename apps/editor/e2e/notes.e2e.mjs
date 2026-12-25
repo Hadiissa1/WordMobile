@@ -8,7 +8,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { chromium } from "playwright";
-import { openBlank } from "./open.mjs";
+import { moreTools, openBlank } from "./open.mjs";
 
 const EDITOR = process.env.WM_EDITOR_URL ?? "http://localhost:4173";
 const API = process.env.WM_API_URL ?? "http://127.0.0.1:8080";
@@ -47,6 +47,7 @@ test("une note posée dans l'éditeur arrive à Claude Code, puis disparaît une
     await p.locator(`[data-open="${name}"]`).click();
     await p.locator(".toast", { hasText: "révision 1" }).waitFor();
 
+    await moreTools(p);
     await p.getByRole("tab", { name: "Notes" }).click();
     const phone = p.locator(".phone");
     const add = async (id, label, text) => {

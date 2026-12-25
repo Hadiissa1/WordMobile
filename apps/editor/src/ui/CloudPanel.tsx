@@ -27,14 +27,13 @@ export function CloudPanel({ auth, api, session, link, onOpen, onCreate, onClose
             ✕
           </button>
         </header>
-        <p className="muted small">Serveur : {api.baseUrl}</p>
-        {session ? <Projects auth={auth} api={api} session={session} link={link} onOpen={onOpen} onCreate={onCreate} /> : <SignIn auth={auth} />}
+        {session ? <Projects auth={auth} api={api} session={session} link={link} onOpen={onOpen} onCreate={onCreate} /> : <SignIn auth={auth} server={api.baseUrl} />}
       </div>
     </div>
   );
 }
 
-function SignIn({ auth }: { auth: Auth }) {
+function SignIn({ auth, server }: { auth: Auth; server: string }) {
   const [email, setEmail] = useState("");
   const [token, setToken] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -44,6 +43,7 @@ function SignIn({ auth }: { auth: Auth }) {
       {auth.supabaseEnabled ? (
         <section>
           <h4>Se connecter</h4>
+          <p className="muted">Pour garder vos projets et les retrouver sur tous vos appareils. Sans mot de passe.</p>
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -80,8 +80,9 @@ function SignIn({ auth }: { auth: Auth }) {
       ) : (
         <p className="notice">La connexion par Supabase n'est pas encore branchée sur cet éditeur. En attendant, utilisez un jeton d'API (voir docs/17).</p>
       )}
-      <section>
-        <h4>Ou avec un jeton d'API</h4>
+      <details open={!auth.supabaseEnabled}>
+        <summary>Pour les développeurs : jeton d'API</summary>
+        <p className="muted small">Serveur : {server}</p>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -100,7 +101,7 @@ function SignIn({ auth }: { auth: Auth }) {
           </label>
           <button type="submit">Utiliser ce jeton</button>
         </form>
-      </section>
+      </details>
       {msg ? <p className={msg.ok ? "notice" : "error"}>{msg.text}</p> : null}
     </div>
   );

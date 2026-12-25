@@ -111,6 +111,24 @@ describe("studio", () => {
     expect(screen.getByText("http://api.test/mcp")).toBeTruthy();
   });
 
+  it("montre peu d'outils au départ, les autres avec « Plus », et s'en souvient", async () => {
+    localStorage.removeItem("wordmobile.tools");
+    draft();
+    open();
+    await screen.findByText(/Design valide/);
+    const tool = (name: string) => within(screen.getByRole("tablist", { name: "Outils" })).queryByRole("tab", { name });
+    expect(tool("IA")).toBeTruthy();
+    expect(tool("Contrat")).toBeNull();
+    press("Plus");
+    expect(tool("Contrat")).toBeTruthy();
+    expect(localStorage.getItem("wordmobile.tools")).toBe("all");
+    // L'outil ouvert reste visible.
+    fireEvent.click(tool("États")!);
+    press("Moins");
+    expect(tool("États")).toBeTruthy();
+    expect(tool("Contrat")).toBeNull();
+  });
+
   it("un double-clic écrit dans le texte, sur le téléphone", async () => {
     draft();
     open();

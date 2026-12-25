@@ -16,7 +16,7 @@ describe("connexion", () => {
     expect(() => auth.useApiToken("pas-un-jeton")).toThrow();
     auth.useApiToken("  wm_" + "a".repeat(43) + " ");
     expect(await auth.accessToken()).toBe("wm_" + "a".repeat(43));
-    expect(localStorage.length).toBe(0);
+    expect(Object.keys(localStorage)).toEqual(["wordmobile.tools"]);
     expect(sessionStorage.length).toBe(0);
     await auth.signOut();
     expect(await auth.accessToken()).toBeNull();

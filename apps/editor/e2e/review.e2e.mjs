@@ -23,7 +23,7 @@ test("relire une proposition de l'IA, changement par changement", { skip: proces
 
     const name = `Soldes ${Date.now()}`;
     await p.goto(EDITOR);
-    await p.getByText("Pas encore décidé").click();
+    await p.getByText("Je ne sais pas").click();
     await p.locator('[data-template="ecommerce"]').click();
     await p.getByLabel("Nom du projet").fill(name);
     await p.getByRole("button", { name: "Commencer", exact: true }).click();

@@ -45,7 +45,7 @@ test("créer un écran depuis un prompt importé", { skip: process.env.WM_AI !==
 
     const name = `Prompt ${Date.now()}`;
     await p.goto(EDITOR);
-    await p.getByText("Pas encore décidé").click();
+    await p.getByText("Je ne sais pas").click();
     await p.locator('[data-template="ecommerce"]').click();
     await p.getByLabel("Nom du projet").fill(name);
     await p.getByRole("button", { name: "Commencer", exact: true }).click();

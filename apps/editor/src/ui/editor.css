@@ -973,3 +973,24 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 .ask-elsewhere ol { margin: 8px 0; padding-left: 18px; display: grid; gap: 12px; }
 .ask-elsewhere code { display: block; margin: 6px 0; overflow-wrap: anywhere; font-size: 12px; }
 .ask-elsewhere blockquote { margin: 6px 0; padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); overflow-wrap: anywhere; }
+
+.start-languages.easy { grid-template-columns: minmax(0, 1fr); }
+.start-languages.easy .start-language { border-color: var(--accent); background: var(--accent-soft); }
+.start-known { margin: 28px 0 12px !important; font-size: 17px; }
+.signin details { margin-top: 14px; }
+.signin summary { cursor: pointer; color: var(--muted); }
+
+/* Fenêtre basse : les barres se serrent, et le studio défile pour garder un téléphone entier. */
+@media (max-height: 600px) {
+  .workspace > .center { overflow-y: auto; }
+  .stage-split, .stage-main { flex-shrink: 0; }
+  .stage-main > .canvas { flex: 1 0 400px; }
+  .zone-bar, .dock > .zone-bar { flex-wrap: nowrap; min-height: 42px; padding-block: 0; }
+  .zone-bar-head { flex-basis: 40%; }
+  .dock { position: sticky; bottom: 0; z-index: 3; background: var(--panel); }
+}
+@media (min-width: 600px) and (max-width: 820px) {
+  .app > .topbar { flex-wrap: nowrap; }
+  .app > .topbar .cloud { flex: 0 1 auto; }
+  .app > .topbar { gap: 6px; padding-inline: 10px; }
+}

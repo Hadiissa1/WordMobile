@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { openBlank } from "./open.mjs";
+import { moreTools, openBlank } from "./open.mjs";
 
 const EDITOR = process.env.WM_EDITOR_URL ?? "http://localhost:4173";
 const API = process.env.WM_API_URL ?? "http://127.0.0.1:8080";
@@ -97,6 +97,7 @@ test("valider un écran, puis voir qu'un changement le casse", { timeout: 90_000
 
     // La personne valide la capture reçue.
     await push(good);
+    await moreTools(p);
     await p.getByRole("tab", { name: "Contrat" }).click();
     await p.getByRole("button", { name: "Valider cet écran" }).click();
     await p.getByText("Contrat respecté.").waitFor();

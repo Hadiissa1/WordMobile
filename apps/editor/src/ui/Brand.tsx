@@ -32,6 +32,7 @@ const PATHS = {
   compare: "M4 5h6.5v14H4zM13.5 5H20v14h-6.5z",
   contract: "M12 3.5l7.5 3v5c0 4.4-3 7.7-7.5 9-4.5-1.3-7.5-4.6-7.5-9v-5zM8.5 12l2.5 2.5 4.5-5",
   history: "M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4v4h4M12 8v4.5l3 2",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
   phone: "M7.5 3h9a1.5 1.5 0 0 1 1.5 1.5v15a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19.5v-15A1.5 1.5 0 0 1 7.5 3zM10.5 18h3",
   // Types d'éléments, dans les calques.
   column: "M5 4h14v4H5zM5 10h14v4H5zM5 16h14v4H5z",

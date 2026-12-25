@@ -87,6 +87,14 @@ import { CatalogPage } from "./CatalogPage";
 import { useTeamGuides } from "./useTeamGuides";
 import { TokensPanel } from "./TokensPanel";
 
+const TOOLS_KEY = "wordmobile.tools";
+const readTools = () => {
+  try {
+    return localStorage.getItem(TOOLS_KEY) === "all";
+  } catch {
+    return false;
+  }
+};
 const DRAFT_KEY = "wordmobile.draft.v1";
 
 interface Draft {
@@ -145,18 +153,19 @@ function loadDraft(): Draft | null {
 type RightTab = "props" | "tokens" | "motion" | "ai" | "flow" | "states" | "notes" | "check" | "review" | "project" | "data" | "compare" | "contract" | "history";
 
 /** Les outils, dans la barre d'icônes de droite. Style, Thème et Animation sont au-dessus du panneau. */
-const TOOLS: { id: RightTab; label: string; icon: UiIconName }[] = [
+/** `more` : rangé derrière « Plus » tant que la personne ne l'a pas ouvert. */
+const TOOLS: { id: RightTab; label: string; icon: UiIconName; more?: true }[] = [
   { id: "ai", label: "IA", icon: "spark" },
   { id: "flow", label: "Parcours", icon: "flow" },
-  { id: "states", label: "États", icon: "states" },
-  { id: "notes", label: "Notes", icon: "note" },
+  { id: "states", label: "États", icon: "states", more: true },
+  { id: "notes", label: "Notes", icon: "note", more: true },
   { id: "check", label: "Vérifier", icon: "check" },
-  { id: "review", label: "Relire", icon: "review" },
+  { id: "review", label: "Relire", icon: "review", more: true },
   { id: "project", label: "Projet", icon: "project" },
-  { id: "data", label: "Données", icon: "data" },
-  { id: "compare", label: "Comparer", icon: "compare" },
-  { id: "contract", label: "Contrat", icon: "contract" },
-  { id: "history", label: "Historique", icon: "history" },
+  { id: "data", label: "Données", icon: "data", more: true },
+  { id: "compare", label: "Comparer", icon: "compare", more: true },
+  { id: "contract", label: "Contrat", icon: "contract", more: true },
+  { id: "history", label: "Historique", icon: "history", more: true },
 ];
 
 /** Sur un téléphone : une partie du studio à la fois. */
@@ -495,6 +504,15 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const [chosen, setChosen] = useState<{ place: Place; root: Element; selected: string | null } | null>(null);
   const [circling, setCircling] = useState(false);
   const [ask, setAsk] = useState<AiAsk | null>(null);
+  const [allTools, setAllTools] = useState(readTools);
+  const showTools = () => {
+    setAllTools(!allTools);
+    try {
+      localStorage.setItem(TOOLS_KEY, allTools ? "base" : "all");
+    } catch {
+      // Stockage refusé : le choix ne dure que cette visite.
+    }
+  };
   const place = chosen && screen && chosen.root === screen.root && chosen.selected === selected ? chosen.place : null;
 
   const choose = useCallback(
@@ -1385,7 +1403,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
         </aside>
 
         <div className="rail" role="tablist" aria-label="Outils" aria-orientation="vertical">
-          {TOOLS.map((t) => (
+          {TOOLS.filter((t) => !t.more || allTools || rightTab === t.id || (t.id === "notes" && openCount) || (t.id === "review" && review.total)).map((t) => (
             <button key={t.id} role="tab" aria-selected={rightTab === t.id} onClick={() => setRightTab(t.id)}>
               <UiIcon name={t.icon} />
               <span>
@@ -1395,6 +1413,10 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
               </span>
             </button>
           ))}
+          <button type="button" aria-expanded={allTools} title={allTools ? "Garder les outils de base" : "États, notes, relecture, données, comparaison, contrat, historique"} onClick={showTools}>
+            <UiIcon name="more" />
+            <span>{allTools ? "Moins" : "Plus"}</span>
+          </button>
         </div>
       </main>
       <nav className="pane-nav" aria-label="Parties du studio">

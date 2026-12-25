@@ -1,7 +1,13 @@
 // Ouvre l'éditeur sur un design vierge, en passant par la page de démarrage.
 export async function openBlank(page, url) {
   await page.goto(url);
-  await page.getByText("Pas encore décidé").click();
+  await page.getByText("Je ne sais pas").click();
   await page.getByRole("button", { name: "Commencer", exact: true }).click();
   await page.waitForSelector(".badge.ok");
+}
+
+/** Montre les outils du studio rangés derrière « Plus ». */
+export async function moreTools(page) {
+  const more = page.getByRole("button", { name: "Plus", exact: true });
+  if (await more.count()) await more.click();
 }
