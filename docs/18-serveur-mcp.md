@@ -37,12 +37,12 @@ flowchart LR
 
 ## Brancher Claude ou ChatGPT
 
-Il faut que WordMobile soit **en ligne en HTTPS** avec la connexion OAuth réglée ([mise en ligne, partie 7](16-mise-en-ligne.md#7-connexion-de-claude-code-oauth-étape-3)) : Claude et ChatGPT appellent le serveur depuis Internet, pas depuis l'ordinateur de la personne. **Pas encore essayé** avec les vraies applications Claude et ChatGPT, faute de serveur en ligne ; essayé avec les clients MCP officiels.
+Il faut que WordMobile soit **en ligne en HTTPS** avec la connexion OAuth réglée ([mise en ligne, partie 7](16-mise-en-ligne.md#7-connexion-de-claude-code-oauth-étape-3)) : Claude et ChatGPT appellent le serveur depuis Internet, pas depuis l'ordinateur de la personne. **Essayé avec Claude** le 25 décembre 2026 : connexion, consentement, création d'un projet de trois écrans et modification d'un élément. **Pas encore essayé** avec ChatGPT.
 
 | | Où | Quoi mettre |
 | --- | --- | --- |
 | **Claude** | Paramètres, Connecteurs, ajouter un connecteur personnalisé ([aide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)). La formule gratuite en permet un | `https://<serveur>/mcp` |
-| **ChatGPT** | Mode développeur, créer une application à partir d'un serveur MCP ([aide](https://developers.openai.com/api/docs/guides/developer-mode)). Les formules qui y ont droit sont à vérifier dans ChatGPT | `https://<serveur>/mcp`, authentification OAuth |
+| **ChatGPT** | Sur le web, page [Plugins](https://chatgpt.com/plugins), bouton +, *Add custom MCP server*, puis *Create as a plugin* et installer le plugin ([aide](https://developers.openai.com/plugins/deploy/connect-chatgpt)). Pas depuis l'application mobile. Business et Enterprise y ont droit ; pour Plus et Pro, les sources se contredisent (décembre 2026) | `https://<serveur>/mcp`, authentification OAuth |
 
 L'assistant ouvre ensuite la page de consentement de WordMobile, puis on peut écrire, par exemple : « Dans WordMobile, crée une application de réservation de coiffeur avec quatre écrans reliés », puis « ajoute un bouton Partager sur la fiche ». Selon ses réglages, l'assistant demande l'accord avant chaque écriture.
 
