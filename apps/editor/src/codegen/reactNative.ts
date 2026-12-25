@@ -729,7 +729,10 @@ class ScreenWriter {
       this.motion.add("Pulse");
       return this.tag(el.id, "Pulse", [testID, `timing={${m.loop}}`, m.entering, style], children);
     }
-    return this.tag(el.id, this.view(!!m.entering), [testID, m.entering, style], children);
+    const box = this.tag(el.id, this.view(!!m.entering), [testID, m.entering, style], children);
+    if (!this.online || this.account?.photo !== el.id) return box;
+    this.components.add("ProfilePhoto");
+    return this.tag(el.id, "ProfilePhoto", [this.attr("radius", this.size(s.radius))], box);
   }
 
   /* Dessins */
@@ -1049,6 +1052,7 @@ export function reactNativeProject(design: Design, only?: string): GeneratedProj
   const pays = !!design.services && !!cart;
   if (!pays) for (const name of ["expo-linking", "expo-web-browser"]) delete pkg.dependencies[name];
   if (!accounts) delete pkg.dependencies["expo-secure-store"];
+  if (!used.has("ProfilePhoto")) for (const name of ["expo-image-manipulator", "expo-image-picker"]) delete pkg.dependencies[name];
   if (!used.has("Scene")) delete pkg.dependencies["expo-gl"];
   if (pack) pkg.dependencies[pack] = "^0.4.1";
   pkg.dependencies = Object.fromEntries(Object.entries(pkg.dependencies).sort(([a], [b]) => (a < b ? -1 : 1)));
@@ -1110,7 +1114,7 @@ export function reactNativeProject(design: Design, only?: string): GeneratedProj
     "export type Routes = Record<ScreenId, { transition?: 'push' | 'modal' | 'fade' | 'none'; article?: string } | undefined>;",
     "",
   ].join("\n");
-  const appJson = { expo: { name: design.project, slug, version: "1.0.0", ...(pays ? { scheme: slug } : {}), orientation: "portrait", userInterfaceStyle: "automatic", ios: { supportsTablet: true }, web: { bundler: "metro" }, plugins: ["expo-font", ...(accounts ? ["expo-secure-store"] : []), ...(pays ? ["expo-web-browser"] : [])] } };
+  const appJson = { expo: { name: design.project, slug, version: "1.0.0", ...(pays ? { scheme: slug } : {}), orientation: "portrait", userInterfaceStyle: "automatic", ios: { supportsTablet: true }, web: { bundler: "metro" }, plugins: ["expo-font", ...(accounts ? ["expo-secure-store"] : []), ...(pays ? ["expo-web-browser"] : []), ...(used.has("ProfilePhoto") ? [["expo-image-picker", { photosPermission: "Pour choisir votre photo de profil.", cameraPermission: false, microphonePermission: false }]] : [])] } };
   const file = (path: string, content: string): CodeFile => ({ path, content });
   const run = ["npm install", "npx expo start"];
   return {

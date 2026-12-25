@@ -743,6 +743,10 @@ class ScreenWriter {
       doc = call("CustomScrollView", [["slivers", { items: [call("SliverFillRemaining", [["hasScrollBody", "false"], ["child", doc]])] }]]);
     }
     doc = this.boxed(l, doc);
+    if (this.online?.account?.photo === el.id) {
+      this.widgets.add("profile_photo");
+      doc = call("ProfilePhoto", [l.radius ? ["radius", l.radius] : null, ["child", doc]]);
+    }
     const press = el.motion?.press ? this.timing(el.motion.press.timing) : undefined;
     const pick = this.choice(el.id);
     return this.touchable(doc, pick ? `() => setState(() => ${pick.name} = ${pick.i})` : this.tap(el.action, el.id), press);
@@ -1137,6 +1141,7 @@ void main() {
     .replace(/^name: .*$/m, `name: ${slug}`)
     .replace(/^description: .*$/m, `description: ${JSON.stringify(`${comment(design.project)}, écrit par WordMobile.`)}`)
     .replace(/^ {2}http: .*\n/m, server ? "$&" : "")
+    .replace(/^ {2}image_picker: .*\n/m, used.has("profile_photo") ? "$&" : "")
     .replace(/^ {2}flutter_secure_storage: .*\n/m, accounts ? "$&" : "")
     .replace(/^ {2}url_launcher: .*\n/m, orders ? "$&" : "")
     .replace(/^ {2}flutter_svg: .*\n/m, used.has("drawing") ? "$&" : "")

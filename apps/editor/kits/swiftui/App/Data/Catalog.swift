@@ -70,7 +70,7 @@ final class Catalog {
             price: row.said,
             initials: drawn?.initials ?? "",
             detail: row.detail ?? drawn?.detail ?? "",
-            src: row.image_url ?? drawn?.src,
+            src: server.photo(row.image_url) ?? drawn?.src,
             alt: drawn?.title == row.title ? drawn?.alt ?? row.title : row.title
         )
     }
@@ -94,7 +94,7 @@ final class Catalog {
         return text.contains(old) ? text.replacingOccurrences(of: old, with: now) : now
     }
 
-    func src(_ id: String, _ src: String? = nil) -> String? { row(id)?.image_url ?? src }
+    func src(_ id: String, _ src: String? = nil) -> String? { server.photo(row(id)?.image_url) ?? src }
 
     /// Le texte où chercher cet article ; rien s'il n'est plus là.
     func text(_ id: String, _ text: String) -> String {
@@ -112,7 +112,7 @@ final class Catalog {
         let ours = Set(articles.values.compactMap(\.row))
         return all
             .filter { !ours.contains($0.id) && fits("\($0.title) \($0.detail ?? "") \($0.said)") }
-            .map { Item(id: $0.id, title: $0.title, price: $0.said, detail: $0.detail ?? "", src: $0.image_url) }
+            .map { Item(id: $0.id, title: $0.title, price: $0.said, detail: $0.detail ?? "", src: server.photo($0.image_url)) }
     }
 
     /// Le nom et le prix du moment, pour une ligne du panier.

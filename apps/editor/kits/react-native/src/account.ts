@@ -4,7 +4,8 @@ import { Alert, AppState, Platform } from 'react-native';
 
 import { save, useSaved } from './saved';
 
-export type Account = { email: string; name: string };
+/** `photo` : l'adresse de sa photo de profil, s'il en a une. */
+export type Account = { email: string; name: string; photo?: string | null };
 /** Une commande du client, prête à s'afficher. */
 export type PastOrder = { id: string; title: string; price: string; detail: string; src?: string };
 type Row = { number: string; status: string; total_cents: number; currency: string; created_at: string };
@@ -64,6 +65,9 @@ const orderOf = (o: Row): PastOrder => ({
   detail: `${STATUS[o.status] ?? o.status}, passée le ${new Date(o.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`,
 });
 
+/** Une photo gardée par le serveur commence par « / ». */
+const full = (path?: string | null) => (path?.startsWith('/') ? `${URL}${path}` : path);
+
 /** Relit le compte et ses commandes. */
 export async function refreshAccount() {
   const key = await session();
@@ -73,7 +77,7 @@ export async function refreshAccount() {
   if (token !== key) return;
   if (status === 401) return forget();
   if (!data) return;
-  save('account', data.account);
+  save('account', { ...data.account, photo: full(data.account.photo) });
   save('orders', data.orders.map(orderOf));
 }
 
@@ -150,6 +154,29 @@ export async function removeAccount(done = () => {}) {
   done();
 }
 
+/** Envoie la photo que rend `choose` ; rien si le client renonce. */
+export async function keepPhoto(choose: () => Promise<string | undefined>) {
+  if (!URL || busy) return;
+  busy = true;
+  try {
+    const photo = await choose().catch(() => null);
+    if (photo === undefined) return;
+    if (!photo) return say('Cette photo ne s’ouvre pas. Choisissez-en une autre.');
+    const { data, error } = await call('PUT', '/account/photo', { photo });
+    if (!data) return say(error ?? '');
+    await refreshAccount();
+  } finally {
+    busy = false;
+  }
+}
+/** Enlève la photo du client, après une question. */
+export async function removePhoto() {
+  if (!URL || !(await confirmed('Retirer votre photo ?', 'Vous pourrez en choisir une autre.', 'Retirer'))) return;
+  const { data, error } = await call('DELETE', '/account/photo');
+  if (!data) return say(error ?? '');
+  await refreshAccount();
+}
+
 /** Le client connecté ; ses méthodes changent un texte du dessin en le sien. */
 export function useAccount() {
   const [account] = useSaved<Account | null>('account', null);
@@ -159,7 +186,8 @@ export function useAccount() {
   return {
     /** Le serveur est relié. */
     online: !!URL,
-    signedIn: !!account,
+    signedIn: !!URL && !!account,
+    photo: (URL && account?.photo) || undefined,
     orders: URL ? orders : [],
     name: (text: string) => own(text, (a) => a.name || a.email, 'Non connecté'),
     email: (text: string) => own(text, (a) => a.email, ''),

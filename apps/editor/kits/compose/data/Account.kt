@@ -22,6 +22,8 @@ object Account {
     private val mine: JSONObject?
         get() = Saved["account"]?.takeIf { Server.isOn && it.isNotEmpty() }?.let { JSONObject(it) }
     val signedIn: Boolean get() = mine != null
+    /** L'adresse de sa photo de profil, s'il en a une. */
+    val photo: String? get() = Server.photo(mine?.takeIf { it.has("photo") }?.text("photo"))
     private val ownEmail: String get() = mine?.text("email").orEmpty()
     private val ownName: String get() = mine?.text("name")?.ifBlank { null } ?: ownEmail
 
@@ -151,6 +153,25 @@ object Account {
                     done()
                 }
             }
+        }
+    }
+
+    /** Envoie la photo que rend [choose]. */
+    fun keepPhoto(choose: suspend () -> String?) = once {
+        val photo = choose()
+        if (photo == null) {
+            Server.say("Cette photo ne s'ouvre pas. Choisissez-en une autre.")
+        } else {
+            val answer = Server.ask("PUT", "/account/photo", JSONObject().put("photo", photo))
+            if (answer.data == null) Server.say(answer.error) else refresh()
+        }
+    }
+
+    /** Enlève la photo du client, après une question. */
+    fun removePhoto() = once {
+        if (Server.say("Retirer votre photo ?", "Vous pourrez en choisir une autre.", yes = "Retirer")) {
+            val answer = Server.ask("DELETE", "/account/photo")
+            if (answer.data == null) Server.say(answer.error) else refresh()
         }
     }
 

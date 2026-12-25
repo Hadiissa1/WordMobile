@@ -32,7 +32,8 @@ export function useRefresh(ready: boolean) {
       try {
         const answer = await fetch(`${URL}/articles`, { signal: wait.signal });
         const { articles: rows } = (await answer.json()) as { articles?: Row[] };
-        if (answer.ok && Array.isArray(rows) && !stopped) keep(rows);
+        // Une photo gardée par le serveur commence par « / ».
+        if (answer.ok && Array.isArray(rows) && !stopped) keep(rows.map((r) => (r.image_url?.startsWith('/') ? { ...r, image_url: `${URL}${r.image_url}` } : r)));
       } catch {
         // Pas de connexion : les derniers articles lus restent.
       } finally {

@@ -95,6 +95,7 @@ function packageJson(slug: string, { hosting }: Services): string {
         ...(serves ? { build: "tsc", start: "node dist/index.js" } : { deploy: worker ? "wrangler deploy" : "npx vercel@latest deploy --prod" }),
         typecheck: "tsc --noEmit",
         "db:setup": "tsx --env-file=.env scripts/setup.ts",
+        photo: "tsx --env-file=.env src/givePhoto.ts",
       },
       dependencies: { ...(serves ? { "@hono/node-server": VERSIONS.node } : {}), hono: VERSIONS.hono, pg: VERSIONS.pg, stripe: VERSIONS.stripe },
       devDependencies: {
@@ -195,6 +196,13 @@ Pour la version Android à publier, ajoutez aussi l'accès à Internet dans
 
 \`\`\`xml
 <uses-permission android:name="android.permission.INTERNET" />
+\`\`\`
+
+Si vos clients choisissent une photo de profil, ajoutez dans \`ios/Runner/Info.plist\` :
+
+\`\`\`xml
+<key>NSPhotoLibraryUsageDescription</key>
+<string>Pour choisir votre photo de profil.</string>
 \`\`\``,
     catalog: "lib/catalog.dart",
     orders: "lib/orders.dart",
@@ -263,6 +271,8 @@ function readme(design: Design, s: Services, rows: Row[], app: GeneratedProject)
 | \`POST /payments/webhook\` | Reçoit les avis de paiement de Stripe |
 | \`POST /account\`, \`GET /account\`, \`DELETE /account\` | Crée un compte, le lit avec ses commandes, l'efface |
 | \`POST /session\`, \`DELETE /session\` | Connecte, déconnecte |
+| \`PUT /account/photo\`, \`DELETE /account/photo\` | Garde la photo de profil du client, l'enlève |
+| \`GET /photos/:id\` | Une photo de profil ou d'article |
 | \`POST /password/forgot\`, \`/password\` | Envoie un lien de mot de passe oublié ; la page où il mène |
 
 ## 1. La base
@@ -333,12 +343,27 @@ ${knowsItself(s) ? "" : "- \`PUBLIC_URL\` : l'adresse publique de ce serveur, co
 Sans eux, l'application répond que l'envoi d'e-mails n'est pas prêt. Si un e-mail ne part pas,
 la raison est dans les journaux du serveur.
 
+## 7. Les photos
+
+Un client connecté touche ses initiales, sur la page de son compte, pour choisir sa photo.
+L'application la réduit, et la base la garde.
+
+Pour donner une photo à un article (JPEG, PNG ou WebP, 1 Mo au plus) :
+
+\`\`\`sh
+${bundled ? 'docker compose run --rm -v "$PWD/photo.jpg:/photo" api node dist/givePhoto.js "Nom de l\'article" /photo' : 'npm run photo -- "Nom de l\'article" photo.jpg'}
+\`\`\`
+
+La photo est publiée telle quelle : enlevez-en d'abord le lieu de prise de vue, que les
+téléphones y écrivent souvent. Vous pouvez aussi mettre l'adresse \`https://\` d'une image dans
+\`image_url\`, dans la table \`articles\`.
+
 ## À savoir
 
 - Les commandes sont dans les tables \`orders\` et \`order_lines\`. Un client connecté ne voit que les siennes.
 - **N'envoyez que les commandes « paid »**, ou « pending » si vous encaissez à la livraison.
   « unpaid » et « expired » ne sont pas payées ; « processing » attend un virement.
-- L'envoi de fichiers reste à brancher. Un remboursement se fait dans Stripe.
+- Un remboursement se fait dans Stripe.
 - Les mots de passe sont gardés en empreinte (scrypt). Dix essais ratés bloquent un
   compte un quart d'heure. Un lien de mot de passe oublié sert une fois, pendant 30 minutes, et
   un client en reçoit trois par heure au plus.
@@ -369,8 +394,10 @@ export function serverFiles(design: Design, s: Services, app: GeneratedProject):
     file("src/accounts.ts", KIT["src/accounts.ts"]),
     file("src/email.ts", KIT["src/email.ts"]),
     file("src/passwords.ts", KIT["src/passwords.ts"]),
+    file("src/givePhoto.ts", KIT["src/givePhoto.ts"]),
     file("src/orders.ts", KIT["src/orders.ts"]),
     file("src/payments.ts", KIT["src/payments.ts"]),
+    file("src/photos.ts", KIT["src/photos.ts"]),
     file("src/pool.ts", KIT["src/pool.ts"]),
     file("src/db.ts", hosting === "cloudflare" ? KIT["cloudflare/db.ts"] : KIT["node/db.ts"].replace("__MAX__", hosting === "vercel" ? "3" : "10")),
     file("src/index.ts", serves ? KIT["node/serve.ts"] : hosting === "vercel" ? KIT["vercel/index.ts"] : "export { default } from './app.js';\n"),

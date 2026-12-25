@@ -94,7 +94,7 @@ const IMPORTS: Record<string, string[]> = {
   "androidx.compose.ui.unit": ["dp"],
   "com.example.app.components": [
     "AddedLines", "Anchor", "AppButton", "AppHeader", "AppIcon", "AppIcons", "AppInput", "AppPicture", "AppScreen", "AppShadow", "AppTab", "AppTabBar", "AppTable", "AppToggle", "BoxStyle", "ButtonVariant", "CartLines", "Chart", "ChartKind", "ChartPoint", "CountUp", "Drawing",
-    "EnterEffect", "HeaderAction", "InputKind", "NoOrders", "OtherPage", "Scene", "SceneObject", "ScreenStatus", "SearchResults", "Sent", "Shape", "Solid", "ToggleKind", "Vec3", "appShadow", "enter", "pulse", "search", "spaceAround", "spaceBetween", "tap", "topLine",
+    "EnterEffect", "HeaderAction", "InputKind", "NoOrders", "OtherPage", "Scene", "SceneObject", "ScreenStatus", "SearchResults", "Sent", "Shape", "Solid", "ToggleKind", "Vec3", "appShadow", "enter", "profilePhoto", "pulse", "search", "spaceAround", "spaceBetween", "tap", "topLine",
   ],
   "com.example.app.data": ["Account", "Added", "Answers", "ArticleSheet", "Cart", "Catalog", "Orders", "Saved"],
   "com.example.app.navigation": ["LocalNavigator", "Route", "Transition"],
@@ -593,6 +593,7 @@ class ScreenWriter {
       ...(even ? [".height(IntrinsicSize.Min)"] : []),
       ...(measure ? [".width(IntrinsicSize.Max)"] : []),
       ...(go || press ? [this.tap(press, go)] : []),
+      ...(this.online?.account?.photo === el.id ? [`.profilePhoto(${this.size(el.style?.radius) ?? ""})`] : []),
       ...this.look(el, el.type === "card" ? "c.surface" : undefined),
       ...(el.scroll ? [row ? ".horizontalScroll(rememberScrollState())" : ".verticalScroll(rememberScrollState())"] : []),
       ...this.padding(el),
@@ -820,7 +821,7 @@ export function composeProject(design: Design, only?: string): GeneratedProject 
 
   const code = screens.map((f) => f.content).join("\n");
   const has = (word: string) => new RegExp(`\\b${word}\\(`).test(code.replace(/"(?:\\.|[^"\\])*"/g, '""'));
-  const optional: Record<string, string> = { AddedLines: "AddedLines", AppButton: "AppButton", AppInput: "AppInput", AppPicture: "AppPicture", AppHeader: "AppHeader", AppTabBar: "AppTabBar", AppTable: "AppTable", AppToggle: "(?:AppToggle|AppHeader)", CartLines: "CartLines", NoOrders: "NoOrders", Search: "search", SearchResults: "SearchResults", Sent: "Sent", Chart: "Chart", CountUp: "CountUp", Drawing: "Drawing", Scene: "Scene" };
+  const optional: Record<string, string> = { AddedLines: "AddedLines", AppButton: "AppButton", AppInput: "AppInput", AppPicture: "AppPicture", AppHeader: "AppHeader", AppTabBar: "AppTabBar", AppTable: "AppTable", AppToggle: "(?:AppToggle|AppHeader)", CartLines: "CartLines", NoOrders: "NoOrders", ProfilePhoto: "profilePhoto", Search: "search", SearchResults: "SearchResults", Sent: "Sent", Chart: "Chart", CountUp: "CountUp", Drawing: "Drawing", Scene: "Scene" };
   const components = Object.keys(KIT)
     .filter((p) => p.startsWith("components/"))
     .filter((p) => {
@@ -912,7 +913,7 @@ ${
     : ""
 }}
 `;
-  const gradle = has("AppPicture") ? KIT["app/build.gradle.kts"] : KIT["app/build.gradle.kts"].replace(/^.*io\.coil-kt.*\n/gm, "");
+  const gradle = has("AppPicture") || has("profilePhoto") ? KIT["app/build.gradle.kts"] : KIT["app/build.gradle.kts"].replace(/^.*io\.coil-kt.*\n/gm, "");
   const run = ["gradle wrapper", "./gradlew installDebug"];
   return {
     target: "jetpack-compose",

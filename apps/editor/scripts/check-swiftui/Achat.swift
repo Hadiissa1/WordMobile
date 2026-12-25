@@ -107,6 +107,20 @@ final class Achat: Vivant {
         seen("0 commande")
         shot("compte")
 
+        // Il choisit une photo dans celles du téléphone, puis l'enlève.
+        press("Choisir votre photo")
+        let one = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'")).firstMatch
+        XCTAssertTrue(one.waitForExistence(timeout: 40), "aucune photo : \(app.images.allElementsBoundByIndex.map(\.label))\(shown)")
+        one.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(button("Retirer votre photo").waitForExistence(timeout: 30), "la photo n'est pas partie\(shown)")
+        shot("photo")
+        let end = Date.now.addingTimeInterval(15)
+        while !button("Retirer votre photo").isHittable, Date.now < end { RunLoop.current.run(until: .now + 0.3) }
+        XCTAssertTrue(button("Retirer votre photo").isHittable, "la photo est couverte\(shown)")
+        press("Retirer votre photo")
+        answer("Retirer votre photo", "Retirer")
+        XCTAssertTrue(button("Choisir votre photo").waitForExistence(timeout: 15))
+
         // Il ouvre la page de paiement, revient sans payer, puis la rouvre et paie.
         press("Panier")
         press("passer-au-paiement")

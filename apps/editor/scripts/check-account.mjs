@@ -33,6 +33,8 @@ try {
   const page = await (await browser.newContext({ viewport: { width: 393, height: 852 }, reducedMotion: "reduce" })).newPage();
   page.setDefaultTimeout(10_000);
   const said = [];
+  const photos = [];
+  page.on("response", (r) => r.url().includes("/photos/") && photos.push(r.status()));
   page.on("dialog", (d) => (said.push(d.message()), void d.accept()));
   const plan = (await plans()).find((p) => p.id === "ecommerce");
   const at = (id) => page.locator(`[data-testid="${id}"]:visible`).first();
@@ -71,6 +73,15 @@ try {
   await see("Lina Haddad");
   await see(email);
   await see("0 commande");
+
+  // Sa photo : en longueur sur le téléphone, carrée et réduite chez le serveur.
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByLabel("Choisir votre photo").click()]);
+  await chooser.setFiles({ name: "moi.png", mimeType: "image/png", buffer: await page.screenshot() });
+  await page.getByLabel("Retirer votre photo").waitFor();
+  const mine = page.locator('img[src*="/photos/"]').last();
+  await page.waitForFunction((img) => img.naturalWidth > 0, await mine.elementHandle());
+  assert.deepEqual(await mine.evaluate((img) => [img.naturalWidth, img.naturalHeight]), [400, 400]);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace(/\.png$/, "-photo.png") });
 
   await open("checkout");
   await page.getByText(/^Payer/).locator("visible=true").last().click();
@@ -132,6 +143,7 @@ try {
 
   // À la livraison : pas de page de paiement.
   await open("catalog");
+  await page.waitForFunction(() => [...document.images].some((i) => i.src.includes("/photos/") && i.naturalWidth > 0));
   await press("Coussin en lin");
   await press("Ajouter au panier");
   await page.waitForTimeout(300);
@@ -141,13 +153,19 @@ try {
   await see(/merci/i);
   await see("Commande nº " + (Number(number) + 1));
 
+  await open("account");
+  await page.getByLabel("Retirer votre photo").click();
+  assert.match(await answer(4), /Retirer votre photo/);
+  await page.getByLabel("Choisir votre photo").waitFor();
+  assert.ok(photos.length && photos.every((s) => s === 200), `photos : ${photos}`);
+
   await open("settings");
   await press("Supprimer mon compte");
-  assert.match(await answer(4), /définitive/);
+  assert.match(await answer(5), /définitive/);
   await at("se-connecter").waitFor();
   await open("account");
   await see("Non connecté");
-  console.log("compte : inscription, paiement abandonné, payé, à la livraison, mes commandes, déconnexion, mauvais mot de passe, mot de passe oublié, connexion, effacement");
+  console.log("compte : inscription, photo, paiement abandonné, payé, à la livraison, mes commandes, déconnexion, mauvais mot de passe, mot de passe oublié, connexion, effacement");
 } finally {
   await browser.close();
   shop.stop();

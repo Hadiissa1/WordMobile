@@ -2,12 +2,16 @@
 // base et un faux Stripe : articles de la base, inscription, paiement, commandes.
 //   cp serveur_test.dart <projet>/test && node scripts/shop-server.mjs <projet> \
 //     flutter test test/serveur_test.dart --dart-define=API_URL=http://127.0.0.1:4390
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
+import 'package:ma_boutique/account.dart';
 import 'package:ma_boutique/cart.dart';
+import 'package:ma_boutique/catalog.dart';
 import 'package:ma_boutique/main.dart' as app;
 import 'package:ma_boutique/navigation.dart';
 import 'package:ma_boutique/screens/account_screen.dart';
@@ -23,9 +27,23 @@ import 'package:ma_boutique/theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// La galerie du téléphone, où le client choisit toujours la même photo.
+class Gallery extends ImagePickerPlatform {
+  static final photo = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  );
+
+  @override
+  Future<XFile?> getImageFromSource({
+    required ImageSource source,
+    ImagePickerOptions options = const ImagePickerOptions(),
+  }) async => XFile.fromData(photo);
+}
+
 void main() {
   testWidgets('la boutique marche avec son serveur', (t) async {
     HttpOverrides.global = null;
+    ImagePickerPlatform.instance = Gallery();
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
     AppText.download = false;
@@ -94,6 +112,7 @@ void main() {
     expect(find.textContaining('Veste légère'), findsNothing);
     expect(find.text('Photo : Veste en jean'), findsOneWidget);
     expect(find.text('Lampe de bureau'), findsNothing);
+    expect(catalog.src('coussin-en-lin'), startsWith('$serverUrl/photos/'));
     expect(find.textContaining('42,00'), findsOneWidget);
     await t.enterText(find.byType(TextField), 'bougie');
     await t.pump();
@@ -127,6 +146,22 @@ void main() {
     await see(find.text('Lina Haddad'));
     expect(find.text(email), findsOneWidget);
     expect(find.text('0 commande'), findsOneWidget);
+
+    // Il choisit sa photo, puis l'enlève.
+    await press(find.bySemanticsLabel('Choisir votre photo'));
+    await see(find.bySemanticsLabel('Retirer votre photo'));
+    final shown = await t.runAsync(() async {
+      final client = HttpClient();
+      final request = await client.getUrl(Uri.parse(account.photo!));
+      final answer = await request.close();
+      final bytes = await answer.expand((part) => part).toList();
+      client.close();
+      return decodeImageFromList(Uint8List.fromList(bytes));
+    });
+    expect((shown!.width, shown.height), (400, 400));
+    await press(find.bySemanticsLabel('Retirer votre photo'));
+    await press(find.text('Retirer'));
+    await see(find.bySemanticsLabel('Choisir votre photo'));
 
     // Il ouvre la page de paiement deux fois : une seule commande, une seule page.
     await go(const CheckoutScreen());

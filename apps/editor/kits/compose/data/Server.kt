@@ -32,6 +32,9 @@ object Server {
     var address by mutableStateOf(SERVER_ADDRESS)
     val isOn: Boolean get() = address.isNotEmpty()
 
+    /** L'adresse complète d'une photo : celles du serveur commencent par « / ». */
+    fun photo(path: String?): String? = if (path?.startsWith("/") == true) address.trimEnd('/') + path else path
+
     /** La clé du client connecté ; `null` si personne ne l'est. */
     var session: String? = null
 

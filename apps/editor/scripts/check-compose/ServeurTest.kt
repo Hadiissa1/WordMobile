@@ -2,6 +2,10 @@
 // un faux Stripe : articles de la base, inscription, paiement, commandes.
 // Copié par check-compose.mjs quand les projets ont un serveur, et lancé par
 // shop-server.mjs. Le même parcours que check-flutter/serveur_test.dart.
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.util.Base64
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -9,7 +13,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -22,6 +29,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import com.example.maboutique.components.ServerMessage
+import com.example.maboutique.components.small
 import com.example.maboutique.data.Account
 import com.example.maboutique.data.Cart
 import com.example.maboutique.data.Catalog
@@ -32,6 +40,7 @@ import com.example.maboutique.data.Vault
 import com.example.maboutique.navigation.AppNavigation
 import com.example.maboutique.navigation.Route
 import com.example.maboutique.theme.AppTheme
+import java.io.ByteArrayOutputStream
 import java.net.URL
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -70,6 +79,8 @@ class ServeurTest {
         rule.waitForIdle()
         pages.size == count
     }
+    /** Attend un élément qui se dit ainsi aux lecteurs d'écran. */
+    private fun described(label: String) = rule.waitUntil(15_000) { rule.onAllNodes(hasContentDescription(label)).fetchSemanticsNodes().isNotEmpty() }
     private fun gone(text: String) = assertEquals("« $text » est à l'écran", 0, count(text))
     private fun go(route: Route) {
         rule.runOnIdle { screen = screen.first + 1 to route }
@@ -115,6 +126,7 @@ class ServeurTest {
         see("42,00")
         gone("Veste légère")
         gone("Lampe de bureau")
+        assertTrue(Catalog.src("coussin-en-lin")!!.startsWith("${Server.address}/photos/"))
         rule.onNode(hasSetTextAction()).performTextInput("bougie")
         gone("Coussin en lin")
         gone("Aucun résultat")
@@ -145,6 +157,25 @@ class ServeurTest {
         see("Lina Haddad")
         see(email)
         see("0 commande")
+
+        // Il choisit une photo rouge, réduite et carrée, puis l'enlève. La galerie d'Android manque ici.
+        described("Choisir votre photo")
+        val red = ByteArrayOutputStream()
+        Bitmap.createBitmap(900, 600, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }.compress(Bitmap.CompressFormat.JPEG, 90, red)
+        val photo = small(red.toByteArray())!!
+        val size = Base64.decode(photo, Base64.DEFAULT).let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+        assertEquals(400 to 400, size.width to size.height)
+        rule.runOnIdle { Account.keepPhoto { photo } }
+        described("Retirer votre photo")
+        rule.waitUntil(15_000) {
+            rule.waitForIdle()
+            val seen = rule.onNodeWithTag("avatar-cm").captureToImage().asAndroidBitmap()
+            seen.getPixel(seen.width / 2, seen.height / 2).let { Color.red(it) > 200 && Color.green(it) < 60 }
+        }
+        tap("avatar-cm")
+        see("Vous pourrez en choisir une autre.")
+        press("Retirer")
+        described("Choisir votre photo")
 
         // Il ouvre la page de paiement, revient sans payer, puis la rouvre : la même.
         go(Route.Checkout)

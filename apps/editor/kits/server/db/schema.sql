@@ -7,6 +7,7 @@ create table if not exists articles (
   price text,
   price_cents integer check (price_cents >= 0),
   currency text check (currency ~ '^[A-Z]{3}$'),
+  -- Une adresse https://, ou /photos/… pour une photo gardée ici.
   image_url text,
   position integer not null default 0,
   available boolean not null default true,
@@ -49,6 +50,15 @@ create table if not exists resets (
 );
 create index if not exists resets_customer on resets (customer_id);
 
+-- La photo de profil d'un client, ou celles des articles (sans client).
+create table if not exists photos (
+  id text primary key,
+  customer_id uuid unique references customers (id) on delete cascade,
+  type text not null check (type in ('image/jpeg', 'image/png', 'image/webp')),
+  bytes bytea not null check (octet_length(bytes) <= 1048576),
+  created_at timestamptz not null default now()
+);
+
 create table if not exists orders (
   id uuid primary key default gen_random_uuid(),
   request_key text not null unique,
@@ -90,5 +100,6 @@ alter table fees enable row level security;
 alter table customers enable row level security;
 alter table sessions enable row level security;
 alter table resets enable row level security;
+alter table photos enable row level security;
 alter table orders enable row level security;
 alter table order_lines enable row level security;

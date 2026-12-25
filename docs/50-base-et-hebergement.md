@@ -29,7 +29,7 @@ Les douze combinaisons marchent avec le même code, car les trois bases parlent 
 
 Dans les quatre technos, quand l'application connaît l'adresse du serveur, les écrans montrent les articles de la base (`src/catalog.ts`, `lib/catalog.dart`, `App/Data/Catalog.swift`, `data/Catalog.kt`) :
 
-- **Changé** : le nom, la légende, le prix et la photo suivent, dans les listes, la fiche, la recherche et le panier. Le montant affiché est celui que le serveur fait payer.
+- **Changé** : le nom, la légende, le prix et la photo suivent, dans les listes, la fiche, la recherche et le panier. `npm run photo -- "Nom de l'article" photo.jpg`, depuis `server/`, met une photo dans la base ; `image_url` accepte aussi une adresse `https://`. Le montant affiché est celui que le serveur fait payer.
 - **Retiré** (`available` à `false`, ou ligne effacée) : sa carte disparaît.
 - **Ajouté** : il a une carte au dessin de la dernière de la liste, dans l'écran qui montre le plus d'articles, sa propre fiche, et la recherche le trouve.
 
@@ -83,7 +83,7 @@ Les deux champs vont ensemble. Aucun autre n'est accepté : une adresse ou un mo
 
 ## Limites
 
-- L'envoi de fichiers reste à construire. Le paiement a [ses propres limites](52-paiement.md).
+- Une photo d'article se donne avec une commande, une à la fois ; il n'y a pas d'écran pour le propriétaire. Le paiement a [ses propres limites](52-paiement.md).
 - Aucun vrai compte d'hébergement, ni vrai téléphone, n'a encore servi à un essai.
 - Un article ajouté n'apparaît que dans une liste. Le reste de sa fiche (description, avis, couleurs) est celui du dessin.
 - Seuls les articles qui ouvrent une fiche suivent la base ; les autres textes restent ceux du dessin.

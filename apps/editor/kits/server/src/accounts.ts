@@ -90,9 +90,9 @@ export async function signOut(db: ClientBase, header: string | undefined): Promi
   if (token) await db.query('delete from sessions where token_hash = $1', [fingerprint(token)]);
 }
 
-/** Le compte et ses commandes, les plus récentes d'abord. */
-export async function readAccount(db: ClientBase, id: string): Promise<{ account: Account; orders: PastOrder[] }> {
-  const { rows: [account] } = await db.query<Account>('select email, name from customers where id = $1', [id]);
+/** Le compte, l'adresse de sa photo et ses commandes, les plus récentes d'abord. */
+export async function readAccount(db: ClientBase, id: string): Promise<{ account: Account & { photo: string | null }; orders: PastOrder[] }> {
+  const { rows: [account] } = await db.query<Account & { photo: string | null }>("select email, name, (select '/photos/' || p.id from photos p where p.customer_id = c.id) as photo from customers c where id = $1", [id]);
   const { rows: orders } = await db.query<PastOrder>("select number, status, total_cents, currency, created_at from orders where customer_id = $1 and status not in ('unpaid', 'expired') order by created_at desc limit 100", [id]);
   return { account, orders };
 }
