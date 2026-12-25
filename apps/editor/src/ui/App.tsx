@@ -157,6 +157,14 @@ const TOOLS: { id: RightTab; label: string; icon: UiIconName }[] = [
   { id: "history", label: "Historique", icon: "history" },
 ];
 
+/** Sur un téléphone : une partie du studio à la fois. */
+type Pane = "stage" | "parts" | "tools";
+const PANES: { id: Pane; label: string; icon: UiIconName }[] = [
+  { id: "stage", label: "Écran", icon: "phone" },
+  { id: "parts", label: "Éléments", icon: "states" },
+  { id: "tools", label: "Réglages", icon: "project" },
+];
+
 type Confirm = { message: string; confirmLabel: string; run: () => void } | null;
 type Toast = { kind: "ok" | "error"; text: string } | null;
 
@@ -176,7 +184,13 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const [serverIssues, setServerIssues] = useState<Issue[] | null>(null);
   const [theme, setTheme] = useState<Theme>(screen?.theme ?? "light");
   const [leftTab, setLeftTab] = useState<"add" | "layers">("add");
-  const [rightTab, setRightTab] = useState<RightTab>("props");
+  const [rightTab, setTab] = useState<RightTab>("props");
+  // Sur un téléphone, le studio montre une partie à la fois (barre du bas).
+  const [pane, setPane] = useState<Pane>("stage");
+  const setRightTab = useCallback((tab: RightTab) => {
+    setTab(tab);
+    setPane("tools");
+  }, []);
   // Pages posées par-dessus le studio, et l'écran que montre l'aperçu.
   const [page, setPage] = useState<"preview" | "export" | "guide" | "catalog" | null>(() => {
     const at = placeAt();
@@ -657,6 +671,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     replaceDesign(d, starting?.into ?? null);
     savedDesign.current = null;
     setRightTab("props");
+    setPane("stage");
     // Un écran vide se remplit ; un modèle se découvre par ses calques.
     setLeftTab(d.screens.length > 1 ? "layers" : "add");
   };
@@ -667,6 +682,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     replaceDesign(d, null);
     dispatch({ type: "screen", index: d.screens.findIndex((s) => s.id === GUIDE_SCREEN) });
     setRightTab("props");
+    setPane("stage");
     setLeftTab("layers");
     setGuide({ step: 0, start: d });
   };
@@ -975,6 +991,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const onCanvas = rightTab !== "review" && rightTab !== "compare" && rightTab !== "flow" && rightTab !== "check" && rightTab !== "history" && !showsData;
   const openPalette = () => {
     setLeftTab("add");
+    setPane("parts");
     // La recherche décrit ce qu'on veut avec ses mots.
     setTimeout(() => document.querySelector<HTMLInputElement>(".palette-search")?.focus());
   };
@@ -1058,7 +1075,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
       ) : null}
       {toastBox}
 
-      <main className="workspace">
+      <main className={`workspace pane-${pane}`}>
         <aside className="left">
           <div className="tabs" role="tablist">
             <button role="tab" aria-selected={leftTab === "layers"} onClick={() => setLeftTab("layers")}>
@@ -1069,7 +1086,13 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             </button>
           </div>
           {leftTab === "add" ? (
-            <Palette onAdd={add} dnd={dnd} />
+            <Palette
+              onAdd={(entry) => {
+                add(entry);
+                setPane("stage");
+              }}
+              dnd={dnd}
+            />
           ) : (
             <>
               <h3 className="layers-title">Arborescence</h3>
@@ -1159,6 +1182,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
                     onAdd={(key) => {
                       add(CATALOG.find((e) => e.key === key)!);
                       setRightTab("props");
+                      setPane("stage");
                     }}
                     onMore={openPalette}
                     onAskInsert={() => askAi("insert")}
@@ -1371,6 +1395,14 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           ))}
         </div>
       </main>
+      <nav className="pane-nav" aria-label="Parties du studio">
+        {PANES.map((x) => (
+          <button key={x.id} type="button" aria-pressed={pane === x.id} onClick={() => setPane(x.id)}>
+            <UiIcon name={x.icon} />
+            {x.label}
+          </button>
+        ))}
+      </nav>
 
       {page === "preview" ? (
         <PreviewPage design={previewDesign} screen={previewDesign.screens[screenIndex]} theme={theme} onTheme={setTheme} onVisit={setPreviewed} onCreatePages={() => addPages()} onPhone={() => setPhoneOpen(true)} onExport={() => setPage("export")} onClose={() => setPage(null)} />

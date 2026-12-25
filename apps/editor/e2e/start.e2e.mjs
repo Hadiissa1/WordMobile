@@ -75,7 +75,7 @@ test("choisir Flutter et le modèle e-commerce, le parcourir, l'enregistrer", { 
   }
 });
 
-test("sur un téléphone, rien ne recouvre les boutons du haut", { timeout: 60_000 }, async () => {
+test("sur un téléphone, rien n'est recouvert et le studio tient dans l'écran", { timeout: 60_000 }, async () => {
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   try {
     const p = await browser.newPage({ viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true });
@@ -83,6 +83,24 @@ test("sur un téléphone, rien ne recouvre les boutons du haut", { timeout: 60_0
     // Un vrai toucher : Playwright refuse si un autre élément est posé dessus.
     await p.getByRole("button", { name: "Se connecter" }).tap({ timeout: 5_000 });
     await p.getByRole("dialog", { name: "Projets en ligne" }).waitFor();
+    await p.getByRole("button", { name: "Fermer" }).tap();
+
+    // Le studio montre l'écran d'abord, puis une partie à la fois, sans déborder.
+    await p.getByText("React Native").first().tap();
+    await p.getByRole("radio", { name: /^E-commerce/ }).check();
+    await p.getByRole("button", { name: "Commencer", exact: true }).tap();
+    const parts = p.getByRole("navigation", { name: "Parties du studio" });
+    const header = p.locator('.phone [data-wm-id="header"]');
+    await header.waitFor();
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/studio-telephone.png` });
+    await parts.getByRole("button", { name: "Éléments" }).tap();
+    await p.getByRole("tab", { name: "Composants" }).tap();
+    await p.locator('[data-palette="chip"]').tap();
+    await header.waitFor(); // L'ajout se voit tout de suite.
+    await parts.getByRole("button", { name: "Réglages" }).tap();
+    await p.getByRole("tab", { name: "Thème" }).tap();
+    assert.equal(await header.isVisible(), false);
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390);
   } finally {
     await browser.close();
   }
