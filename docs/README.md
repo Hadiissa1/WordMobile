@@ -63,6 +63,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 50 | [La base de données et l'hébergement](50-base-et-hebergement.md) | PostgreSQL, Supabase ou Neon ; Vercel, Cloudflare, Render ou Docker : le serveur écrit avec l'application, sécurité, limites (✅, à essayer dans un vrai compte) |
 | 51 | [Les comptes des clients](51-comptes.md) | Inscription, connexion, mes commandes et effacement du compte, lus dans le dessin, avec le vrai serveur ; sécurité, limites (✅, à essayer sur un téléphone) |
 | 52 | [Le paiement](52-paiement.md) | Carte sur la page de Stripe, ou à la livraison ; double envoi, abandon, avis signés, limites (✅, à essayer avec un vrai compte Stripe) |
+| 53 | [Mettre l'application en ligne](53-mise-en-ligne.md) | Page pas à pas : base, tables à coller, serveur, vérification, version web ; aucun mot de passe dans WordMobile (✅, essayé en vrai avec Supabase et Render) |
 
 ## En une phrase
 

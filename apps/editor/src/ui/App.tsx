@@ -69,6 +69,7 @@ import { Brand, UiIcon, type UiIconName } from "./Brand";
 import { PromptBar } from "./PromptBar";
 import { PreviewPage } from "./PreviewPage";
 import { ExportPage } from "./ExportPage";
+import { LaunchPage } from "./LaunchPage";
 import { editedCode, type EditedCode } from "../codegen/merge";
 import { CodePane } from "./CodePane";
 import { useCode, VIEWS } from "./useCode";
@@ -192,7 +193,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     setPane("tools");
   }, []);
   // Pages posées par-dessus le studio, et l'écran que montre l'aperçu.
-  const [page, setPage] = useState<"preview" | "export" | "guide" | "catalog" | null>(() => {
+  const [page, setPage] = useState<"preview" | "export" | "launch" | "guide" | "catalog" | null>(() => {
     const at = placeAt();
     return at === "guide" || at === "catalog" ? at : null;
   });
@@ -290,7 +291,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   // Étape 11 : le téléphone suit le design en cours, même pas enregistré.
   const phone = usePhonePreview({ api, projectId: session ? link?.projectId : undefined, design, screenId: screen?.id, theme, valid: !!report?.ok });
   // Le code de l'application, écrit en même temps que l'écran.
-  const code = useCode({ design, valid: !!report?.ok, exporting: page === "export", edits, onEdit: (next, edited, mergeKey) => dispatch({ type: "edit", design: next, code: edited, mergeKey }) });
+  const code = useCode({ design, valid: !!report?.ok, exporting: page === "export" || page === "launch", edits, onEdit: (next, edited, mergeKey) => dispatch({ type: "edit", design: next, code: edited, mergeKey }) });
 
   // Brouillon restauré illisible : on repart d'un design vierge.
   useEffect(() => {
@@ -1417,6 +1418,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           apiUrl={apiUrl}
           code={code}
           onDownload={exportFile}
+          onLaunch={() => setPage("launch")}
           onCheck={() => {
             setPage(null);
             setRightTab("check");
@@ -1425,6 +1427,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           onClose={() => setPage(null)}
         />
       ) : null}
+      {page === "launch" ? <LaunchPage design={design} code={code} onServices={setServices} onClose={() => setPage("export")} /> : null}
       {guide ? <Coach step={step} low={page !== null} onStyle={() => dispatch({ type: "edit", design: styleForGuide(design) })} onClose={() => setGuide(null)} /> : null}
       {phoneDialog}
       {cloudPanel}

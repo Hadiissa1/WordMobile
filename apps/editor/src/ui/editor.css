@@ -669,10 +669,28 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 .page-row code { display: block; margin-top: 8px; font-size: 12px; overflow-wrap: anywhere; }
 .page-row button { flex-shrink: 0; min-height: 42px; }
 .github-send { flex-wrap: wrap; }
-.github-send > div:first-child { flex: 1; }
+.github-send > div:first-child { flex: 1 1 220px; }
 .github-send form { flex-basis: 100%; display: grid; gap: 12px; }
 .github-send .field input { width: min(420px, 100%); min-height: 42px; }
 .github-send form button { justify-self: start; }
+.launch-offer { background: var(--accent-soft); }
+.launch-count { font-weight: 700; }
+.launch, .launch-body ol { margin: 0; padding: 0; }
+.launch { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.launch > li { border-radius: 12px; background: var(--field); }
+.launch h2 { margin: 0; font-size: 15px; }
+.launch h2 button { width: 100%; min-height: 52px; padding: 10px 16px; display: flex; align-items: center; gap: 12px; border: 0; background: none; text-align: left; font: inherit; }
+.launch h2 small { color: var(--muted); font-weight: 400; }
+.launch-mark { flex-shrink: 0; width: 28px; height: 28px; border-radius: 99px; display: grid; place-items: center; background: var(--panel); color: var(--accent); font-size: 13px; }
+.launch .done .launch-mark { background: var(--accent); color: #fff; }
+.launch-body { padding: 2px 18px 18px; display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
+.launch-body ol { padding-left: 20px; display: grid; gap: 8px; line-height: 1.5; }
+.launch-body > button { align-self: flex-start; min-height: 44px; }
+.launch-body .page-row { padding: 0; }
+.launch-body .field input { width: min(420px, 100%); min-height: 44px; }
+.launch-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.launch-actions > * { min-height: 44px; }
+.launch-actions .button { display: inline-flex; align-items: center; padding: 0 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--accent); font-weight: 600; text-decoration: none; }
 .page-card details { padding: 0 18px; }
 .page-card summary { cursor: pointer; color: var(--accent); font-weight: 600; }
 .page-card pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--field); border-radius: 12px; padding: 14px; font-size: 12px; line-height: 1.5; max-height: 300px; overflow-y: auto; }

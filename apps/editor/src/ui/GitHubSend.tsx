@@ -16,7 +16,7 @@ function lastRepo(): string {
   }
 }
 
-export function GitHubSend({ project, name, ready }: { project: GeneratedProject; name: string; ready: boolean }) {
+export function GitHubSend({ project, name, ready, title = "2. GitHub" }: { project: GeneratedProject; name: string; ready: boolean; title?: string }) {
   const [open, setOpen] = useState(false);
   const [repo, setRepo] = useState(lastRepo);
   const [token, setToken] = useState(keptToken);
@@ -49,7 +49,7 @@ export function GitHubSend({ project, name, ready }: { project: GeneratedProject
   return (
     <section className="page-row github-send">
       <div>
-        <h2>2. GitHub</h2>
+        <h2>{title}</h2>
         <p>Envoie ce code dans votre dépôt, dans une pull request que vous acceptez. Gratuit, avec votre compte GitHub.</p>
       </div>
       {open ? null : (
