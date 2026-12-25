@@ -11,7 +11,7 @@ import type { Action, Shape } from "@wordmobile/schema";
 import { headerToggle, type Choice, withMarks } from "../model/behavior";
 import { articlesIn, type Article } from "../model/article";
 import { cartIn, savedName, type CartLine } from "../model/cart";
-import type { Source } from "../model/form";
+import { readsKept, type Source } from "../model/form";
 import { layoutDiagram, NODE_FONT } from "../model/diagram";
 import { iconOf } from "../model/links";
 import { resolveMotion } from "../model/motion";
@@ -103,7 +103,7 @@ export const ICONS: Record<string, string> = {
   plus: "add", add: "add", minus: "remove", close: "close", x: "close", check: "check", star: "star_border", inbox: "inbox_outlined", filter: "filter_alt_outlined", share: "share_outlined", more: "more_horiz", image: "image_outlined",
   mail: "mail_outline", email: "mail_outline", lock: "lock_outline", calendar: "calendar_today_outlined", clock: "schedule", pin: "place_outlined", "map-pin": "place_outlined", map: "map_outlined", phone: "phone_outlined", chat: "chat_bubble_outline",
   message: "chat_bubble_outline", send: "send_outlined", play: "play_arrow", pause: "pause", "skip-forward": "skip_next", "skip-back": "skip_previous", music: "music_note", card: "credit_card", "credit-card": "credit_card", chart: "bar_chart",
-  book: "menu_book", users: "group_outlined", truck: "local_shipping_outlined", food: "restaurant", sparkle: "auto_awesome_outlined", refresh: "refresh", grid: "grid_view", list: "list", edit: "edit_outlined", trash: "delete_outline",
+  book: "menu_book", users: "group_outlined", truck: "local_shipping_outlined", food: "restaurant", utensils: "restaurant", restaurant: "restaurant", pizza: "restaurant", soup: "restaurant", "check-circle": "check_circle_outline", sparkle: "auto_awesome_outlined", refresh: "refresh", grid: "grid_view", list: "list", edit: "edit_outlined", trash: "delete_outline",
   camera: "photo_camera_outlined", video: "videocam_outlined", mic: "mic_none", download: "download", upload: "upload", link: "link", eye: "visibility_outlined", "eye-off": "visibility_off_outlined", info: "info_outline", help: "help_outline",
   alert: "warning_amber", warning: "warning_amber", sun: "light_mode_outlined", moon: "dark_mode_outlined", wifi: "wifi", "wifi-off": "wifi_off", gift: "card_giftcard", tag: "sell_outlined", wallet: "account_balance_wallet_outlined",
   file: "description_outlined", folder: "folder_outlined", logout: "logout", "log-out": "logout", bookmark: "bookmark_border", globe: "public", key: "key", shield: "shield_outlined", activity: "show_chart", zap: "bolt", tool: "build_outlined",
@@ -287,6 +287,12 @@ class ScreenWriter {
     if ("article" in from) return `sheet.open.${from.article}`;
     return `const [${from.choice.labels.map(dartString).join(", ")}][${this.picks.of(from.choice.id)}]`;
   }
+  /** Ce que le client dit de sa commande : son nom, son adresse… */
+  private details(id: string): string {
+    const said = this.live.forms.details.get(id);
+    if (!said) return "";
+    return `, details: {${said.map(({ label, from }) => `${dartString(label)}: ${"kept" in from ? `answers.read(${dartString(from.kept)})` : this.answer(from)}`).join(", ")}}`;
+  }
   /** Ce qu'un bouton valide avant de suivre son lien. */
   private submit(id: string): string {
     const { keeps, adds } = this.live.forms;
@@ -311,7 +317,7 @@ class ScreenWriter {
       this.read("orders");
       const found = laterOf(this.live);
       const later = found ? `, later: ${found.at.map((i) => `${this.choice(found.choice.buttons[0])!.name} == ${i}`).join(" || ")}` : "";
-      const send = `sendOrder(context, () { ${next}; cart.clear(); }${later})`;
+      const send = `sendOrder(context, () { ${next}; cart.clear(); }${later}${this.details(id)})`;
       return first ? `() { ${first}${send}; }` : `() => ${send}`;
     }
     if (next && pays?.has(id)) return `() { ${first}${next}; cart.clear(); }`;
@@ -836,7 +842,7 @@ class ScreenWriter {
       ...(body.some((l) => /\bApp(Space|Radius|Text|Motion)\./.test(l.text)) ? ["../theme.dart"] : []),
       ...(this.live.finder ? ["../search.dart"] : []),
       ...(adds.size || receivers.length ? ["../added.dart"] : []),
-      ...(keeps.size || quotes.size ? ["../answers.dart"] : []),
+      ...(keeps.size || quotes.size || readsKept(this.live.forms) ? ["../answers.dart"] : []),
       ...(this.live.sheet ? ["../article.dart"] : []),
       ...(this.live.cart ? ["../cart.dart"] : []),
       ...[...this.reads].map((f) => `../${f}.dart`),

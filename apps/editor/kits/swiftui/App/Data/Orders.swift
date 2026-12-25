@@ -24,18 +24,19 @@ final class Orders {
 
     /// Envoie la commande, la fait payer si le serveur prend les cartes, puis
     /// `done`. Si elle ne part pas ou n'est pas payée, l'écran et le panier
-    /// restent. `later` : le client paie à la livraison.
-    func send(later: Bool = false, done: @escaping () -> Void) {
+    /// restent. `later` : le client paie à la livraison. `details` : son nom,
+    /// son adresse, ce qu'il a répondu.
+    func send(later: Bool = false, details: KeyValuePairs<String, String> = [:], done: @escaping () -> Void) {
         guard server.isOn else { return done() }
         guard !sending else { return }
         sending = true
         server.run {
-            await self.order(later, done)
+            await self.order(later, details, done)
             self.sending = false
         }
     }
 
-    private func order(_ later: Bool, _ done: @escaping () -> Void) async {
+    private func order(_ later: Bool, _ details: KeyValuePairs<String, String>, _ done: @escaping () -> Void) async {
         let bought = cart.lines.filter { $0.quantity > 0 }
         let cents = { (amount: Double) in Int((amount * 100).rounded()) }
         var order: [String: Any] = [
@@ -45,6 +46,7 @@ final class Orders {
                 return sent
             },
             "later": later,
+            "details": details.map { ["label": $0.key, "text": $0.value] },
             "shown_cents": bought.reduce(cents(fees)) { $0 + cents(amountOf($1.price)) * $1.quantity },
             "back": "\(PayPage.scheme)://paid",
         ]

@@ -361,6 +361,10 @@ téléphones y écrivent souvent. Vous pouvez aussi mettre l'adresse \`https://\
 ## À savoir
 
 - Les commandes sont dans les tables \`orders\` et \`order_lines\`. Un client connecté ne voit que les siennes.
+- La colonne \`details\` de \`orders\` garde ce que le client a répondu en commandant : nom, adresse,
+  téléphone, consigne. Sans nom ni adresse, une commande qui les demande est refusée. Ce sont des
+  données personnelles : une fois la commande livrée, passez-la à « shipped », et effacez-les quand
+  vous n'en avez plus besoin (\`update orders set details = '[]' where …\`).
 - **N'envoyez que les commandes « paid »**, ou « pending » si vous encaissez à la livraison.
   « unpaid » et « expired » ne sont pas payées ; « processing » attend un virement.
 - Un remboursement se fait dans Stripe.

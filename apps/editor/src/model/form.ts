@@ -37,6 +37,12 @@ export interface Receiver {
   /** Le lien des lignes dessinées, quand il mène à une fiche sans prix : chaque ligne ajoutée y ouvre la sienne. */
   opens?: Action;
 }
+/** Ce que le client dit de sa commande (nom, adresse, consigne), pour le serveur. */
+export interface Detail {
+  label: string;
+  /** Une réponse de cet écran, ou celle gardée sous ce nom par une page d'avant. */
+  from: Source | { kept: string };
+}
 export interface ScreenForms {
   /** Bouton qui valide → les réponses qu'il garde. */
   keeps: Map<string, Answer[]>;
@@ -47,13 +53,20 @@ export interface ScreenForms {
   /** Texte, bouton ou barre → les réponses citées. */
   quotes: Map<string, Quote[]>;
   receivers: Receiver[];
+  /** Bouton qui paie → ce qui part avec la commande. Vide sans serveur. */
+  details: Map<string, Detail[]>;
 }
 
-export const NO_FORMS: ScreenForms = { keeps: new Map(), adds: new Map(), inputs: new Set(), quotes: new Map(), receivers: [] };
+/** L'écran relit une réponse gardée par une page d'avant. */
+export const readsKept = (f: ScreenForms): boolean => [...f.details.values()].some((all) => all.some((d) => "kept" in d.from));
+
+export const NO_FORMS: ScreenForms = { keeps: new Map(), adds: new Map(), inputs: new Set(), quotes: new Map(), receivers: [], details: new Map() };
 
 const FIELDS = new Set(["text", "email", "number"]);
 /** Un formulaire qui crée quelque chose, et non un réglage qu'on enregistre. */
 const CREATES = /(^|[^\p{L}])(ajout|nouve|cr[ée]e|invit|add|new|create)/iu;
+/** Un numéro de carte ou de compte ne part jamais avec une commande. */
+const SECRET = /(^|[^\p{L}])(carte|card|cvv|cvc|crypto\p{L}*|expir\p{L}*|iban|bic|rib)(?!\p{L})/iu;
 const VERBS = /^(ajout|nouve|cree|enregistr|envoy|invit|add|new|create|save|pour|avec|mes|une)/;
 
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -87,7 +100,7 @@ export function formsOf(design: Design): Map<string, ScreenForms> {
   const cart = cartIn(design);
   const articles = articlesIn(design);
   const behaviors = new Map(pages.map((s) => [s.id, behaviorOf(s)]));
-  const out = new Map(pages.map((s): [string, ScreenForms] => [s.id, { keeps: new Map(), adds: new Map(), inputs: new Set(), quotes: new Map(), receivers: [] }]));
+  const out = new Map(pages.map((s): [string, ScreenForms] => [s.id, { keeps: new Map(), adds: new Map(), inputs: new Set(), quotes: new Map(), receivers: [], details: new Map() }]));
   const openers = new Map<string, { from: Screen; el: Element }[]>();
   for (const s of pages) for (const l of screenLinks(s.root)) if (l.to && l.to !== s.id && page.has(l.to)) openers.set(l.to, [...(openers.get(l.to) ?? []), { from: s, el: l.el }]);
 
@@ -233,7 +246,61 @@ export function formsOf(design: Design): Map<string, ScreenForms> {
       for (const a of asked) if (kept.has(a.name) && "input" in a.source) mine.inputs.add(a.source.input);
     }
   }
+
+  /* Ce qui part avec la commande */
+
+  if (design.services && cart) {
+    /** Les pages où mènent des liens, sans passer par `without`. */
+    const reach = (start: string, next: (s: Screen) => (string | null | undefined)[], without?: string) => {
+      const seen = new Set(start === without ? [] : [start]);
+      for (const id of seen) for (const to of next(page.get(id)!)) if (to && to !== without && page.has(to)) seen.add(to);
+      return seen;
+    };
+    const from = [...cart.screens].find(([, on]) => on.lines.size)![0];
+    const steps = reach(from, (s) => (cart.screens.get(s.id)!.pays.size ? [] : submitsOf(s).map((b) => b.to)));
+    for (const p of pages) {
+      const { pays } = cart.screens.get(p.id)!;
+      if (!pays.size) continue;
+      // Une page qu'on peut éviter avant de payer ne dit rien de sûr.
+      const before = [...steps].filter((id) => id !== p.id && !cart.screens.get(id)!.pays.size && !reach(pages[0].id, (s) => screenLinks(s.root).map((l) => l.to), id).has(p.id));
+      const labels = new Set<string>();
+      const all: Detail[] = [];
+      for (const s of [...before.map((id) => page.get(id)!), p]) {
+        const asked = [
+          ...fieldsOf(s).map((f) => ({ id: f.id, label: f.label || f.placeholder || f.role || "", source: { input: f.id } as Source })),
+          ...choicesOf(s).map((choice) => ({ id: choice.id, label: choiceLabel(s, choice.id), source: { choice } as Source })),
+        ].filter((a) => a.label && !SECRET.test(a.label));
+        const mine = out.get(s.id)!;
+        const named = asked.map((a) => {
+          const text = clean(a.label).slice(0, 80);
+          let label = text;
+          for (let n = 2; labels.has(label); n++) label = `${text} ${n}`;
+          labels.add(label);
+          if ("input" in a.source) mine.inputs.add(a.source.input);
+          return { ...a, label, name: `${s.id}/${a.id}` };
+        });
+        all.push(...named.map(({ label, name, source }): Detail => ({ label, from: s === p ? source : { kept: name } })));
+        if (s === p || !named.length) continue;
+        for (const b of submitsOf(s)) {
+          const kept = mine.keeps.get(b.id) ?? [];
+          mine.keeps.set(b.id, [...kept, ...named.filter((a) => !kept.some((k) => k.name === a.name)).map(({ name, source }) => ({ name, source }))]);
+        }
+      }
+      if (all.length) for (const id of pays) out.get(p.id)!.details.set(id, all.slice(0, 30));
+    }
+  }
   return out;
+}
+
+/** Comment un choix s'appelle : son rôle, sinon le texte juste au-dessus. */
+function choiceLabel(s: Screen, id: string): string {
+  let label = "";
+  walk(s.root, (e, parent) => {
+    if (e.id !== id) return;
+    const before = parent && isContainer(parent) ? parent.children[parent.children.indexOf(e) - 1] : undefined;
+    label = e.role || (before?.type === "text" ? before.content : "");
+  });
+  return label && label[0].toUpperCase() + label.slice(1);
 }
 
 const known = new WeakMap<Design, Map<string, ScreenForms>>();

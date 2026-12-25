@@ -124,13 +124,14 @@ async fn claude_code_reads_a_screen_with_the_legacy_handshake() {
             "add_screen",
             "insert_element",
             "update_element",
-            "link_element"
+            "link_element",
+            "set_services"
         ]
     );
     for tool in tools {
         let name = tool["name"].as_str().unwrap();
         let reads = name.starts_with("get_") || name.starts_with("list_");
-        let replaces = matches!(name, "update_element" | "link_element");
+        let replaces = matches!(name, "update_element" | "link_element" | "set_services");
         assert_eq!(tool["annotations"]["readOnlyHint"], reads, "{tool}");
         assert_eq!(tool["annotations"]["destructiveHint"], replaces, "{tool}");
         assert_eq!(tool["inputSchema"]["additionalProperties"], false);
@@ -450,7 +451,7 @@ async fn modern_requests_carry_their_version_and_matching_headers() {
     )
     .await;
     assert_eq!(r.json["result"]["ttlMs"], 300_000);
-    assert_eq!(r.json["result"]["tools"].as_array().unwrap().len(), 17);
+    assert_eq!(r.json["result"]["tools"].as_array().unwrap().len(), 18);
 
     // Méthode inconnue en moderne : 404 avec -32601.
     let unknown = request(5, "subscriptions/listen", json!({ "_meta": meta }));

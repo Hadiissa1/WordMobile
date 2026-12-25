@@ -7,6 +7,8 @@ struct Answers {
         for (name, value) in answers { saved["answers/\(name)"] = value }
     }
 
+    func read(_ name: String) -> String { saved["answers/\(name)"] as? String ?? "" }
+
     /// `drawn` est la réponse écrite dans le dessin : celle gardée sous `name` la remplace.
     func say(_ text: String, _ name: String, _ drawn: String) -> String {
         let said = (saved["answers/\(name)"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)

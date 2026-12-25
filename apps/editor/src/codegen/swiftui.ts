@@ -42,7 +42,7 @@ export const SYMBOLS: Record<string, string> = {
   menu: "line.3.horizontal", back: "chevron.left", "chevron-left": "chevron.left", "arrow-left": "arrow.left", "arrow-right": "arrow.right", "arrow-up": "arrow.up", "arrow-down": "arrow.down", "chevron-right": "chevron.right", "chevron-down": "chevron.down", "chevron-up": "chevron.up",
   plus: "plus", add: "plus", minus: "minus", close: "xmark", x: "xmark", check: "checkmark", star: "star", inbox: "tray", filter: "line.3.horizontal.decrease", share: "square.and.arrow.up", more: "ellipsis", image: "photo", mail: "envelope", email: "envelope", lock: "lock",
   calendar: "calendar", clock: "clock", pin: "mappin.and.ellipse", "map-pin": "mappin.and.ellipse", map: "map", phone: "phone", chat: "bubble.left", message: "bubble.left", send: "paperplane", play: "play.fill", pause: "pause.fill", "skip-forward": "forward.end.fill", "skip-back": "backward.end.fill", music: "music.note",
-  card: "creditcard", "credit-card": "creditcard", chart: "chart.bar", book: "book", users: "person.2", truck: "truck.box", food: "fork.knife", sparkle: "sparkles", refresh: "arrow.clockwise", grid: "square.grid.2x2", list: "list.bullet", edit: "pencil", trash: "trash", camera: "camera", video: "video", mic: "mic",
+  card: "creditcard", "credit-card": "creditcard", chart: "chart.bar", book: "book", users: "person.2", truck: "truck.box", food: "fork.knife", utensils: "fork.knife", restaurant: "fork.knife", pizza: "fork.knife", soup: "fork.knife", "check-circle": "checkmark.circle", sparkle: "sparkles", refresh: "arrow.clockwise", grid: "square.grid.2x2", list: "list.bullet", edit: "pencil", trash: "trash", camera: "camera", video: "video", mic: "mic",
   download: "arrow.down.to.line", upload: "arrow.up.to.line", link: "link", eye: "eye", "eye-off": "eye.slash", info: "info.circle", help: "questionmark.circle", alert: "exclamationmark.triangle", warning: "exclamationmark.triangle", sun: "sun.max", moon: "moon", wifi: "wifi", "wifi-off": "wifi.slash", gift: "gift", tag: "tag", wallet: "wallet.pass",
   file: "doc.text", folder: "folder", logout: "rectangle.portrait.and.arrow.right", "log-out": "rectangle.portrait.and.arrow.right", bookmark: "bookmark", globe: "globe", key: "key", shield: "shield", activity: "waveform.path.ecg", zap: "bolt", tool: "wrench", briefcase: "briefcase", coffee: "cup.and.saucer", plane: "airplane", car: "car", bed: "bed.double",
   store: "storefront", percent: "percent", dollar: "dollarsign", smile: "face.smiling",
@@ -174,6 +174,11 @@ class ScreenWriter {
     if ("article" in from) return `sheet.open.${from.article}`;
     return `[${from.choice.labels.map(str).join(", ")}][${this.picks.of(from.choice.id)}]`;
   }
+  /** Ce que le client dit de sa commande : son nom, son adresse… */
+  private details(id: string): string {
+    const said = this.live.forms.details.get(id) ?? [];
+    return said.length ? `details: [${said.map(({ label, from }) => `${str(label)}: ${"kept" in from ? `answers.read(${str(from.kept)})` : this.answer(from)}`).join(", ")}]` : "";
+  }
   /** Ce qu'un bouton valide avant de suivre son lien. */
   private submit(id: string): string[] {
     const { keeps, adds } = this.live.forms;
@@ -198,8 +203,9 @@ class ScreenWriter {
     const article = adds?.get(id);
     if (go && pays?.has(id) && this.online) {
       const found = laterOf(this.live);
-      const later = found ? `(later: ${found.at.map((i) => `${this.choice(found.choice.buttons[0])!.name} == ${i}`).join(" || ")})` : "";
-      return [...this.submit(id), `orders.send${later} { ${go}; cart.clear() }`].join("; ");
+      const later = found ? `later: ${found.at.map((i) => `${this.choice(found.choice.buttons[0])!.name} == ${i}`).join(" || ")}` : "";
+      const args = [later, this.details(id)].filter(Boolean).join(", ");
+      return [...this.submit(id), `orders.send${args && `(${args})`} { ${go}; cart.clear() }`].join("; ");
     }
     const steps = [...this.submit(id), ...(go ? [go] : []), ...(go && pays?.has(id) ? ["cart.clear()"] : [])];
     if (!article) return steps.length ? steps.join("; ") : undefined;

@@ -9,6 +9,11 @@ class Answers {
     }
   }
 
+  String read(String name) => switch (saved['answers/$name']) {
+    final String kept => kept,
+    _ => '',
+  };
+
   /// [drawn] est la réponse écrite dans le dessin : celle gardée sous [name] la
   /// remplace.
   String say(String text, String name, String drawn) {

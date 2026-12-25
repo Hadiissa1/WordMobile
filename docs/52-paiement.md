@@ -22,6 +22,17 @@ Si l'écran a un choix comme « Paiement à la livraison », il est suivi : pas 
 | `processing` | Un virement est en route |
 | `paid` | Payée |
 
+## Ce que le client dit de sa commande
+
+Le nom, l'adresse, le téléphone ou la consigne partent avec la commande, dans la colonne `details` de la table `orders`, sous le nom qu'ils ont à l'écran. L'application prend :
+
+- les champs et les choix de la page qui paie ;
+- ceux des pages par où l'on passe forcément avant, depuis le panier (une « note pour le restaurant », une page d'adresse).
+
+Une commande qui demande un nom, une adresse, un téléphone ou un e-mail et n'en reçoit pas est refusée : « Remplissez « Adresse ». ». Un champ dit « facultatif » peut rester vide. Un champ de carte ou d'IBAN n'est jamais envoyé, et un numéro de carte tapé ailleurs ne garde que ses quatre derniers chiffres. Aucune adresse du serveur ne relit ces réponses. Quand un client efface son compte, elles s'effacent de ses commandes, sauf celles qui restent à livrer.
+
+La règle est dans `src/model/form.ts` (`details`), la même pour les quatre langages.
+
 ## Sécurité
 
 - **Le montant vient de la base.** Le client voit le même : si un prix a changé entre-temps, l'achat est refusé et dit pourquoi.
@@ -39,6 +50,7 @@ Si l'écran a un choix comme « Paiement à la livraison », il est suivi : pas 
 
 ## Limites
 
+- Un choix d'adresse (« Maison ») envoie son nom, pas la rue écrite dessous.
 - Stripe n'ouvre pas de compte dans tous les pays (https://stripe.com/global). Aucun autre moyen de paiement n'est écrit pour l'instant.
 - Sur Cloudflare, le serveur a le même code, mais le paiement n'y est pas essayé.
 - Les frais (livraison, service) sont ceux du dessin, les mêmes pour chaque commande. Une remise dessinée n'est pas comptée.

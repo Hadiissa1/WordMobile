@@ -35,6 +35,8 @@ use wordmobile_validator::{DATABASES, HOSTINGS};
 const FORMAT_VERSION: &str = "0.2";
 /// Le style d'un projet blanc de l'éditeur (un test de l'éditeur compare).
 const DEFAULT_TOKENS: &str = include_str!("default_tokens.json");
+/// Les icônes que l'éditeur sait dessiner (un test de l'éditeur compare).
+const ICON_NAMES: &str = include_str!("icon_names.json");
 /// Problèmes rendus au plus dans un refus.
 const MAX_PROBLEMS: usize = 20;
 /// Essais quand le design change pendant l'écriture.
@@ -45,6 +47,13 @@ const LINKS_GUIDE: &str = r#"# Depuis une conversation
 - Lien entre écrans : "action": { "navigate": id d'écran, "transition"? ("push" | "modal" | "fade") } ou { "back": true }, seulement sur button, image, icon, card, row. Un onglet de "tabbar" accepte "action": { "navigate": id d'écran }. create_project et add_screen acceptent ces liens ; ensuite, utilisez link_element. L'écran visé doit exister.
 - Id d'écran : court, en minuscules, avec des tirets. Id d'élément : unique dans son écran.
 - Reliez les écrans entre eux : chaque bouton doit mener quelque part quand l'écran existe.
+- Icônes : prenez les noms de la liste "icons" de cette réponse. Un autre nom s'affiche comme une simple lettre dans un carré.
+- Pour un panier qui marche vraiment (WordMobile écrit alors aussi la commande et son paiement) :
+  1. la fiche d'un article a son nom en "font.title", son prix et un bouton « Ajouter au panier » ;
+  2. un écran nommé « Panier » a une card par article, avec "role": "ligne de liste", son nom, « Quantité : 1 », son prix et, si vous voulez, les icônes plus, minus et trash ; puis le total ;
+  3. son bouton « Commander » ouvre un autre écran, avec le total et un bouton « Payer 16,89 € » (le même montant que le total), qui ouvre la page « Merci » ;
+  4. sur cet écran, des input avec un "label" clair (« Nom », « Adresse », « Téléphone ») : ce que le client y tape part avec sa commande. Jamais de champ pour une carte bancaire : la page de Stripe s'en charge.
+  Choisissez ensuite la base et l'hébergement avec set_services si la personne veut un vrai serveur.
 - Les notes ("notes") sont réservées aux personnes : elles sont retirées de ce que vous envoyez."#;
 
 fn writes(destructive: bool) -> Value {
@@ -170,11 +179,31 @@ pub(super) fn tools() -> Vec<Value> {
             },
             "annotations": writes(true),
         }),
+        json!({
+            "name": "set_services",
+            "title": "Choisir la base de données et l'hébergement",
+            "description": "Choisit la base de données et l'hébergement d'un projet qui existe déjà : WordMobile écrit alors aussi le serveur de l'application (articles, comptes, commandes, paiement) à côté de ses écrans. Remplace le choix précédent. Ne crée aucun compte ni service et ne met rien en ligne ; aucun mot de passe ni adresse ici.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project_id": project_id_schema(),
+                    "database": { "type": "string", "enum": DATABASES },
+                    "hosting": { "type": "string", "enum": HOSTINGS },
+                },
+                "required": ["project_id", "database", "hosting"],
+                "additionalProperties": false,
+            },
+            "annotations": writes(true),
+        }),
     ]
 }
 
 fn default_tokens() -> Value {
     serde_json::from_str(DEFAULT_TOKENS).expect("default_tokens.json est du JSON")
+}
+
+fn icon_names() -> Value {
+    serde_json::from_str(ICON_NAMES).expect("icon_names.json est du JSON")
 }
 
 pub(super) fn get_design_guide<'a>(
@@ -186,6 +215,7 @@ pub(super) fn get_design_guide<'a>(
         no_args(args)?;
         Ok(json!({
             "guide": format!("{}\n\n{LINKS_GUIDE}", task::format_guide()),
+            "icons": icon_names(),
             "default_tokens": default_tokens(),
         }))
     })
@@ -574,6 +604,27 @@ pub(super) fn insert_element<'a>(
         };
         change(state, user, "insert_element", project, Some(screen), |d| {
             apply_element(d, args, Kind::Insert, screen, Some(place.clone()))
+        })
+        .await
+    })
+}
+
+/// Choisit la base et l'hébergement. Aucun écran ne change.
+pub(super) fn set_services<'a>(
+    state: &'a AppState,
+    user: &'a AuthUser,
+    args: &'a Value,
+) -> BoxFut<'a> {
+    Box::pin(async move {
+        only(args, &["project_id", "database", "hosting"])?;
+        let project = project_id(args)?;
+        let choice = |name| {
+            text_arg(args, name)?.ok_or_else(|| ToolError(format!("{name} : choix attendu")))
+        };
+        let services = json!({ "database": choice("database")?, "hosting": choice("hosting")? });
+        change(state, user, "set_services", project, None, |design| {
+            design["services"] = services.clone();
+            Ok(json!({ "services": services }))
         })
         .await
     })

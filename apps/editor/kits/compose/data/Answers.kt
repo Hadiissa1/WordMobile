@@ -6,6 +6,8 @@ object Answers {
         for ((name, value) in answers) Saved["answers/$name"] = value
     }
 
+    fun read(name: String): String = Saved["answers/$name"].orEmpty()
+
     /** [drawn] est la réponse écrite dans le dessin : celle gardée sous [name] la remplace. */
     fun say(text: String, name: String, drawn: String): String {
         val said = Saved["answers/$name"]?.trim().orEmpty()

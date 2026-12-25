@@ -47,7 +47,7 @@ async function exercise(client, projectId) {
       "list_projects", "list_screens", "get_screen", "get_tokens",
       "list_targets", "get_target_profile", "get_project_profile", "push_project_profile",
       "push_sample_data", "get_design_contract", "push_implementation_screenshot",
-      "get_design_guide", "create_project", "add_screen", "insert_element", "update_element", "link_element",
+      "get_design_guide", "create_project", "add_screen", "insert_element", "update_element", "link_element", "set_services",
     ],
   );
 

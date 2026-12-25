@@ -25,27 +25,29 @@ object Orders {
     /**
      * Envoie la commande, la fait payer si le serveur prend les cartes, puis
      * [done]. Si elle ne part pas ou n'est pas payée, l'écran et le panier
-     * restent. [later] : le client paie à la livraison.
+     * restent. [later] : le client paie à la livraison. [details] : son nom,
+     * son adresse, ce qu'il a répondu.
      */
-    fun send(later: Boolean = false, done: () -> Unit) {
+    fun send(later: Boolean = false, details: List<Pair<String, String>> = emptyList(), done: () -> Unit) {
         if (!Server.isOn) return done()
         if (sending) return
         sending = true
         Server.run {
             try {
-                order(later, done)
+                order(later, details, done)
             } finally {
                 sending = false
             }
         }
     }
 
-    private suspend fun order(later: Boolean, done: () -> Unit) {
+    private suspend fun order(later: Boolean, details: List<Pair<String, String>>, done: () -> Unit) {
         val bought = Cart.lines.filter { it.quantity > 0 }
         val shown = (FEES * 100).roundToInt() + bought.sumOf { (amountOf(it.price) * 100).roundToInt() * it.quantity }
         val order = JSONObject()
             .put("lines", JSONArray(bought.map { JSONObject().put("title", it.title).put("quantity", it.quantity).put("option", it.option) }))
             .put("later", later)
+            .put("details", JSONArray(details.map { (label, text) -> JSONObject().put("label", label).put("text", text) }))
             .put("shown_cents", shown)
             .put("back", back)
         val same = last?.takeIf { it.second == order.toString() } ?: (UUID.randomUUID().toString() to order.toString())

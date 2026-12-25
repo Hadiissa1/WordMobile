@@ -3,7 +3,7 @@ import type { Action, Shape } from "@wordmobile/schema";
 import { headerToggle, type Choice, withMarks } from "../model/behavior";
 import { articlesIn, type Article } from "../model/article";
 import { cartIn, savedName, type CartLine } from "../model/cart";
-import type { Source } from "../model/form";
+import { readsKept, type Source } from "../model/form";
 import { layoutDiagram, NODE_FONT } from "../model/diagram";
 import { resolveColor, resolveFont, resolveSize } from "../model/tokens";
 import { iconOf } from "../model/links";
@@ -30,7 +30,7 @@ const member = (o: string, k: string) => (plain.test(k) ? `${o}.${k}` : `${o}[${
 const FEATHER: Record<string, string> = {
   profile: "user", account: "user", cart: "shopping-cart", bag: "shopping-bag", favorite: "heart", notifications: "bell", gear: "settings",
   back: "chevron-left", add: "plus", close: "x", more: "more-horizontal", email: "mail", pin: "map-pin", chat: "message-circle", card: "credit-card",
-  chart: "bar-chart-2", food: "coffee", sparkle: "zap", refresh: "refresh-cw", share: "share-2",
+  chart: "bar-chart-2", food: "coffee", utensils: "coffee", restaurant: "coffee", pizza: "coffee", soup: "coffee", sparkle: "zap", refresh: "refresh-cw", share: "share-2",
 };
 const feather = (name: string) => (Object.hasOwn(FEATHER, name) ? FEATHER[name] : name);
 
@@ -241,6 +241,12 @@ class ScreenWriter {
     if ("article" in from) return `article.${from.article}`;
     return `[${from.choice.labels.map(tsString).join(", ")}][${this.picks.of(from.choice.id)}]`;
   }
+  /** Ce que le client dit de sa commande : son nom, son adresse… */
+  private details(id: string): string {
+    const said = this.live.forms.details.get(id);
+    if (!said) return "";
+    return `{\n${said.map(({ label, from }) => `  ${tsString(label)}: ${"kept" in from ? `answers.read(${tsString(from.kept)})` : this.answer(from)},`).join("\n")}\n}`;
+  }
   /** Ce qu'un bouton valide avant de suivre son lien. */
   private submit(id: string): string[] {
     const { keeps, adds } = this.live.forms;
@@ -268,10 +274,11 @@ class ScreenWriter {
     const flow = (steps: string[]) => `onPress={() => {\n${steps.join("\n").replace(/^/gm, "  ")}\n}}`;
     const later = this.later();
     if (next && pays?.has(id) && this.online) {
+      const details = this.details(id);
       const send = `void sendOrder(cart.lines, () => {
   ${next};
   cart.clear();
-}${later ? `, ${later}` : ""})`;
+}${later || details ? `, ${later ?? "false"}` : ""}${details && `, ${details}`})`;
       return first.length ? flow([...first, `${send};`]) : `onPress={() =>\n${send.replace(/^/gm, "  ")}\n}`;
     }
     const steps = [...first, ...(next ? [`${next};`] : []), ...(next && pays?.has(id) ? ["cart.clear();"] : [])];
@@ -331,7 +338,7 @@ class ScreenWriter {
       const { name, set } = this.entry(id);
       line(`const [${name}, ${set}] = ${use("useState")}('');`, id);
     }
-    if (keeps.size || quotes.size) line("const answers = useAnswers();");
+    if (keeps.size || quotes.size || readsKept(this.live.forms)) line("const answers = useAnswers();");
     if (adds.size) line(`const ${this.lines(this.screen.id)} = useAdded(${tsString(this.screen.id)});`);
     for (const r of receivers) line(`const ${this.lines(r.form)} = useAdded(${tsString(r.form)}${finder ? ", found.fits" : ""});`, r.into);
     if (composer) {
@@ -840,7 +847,7 @@ class ScreenWriter {
       this.motion.size ? `import { ${list(this.motion)} } from '../components/motion';` : "",
       this.nav ? "import { useNav } from '../navigation/useNav';" : "",
       this.live.forms.adds.size || this.live.forms.receivers.length ? "import { useAdded } from '../added';" : "",
-      this.live.forms.keeps.size || this.live.forms.quotes.size ? "import { useAnswers } from '../answers';" : "",
+      this.live.forms.keeps.size || this.live.forms.quotes.size || readsKept(this.live.forms) ? "import { useAnswers } from '../answers';" : "",
       this.live.sheet ? "import { useArticle } from '../article';" : "",
       this.reads ? `import { ${this.extra.length ? "rowsOf, " : ""}useCatalog } from '../catalog';` : "",
       this.live.cart ? "import { useCart } from '../cart';" : "",

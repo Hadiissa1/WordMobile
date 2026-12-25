@@ -156,6 +156,14 @@ const ALIASES: Record<string, string> = {
   add: "plus",
   x: "close",
   email: "mail",
+  "map-pin": "pin",
+  "credit-card": "card",
+  "check-circle": "check",
+  // Noms souvent choisis par Claude et ChatGPT.
+  utensils: "food",
+  restaurant: "food",
+  pizza: "food",
+  soup: "food",
 };
 
 export const ICON_NAMES = Object.keys(P);

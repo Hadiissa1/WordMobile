@@ -39,16 +39,16 @@ const settled = (status: string | undefined) => status !== undefined && !['unpai
 /**
  * Envoie la commande, la fait payer si le serveur prend les cartes, puis `done`.
  * Si elle ne part pas ou n'est pas payée, l'écran et le panier restent.
- * `later` : le client paie à la livraison.
+ * `later` : le client paie à la livraison. `said` : son nom, son adresse, ce qu'il a répondu.
  */
-export async function sendOrder(cart: CartLine[], done: () => void, later = false) {
+export async function sendOrder(cart: CartLine[], done: () => void, later = false, said: Record<string, string> = {}) {
   if (!URL) return done();
   if (sending) return;
   sending = true;
   const bought = cart.filter((l) => l.quantity > 0);
   const lines = bought.map(({ title, quantity, option }) => ({ title, quantity, option }));
   const shown = bought.reduce((n, l) => n + Math.round(amountOf(l.price) * 100) * l.quantity, Math.round(fees * 100));
-  const body = JSON.stringify({ lines, later, shown_cents: shown, back: web ? globalThis.location.origin : createURL('paid') });
+  const body = JSON.stringify({ lines, later, details: Object.entries(said).map(([label, text]) => ({ label, text })), shown_cents: shown, back: web ? globalThis.location.origin : createURL('paid') });
   if (last?.body !== body) last = { key: newKey(), body };
   const wait = new AbortController();
   const timer = setTimeout(() => wait.abort(), 30_000);

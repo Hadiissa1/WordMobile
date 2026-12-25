@@ -37,12 +37,12 @@ flowchart LR
 
 ## Brancher Claude ou ChatGPT
 
-Il faut que WordMobile soit **en ligne en HTTPS** avec la connexion OAuth réglée ([mise en ligne, partie 7](16-mise-en-ligne.md#7-connexion-de-claude-code-oauth-étape-3)) : Claude et ChatGPT appellent le serveur depuis Internet, pas depuis l'ordinateur de la personne. **Essayé avec Claude** le 25 décembre 2026 : connexion, consentement, création d'un projet de trois écrans et modification d'un élément. **Pas encore essayé** avec ChatGPT.
+Il faut que WordMobile soit **en ligne en HTTPS** avec la connexion OAuth réglée ([mise en ligne, partie 7](16-mise-en-ligne.md#7-connexion-de-claude-code-oauth-étape-3)) : Claude et ChatGPT appellent le serveur depuis Internet, pas depuis l'ordinateur de la personne. **Essayé avec Claude** le 25 décembre 2026 : connexion, consentement, création d'un projet de trois écrans et modification d'un élément. **Essayé avec ChatGPT** (formule Plus, site web) le même jour : connexion et création d'un projet de trois écrans reliés.
 
 | | Où | Quoi mettre |
 | --- | --- | --- |
 | **Claude** | Paramètres, Connecteurs, ajouter un connecteur personnalisé ([aide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)). La formule gratuite en permet un | `https://<serveur>/mcp` |
-| **ChatGPT** | Sur le web, page [Plugins](https://chatgpt.com/plugins), bouton +, *Add custom MCP server*, puis *Create as a plugin* et installer le plugin ([aide](https://developers.openai.com/plugins/deploy/connect-chatgpt)). Pas depuis l'application mobile. Business et Enterprise y ont droit ; pour Plus et Pro, les sources se contredisent (décembre 2026) | `https://<serveur>/mcp`, authentification OAuth |
+| **ChatGPT** | Sur le web, page [Plugins](https://chatgpt.com/plugins), bouton +, *Add custom MCP server*, puis *Create as a plugin* et installer le plugin ([aide](https://developers.openai.com/plugins/deploy/connect-chatgpt)). Pas depuis l'application mobile. Essayé avec la formule Plus (décembre 2026) ; si le bouton + manque, activer le mode développeur dans les réglages de sécurité | `https://<serveur>/mcp`, authentification OAuth |
 
 L'assistant ouvre ensuite la page de consentement de WordMobile, puis on peut écrire, par exemple : « Dans WordMobile, crée une application de réservation de coiffeur avec quatre écrans reliés », puis « ajoute un bouton Partager sur la fiche ». Selon ses réglages, l'assistant demande l'accord avant chaque écriture.
 
@@ -115,12 +115,13 @@ Les outils `get_` et `list_` sont en **lecture seule** (`readOnlyHint: true`). L
 | `push_sample_data` | `project_id`, `data` | Envoie des exemples de données du projet, sans données personnelles ; remplace les précédents ; rôle « éditeur », journalisé ([document 39](39-donnees-reelles.md)) |
 | `get_design_contract` | `project_id` | Écrans validés, et la commande `curl` qui télécharge leurs références et le vérificateur ([document 40](40-contrat-de-design.md)) |
 | `push_implementation_screenshot` | `project_id`, `screen_id`, `theme` (facultatif) | Un lien à usage unique et la commande `curl` pour envoyer la capture de l'écran réel ; rôle « éditeur » ([document 23](23-comparer-ecran-reel.md)) |
-| `get_design_guide` | aucun | Le format des écrans, les règles de design (celles de [l'IA de l'éditeur](20-ia.md)) et les tokens de départ |
+| `get_design_guide` | aucun | Le format des écrans, les règles de design (celles de [l'IA de l'éditeur](20-ia.md)), les noms d'icônes dessinées, les tokens de départ, et comment dessiner un panier qui marche vraiment ([document 50](50-base-et-hebergement.md)) |
 | `create_project` | `name`, `screens`, `tokens`, `target`, `services`, `org_id` (les quatre derniers facultatifs) | Crée une application avec ses écrans reliés |
 | `add_screen` | `project_id`, `screen`, `tokens` (facultatif) | Ajoute un écran |
 | `insert_element` | `project_id`, `screen_id`, `parent_id`, `after_id` (facultatif), `element`, `tokens` (facultatif) | Ajoute un élément à une place ; renvoie son id final |
 | `update_element` | `project_id`, `screen_id`, `element`, `tokens` (facultatif) | Remplace un élément et son contenu |
 | `link_element` | `project_id`, `screen_id`, `element_id`, `tab` (onglet), `to` ou `back`, `transition` | Relie un élément à un écran |
+| `set_services` | `project_id`, `database`, `hosting` | Choisit la base de données et l'hébergement d'un projet existant, pour que WordMobile écrive aussi son serveur ([document 50](50-base-et-hebergement.md)) ; ne crée aucun compte |
 
 ### Les règles du dessin
 
