@@ -96,17 +96,9 @@ export function Inspector({ root, el, tokens, theme, commit, screens, onCreatePa
 
       <section>
         <h4>Style</h4>
-        <ColorInput label="Fond" value={style.bg} refs={cRefs} resolve={resolve} onChange={(v) => setStyle({ bg: v }, "bg")} />
-        <ColorInput label="Couleur du texte / de l'icône" value={style.color} refs={cRefs} resolve={resolve} onChange={(v) => setStyle({ color: v }, "color")} />
+        <ColorInput swatches label="Fond" value={style.bg} refs={cRefs} resolve={resolve} onChange={(v) => setStyle({ bg: v }, "bg")} />
+        <ColorInput swatches label="Couleur du texte / de l'icône" value={style.color} refs={cRefs} resolve={resolve} onChange={(v) => setStyle({ color: v }, "color")} />
         <SizeInput label="Arrondi" value={style.radius} refs={sRefs} onChange={(v) => setStyle({ radius: v }, "radius")} />
-        <SpacingInput label="Marge intérieure" value={style.padding} refs={sRefs} onChange={(v) => setStyle({ padding: v }, "padding")} />
-        <SpacingInput label="Marge extérieure" value={style.margin} refs={sRefs} onChange={(v) => setStyle({ margin: v }, "margin")} />
-        <SizeInput label="Largeur" value={style.width} refs={sRefs} allowFillHug onChange={(v) => setStyle({ width: v }, "width")} />
-        <SizeInput label="Hauteur" value={style.height} refs={sRefs} allowFillHug onChange={(v) => setStyle({ height: v }, "height")} />
-        <NumberInput label="Part de l'espace libre" value={style.flex} min={0} onChange={(v) => setStyle({ flex: v }, "flex")} />
-        <NumberInput label="Bordure (épaisseur)" value={style.borderWidth} min={0} onChange={(v) => setStyle({ borderWidth: v }, "borderWidth")} />
-        {style.borderWidth !== undefined ? <ColorInput label="Couleur de bordure" value={style.borderColor} refs={cRefs} resolve={resolve} onChange={(v) => setStyle({ borderColor: v }, "borderColor")} /> : null}
-        <NumberInput label="Opacité (0 à 1)" value={style.opacity} min={0} max={1} step={0.05} onChange={(v) => setStyle({ opacity: v === undefined ? undefined : Math.min(1, Math.max(0, v)) }, "opacity")} />
         <Select
           label="Ombre"
           value={style.shadow ?? ""}
@@ -119,6 +111,17 @@ export function Inspector({ root, el, tokens, theme, commit, screens, onCreatePa
           ]}
           onChange={(v) => setStyle({ shadow: v || undefined }, "shadow")}
         />
+        <details className="more-style">
+          <summary>Plus de réglages : marges, taille, bordure</summary>
+          <SpacingInput label="Marge intérieure" value={style.padding} refs={sRefs} onChange={(v) => setStyle({ padding: v }, "padding")} />
+          <SpacingInput label="Marge extérieure" value={style.margin} refs={sRefs} onChange={(v) => setStyle({ margin: v }, "margin")} />
+          <SizeInput label="Largeur" value={style.width} refs={sRefs} allowFillHug onChange={(v) => setStyle({ width: v }, "width")} />
+          <SizeInput label="Hauteur" value={style.height} refs={sRefs} allowFillHug onChange={(v) => setStyle({ height: v }, "height")} />
+          <NumberInput label="Part de l'espace libre" value={style.flex} min={0} onChange={(v) => setStyle({ flex: v }, "flex")} />
+          <NumberInput label="Bordure (épaisseur)" value={style.borderWidth} min={0} onChange={(v) => setStyle({ borderWidth: v }, "borderWidth")} />
+          {style.borderWidth !== undefined ? <ColorInput label="Couleur de bordure" value={style.borderColor} refs={cRefs} resolve={resolve} onChange={(v) => setStyle({ borderColor: v }, "borderColor")} /> : null}
+          <NumberInput label="Opacité (0 à 1)" value={style.opacity} min={0} max={1} step={0.05} onChange={(v) => setStyle({ opacity: v === undefined ? undefined : Math.min(1, Math.max(0, v)) }, "opacity")} />
+        </details>
       </section>
 
       <details className="for-devs">

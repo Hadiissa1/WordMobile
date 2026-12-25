@@ -94,7 +94,7 @@ test("sur un téléphone, rien n'est recouvert et le studio tient dans l'écran"
     await header.waitFor();
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/studio-telephone.png` });
     await parts.getByRole("button", { name: "Éléments" }).tap();
-    await p.getByRole("tab", { name: "Composants" }).tap();
+    await p.getByRole("tab", { name: "+ Ajouter" }).tap();
     await p.locator('[data-palette="chip"]').tap();
     await header.waitFor(); // L'ajout se voit tout de suite.
     await parts.getByRole("button", { name: "Réglages" }).tap();

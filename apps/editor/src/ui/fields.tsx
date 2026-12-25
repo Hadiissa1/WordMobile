@@ -133,11 +133,11 @@ const NAMES: Record<string, string> = {
 export const tokenName = (ref: string): string => NAMES[ref] ?? ref.replace(/^space\./, "Espace ").replace(/^(color|font|radius)\./, "");
 
 /** Couleur : un token `color.*` (conseillé) ou une valeur hex. */
-export function ColorInput({ label, value, refs, resolve, onChange }: { label: string; value: string | undefined; refs: string[]; resolve: (v: string) => string | undefined; onChange: (v: string | undefined) => void }) {
+export function ColorInput({ label, value, refs, resolve, onChange, swatches }: { label: string; value: string | undefined; refs: string[]; swatches?: boolean; resolve: (v: string) => string | undefined; onChange: (v: string | undefined) => void }) {
   const isRef = value !== undefined && value.startsWith("color.");
   const mode = value === undefined ? "" : isRef ? value : "custom";
   const preview = value ? resolve(value) : undefined;
-  return (
+  const field = (
     <Field label={label}>
       <div className="row-fields">
         <span className="swatch" style={{ background: preview ?? "transparent" }} />
@@ -162,6 +162,17 @@ export function ColorInput({ label, value, refs, resolve, onChange }: { label: s
         {mode === "custom" ? <HexInput value={value!} onChange={onChange} /> : null}
       </div>
     </Field>
+  );
+  if (!swatches) return field;
+  return (
+    <div className="color-choice">
+      {field}
+      <div className="swatches" role="group" aria-label={`${label} : couleurs du thème`}>
+        {refs.map((r) => (
+          <button key={r} type="button" aria-pressed={value === r} aria-label={`Couleur : ${tokenName(r)}`} title={tokenName(r)} style={{ background: resolve(r) }} onClick={() => onChange(value === r ? undefined : r)} />
+        ))}
+      </div>
+    </div>
   );
 }
 

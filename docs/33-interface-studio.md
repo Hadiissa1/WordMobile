@@ -39,6 +39,11 @@ son identité et ses pages. Les fonctions des étapes 1 à 13 y sont toutes.
 - **Petite fenêtre d'ordinateur** : la gauche et la droite restent, plus
   étroites. Une partie à la fois, avec les boutons du bas, seulement sous
   640 px (téléphone).
+- **Le style du 25 décembre 2026** : la première page montre de
+  vraies applications et tous les langages à la même taille ; le studio reprend
+  la barre violette, avec les panneaux en cartes sur un fond lilas. Les éléments
+  à ajouter ont chacun leur dessin, les couleurs du thème sont des ronds à
+  cliquer, les réglages rares sont sous « Plus de réglages ».
 - **Des mots simples** : les éléments portent leur texte, les couleurs et les
   tailles un nom français (`tokenName`, `src/ui/fields.tsx`). L'identifiant et
   le rôle sont en bas du panneau, sous « Pour les développeurs ».

@@ -133,7 +133,7 @@ describe("studio", () => {
     draft();
     open();
     await screen.findByText(/Design valide/);
-    fireEvent.click(screen.getByRole("tab", { name: "Calques" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Contenu" }));
     const tree = screen.getByRole("tree", { name: "Calques" });
     expect(tree.textContent).toContain("Tout l'écran");
     expect(tree.textContent).not.toContain("(racine)");

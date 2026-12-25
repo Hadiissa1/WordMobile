@@ -1021,7 +1021,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   const zoomBy = (d: number) => setZoom((z) => Math.min(2, Math.max(0.3, Math.round(((z ?? fit) + d) * 10) / 10)));
 
   return (
-    <div className="app">
+    <div className="app studio">
       <header className="topbar">
         <Brand />
         <span className="crumb" aria-hidden="true">
@@ -1099,10 +1099,10 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
         <aside className="left">
           <div className="tabs" role="tablist">
             <button role="tab" aria-selected={leftTab === "layers"} onClick={() => setLeftTab("layers")}>
-              Calques
+              Contenu
             </button>
             <button role="tab" aria-selected={leftTab === "add"} onClick={() => setLeftTab("add")}>
-              Composants
+              + Ajouter
             </button>
           </div>
           {leftTab === "add" ? (
