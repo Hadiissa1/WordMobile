@@ -195,11 +195,11 @@ function Videos() {
   return (
     <section className="home-part" id="videos" aria-labelledby="titre-videos">
       <h2 id="titre-videos">Voyez comment ça marche</h2>
-      <p className="home-lead">Des vidéos courtes, une par sujet, sans le son.</p>
+      <p className="home-lead">Des vidéos courtes, une par sujet. Une petite musique les accompagne.</p>
       <div className="home-videos">
         <div className="home-player" ref={player}>
           {playing ? (
-            <video key={video.id} src={`/videos/${video.id}.mp4`} poster={`/videos/${video.id}.jpg`} aria-label={video.title} controls autoPlay muted playsInline />
+            <video key={video.id} src={`/videos/${video.id}.mp4`} poster={`/videos/${video.id}.jpg`} aria-label={video.title} controls autoPlay playsInline />
           ) : (
             <button type="button" onClick={() => setPlaying(true)} aria-label={`Lire la vidéo : ${video.title}`}>
               <img src={`/videos/${video.id}.jpg`} alt="" width={1280} height={800} />

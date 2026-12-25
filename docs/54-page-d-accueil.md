@@ -20,6 +20,6 @@ node apps/editor/scripts/videos/film.mjs http://localhost:4173 /tmp/prises
 python3 apps/editor/scripts/videos/montage.py /tmp/prises apps/editor/public/videos
 ```
 
-`film.mjs` joue les gestes et prend une image par étape ; `montage.py` ajoute les mouvements, les légendes et le rond rose (ffmpeg, Pillow et la police Inter). Un sujet en dernier argument ne refait que lui. Les durées affichées sont dans `VIDEOS` (`HomePage.tsx`).
+`film.mjs` joue les gestes et prend une image par étape ; `montage.py` ajoute les mouvements, les légendes, le rond rose et le son (ffmpeg, Pillow, NumPy et la police Inter). La musique est écrite note par note dans `son.py` : elle est à nous, sans droits à payer. Un sujet en dernier argument ne refait que lui. Les durées affichées sont dans `VIDEOS` (`HomePage.tsx`).
 
 La fenêtre de Claude ou de ChatGPT n'est pas filmée : la vidéo « ia » montre la demande dans WordMobile, puis un résultat posé dans le design par le script.

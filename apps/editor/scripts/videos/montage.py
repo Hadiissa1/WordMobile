@@ -3,15 +3,18 @@
 
     python3 apps/editor/scripts/videos/montage.py <dossier des prises> <dossier de sortie> [sujet...]
 
-Il faut ffmpeg, Pillow et la police Inter. La vidéo « visite » reprend des
-étapes des autres sujets, avec un titre pour chacun.
+Il faut ffmpeg, Pillow, NumPy et la police Inter. La vidéo « visite » reprend des
+étapes des autres sujets, avec un titre pour chacun. La musique vient de son.py.
 """
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
+
+from son import soundtrack
 
 W, H, FPS = 1280, 800, 30
 MOVE = 0.55  # durée d'un mouvement de caméra, en secondes
@@ -94,6 +97,7 @@ def dot(frame, at, t):
 
 class Film:
     def __init__(self, path):
+        self.path, self.taps = path, []
         self.frames, self.last, self.cam = 0, None, (W / 2, H / 2, 1)
         self.out = subprocess.Popen(
             ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
@@ -141,12 +145,25 @@ class Film:
             if before is not None and i < FADE and not step.get("cut"):
                 frame = Image.blend(before, frame, (i + 1) / (FADE + 1))
             self.put(frame)
+        if step.get("tap"):
+            self.taps.append(self.frames / FPS)
         self.cam = end
 
     def close(self):
         self.out.stdin.close()
         self.out.wait()
+        self.sound()
         return self.frames / FPS
+
+    def sound(self):
+        """Pose la musique et les clics sous les images, sans les recoder."""
+        with tempfile.TemporaryDirectory() as folder:
+            music, both = Path(folder) / "son.wav", Path(folder) / "film.mp4"
+            soundtrack(music, self.frames / FPS, self.taps)
+            subprocess.run(
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", str(self.path), "-i", str(music), "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
+                 "-movflags", "+faststart", str(both)], check=True)
+            self.path.write_bytes(both.read_bytes())
 
 
 def main():
