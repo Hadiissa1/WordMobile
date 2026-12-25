@@ -1,5 +1,5 @@
 /** Panneau de propriétés de l'élément sélectionné. */
-import type { Element, Style, Tokens } from "../model/types";
+import type { Element, Screen, Style, Tokens } from "../model/types";
 import { CONTAINER_TYPES, isContainer, type ContainerType } from "../model/types";
 import { colorRefs, fontRefs, resolveColor, sizeRefs, type Theme } from "../model/tokens";
 import { renameElement, updateElement, updateStyle, type Patch } from "../model/tree";
@@ -7,7 +7,8 @@ import { ICON_NAMES } from "../render/icons";
 import { actionOf, hasAction, iconOf, TRANSITIONS, type HeaderAction, type Transition } from "../model/links";
 import { enterEffects, MAX_MOTION_MS, MAX_STAGGER_MS, motionFields, motionRefs, type EnterEffect } from "../model/motion";
 import { ChartEditor, DiagramEditor, DrawingEditor, SceneEditor, TableEditor } from "./VisualEditors";
-import { Checkbox, ColorInput, CommitInput, NumberInput, Select, SizeInput, TextInput, tokenName } from "./fields";
+import { PageThumb } from "./PagesPanel";
+import { Checkbox, Choices, ColorInput, CommitInput, NumberInput, Select, SizeInput, TextInput, tokenName } from "./fields";
 
 export interface InspectorProps {
   root: Element;
@@ -19,11 +20,14 @@ export interface InspectorProps {
   /** Ajoute au design les rythmes d'animation par défaut (onglet Animation). */
   onAddMotion?: () => void;
   /** Écrans du design, pour les liens. */
-  screens: LinkTarget[];
+  screens: Screen[];
+  /** Montrer en image la page ouverte. */
+  thumbs?: boolean;
   /** Crée la page que l'élément n'a pas encore. Absent : tout y mène déjà quelque part. */
   onCreatePage?: () => void;
 }
 
+/** Une page du design : sa vignette se montre quand un élément l'ouvre. */
 export interface LinkTarget {
   id: string;
   name: string;
@@ -65,13 +69,14 @@ export function MotionPanel({ root, el, tokens, commit, onAddMotion }: Pick<Insp
   );
 }
 
-export function Inspector({ root, el, tokens, theme, commit, screens, onCreatePage }: InspectorProps) {
+export function Inspector({ root, el, tokens, theme, commit, screens, thumbs, onCreatePage }: InspectorProps) {
   const set = (patch: Patch, field: string) => commit(updateElement(root, el.id, patch), `${el.id}:${field}`);
   const setStyle = (patch: Patch, field: string) => commit(updateStyle(root, el.id, patch), `${el.id}:style.${field}`);
   const style: Style = el.style ?? {};
   const cRefs = colorRefs(tokens);
   const sRefs = sizeRefs(tokens);
   const resolve = (v: string) => resolveColor(tokens, v, theme);
+  const opened = screens.find((s) => s.id === actionOf(el)?.navigate);
 
   return (
     <div className="inspector">
@@ -85,6 +90,12 @@ export function Inspector({ root, el, tokens, theme, commit, screens, onCreatePa
       </section>
 
       <LinkSection el={el} screens={screens} set={set} />
+      {thumbs && opened ? (
+        <div className="opened-page">
+          <PageThumb screen={opened} tokens={tokens} theme={theme} width={44} height={62} />
+          <span>Ouvre « {opened.name} »</span>
+        </div>
+      ) : null}
       {onCreatePage ? (
         <section>
           <p className="muted small">{el.type === "tabbar" || el.type === "header" ? "Une partie ne mène encore nulle part." : "Ne mène encore nulle part."}</p>
@@ -237,7 +248,15 @@ function Specific({ el, root, tokens, theme, set, commit }: { el: Element; root:
       return (
         <>
           <TextInput label="Texte" multiline value={el.content} onChange={(v) => set({ content: v }, "content")} />
-          <Select label="Style du texte" value={el.variant ?? ""} options={[{ value: "", label: "—" }, ...fontRefs(tokens).map((r) => ({ value: r, label: tokenName(r) }))]} onChange={(v) => set({ variant: v || undefined }, "variant")} />
+          <Choices
+            label="Style du texte"
+            value={el.variant}
+            options={fontRefs(tokens).map((r) => {
+              const font = tokens.font.variants[r.replace(/^font\./, "")];
+              return { value: r, label: tokenName(r), picture: <b style={{ fontSize: Math.min(24, Math.max(12, (font?.size ?? 16) * 0.85)), fontWeight: font?.weight }}>Aa</b> };
+            })}
+            onChange={(v) => set({ variant: v }, "variant")}
+          />
         </>
       );
     case "button":

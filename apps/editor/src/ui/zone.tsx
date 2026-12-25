@@ -190,12 +190,17 @@ export function ZoneBar({ root, selected, place, circling, onCircle, onAdd, onMo
     text = <strong>{name(selected)}</strong>;
     actions = (
       <>
-        <button type="button" className="primary" onClick={onAskEdit}>
-          ✦ Modifier avec l'IA
-        </button>
-        <button type="button" onClick={onProps}>
-          Modifier à la main
-        </button>
+        {/* Un autre élément a ces deux gestes dans sa petite barre, sur le téléphone. */}
+        {selected.id === root.id ? (
+          <>
+            <button type="button" className="primary" onClick={onAskEdit}>
+              ✦ Modifier avec l'IA
+            </button>
+            <button type="button" onClick={onProps}>
+              Modifier à la main
+            </button>
+          </>
+        ) : null}
         <button type="button" onClick={onPlace}>
           {isContainer(selected) ? "+ Ajouter dedans" : "+ Ajouter après"}
         </button>

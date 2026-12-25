@@ -7,6 +7,7 @@
  * Les images ne sont jamais chargées depuis une adresse externe : un design
  * partagé ne peut pas pister la personne qui l'ouvre.
  */
+import { drawingFor, PhotoDrawing } from "./photos";
 import type { CSSProperties, DragEvent, KeyboardEvent, MouseEvent, ReactNode } from "react";
 import { isContainer, type Element, type ElementOf, type Style, type Tokens } from "../model/types";
 import { resolveColor, resolveFont, resolveSize, type Theme } from "../model/tokens";
@@ -332,7 +333,8 @@ function content(el: Element, o: RenderOptions, dir: Dir | null, start = 0): { c
         ),
       };
     }
-    case "image":
+    case "image": {
+      const drawing = drawingFor(el.alt);
       return {
         css: {
           display: "flex",
@@ -344,7 +346,9 @@ function content(el: Element, o: RenderOptions, dir: Dir | null, start = 0): { c
           color: c(o, "color.muted", "#6B7280"),
           ...(dir === "column" && !el.style?.width ? { alignSelf: "stretch" } : {}),
         },
-        body: (
+        body: drawing ? (
+          <PhotoDrawing drawing={drawing} alt={el.alt} />
+        ) : (
           <span className="wm-image-ph" title={el.src ?? ""}>
             <Icon name="image" size={28} />
             {/* Une vignette n'a pas la place de sa description (elle reste dans le design). */}
@@ -352,6 +356,7 @@ function content(el: Element, o: RenderOptions, dir: Dir | null, start = 0): { c
           </span>
         ),
       };
+    }
     case "icon": {
       const size = resolveSize(t, el.size) ?? 24;
       const kind = o.live?.behavior.toggles.get(el.id);

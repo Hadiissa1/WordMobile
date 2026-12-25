@@ -7,6 +7,7 @@ import { placeIn, type Place, type Zone } from "../model/zone";
 import { ScreenView } from "../render/Renderer";
 import type { DragHandlers } from "./dnd";
 import { TextEdit, writtenText, type WrittenText } from "./TextEdit";
+import { SelectionBar, type SelectionActions } from "./SelectionBar";
 import { FRAME, usePhoneScale } from "./usePhoneScale";
 import { measureBoxes, phonePoint, PlaceMarker, ZoneOverlay } from "./zone";
 
@@ -24,6 +25,8 @@ export interface CanvasProps {
   onWrite?: (id: string, written: WrittenText) => void;
   /** Place vide choisie : le repère « + ici ». */
   place?: Place | null;
+  /** Barre posée au-dessus de l'élément choisi. */
+  actions?: SelectionActions;
   /** On est en train d'entourer une zone. */
   circling?: boolean;
   onZone?: (zone: Zone | null) => void;
@@ -35,7 +38,7 @@ export interface CanvasProps {
   run?: number;
 }
 
-export function Canvas({ screen, tokens, theme, selected, flagged, onSelect, onNotes, onWrite, dnd, place, circling, onZone, zoom, onFit, run = 0 }: CanvasProps) {
+export function Canvas({ screen, tokens, theme, selected, flagged, onSelect, onNotes, onWrite, dnd, place, circling, onZone, zoom, onFit, actions, run = 0 }: CanvasProps) {
   const [phone, setPhone] = useState<HTMLDivElement | null>(null);
   const [writing, setWriting] = useState<string | null>(null);
   const click = useRef({ clientX: 0, clientY: 0 });
@@ -50,6 +53,7 @@ export function Canvas({ screen, tokens, theme, selected, flagged, onSelect, onN
     onSelect(id, placeIn(measureBoxes(phone), id, x, y));
   };
   const written = writing ? findById(screen.root, writing) : null;
+  const chosen = selected && selected !== screen.root.id ? findById(screen.root, selected) : null;
   const write = (target: EventTarget) => {
     const id = target instanceof HTMLElement ? target.closest<HTMLElement>("[data-wm-id]")?.dataset.wmId : undefined;
     const el = id ? findById(screen.root, id) : null;
@@ -75,6 +79,7 @@ export function Canvas({ screen, tokens, theme, selected, flagged, onSelect, onN
         {circling && onZone ? <ZoneOverlay phone={() => phone} onZone={onZone} /> : null}
       </div>
       </div>
+      {actions && phone && chosen && !written && !place && !circling && !dnd?.indicator ? <SelectionBar phone={phone} el={chosen} tokens={tokens} theme={theme} scale={scale} onWrite={onWrite && writtenText(chosen) ? () => setWriting(chosen.id) : undefined} actions={actions} /> : null}
     </div>
   );
 }

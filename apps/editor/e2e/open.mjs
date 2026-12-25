@@ -13,3 +13,6 @@ export async function moreTools(page) {
   const more = page.getByRole("button", { name: "Plus", exact: true });
   if (await more.count()) await more.click();
 }
+
+/** Le nom des pages, sans le texte de leurs vignettes. */
+export const pageNames = (nav) => nav.getByRole("button").evaluateAll((all) => all.map((b) => (b.querySelector(":scope > span:last-child") ?? b).textContent));

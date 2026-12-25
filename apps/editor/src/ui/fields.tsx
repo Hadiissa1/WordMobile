@@ -67,6 +67,23 @@ export function Select<T extends string>({ label, value, options, onChange }: { 
   );
 }
 
+/** Un choix qui se voit : une tuile par valeur ; toucher la tuile choisie l'enlève. */
+export function Choices({ label, value, options, onChange }: { label: string; value: string | undefined; options: { value: string; label: string; picture: ReactNode }[]; onChange: (v: string | undefined) => void }) {
+  return (
+    <div className="field" role="group" aria-label={label}>
+      <span className="field-label">{label}</span>
+      <div className="choices">
+        {options.map((o) => (
+          <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value === value ? undefined : o.value)}>
+            <span aria-hidden="true">{o.picture}</span>
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function NumberInput({ label, value, onChange, min, max, step }: { label: string; value: number | undefined; onChange: (v: number | undefined) => void; min?: number; max?: number; step?: number }) {
   return (
     <Field label={label}>
@@ -132,6 +149,12 @@ const NAMES: Record<string, string> = {
 /** Nom lisible d'une valeur du thème ; un nom inconnu, propre au projet, reste tel quel. */
 export const tokenName = (ref: string): string => NAMES[ref] ?? ref.replace(/^space\./, "Espace ").replace(/^(color|font|radius)\./, "");
 
+/** Les couleurs du thème qui se voient différentes ; celle qui est choisie reste. */
+export function shownColors(refs: string[], resolve: (ref: string) => string | undefined, chosen?: string): string[] {
+  const color = (r: string) => (resolve(r) ?? r).toUpperCase();
+  return refs.filter((r) => r === chosen || !refs.some((x) => x !== r && color(x) === color(r) && (x === chosen || refs.indexOf(x) < refs.indexOf(r))));
+}
+
 /** Couleur : un token `color.*` (conseillé) ou une valeur hex. */
 export function ColorInput({ label, value, refs, resolve, onChange, swatches }: { label: string; value: string | undefined; refs: string[]; swatches?: boolean; resolve: (v: string) => string | undefined; onChange: (v: string | undefined) => void }) {
   const isRef = value !== undefined && value.startsWith("color.");
@@ -168,7 +191,7 @@ export function ColorInput({ label, value, refs, resolve, onChange, swatches }: 
     <div className="color-choice">
       {field}
       <div className="swatches" role="group" aria-label={`${label} : couleurs du thème`}>
-        {refs.map((r) => (
+        {shownColors(refs, resolve, value).map((r) => (
           <button key={r} type="button" aria-pressed={value === r} aria-label={`Couleur : ${tokenName(r)}`} title={tokenName(r)} style={{ background: resolve(r) }} onClick={() => onChange(value === r ? undefined : r)} />
         ))}
       </div>

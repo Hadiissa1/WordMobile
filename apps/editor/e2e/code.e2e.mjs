@@ -31,7 +31,7 @@ const file = (pane) => pane.getByLabel("Fichier").inputValue();
 /** Ajoute un bouton après la bannière, avec la palette. */
 async function addButton(p) {
   await p.locator('.canvas [data-wm-id="banniere-promotionnelle"]').click({ position: { x: 8, y: 8 } });
-  await p.getByRole("tab", { name: "+ Ajouter" }).click();
+  await p.getByRole("tab", { name: "Ajouter", exact: true }).click();
   await p.locator(".palette-search").fill("bouton principal");
   await p.locator(".left button").filter({ hasText: "Bouton principal" }).click();
 }
