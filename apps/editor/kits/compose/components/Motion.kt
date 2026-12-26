@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -26,7 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.app.theme.MotionToken
 
-enum class EnterEffect { Fade, FadeUp, SlideUp, ScaleIn }
+enum class EnterEffect { Fade, FadeUp, SlideUp, ScaleIn, SlideLeft, SlideRight, DropIn, FlipIn }
 
 /** La personne a coupé les animations de son téléphone. */
 @Composable
@@ -56,6 +57,10 @@ fun Modifier.enter(effect: EnterEffect, timing: MotionToken, delay: Int = 0): Mo
                 scaleX = 0.9f + 0.1f * p
                 scaleY = scaleX
             }
+            EnterEffect.SlideLeft -> translationX = 40.dp.toPx() * (1 - p)
+            EnterEffect.SlideRight -> translationX = -40.dp.toPx() * (1 - p)
+            EnterEffect.DropIn -> translationY = -40.dp.toPx() * (1 - p)
+            EnterEffect.FlipIn -> rotationX = 80f * (1 - p)
             EnterEffect.Fade -> Unit
         }
     }
@@ -65,17 +70,30 @@ fun Modifier.enter(effect: EnterEffect, timing: MotionToken, delay: Int = 0): Mo
 @Composable
 fun Modifier.pulse(timing: MotionToken): Modifier {
     if (reducedMotion()) return this
-    val alpha by rememberInfiniteTransition("pulse").animateFloat(
-        initialValue = 1f,
-        targetValue = 0.45f,
+    val at by backAndForth(timing)
+    return graphicsLayer { alpha = 1f - 0.55f * at }
+}
+
+/** Monte et descend doucement tant qu'il est affiché. */
+@Composable
+fun Modifier.floating(timing: MotionToken): Modifier {
+    if (reducedMotion()) return this
+    val at by backAndForth(timing)
+    return graphicsLayer { translationY = -8.dp.toPx() * at }
+}
+
+/** Une valeur qui va de 0 à 1 et revient. */
+@Composable
+private fun backAndForth(timing: MotionToken): State<Float> =
+    rememberInfiniteTransition("loop").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
             tween(timing.duration, easing = timing.easing),
             RepeatMode.Reverse,
         ),
-        label = "pulse",
+        label = "loop",
     )
-    return graphicsLayer { this.alpha = alpha }
-}
 
 /**
  * Zone à toucher. Elle rétrécit un peu sous le doigt si [press] est donné,

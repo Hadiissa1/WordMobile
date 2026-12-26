@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum EnterEffect {
-    case fade, fadeUp, slideUp, scaleIn
+    case fade, fadeUp, slideUp, scaleIn, slideLeft, slideRight, dropIn, flipIn
 }
 
 extension View {
@@ -13,6 +13,11 @@ extension View {
     /// Bloc de chargement : l'opacité va et vient tant qu'il est affiché.
     func pulse(_ timing: MotionToken) -> some View {
         modifier(Pulse(timing: timing))
+    }
+
+    /// Monte et descend doucement tant qu'il est affiché.
+    func floating(_ timing: MotionToken) -> some View {
+        modifier(Floating(timing: timing))
     }
 
     /// Zone à toucher. Elle rétrécit un peu sous le doigt si `press` est donné.
@@ -48,17 +53,21 @@ private struct Enter: ViewModifier {
         content
             .opacity(hidden && effect != .slideUp ? 0 : 1)
             .scaleEffect(hidden && effect == .scaleIn ? 0.9 : 1)
-            .offset(y: hidden ? distance : 0)
+            .rotation3DEffect(.degrees(hidden && effect == .flipIn ? 80 : 0), axis: (x: 1, y: 0, z: 0))
+            .offset(hidden ? distance : .zero)
             .onAppear {
                 withAnimation(timing.animation.delay(Double(delay) / 1000)) { shown = true }
             }
     }
 
-    private var distance: CGFloat {
+    private var distance: CGSize {
         switch effect {
-        case .fadeUp: 16
-        case .slideUp: 900
-        case .fade, .scaleIn: 0
+        case .fadeUp: CGSize(width: 0, height: 16)
+        case .slideUp: CGSize(width: 0, height: 900)
+        case .slideLeft: CGSize(width: 40, height: 0)
+        case .slideRight: CGSize(width: -40, height: 0)
+        case .dropIn: CGSize(width: 0, height: -40)
+        case .fade, .scaleIn, .flipIn: .zero
         }
     }
 }
@@ -74,6 +83,21 @@ private struct Pulse: ViewModifier {
             .onAppear {
                 guard !still else { return }
                 withAnimation(timing.animation.repeatForever(autoreverses: true)) { dim = true }
+            }
+    }
+}
+
+private struct Floating: ViewModifier {
+    let timing: MotionToken
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var up = false
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: up ? -8 : 0)
+            .onAppear {
+                guard !still else { return }
+                withAnimation(timing.animation.repeatForever(autoreverses: true)) { up = true }
             }
     }
 }

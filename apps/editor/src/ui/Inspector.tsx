@@ -5,7 +5,7 @@ import { colorRefs, fontRefs, resolveColor, sizeRefs, type Theme } from "../mode
 import { renameElement, updateElement, updateStyle, type Patch } from "../model/tree";
 import { ICON_NAMES } from "../render/icons";
 import { actionOf, hasAction, iconOf, TRANSITIONS, type HeaderAction, type Transition } from "../model/links";
-import { enterEffects, MAX_MOTION_MS, MAX_STAGGER_MS, motionFields, motionRefs, type EnterEffect } from "../model/motion";
+import { enterEffects, MAX_MOTION_MS, MAX_STAGGER_MS, motionFields, motionRefs, LOOP_EFFECTS, type EnterEffect, type LoopEffect } from "../model/motion";
 import { ChartEditor, DiagramEditor, DrawingEditor, SceneEditor, TableEditor } from "./VisualEditors";
 import { PageThumb } from "./PagesPanel";
 import { Checkbox, Choices, ColorInput, CommitInput, NumberInput, Select, SizeInput, TextInput, tokenName } from "./fields";
@@ -504,7 +504,7 @@ function LinkSection({ el, screens, set }: { el: Element; screens: LinkTarget[];
   );
 }
 
-type MotionValue = NonNullable<Element["motion"]> & { press?: { effect: "pressScale"; timing: string }; stagger?: number; loop?: { effect: "pulse"; timing: string } };
+type MotionValue = NonNullable<Element["motion"]> & { press?: { effect: "pressScale"; timing: string }; stagger?: number; loop?: { effect: LoopEffect; timing: string } };
 
 /** Animations de l'élément : apparition, toucher (ce qu'on touche), cascade (conteneurs). */
 function MotionSection({ el, tokens, set, onAddMotion }: { el: Element; tokens: Tokens; set: (p: Patch, field: string) => void; onAddMotion?: () => void }) {
@@ -578,12 +578,13 @@ function MotionSection({ el, tokens, set, onAddMotion }: { el: Element; tokens: 
       ) : null}
       {fields.includes("loop") ? (
         <>
-          <Checkbox
-            label="Pulse sans arrêt (chargement)"
-            checked={m.loop !== undefined}
-            onChange={(on) => write({ ...m, loop: on ? { effect: "pulse", timing: refs.includes("motion.pulse") ? "motion.pulse" : refs.includes("motion.slow") ? "motion.slow" : refs[0] } : undefined }, "loop")}
+          <Select<LoopEffect>
+            label="Sans arrêt"
+            value={m.loop?.effect ?? ""}
+            options={[{ value: "", label: "aucune" }, ...LOOP_EFFECTS]}
+            onChange={(v) => write({ ...m, loop: v ? { effect: v, timing: m.loop?.timing ?? (refs.includes("motion.pulse") ? "motion.pulse" : refs.includes("motion.slow") ? "motion.slow" : refs[0]) } : undefined }, "loop")}
           />
-          {m.loop ? <Select label="Rythme de la pulsation" value={m.loop.timing} options={timingOptions} onChange={(v) => v && m.loop && write({ ...m, loop: { ...m.loop, timing: v } }, "loop.timing")} /> : null}
+          {m.loop ? <Select label="Rythme de la boucle" value={m.loop.timing} options={timingOptions} onChange={(v) => v && m.loop && write({ ...m, loop: { ...m.loop, timing: v } }, "loop.timing")} /> : null}
         </>
       ) : null}
     </section>

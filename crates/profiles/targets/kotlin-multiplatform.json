@@ -151,8 +151,13 @@
    "fadeUp": "fadeIn(...) + slideInVertically(tween(...)) { it / 8 } : l'élément monte un peu en apparaissant.",
    "slideUp": "slideInVertically(tween(...)) { it } depuis le bas. Pour une vraie feuille, ModalBottomSheet anime déjà l'entrée.",
    "scaleIn": "scaleIn(tween(...), initialScale = 0.9f) + fadeIn(...).",
+   "slideLeft": "slideInHorizontally(tween(...)) { 40.dp en pixels } + fadeIn(...) : l'élément vient de la droite.",
+   "slideRight": "slideInHorizontally(tween(...)) { -40.dp en pixels } + fadeIn(...) : l'élément vient de la gauche.",
+   "dropIn": "slideInVertically(tween(...)) { -40.dp en pixels } + fadeIn(...) : l'élément tombe d'en haut.",
+   "flipIn": "Modifier.graphicsLayer { rotationX = 80 * (1 - p) ; alpha = p } avec un Animatable.",
    "countUp": "Texte seulement : le nombre défile de 0 à sa valeur. Animatable(0f).animateTo(valeur, tween(d, easing)) dans un LaunchedEffect, texte reformaté à chaque valeur, chiffres de même largeur : TextStyle(fontFeatureSettings = \"tnum\").",
    "pulse": "Boucle tant que l'élément est affiché : rememberInfiniteTransition, animateFloat de 1f à 0.45f, infiniteRepeatable(tween(d), RepeatMode.Reverse). Une seule transition pour tout le bloc ; lire la valeur dans graphicsLayer.",
+   "float": "rememberInfiniteTransition : translationY de 0 à -8.dp dans graphicsLayer, infiniteRepeatable(tween(...), RepeatMode.Reverse).",
    "pressScale": "interactionSource.collectIsPressedAsState(), animateFloatAsState(if (pressed) 0.97f else 1f), puis graphicsLayer { scaleX = s; scaleY = s }.",
    "stagger": "delayMillis = i * stagger pour l'enfant numéro i, limité aux premiers éléments visibles d'une LazyColumn."
   },

@@ -151,8 +151,13 @@
    "fadeUp": "@keyframes : opacity 0 et translateY(24px) → opacity 1 et translateY(0).",
    "slideUp": "@keyframes : translateY(100%) → 0. Une vraie feuille : ion-modal avec breakpoints anime déjà l'entrée.",
    "scaleIn": "@keyframes : opacity 0 et scale(0.9) → opacity 1 et scale(1).",
+   "slideLeft": "@keyframes : opacity 0 et translateX(40px) → opacity 1 et translateX(0). L'élément vient de la droite.",
+   "slideRight": "@keyframes : opacity 0 et translateX(-40px) → opacity 1 et translateX(0). L'élément vient de la gauche.",
+   "dropIn": "@keyframes : opacity 0 et translateY(-40px) → opacity 1 et translateY(0). L'élément tombe d'en haut.",
+   "flipIn": "@keyframes : opacity 0 et perspective(600px) rotateX(80deg) → opacity 1 et rotateX(0).",
    "countUp": "Texte seulement : le nombre défile de 0 à sa valeur, avec requestAnimationFrame et la courbe du token. Garder le format du texte ; font-variant-numeric: tabular-nums.",
    "pulse": "@keyframes : opacity 1 → 0.45, animation-direction: alternate, animation-iteration-count: infinite. ion-skeleton-text animated convient pour un bloc de chargement.",
+   "float": "@keyframes vers translateY(-8px), animation infinite alternate.",
    "pressScale": "transition: transform, et transform: scale(0.97) sur :active (ion-button reçoit aussi la classe ion-activated).",
    "stagger": "animation-delay: calc(var(--i) * stagger), avec --i = l'index de l'enfant ; limiter aux premiers éléments visibles."
   },

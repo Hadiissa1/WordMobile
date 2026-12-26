@@ -5,6 +5,10 @@ import Animated, {
   Easing,
   FadeIn,
   FadeInDown,
+  FadeInLeft,
+  FadeInRight,
+  FadeInUp,
+  FlipInEasyX,
   SlideInDown,
   useAnimatedStyle,
   useSharedValue,
@@ -24,7 +28,16 @@ const CURVES = {
   'ease-in-out': Easing.inOut(Easing.ease),
   spring: Easing.out(Easing.ease),
 };
-const EFFECTS = { fade: FadeIn, fadeUp: FadeInDown, slideUp: SlideInDown, scaleIn: ZoomIn };
+const EFFECTS = {
+  fade: FadeIn,
+  fadeUp: FadeInDown,
+  slideUp: SlideInDown,
+  scaleIn: ZoomIn,
+  slideLeft: FadeInRight,
+  slideRight: FadeInLeft,
+  dropIn: FadeInUp,
+  flipIn: FlipInEasyX,
+};
 
 /** Animation d'apparition, coupée si le téléphone demande moins d'animations. */
 export function enter(effect: keyof typeof EFFECTS, timing: MotionToken, delay = 0) {
@@ -80,16 +93,33 @@ function Touch({ press, style, children, ...rest }: PressProps) {
   );
 }
 
-type PulseProps = { timing: MotionToken; entering?: Entering; testID?: string; style?: StyleProp<ViewStyle>; children?: ReactNode };
+type LoopProps = { timing: MotionToken; entering?: Entering; testID?: string; style?: StyleProp<ViewStyle>; children?: ReactNode };
 
-/** Bloc de chargement : l'opacité va et vient tant qu'il est affiché. */
-export function Pulse({ timing, style, children, ...rest }: PulseProps) {
-  const opacity = useSharedValue(1);
+/** Une valeur qui va de 0 à 1 et revient, tant que l'élément est affiché. */
+function useBackAndForth(timing: MotionToken) {
+  const at = useSharedValue(0);
   useEffect(() => {
-    opacity.value = withRepeat(withTiming(0.45, { duration: timing.duration, easing: CURVES[timing.easing] }), -1, true);
-    return () => cancelAnimation(opacity);
-  }, [opacity, timing]);
-  const animated = useAnimatedStyle(() => ({ opacity: opacity.value }));
+    at.value = withRepeat(withTiming(1, { duration: timing.duration, easing: CURVES[timing.easing] }), -1, true);
+    return () => cancelAnimation(at);
+  }, [at, timing]);
+  return at;
+}
+
+/** Monte et descend doucement. */
+export function Floating({ timing, style, children, ...rest }: LoopProps) {
+  const at = useBackAndForth(timing);
+  const animated = useAnimatedStyle(() => ({ transform: [{ translateY: -8 * at.value }] }));
+  return (
+    <Animated.View {...rest} style={[style, animated]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/** Bloc de chargement : l'opacité va et vient. */
+export function Pulse({ timing, style, children, ...rest }: LoopProps) {
+  const at = useBackAndForth(timing);
+  const animated = useAnimatedStyle(() => ({ opacity: 1 - 0.55 * at.value }));
   return (
     <Animated.View {...rest} style={[style, animated]}>
       {children}

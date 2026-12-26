@@ -21,6 +21,7 @@ export const VIDEOS = [
   { id: "creer", title: "Créer son application", detail: "Le langage, le modèle, et c'est parti.", seconds: 17 },
   { id: "modifier", title: "Changer une page", detail: "Les textes et les couleurs, directement.", seconds: 22 },
   { id: "ajouter", title: "Ajouter ce qui manque", detail: "Un graphique, un bouton, une page.", seconds: 16 },
+  { id: "idees", title: "Animer et changer de style", detail: "Un clic dans « Idées », et c'est fait.", seconds: 33 },
   { id: "ia", title: "Demander à Claude ou ChatGPT", detail: "Avec l'abonnement que vous avez déjà.", seconds: 21 },
   { id: "tester", title: "Essayer l'application", detail: "Comme sur un vrai téléphone.", seconds: 16 },
   { id: "code", title: "Récupérer le code", detail: "Le projet complet, puis la mise en ligne.", seconds: 21 },

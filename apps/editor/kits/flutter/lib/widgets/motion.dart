@@ -2,7 +2,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 
-enum EnterEffect { fade, fadeUp, slideUp, scaleIn }
+enum EnterEffect {
+  fade,
+  fadeUp,
+  slideUp,
+  scaleIn,
+  slideLeft,
+  slideRight,
+  dropIn,
+  flipIn,
+}
 
 /// Animation d'apparition, coupée si le téléphone demande moins d'animations.
 class Enter extends StatefulWidget {
@@ -78,6 +87,21 @@ class _EnterState extends State<Enter> with SingleTickerProviderStateMixin {
             0.9 + 0.1 * p,
             1,
           ),
+          EnterEffect.slideLeft => Matrix4.translationValues(
+            40 * (1 - p),
+            0,
+            0,
+          ),
+          EnterEffect.slideRight => Matrix4.translationValues(
+            -40 * (1 - p),
+            0,
+            0,
+          ),
+          EnterEffect.dropIn => Matrix4.translationValues(0, -40 * (1 - p), 0),
+          EnterEffect.flipIn =>
+            Matrix4.identity()
+              ..setEntry(3, 2, 0.0015)
+              ..rotateX(1.4 * (1 - p)),
           EnterEffect.fade => Matrix4.identity(),
         };
         return Opacity(
@@ -145,18 +169,19 @@ class _PressState extends State<Press> {
   }
 }
 
-/// Bloc de chargement : l'opacité va et vient tant qu'il est affiché.
-class Pulse extends StatefulWidget {
-  const Pulse({super.key, required this.timing, required this.child});
+/// Une animation qui va et vient tant que l'élément est affiché.
+class _Loop extends StatefulWidget {
+  const _Loop({required this.timing, required this.child, required this.build});
 
   final MotionToken timing;
   final Widget child;
+  final Widget Function(Animation<double> at, Widget child) build;
 
   @override
-  State<Pulse> createState() => _PulseState();
+  State<_Loop> createState() => _LoopState();
 }
 
-class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
+class _LoopState extends State<_Loop> with SingleTickerProviderStateMixin {
   late final _controller = AnimationController(
     vsync: this,
     duration: widget.timing.duration,
@@ -179,12 +204,46 @@ class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: _controller
-          .drive(CurveTween(curve: widget.timing.curve))
-          .drive(Tween(begin: 1, end: 0.45)),
-      child: widget.child,
-    );
-  }
+  Widget build(BuildContext context) => widget.build(
+    _controller.drive(CurveTween(curve: widget.timing.curve)),
+    widget.child,
+  );
+}
+
+/// Bloc de chargement : l'opacité va et vient.
+class Pulse extends StatelessWidget {
+  const Pulse({super.key, required this.timing, required this.child});
+
+  final MotionToken timing;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => _Loop(
+    timing: timing,
+    build: (at, child) => FadeTransition(
+      opacity: at.drive(Tween(begin: 1, end: 0.45)),
+      child: child,
+    ),
+    child: child,
+  );
+}
+
+/// Monte et descend doucement.
+class Floating extends StatelessWidget {
+  const Floating({super.key, required this.timing, required this.child});
+
+  final MotionToken timing;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => _Loop(
+    timing: timing,
+    build: (at, child) => AnimatedBuilder(
+      animation: at,
+      builder: (_, child) =>
+          Transform.translate(offset: Offset(0, -8 * at.value), child: child),
+      child: child,
+    ),
+    child: child,
+  );
 }

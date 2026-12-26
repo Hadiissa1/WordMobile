@@ -7,7 +7,7 @@ import { readsKept, type Source } from "../model/form";
 import { layoutDiagram, NODE_FONT } from "../model/diagram";
 import { resolveColor, resolveFont, resolveSize } from "../model/tokens";
 import { iconOf } from "../model/links";
-import { resolveMotion } from "../model/motion";
+import { loopOf, resolveMotion } from "../model/motion";
 import { walk } from "../model/tree";
 import { isContainer, type Container, type Design, type Element, type ElementOf, type Screen, type Tokens } from "../model/types";
 import {
@@ -735,8 +735,9 @@ class ScreenWriter {
       return this.tag(el.id, "Press", [testID, onPress, m.press, m.entering, style], children);
     }
     if (m.loop) {
-      this.motion.add("Pulse");
-      return this.tag(el.id, "Pulse", [testID, `timing={${m.loop}}`, m.entering, style], children);
+      const loop = loopOf(el)?.effect === "float" ? "Floating" : "Pulse";
+      this.motion.add(loop);
+      return this.tag(el.id, loop, [testID, `timing={${m.loop}}`, m.entering, style], children);
     }
     const box = this.tag(el.id, this.view(!!m.entering), [testID, m.entering, style], children);
     if (!this.online || this.account?.photo !== el.id) return box;

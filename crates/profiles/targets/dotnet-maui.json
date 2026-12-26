@@ -147,8 +147,13 @@
    "fadeUp": "Opacity 0 et TranslationY 24, puis Task.WhenAll(FadeToAsync(1, ...), TranslateToAsync(0, 0, ...)).",
    "slideUp": "TranslationY = hauteur de la page, puis TranslateToAsync(0, 0, ...).",
    "scaleIn": "Opacity 0 et Scale 0.9, puis FadeToAsync(1, ...) et ScaleToAsync(1, ...) ensemble.",
+   "slideLeft": "Opacity 0 et TranslationX 40, puis FadeToAsync(1, ...) et TranslateToAsync(0, 0, ...) ensemble : l'élément vient de la droite.",
+   "slideRight": "Comme slideLeft, avec TranslationX -40 : l'élément vient de la gauche.",
+   "dropIn": "Opacity 0 et TranslationY -40, puis FadeToAsync et TranslateToAsync ensemble : l'élément tombe d'en haut.",
+   "flipIn": "Opacity 0 et RotationX 80, puis FadeToAsync(1, ...) et RotateXToAsync(0, ...) ensemble.",
    "countUp": "Texte seulement : le nombre défile de 0 à sa valeur. new Animation(v => label.Text = Format(v), 0, valeur, easing).Commit(this, \"compteur\", length: durée). Garder le format du texte (espaces, virgule, unité).",
    "pulse": "Boucle tant que l'élément est affiché : Animation parente avec 1 → 0.45 puis 0.45 → 1, Commit avec repeat: () => true. AbortAnimation dans OnDisappearing.",
+   "float": "Boucle tant que l'élément est affiché : TranslateToAsync(0, -8, ...) puis TranslateToAsync(0, 0, ...), arrêtée quand la page disparaît.",
    "pressScale": "Pressed → ScaleToAsync(0.97, ...), Released → ScaleToAsync(1, ...) sur Button ; VisualState Pressed avec un Setter Scale si la durée importe peu.",
    "stagger": "Task.Delay(i * stagger) avant l'animation de l'enfant numéro i, limité aux premiers éléments visibles."
   },

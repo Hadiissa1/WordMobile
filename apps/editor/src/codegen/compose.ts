@@ -11,7 +11,7 @@ import { articlesIn, type Article } from "../model/article";
 import { cartIn, savedName, type CartLine } from "../model/cart";
 import type { Source } from "../model/form";
 import { iconOf } from "../model/links";
-import { resolveMotion } from "../model/motion";
+import { loopOf, resolveMotion } from "../model/motion";
 import { resolveColor, resolveFont, resolveSize } from "../model/tokens";
 import { isContainer, type Container, type Design, type Element, type Screen, type Tokens } from "../model/types";
 import { iconPath } from "../render/icons";
@@ -95,7 +95,7 @@ const IMPORTS: Record<string, string[]> = {
   "androidx.compose.ui.unit": ["dp"],
   "com.example.app.components": [
     "AddedLines", "Anchor", "AppButton", "AppHeader", "AppIcon", "AppIcons", "AppInput", "AppPicture", "AppScreen", "AppShadow", "AppTab", "AppTabBar", "AppTable", "AppToggle", "BoxStyle", "ButtonVariant", "CartLines", "Chart", "ChartKind", "ChartPoint", "CountUp", "Drawing",
-    "EnterEffect", "HeaderAction", "InputKind", "NoOrders", "OtherPage", "Scene", "SceneObject", "ScreenStatus", "SearchResults", "Sent", "Shape", "Solid", "ToggleKind", "Vec3", "appShadow", "enter", "profilePhoto", "pulse", "search", "spaceAround", "spaceBetween", "tap", "topLine",
+    "EnterEffect", "HeaderAction", "InputKind", "NoOrders", "OtherPage", "Scene", "SceneObject", "ScreenStatus", "SearchResults", "Sent", "Shape", "Solid", "ToggleKind", "Vec3", "appShadow", "enter", "floating", "profilePhoto", "pulse", "search", "spaceAround", "spaceBetween", "tap", "topLine",
   ],
   "com.example.app.data": ["Account", "Added", "Answers", "ArticleSheet", "Cart", "Catalog", "Orders", "Saved"],
   "com.example.app.navigation": ["LocalNavigator", "Route", "Transition"],
@@ -379,7 +379,7 @@ class ScreenWriter {
       chain.push(`.enter(EnterEffect.${cap(m!.enter!.effect)}, ${enter}${delay ? `, delay = ${delay}` : ""})`);
     }
     const loop = m && "loop" in m && m.loop ? this.timing(m.loop.timing) : undefined;
-    if (loop) chain.push(`.pulse(${loop})`);
+    if (loop) chain.push(`.${loopOf(el)?.effect === "float" ? "floating" : "pulse"}(${loop})`);
     if (s.opacity !== undefined && s.opacity < 1) chain.push(`.alpha(${float(s.opacity)})`);
     const width = at.capped ? "240.dp" : s.width === "fill" || s.width === "hug" ? undefined : this.size(s.width);
     const height = s.height === "fill" || s.height === "hug" ? undefined : this.size(s.height);

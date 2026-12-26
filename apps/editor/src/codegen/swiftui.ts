@@ -11,7 +11,7 @@ import { articlesIn, type Article } from "../model/article";
 import { cartIn, savedName, type CartLine } from "../model/cart";
 import type { Source } from "../model/form";
 import { iconOf } from "../model/links";
-import { resolveMotion } from "../model/motion";
+import { loopOf, resolveMotion } from "../model/motion";
 import { resolveColor, resolveFont, resolveSize } from "../model/tokens";
 import { isContainer, type Container, type Design, type Element, type Screen, type Tokens } from "../model/types";
 import { block, printer, SWIFT, type Arg, type Block, type Doc } from "./blocks";
@@ -371,7 +371,7 @@ class ScreenWriter {
     const delay = ctx.start + (m?.enter?.delay ?? 0);
     return [
       ...(s.opacity !== undefined && s.opacity < 1 ? [`.opacity(${num(s.opacity)})`] : []),
-      ...(loop ? [`.pulse(${loop})`] : []),
+      ...(loop ? [`.${loopOf(el)?.effect === "float" ? "floating" : "pulse"}(${loop})`] : []),
       ...(enter ? [`.enter(.${m!.enter!.effect}, ${enter}${delay ? `, delay: ${delay}` : ""})`] : []),
       ...this.padding(s.margin),
       ...(ctx.separator && !setsTop(s.padding) ? [`.padding(.top, ${ctx.separator})`] : []),

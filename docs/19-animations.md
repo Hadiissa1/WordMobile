@@ -71,6 +71,10 @@ Nouveau champ facultatif `motion` sur un élément :
 | `fadeUp` | Fondu en montant de quelques points |
 | `slideUp` | Arrive du bas de l'écran (feuille, bannière du bas) |
 | `scaleIn` | Grandit un peu en apparaissant |
+| `slideLeft`, `slideRight` | Vient de la droite, vient de la gauche |
+| `dropIn` | Tombe d'en haut |
+| `flipIn` | Bascule en apparaissant |
+| `float` (`loop`) | Monte et descend doucement, sans arrêt |
 | `pressScale` | Rétrécit à 97 % pendant le toucher |
 
 **Départ réel d'une apparition** = son `delay` + sa position parmi les enfants × le `stagger` de son parent (le premier enfant part à 0). Seule la cascade du parent direct compte.

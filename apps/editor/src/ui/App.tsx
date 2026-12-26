@@ -1,4 +1,5 @@
 /** L'éditeur WordMobile : canevas mobile, palette, calques, propriétés, tokens. */
+import { LibraryPanel } from "./LibraryPanel";
 import { DRAFT_KEY } from "../model/draft";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { ApiClient, ApiError, explain, type AiProposal, type Project } from "../api/client";
@@ -173,10 +174,11 @@ const TOOLS: { id: RightTab; label: string; icon: UiIconName; more?: true }[] = 
 ];
 
 /** Ce que montre le panneau de gauche. */
-type LeftTab = "pages" | "add" | "layers";
+type LeftTab = "pages" | "add" | "library" | "layers";
 const LEFT: { id: LeftTab; label: string; icon: UiIconName }[] = [
   { id: "pages", label: "Pages", icon: "pages" },
   { id: "add", label: "Ajouter", icon: "plus" },
+  { id: "library", label: "Idées", icon: "spark" },
   { id: "layers", label: "Contenu", icon: "layers" },
 ];
 
@@ -1174,6 +1176,20 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
                 setPane("stage");
               }}
               dnd={dnd}
+            />
+          ) : leftTab === "library" ? (
+            <LibraryPanel
+              design={design}
+              screen={screenIndex}
+              selected={selectedEl}
+              project={link?.projectName ?? design.project}
+              onApply={(next, text) => {
+                setServerIssues(null);
+                dispatch({ type: "edit", design: next });
+                setRun((n) => n + 1);
+                setToast({ kind: "ok", text });
+                setPane("stage");
+              }}
             />
           ) : leftTab === "layers" ? (
             <>

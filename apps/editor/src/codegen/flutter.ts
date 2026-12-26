@@ -14,7 +14,7 @@ import { cartIn, savedName, type CartLine } from "../model/cart";
 import { readsKept, type Source } from "../model/form";
 import { layoutDiagram, NODE_FONT } from "../model/diagram";
 import { iconOf } from "../model/links";
-import { resolveMotion } from "../model/motion";
+import { loopOf, resolveMotion } from "../model/motion";
 import { resolveColor, resolveFont, resolveSize } from "../model/tokens";
 import { isContainer, type Container, type Design, type Element, type ElementOf, type Screen, type Tokens } from "../model/types";
 import {
@@ -498,7 +498,7 @@ class ScreenWriter {
     if (s.opacity !== undefined && s.opacity < 1) doc = call("Opacity", [["opacity", String(s.opacity)], ["child", doc]]);
     if (loop) {
       this.widgets.add("motion");
-      doc = call("Pulse", [["timing", loop], ["child", doc]]);
+      doc = call(loopOf(el)?.effect === "float" ? "Floating" : "Pulse", [["timing", loop], ["child", doc]]);
     }
     const timing = m?.enter && m.enter.effect !== "countUp" ? this.timing(m.enter.timing) : undefined;
     if (m?.enter && timing) {
