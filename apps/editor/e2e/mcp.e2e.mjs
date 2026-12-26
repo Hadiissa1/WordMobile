@@ -47,7 +47,7 @@ async function exercise(client, projectId) {
       "list_projects", "list_screens", "get_screen", "get_tokens",
       "list_targets", "get_target_profile", "get_project_profile", "push_project_profile",
       "push_sample_data", "get_design_contract", "push_implementation_screenshot",
-      "get_design_guide", "create_project", "add_screen", "insert_element", "update_element", "link_element", "set_services",
+      "get_design_guide", "create_project", "add_screen", "insert_element", "update_element", "link_element", "set_services", "list_photos", "get_photo",
     ],
   );
 
@@ -113,6 +113,21 @@ async function exercise(client, projectId) {
   // L'éditeur lit ce même design.
   const saved = await api("GET", `/v1/projects/${app}/design`);
   assert.deepEqual((saved.document ?? saved).screens[1].root.children.map((c) => c.id), ["titre", "payer"]);
+
+  // Une photo importée est vue par l'assistant, puis posée.
+  const bytes = await readFile(new URL("../../../crates/server/tests/photos/photo.jpg", import.meta.url));
+  const sent = await fetch(`${API}/v1/projects/${app}/photos/pizza.jpg`, { method: "PUT", headers: auth, body: bytes });
+  assert.equal(sent.status, 204);
+  const { photos } = (await client.callTool({ name: "list_photos", arguments: { project_id: app } })).structuredContent;
+  assert.deepEqual(photos.map((p) => p.src), ["photos/pizza.jpg"]);
+  const seen = await client.callTool({ name: "get_photo", arguments: { project_id: app, name: "pizza.jpg" } });
+  assert.deepEqual(seen.content.map((c) => c.type), ["text", "image"]);
+  assert.equal(seen.content[1].data, bytes.toString("base64"));
+  const placed = await client.callTool({
+    name: "insert_element",
+    arguments: { project_id: app, screen_id: "panier", parent_id: "page", element: { id: "photo", type: "image", alt: "Pizza", src: photos[0].src, style: { height: 160 } } },
+  });
+  assert.equal(placed.isError, false, JSON.stringify(placed.content));
 }
 
 test("le client MCP officiel v1 (initialize) lit un écran", { timeout: 30_000 }, async () => {

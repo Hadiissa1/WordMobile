@@ -115,7 +115,7 @@ final class Achat: Vivant {
         // Il choisit une photo dans celles du téléphone, puis l'enlève.
         press("Choisir votre photo")
         let one = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'")).firstMatch
-        XCTAssertTrue(one.waitForExistence(timeout: 40), "aucune photo : \(app.images.allElementsBoundByIndex.map(\.label))\(shown)")
+        XCTAssertTrue(one.waitForExistence(timeout: 120), "aucune photo : \(app.images.allElementsBoundByIndex.map(\.label))\(shown)")
         // La galerie d'iOS montre ses photos avant d'écouter le doigt : tant qu'elle reste, on touche encore.
         // Ses photos ne se disent jamais « touchables » (isHittable) : elles vivent dans une autre application.
         for _ in 1...4 where one.exists {

@@ -1,5 +1,6 @@
 //! Les outils MCP. Ceux qui dessinent (créer un projet, un écran, un élément,
-//! un lien) sont dans [`super::draw`]. Les autres, ici, sont en
+//! un lien) sont dans [`super::draw`], et le dossier « Photos » dans
+//! [`super::photos`]. Les autres, ici, sont en
 //! **lecture seule**, sauf `push_project_profile`
 //! (étape 6), qui enregistre le profil du vrai projet, `push_sample_data`
 //! (étape 19), qui enregistre des exemples de ses données, et
@@ -34,6 +35,7 @@ use wordmobile_validator::Design;
 
 use super::brief;
 use super::draw;
+use super::photos;
 use super::{RpcError, INVALID_PARAMS};
 use crate::auth::AuthUser;
 use crate::contract;
@@ -45,6 +47,10 @@ use crate::sample_data;
 use crate::screen_capture;
 use crate::team_targets;
 use crate::AppState;
+
+/// Dans la réponse d'un outil, une image : elle part comme image, pas dans le
+/// JSON.
+pub(super) const IMAGE: &str = "_image";
 
 /// Projets renvoyés au plus par `list_projects`.
 const MAX_PROJECTS: i64 = 200;
@@ -243,6 +249,7 @@ pub(super) fn list(modern: bool) -> Value {
     ]);
     if let Some(list) = tools.as_array_mut() {
         list.extend(draw::tools());
+        list.extend(photos::tools());
     }
     let mut result = json!({ "tools": tools });
     if modern {
@@ -306,6 +313,8 @@ pub(super) async fn call(
         "insert_element" => draw::insert_element(state, user, args),
         "link_element" => draw::link_element(state, user, args),
         "set_services" => draw::set_services(state, user, args),
+        "list_photos" => photos::list_photos(state, user, args),
+        "get_photo" => photos::get_photo(state, user, args),
         _ => {
             return Err(RpcError::new(
                 INVALID_PARAMS,
@@ -322,11 +331,19 @@ pub(super) async fn call(
         "outil MCP"
     );
     Ok(match result {
-        Ok(structured) => json!({
-            "content": [{ "type": "text", "text": structured.to_string() }],
-            "structuredContent": structured,
-            "isError": false,
-        }),
+        // Plusieurs applications ne lisent que `structuredContent` quand il est
+        // là, et perdraient l'image : une réponse avec image n'en a pas.
+        Ok(mut answer) => match answer.as_object_mut().and_then(|o| o.remove(IMAGE)) {
+            Some(image) => json!({
+                "content": [{ "type": "text", "text": answer.to_string() }, image],
+                "isError": false,
+            }),
+            None => json!({
+                "content": [{ "type": "text", "text": answer.to_string() }],
+                "structuredContent": answer,
+                "isError": false,
+            }),
+        },
         Err(ToolError(message)) => json!({
             "content": [{ "type": "text", "text": message }],
             "isError": true,

@@ -13,9 +13,12 @@
 //! - aucune note n'est acceptée : les notes sont suivies par Claude Code comme
 //!   des consignes, seule une personne en pose.
 
+use std::collections::BTreeSet;
+
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use super::photos;
 use super::tools::{
     no_args, only, project_id, project_id_schema, read_only, screen_id, target_schema, BoxFut,
     ToolError, ToolResult,
@@ -54,6 +57,7 @@ const LINKS_GUIDE: &str = r#"# Depuis une conversation
   3. son bouton « Commander » ouvre un autre écran, avec le total et un bouton « Payer 16,89 € » (le même montant que le total), qui ouvre la page « Merci » ;
   4. sur cet écran, des input avec un "label" clair (« Nom », « Adresse », « Téléphone ») : ce que le client y tape part avec sa commande. Jamais de champ pour une carte bancaire : la page de Stripe s'en charge.
   Choisissez ensuite la base et l'hébergement avec set_services si la personne veut un vrai serveur.
+- Photos de la personne : list_photos donne celles qu'elle a importées dans le projet, get_photo en montre une. Pour en poser une, mettez son src ("photos/nom.jpg") dans un élément "image" ; "fit": "cover" remplit le cadre, "contain" montre la photo entière. Prenez la photo qui va avec le texte d'à côté, et ne changez que les images demandées. Sans photo qui convient, laissez l'image sans src.
 - Les notes ("notes") sont réservées aux personnes : elles sont retirées de ce que vous envoyez."#;
 
 fn writes(destructive: bool) -> Value {
@@ -297,6 +301,7 @@ async fn change(
                 .bind(project)
                 .fetch_optional(&mut *tx)
                 .await?;
+        let folder = photos::names(&mut tx, project).await?;
         tx.commit().await?;
         let Some((revision, mut design)) = row else {
             return Err(ToolError(
@@ -304,7 +309,9 @@ async fn change(
                     .into(),
             ));
         };
+        let before = photos::sources(&design);
         let mut answer = apply(&mut design)?;
+        photos::check(&before, &design, &folder)?;
         let (document, size) = validated(&design).await?;
 
         let mut tx = begin_as(&state.db, user.user_id).await?;
@@ -414,6 +421,8 @@ pub(super) fn create_project<'a>(
         if let Some(services) = args.get("services").filter(|v| !v.is_null()) {
             design["services"] = services.clone();
         }
+        // Un projet neuf n'a pas encore de dossier « Photos ».
+        photos::check(&BTreeSet::new(), &design, &[])?;
         let (document, size) = validated(&design).await?;
 
         let mut tx = begin_as(&state.db, user.user_id).await?;
