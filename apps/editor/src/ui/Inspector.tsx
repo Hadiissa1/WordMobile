@@ -2,6 +2,8 @@
 import type { Element, Screen, Style, Tokens } from "../model/types";
 import { CONTAINER_TYPES, isContainer, type ContainerType } from "../model/types";
 import { colorRefs, fontRefs, resolveColor, sizeRefs, type Theme } from "../model/tokens";
+import { photoName } from "../model/photoFiles";
+import { usePhotoUrl } from "../photos/folder";
 import { renameElement, updateElement, updateStyle, type Patch } from "../model/tree";
 import { ICON_NAMES } from "../render/icons";
 import { actionOf, hasAction, iconOf, TRANSITIONS, type HeaderAction, type Transition } from "../model/links";
@@ -25,6 +27,8 @@ export interface InspectorProps {
   thumbs?: boolean;
   /** Crée la page que l'élément n'a pas encore. Absent : tout y mène déjà quelque part. */
   onCreatePage?: () => void;
+  /** Ouvre le dossier « Photos » pour cette image. */
+  onPhoto?: (id: string) => void;
 }
 
 /** Une page du design : sa vignette se montre quand un élément l'ouvre. */
@@ -69,7 +73,7 @@ export function MotionPanel({ root, el, tokens, commit, onAddMotion }: Pick<Insp
   );
 }
 
-export function Inspector({ root, el, tokens, theme, commit, screens, thumbs, onCreatePage }: InspectorProps) {
+export function Inspector({ root, el, tokens, theme, commit, screens, thumbs, onCreatePage, onPhoto }: InspectorProps) {
   const set = (patch: Patch, field: string) => commit(updateElement(root, el.id, patch), `${el.id}:${field}`);
   const setStyle = (patch: Patch, field: string) => commit(updateStyle(root, el.id, patch), `${el.id}:style.${field}`);
   const style: Style = el.style ?? {};
@@ -86,7 +90,7 @@ export function Inspector({ root, el, tokens, theme, commit, screens, thumbs, on
 
       <section>
         <h4>Contenu</h4>
-        <Specific key={el.id} el={el} root={root} tokens={tokens} theme={theme} set={set} commit={commit} />
+        <Specific key={el.id} el={el} root={root} tokens={tokens} theme={theme} set={set} setStyle={setStyle} commit={commit} onPhoto={onPhoto} />
       </section>
 
       <LinkSection el={el} screens={screens} set={set} />
@@ -202,7 +206,42 @@ function SpacingInput({ label, value, refs, onChange }: { label: string; value: 
   );
 }
 
-function Specific({ el, root, tokens, theme, set, commit }: { el: Element; root: Element; tokens: Tokens; theme: Theme; set: (p: Patch, field: string) => void; commit: InspectorProps["commit"] }) {
+/** La photo d'une image : la voir, la changer, régler sa hauteur. */
+function OwnPhoto({ src, height, onChoose, onClear, onHeight }: { src?: string; height: unknown; onChoose?: () => void; onClear: () => void; onHeight: (v: number) => void }) {
+  const url = usePhotoUrl(src);
+  const name = photoName(src);
+  return (
+    <div className="own-photo">
+      <div className="own-photo-head">
+        {url ? <img src={url} alt="" /> : null}
+        <span>
+          <span className="field-label">Photo</span>
+          <span className="muted small">{name ? (url ? name : `${name} n'est plus dans le dossier.`) : "Aucune : un dessin la remplace."}</span>
+        </span>
+      </div>
+      <div className="own-photo-actions">
+        {onChoose ? (
+          <button type="button" className={name ? undefined : "primary"} onClick={onChoose}>
+            {name ? "Changer la photo" : "Choisir une photo"}
+          </button>
+        ) : null}
+        {name ? (
+          <button type="button" onClick={onClear}>
+            Enlever
+          </button>
+        ) : null}
+      </div>
+      {typeof height === "number" ? (
+        <label className="field">
+          <span className="field-label">Hauteur : {height}</span>
+          <input type="range" min={40} max={600} step={4} value={height} onChange={(e) => onHeight(Number(e.target.value))} />
+        </label>
+      ) : null}
+    </div>
+  );
+}
+
+function Specific({ el, root, tokens, theme, set, setStyle, commit, onPhoto }: { el: Element; root: Element; tokens: Tokens; theme: Theme; set: (p: Patch, field: string) => void; setStyle: (p: Patch, field: string) => void; commit: InspectorProps["commit"]; onPhoto?: (id: string) => void }) {
   const sRefs = sizeRefs(tokens);
   if (isContainer(el)) {
     return (
@@ -301,7 +340,8 @@ function Specific({ el, root, tokens, theme, set, commit }: { el: Element; root:
       return (
         <>
           <TextInput label="Description" value={el.alt} hint="Obligatoire : lue par les lecteurs d'écran." onChange={(v) => set({ alt: v }, "alt")} />
-          <TextInput label="Source (facultatif)" value={el.src ?? ""} hint="Gardée dans le design pour Claude Code ; l'aperçu ne charge pas d'image externe." onChange={(v) => set({ src: v || undefined }, "src")} />
+          <OwnPhoto src={el.src} height={el.style?.height} onHeight={(v) => setStyle({ height: v }, "height")} onChoose={onPhoto && (() => onPhoto(el.id))} onClear={() => set({ src: undefined }, "src")} />
+          {photoName(el.src) ? null : <TextInput label="Ou l'adresse d'une image (facultatif)" value={el.src ?? ""} hint="Commence par https:// ; l'application la chargera, l'éditeur ne la montre pas." onChange={(v) => set({ src: v || undefined }, "src")} />}
           <Select
             label="Cadrage"
             value={el.fit ?? ""}

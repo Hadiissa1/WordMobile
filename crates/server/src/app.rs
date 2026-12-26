@@ -143,6 +143,15 @@ pub fn router(state: AppState) -> Router {
             "/projects/{project_id}/code",
             get(routes::project_code::get).put(routes::project_code::put),
         )
+        // Les photos du projet.
+        .route("/projects/{project_id}/photos", get(routes::photos::list))
+        .route(
+            "/projects/{project_id}/photos/{name}",
+            get(routes::photos::get)
+                .put(routes::photos::put)
+                .delete(routes::photos::delete)
+                .layer(DefaultBodyLimit::max(routes::photos::MAX_BYTES)),
+        )
         // Étape 19 : exemples de données réelles, à côté du design.
         .route(
             "/projects/{project_id}/sample-data",
@@ -200,6 +209,7 @@ pub fn router(state: AppState) -> Router {
             "/phone-preview/requests",
             post(routes::phone_previews::send_request),
         )
+        .route("/phone-preview/photos/{name}", get(routes::photos::watch))
         .route("/validate", post(routes::designs::validate))
         .route(
             "/projects/{project_id}/ai/jobs",

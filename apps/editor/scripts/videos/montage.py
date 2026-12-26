@@ -169,7 +169,7 @@ class Film:
 def main():
     takes, out, only = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3:]
     out.mkdir(parents=True, exist_ok=True)
-    for name in ["creer", "modifier", "ajouter", "ia", "tester", "code", "idees", "visite"]:
+    for name in ["creer", "modifier", "ajouter", "ia", "tester", "code", "idees", "photos", "visite"]:
         if only and name not in only:
             continue
         film = Film(out / f"{name}.mp4")

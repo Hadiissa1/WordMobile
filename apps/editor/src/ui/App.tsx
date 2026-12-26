@@ -1,6 +1,11 @@
 /** L'éditeur WordMobile : canevas mobile, palette, calques, propriétés, tokens. */
 import { LibraryPanel } from "./LibraryPanel";
+import { PhotosPanel } from "./PhotosPanel";
+import { usePhotoPlacing } from "./usePhotoPlacing";
 import { DRAFT_KEY } from "../model/draft";
+import { placedPhotos } from "../model/photoFiles";
+import { photos, usePhotos, type Photo } from "../photos/folder";
+import { loadPhotos, sendPhotos } from "../photos/online";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { ApiClient, ApiError, explain, type AiProposal, type Project } from "../api/client";
 import { Auth, readAuthConfig, type SessionInfo } from "../auth/session";
@@ -174,10 +179,11 @@ const TOOLS: { id: RightTab; label: string; icon: UiIconName; more?: true }[] = 
 ];
 
 /** Ce que montre le panneau de gauche. */
-type LeftTab = "pages" | "add" | "library" | "layers";
+type LeftTab = "pages" | "add" | "photos" | "library" | "layers";
 const LEFT: { id: LeftTab; label: string; icon: UiIconName }[] = [
   { id: "pages", label: "Pages", icon: "pages" },
   { id: "add", label: "Ajouter", icon: "plus" },
+  { id: "photos", label: "Photos", icon: "image" },
   { id: "library", label: "Idées", icon: "spark" },
   { id: "layers", label: "Contenu", icon: "layers" },
 ];
@@ -206,6 +212,9 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
   // Dernier design enregistré en ligne (pour savoir s'il y a des changements).
   const savedDesign = useRef<Design | null>(null);
   const savedCode = useRef<EditedCode | null>(null);
+  /** Les photos telles qu'elles sont en ligne. */
+  const savedPhotos = useRef<readonly Photo[] | null>(null);
+  const pictures = usePhotos();
   const [serverIssues, setServerIssues] = useState<Issue[] | null>(null);
   const [theme, setTheme] = useState<Theme>(screen?.theme ?? "light");
   const wide = useWide();
@@ -363,7 +372,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     return () => clearTimeout(t);
   }, [toast]);
 
-  const dirty = link ? savedDesign.current !== design || savedCode.current !== edits : false;
+  const dirty = link ? savedDesign.current !== design || savedCode.current !== edits || savedPhotos.current !== pictures : false;
 
   // Problèmes à afficher : ceux du serveur s'il vient de refuser, sinon ceux du validateur local.
   const issues = serverIssues ?? report?.issues ?? [];
@@ -620,8 +629,42 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     [screen, setRoot],
   );
 
+  const say = useCallback((text: string, failed?: boolean) => setToast(text ? { kind: failed ? "error" : "ok", text } : null), []);
+  const openPhotos = () => {
+    setLeftTab("photos");
+    setPane("parts");
+  };
+  const placing = usePhotoPlacing({
+    design,
+    screen,
+    selected,
+    place,
+    commit: (next) => {
+      setServerIssues(null);
+      dispatch({ type: "edit", design: next });
+    },
+    setRoot: (root, mergeKey, select) => {
+      setRoot(root, mergeKey, select);
+      setPane("stage");
+    },
+    say,
+    onHold: () => {
+      // Le téléphone doit être là pour y choisir l'endroit.
+      setTab("props");
+      if (code.view === "code") code.setView("both");
+      setCircling(false);
+      setPane("stage");
+    },
+  });
+  const choosePhoto = (id: string) => {
+    dispatch({ type: "select", id });
+    placing.chooseFor(id);
+    openPhotos();
+  };
+
   const selectionActions: SelectionActions = {
     onAi: () => askAi("edit"),
+    onPhoto: choosePhoto,
     onColor: (id, field, ref) => setRoot(updateStyle(screen.root, id, { [field]: ref }), `${id}:style.${field}`),
     onCopy: layerActions.duplicate,
     onRemove: layerActions.remove,
@@ -695,11 +738,34 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
 
   /* ---------- Fichiers ---------- */
 
+  /** Le projet dont les photos arrivent : un autre ouvert entre-temps les arrête. */
+  const bringing = useRef<string | null>(null);
+  const bringPhotos = async (projectId: string) => {
+    bringing.current = projectId;
+    const before = photos.list();
+    savedPhotos.current = before;
+    try {
+      const missed = await loadPhotos(api, projectId, photos, () => bringing.current === projectId);
+      if (bringing.current !== projectId) return;
+      if (missed) say(`${missed} photo${missed > 1 ? "s n'ont" : " n'a"} pas pu être lue${missed > 1 ? "s" : ""}. Rouvrez le projet pour réessayer.`, true);
+      savedPhotos.current = photos.list();
+    } catch (e) {
+      // Un projet vide n'a rien à lire ; sinon on dit ce qui manque.
+      if (bringing.current === projectId && designRef.current && placedPhotos(designRef.current).size) say(`Les photos du projet n'ont pas pu être lues. ${explain(e)}`, true);
+    }
+  };
+
   /** `online` : le code écrit à la main, enregistré avec ce projet. */
   const replaceDesign = (d: Design, newLink: CloudLink | null, online: EditedCode = {}) => {
     const code = (newLink && !Object.keys(online).length && codeLeftHere(newLink.projectId)) || online;
     dispatch({ type: "load", design: d, code });
     savedCode.current = newLink ? online : null;
+    // Un fichier rouvert dans ce navigateur y retrouve ses photos ; un autre projet a les siennes.
+    if (!newLink || newLink.projectId !== link?.projectId) {
+      const placed = placedPhotos(d);
+      photos.open(newLink ? [] : photos.list().filter((p) => placed.has(p.name)));
+    }
+    if (newLink) void bringPhotos(newLink.projectId);
     // Les exemples ouverts ici allaient avec l'ancien design.
     if (!newLink || newLink.projectId !== link?.projectId) samples.open(null);
     setLink(newLink);
@@ -813,6 +879,20 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     }
   };
 
+  /** Les photos partent après le design : lui est déjà en sûreté si l'une d'elles est refusée. */
+  const savePhotos = async (projectId: string) => {
+    await photos.ready;
+    const sent = photos.list();
+    await sendPhotos(api, projectId, photos, true);
+    savedPhotos.current = sent;
+  };
+
+  // Le téléphone montre aussi les photos pas encore enregistrées.
+  const phoneProject = phone.live?.projectId;
+  useEffect(() => {
+    if (phoneProject) void sendPhotos(api, phoneProject, photos, false).catch(() => undefined);
+  }, [api, phoneProject, pictures]);
+
   const save = async (overwriteRevision?: number) => {
     if (!link || saving) return;
     if (report && !report.ok) return setToast({ kind: "error", text: "Corrigez d'abord les problèmes listés : le serveur refuserait ce design." });
@@ -822,6 +902,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
       setLink({ ...link, revision: saved.revision });
       savedDesign.current = design;
       await saveCode(link.projectId, saved.revision, overwriteRevision !== undefined);
+      await savePhotos(link.projectId);
       setConflict(null);
       setServerIssues(null);
       const waiting = review.total ? ` ${review.total} changement${review.total > 1 ? "s" : ""} à relire : pas encore dans le design.` : "";
@@ -856,6 +937,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     setLink({ orgId, projectId: p.id, projectName: p.name, revision: saved.revision });
     savedDesign.current = design;
     await saveCode(p.id, saved.revision);
+    await savePhotos(p.id);
     setCloudOpen(false);
     setToast({ kind: "ok", text: `Projet « ${p.name} » créé et enregistré (révision ${saved.revision}).` });
   };
@@ -880,6 +962,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
       return;
     }
     if (circling && e.key === "Escape") return setCircling(false);
+    if (placing.held && e.key === "Escape") return placing.cancel();
     if (typing) return;
     if (mod && e.key.toLowerCase() === "z") {
       e.preventDefault();
@@ -1191,6 +1274,18 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
                 setPane("stage");
               }}
             />
+          ) : leftTab === "photos" ? (
+            <PhotosPanel
+              design={design}
+              held={placing.held}
+              waiting={placing.waiting}
+              busy={placing.busy}
+              onImport={(files) => void placing.add(files)}
+              onPick={placing.pick}
+              onCancel={placing.cancel}
+              onRename={placing.rename}
+              onRemove={placing.remove}
+            />
           ) : leftTab === "layers" ? (
             <>
               <h3 className="layers-title">Éléments de l'écran</h3>
@@ -1237,7 +1332,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             <div className={`stage-split view-${view}`}>
               {view === "code" ? null : (
                 <div className="stage-main">
-                  <Canvas screen={screen} dnd={dnd} tokens={design.tokens} theme={theme} selected={selected} flagged={flagged} onSelect={choose} onNotes={showNotes} onWrite={(id, { field, value }) => setRoot(updateElement(screen.root, id, { [field]: value }), undefined, id)} place={place} circling={circling} onZone={chooseZone} zoom={zoom} onFit={setFit} actions={selectionActions} run={run} />
+                  <Canvas screen={screen} dnd={dnd} tokens={design.tokens} theme={theme} selected={selected} flagged={flagged} onSelect={choose} onNotes={showNotes} onWrite={(id, { field, value }) => setRoot(updateElement(screen.root, id, { [field]: value }), undefined, id)} place={place} circling={circling} onZone={chooseZone} zoom={zoom} onFit={setFit} actions={selectionActions} photo={{ held: !!placing.held, put: placing.put }} run={run} />
                   <div className="dock">
                     <div className="stage-zoom" role="toolbar" aria-label="Zoom">
                       <button type="button" className="quiet square" aria-label="Réduire" title="Réduire" onClick={() => zoomBy(-0.1)}>
@@ -1250,7 +1345,17 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
                         +
                       </button>
                     </div>
-                  <ZoneBar
+                  {placing.held ? (
+                    <div className="zone-bar photo-held" role="status">
+                      <span className="zone-bar-text">
+                        <strong>Touchez l'endroit exact</strong> <span className="muted">sur le téléphone : une image pour y mettre « {placing.held} », ou l'espace entre deux éléments.</span>
+                      </span>
+                      <button type="button" onClick={placing.cancel}>
+                        Annuler
+                      </button>
+                    </div>
+                  ) : null}
+                  {placing.held ? null : <ZoneBar
                     root={screen.root}
                     selected={selectedEl}
                     place={place}
@@ -1261,6 +1366,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
                       setRightTab("props");
                       setPane("stage");
                     }}
+                    onPhoto={openPhotos}
                     onMore={openPalette}
                     onAskInsert={() => askAi("insert")}
                     onAskEdit={() => askAi("edit")}
@@ -1270,7 +1376,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
                       if (at) choose(selected, at);
                     }}
                     onClear={() => choose(null)}
-                  />
+                  />}
                   {promptBar}
                   </div>
                 </div>
@@ -1452,7 +1558,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           ) : null}
           {rightTab === "props" ? (
             selectedEl ? (
-              <Inspector key={`${screenIndex}`} screens={design.screens} thumbs={wide} root={screen.root} el={selectedEl} tokens={design.tokens} theme={theme} commit={setRoot} onCreatePage={needsPage(screen, selectedEl.id) ? () => addPages({ screenId: screen.id, elementId: selectedEl.id }) : undefined} />
+              <Inspector key={`${screenIndex}`} screens={design.screens} thumbs={wide} root={screen.root} el={selectedEl} tokens={design.tokens} theme={theme} commit={setRoot} onPhoto={choosePhoto} onCreatePage={needsPage(screen, selectedEl.id) ? () => addPages({ screenId: screen.id, elementId: selectedEl.id }) : undefined} />
             ) : (
               <ScreenSettings screen={screen} taken={design.screens.filter((s) => s !== screen).map((s) => s.id)} canRemove={withoutScreen(design, screen.id).screens.length > 0} onChange={setScreen} onRemove={removeScreen} onPreviewTheme={setTheme} />
             )

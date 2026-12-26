@@ -3,10 +3,11 @@ import { Image, StyleSheet, Text } from 'react-native';
 import { font, useColors } from '../theme';
 import { Icon } from './Icon';
 import { Press, type PressProps } from './motion';
+import { PHOTO_FILES } from '../photos';
 import { drawingFor, PhotoDrawing } from './PhotoDrawing';
 
 type Props = Omit<PressProps, 'children'> & {
-  /** Adresse https de l'image ; sans elle, un dessin d'exemple ou un emplacement coloré. */
+  /** Adresse https de l'image, ou votre photo (`photos/pizza.jpg`) ; sans elle, un dessin d'exemple ou un emplacement coloré. */
   src?: string;
   alt: string;
   fit?: 'cover' | 'contain';
@@ -22,7 +23,7 @@ export function Picture({ src, alt, fit = 'cover', color, style, onPress, ...res
   return (
     <Press accessibilityRole={onPress ? 'imagebutton' : 'image'} accessibilityLabel={alt} disabled={!onPress} onPress={onPress} {...rest} style={[styles.box, style]}>
       {src ? (
-        <Image source={{ uri: src }} resizeMode={fit} style={StyleSheet.absoluteFill} />
+        <Image source={PHOTO_FILES[src] ?? { uri: src }} resizeMode={fit} style={StyleSheet.absoluteFill} />
       ) : drawing ? (
         <PhotoDrawing drawing={drawing} />
       ) : (

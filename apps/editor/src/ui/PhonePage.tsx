@@ -7,6 +7,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { ApiClient, ApiError, type PreviewWatched } from "../api/client";
 import { DEVICES, type Design } from "../model/types";
+import { placedPhotos } from "../model/photoFiles";
+import { PhotoFolder, ShownPhotos } from "../photos/folder";
+import { readPhoto } from "../photos/online";
 import { FlowLayers } from "./FlowLayers";
 import { PhoneAsk } from "./PhoneAsk";
 import { useFlow } from "./useFlow";
@@ -71,9 +74,41 @@ function useWatched(api: ApiClient) {
   return { shown, state };
 }
 
+const PHOTO_TRIES = 6;
+
+/** Les photos de l'écran montré. L'éditeur les envoie juste après le design : une absente est redemandée. */
+function useWatchedPhotos(api: ApiClient, design: Design | undefined): PhotoFolder {
+  const folder = useMemo(() => new PhotoFolder(false), [api]);
+  useEffect(() => {
+    if (!design) return;
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const read = async (tries: number) => {
+      const missing = [...placedPhotos(design).keys()].filter((n) => !folder.find(n));
+      for (const name of missing) {
+        try {
+          const photo = await readPhoto(await api.watchedPhoto(name), { name, width: 0, height: 0 });
+          if (!alive) return;
+          folder.add(photo);
+        } catch {
+          if (!alive) return;
+        }
+      }
+      if (tries > 1 && missing.some((n) => !folder.find(n))) timer = setTimeout(() => void read(tries - 1), 2000);
+    };
+    void read(PHOTO_TRIES);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [api, design, folder]);
+  return folder;
+}
+
 export function PhonePage({ secret, apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1:8080", fetchImpl }: { secret: string; apiUrl?: string; fetchImpl?: typeof fetch }) {
   const api = useMemo(() => new ApiClient(apiUrl, async () => secret, fetchImpl), [apiUrl, secret, fetchImpl]);
   const { shown, state } = useWatched(api);
+  const folder = useWatchedPhotos(api, shown?.document);
   if (state === "ended") {
     return (
       <main className="phone-message">
@@ -83,7 +118,7 @@ export function PhonePage({ secret, apiUrl = import.meta.env.VITE_API_URL || "ht
     );
   }
   return (
-    <>
+    <ShownPhotos.Provider value={folder}>
       {shown ? (
         <Stage api={api} shown={shown} />
       ) : (
@@ -96,7 +131,7 @@ export function PhonePage({ secret, apiUrl = import.meta.env.VITE_API_URL || "ht
           Connexion perdue, nouvel essai…
         </p>
       ) : null}
-    </>
+    </ShownPhotos.Provider>
   );
 }
 

@@ -8,7 +8,7 @@
  * les envois suivants s'y ajoutent. Comme pour un dossier relié, un fichier
  * changé ailleurs n'est ni remplacé ni supprimé (`folder.ts`).
  */
-import type { GeneratedProject } from "./common";
+import { fileBytes, type GeneratedProject } from "./common";
 import { FolderError, MANIFEST, pathParts, readManifest, syncFiles, type Disk } from "./folder";
 
 const API = "https://api.github.com";
@@ -75,8 +75,7 @@ const bytes = (text: string) => new TextEncoder().encode(text);
 const base64 = (data: Uint8Array) => btoa(Array.from(data, (b) => String.fromCharCode(b)).join(""));
 
 /** Empreinte que git donne à un fichier : dit s'il a changé sans le télécharger. */
-export async function blobSha(text: string): Promise<string> {
-  const data = bytes(text);
+export async function blobSha(data: Uint8Array): Promise<string> {
   const head = bytes(`blob ${data.length}\0`);
   const all = new Uint8Array(head.length + data.length);
   all.set(head);
@@ -91,10 +90,10 @@ interface Entry {
 }
 
 /** Lit le dépôt à un commit ; les écritures attendent dans `changes`. */
-async function repoDisk(call: Call, tree: Entry[], project: GeneratedProject): Promise<Disk & { changes: Map<string, string | null> }> {
+async function repoDisk(call: Call, tree: Entry[], project: GeneratedProject): Promise<Disk & { changes: Map<string, Uint8Array | null> }> {
   const there = new Map(tree.map((e) => [e.path, e]));
-  const wanted = new Map(project.files.map((f) => [f.path, f.content]));
-  const changes = new Map<string, string | null>();
+  const wanted = new Map(project.files.map((f) => [f.path, fileBytes(f)]));
+  const changes = new Map<string, Uint8Array | null>();
   return {
     changes,
     read: async (path) => {
@@ -105,7 +104,7 @@ async function repoDisk(call: Call, tree: Entry[], project: GeneratedProject): P
       const mine = wanted.get(path);
       if (mine !== undefined && (await blobSha(mine)) === entry.sha) return mine;
       const blob = await call<{ content: string }>("GET", `/git/blobs/${entry.sha}`);
-      return new TextDecoder().decode(Uint8Array.from(atob(blob.content.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
+      return Uint8Array.from(atob(blob.content.replace(/\s/g, "")), (c) => c.charCodeAt(0));
     },
     write: async (path, content) => {
       pathParts(path);
@@ -167,10 +166,19 @@ export async function sendToGitHub(repo: string, token: string, project: Generat
   const { written, removed, kept } = await syncFiles(disk, project);
   if (!disk.changes.size) return { url: open?.html_url ?? null, opened: false, changed: 0, kept };
 
+  // Un texte part avec l'arbre ; une photo a besoin de son propre envoi.
+  const photos = new Set(project.files.filter((f) => f.bytes).map((f) => f.path));
+  const entry = async (path: string, data: Uint8Array | null) => {
+    if (data === null) return { sha: null };
+    if (!photos.has(path)) return { content: new TextDecoder().decode(data) };
+    return { sha: (await call<{ sha: string }>("POST", "/git/blobs", { content: base64(data), encoding: "base64" })).sha };
+  };
   const at = (path: string) => (dir ? `${dir}/${path}` : path);
+  const entries = [];
+  for (const [path, data] of disk.changes) entries.push({ path: at(path), mode: "100644", type: "blob", ...(await entry(path, data)) });
   const tree = await call<{ sha: string }>("POST", "/git/trees", {
     base_tree: commit.tree.sha,
-    tree: [...disk.changes].map(([path, content]) => ({ path: at(path), mode: "100644", type: "blob", ...(content === null ? { sha: null } : { content }) })),
+    tree: entries,
   });
   const made = await call<{ sha: string }>("POST", "/git/commits", { message: `WordMobile : ${title}`, tree: tree.sha, parents: [parent] });
   const changed = written.length + removed.length;

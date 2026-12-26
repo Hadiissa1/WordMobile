@@ -292,6 +292,7 @@
           "id": "img1",
           "type": "image",
           "alt": "Produit",
+          "src": "photos/produit.jpg",
           "style": {
            "height": 60,
            "radius": "radius.sm"

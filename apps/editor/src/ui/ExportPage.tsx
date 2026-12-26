@@ -1,4 +1,5 @@
 /** Exporter : le fichier du design, le brief pour Claude Code et l'accès au serveur MCP. */
+import { missingPhotos } from "../photos/export";
 import { useEffect, useRef, useState } from "react";
 import { briefText, fileName } from "../model/brief";
 import { databaseOf, hostingOf } from "../model/services";
@@ -38,6 +39,7 @@ export function ExportPage({ design, screen, link, dirty, problems, apiUrl, code
       () => setCopied(what),
       () => setCopied("failed"),
     );
+  const lost = code.project ? missingPhotos(code.project) : [];
   const target = findTarget(design.target)?.name ?? design.target ?? "techno pas encore choisie";
   const server = design.services ? ` · ${databaseOf(design.services.database).name} et ${hostingOf(design.services.hosting).name}` : "";
 
@@ -91,6 +93,7 @@ export function ExportPage({ design, screen, link, dirty, problems, apiUrl, code
                   <>
                     <p>Le projet {CODE_TARGETS.find((t) => t.id === code.project!.target)!.name} complet : {code.project.files.length} fichiers, prêts à lancer dans leur dossier avec :</p>
                     <code>{code.project.run.join(" && ")}</code>
+                    {lost.length ? <p className="notice">{lost.length > 1 ? `${lost.length} photos manquent` : "Une photo manque"} dans ce navigateur ({lost.join(", ")}) : un carré gris la remplace. Importez-la de nouveau dans « Photos ».</p> : null}
                   </>
                 ) : (
                   <p>{code.unwritten ? `WordMobile n'écrit pas encore le code ${code.unwritten} : Claude Code l'écrit à partir du brief.` : "Le code arrive dès que le design est corrigé."}</p>

@@ -11,6 +11,7 @@ import type { Action, Shape } from "@wordmobile/schema";
 import { headerToggle, type Choice, withMarks } from "../model/behavior";
 import { articlesIn, type Article } from "../model/article";
 import { cartIn, savedName, type CartLine } from "../model/cart";
+import { placedPhotos } from "../model/photoFiles";
 import { readsKept, type Source } from "../model/form";
 import { layoutDiagram, NODE_FONT } from "../model/diagram";
 import { iconOf } from "../model/links";
@@ -18,7 +19,7 @@ import { loopOf, resolveMotion } from "../model/motion";
 import { resolveColor, resolveFont, resolveSize } from "../model/tokens";
 import { isContainer, type Container, type Design, type Element, type ElementOf, type Screen, type Tokens } from "../model/types";
 import {
-  camel, comment, dartString, fromLines, fullTheme, googleFont, indent, formUse, liveOf, Names, pascal, projectSlug, remarks, setsTop, sides, snake, splitScreens, STATE_WORD, webImage,
+  camel, comment, dartString, fromLines, fullTheme, googleFont, indent, formUse, liveOf, Names, pascal, photoFiles, projectSlug, remarks, setsTop, sides, snake, splitScreens, STATE_WORD, imageSrc,
   type CodeFile, type Dir, type FullTheme, type GeneratedProject, type Line, type Live,
 } from "./common";
 import { flutterKit as KIT } from "./kits";
@@ -559,7 +560,7 @@ class ScreenWriter {
         return use("app_input", "AppInput", [el.kind && el.kind !== "text" && ["kind", `InputKind.${el.kind}`], !!el.label && ["label", dartString(el.label)], !!el.placeholder && ["placeholder", dartString(el.placeholder)], ...typed, this.boxArg(l)]);
       }
       case "image": {
-        const src = webImage(el.src);
+        const src = imageSrc(el.src);
         const follows = !this.item && !!this.live.sheet?.follows.has(el.id);
         const said = this.item ? undefined : this.online?.catalog?.parts.get(el.id);
         if (this.item || said) {
@@ -1014,7 +1015,7 @@ const articlesFile = (list: Article[], catalog: Catalog | null = null): string =
     ...(catalog ? ["/// Les articles dessinés, en attendant ceux de la base. `row` : leur identifiant", "/// dans la table `articles` ; `order` : une commande d'exemple."] : ["/// Les articles que les écrans montrent. Remplacez-les par vos données."]),
     "const articles = <String, Article>{",
     ...list.flatMap((a) => {
-      const src = webImage(a.image?.src);
+      const src = imageSrc(a.image?.src);
       return [
         `  ${dartString(a.id)}: Article(`,
         `    ${dartString(a.title)},`,
@@ -1162,7 +1163,8 @@ void main() {
     .replace(/^ {2}url_launcher: .*\n/m, orders ? "$&" : "")
     .replace(/^ {2}flutter_svg: .*\n/m, used.has("drawing") || used.has("photo_drawing") ? "$&" : "")
     .replace(/^ {2}shared_preferences: .*\n/m, saves ? "$&" : "")
-    .replace(/^ {2}google_fonts: .*\n/m, googleFont(design.tokens.font.family) ? "$&" : "");
+    .replace(/^ {2}google_fonts: .*\n/m, googleFont(design.tokens.font.family) ? "$&" : "")
+    .replace(/ {2}uses-material-design: true\n/, placedPhotos(design).size ? "$&\n  assets:\n    - photos/\n" : "$&");
   const run = ["flutter create --platforms=android,ios .", "flutter run"];
   const file = (path: string, content: string): CodeFile => ({ path, content });
   return {
@@ -1188,6 +1190,7 @@ void main() {
       ...(used.has("search_results") ? [file("lib/search.dart", KIT["lib/search.dart"])] : []),
       ...[...used].sort().map((w) => file(`lib/widgets/${w}.dart`, KIT[`lib/widgets/${w}.dart`])),
       file("test/widget_test.dart", test),
+      ...photoFiles(design),
       file("pubspec.yaml", pubspec),
       file("analysis_options.yaml", KIT["analysis_options.kit.yaml"]),
       file(".gitignore", KIT["gitignore"]),

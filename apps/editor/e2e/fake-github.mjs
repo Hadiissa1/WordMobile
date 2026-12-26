@@ -77,10 +77,12 @@ export class FakeGitHub {
         if (e.sha === null) {
           if (!(e.path in entries)) return no(422, "GitRPC::BadObjectState");
           delete entries[e.path];
-        } else entries[e.path] = this.blob(e.content);
+        } else if (e.sha && !this.blobs.has(e.sha)) return no(422, "GitRPC::BadObjectState");
+        else entries[e.path] = e.sha ?? this.blob(e.content);
       }
       return ok({ sha: this.keepTree(entries) }, 201);
     }
+    if (method === "POST" && path === "/git/blobs") return ok({ sha: this.blob(Buffer.from(body.content, body.encoding)) }, 201);
     if (method === "POST" && path === "/git/commits") return ok({ sha: this.commit(body.tree, body.parents) }, 201);
     if (method === "POST" && path === "/git/refs") {
       const name = body.ref.replace("refs/heads/", "");

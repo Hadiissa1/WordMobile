@@ -32,7 +32,7 @@ import com.example.app.theme.AppColors
 import com.example.app.theme.AppText
 import com.example.app.theme.MotionToken
 
-/** Image ; tant que le design n'a pas son adresse, un dessin d'exemple ou un emplacement coloré. */
+/** Image : une adresse, ou une photo du dossier `assets/photos`. Sans l'une ni l'autre, un dessin d'exemple ou un emplacement coloré. */
 @Composable
 fun AppPicture(
     alt: String,
@@ -64,7 +64,7 @@ fun AppPicture(
     ) {
         if (src != null && !failed) {
             AsyncImage(
-                model = src,
+                model = if (src.startsWith("photos/")) "file:///android_asset/$src" else src,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = fit,

@@ -5,8 +5,8 @@ import 'box_style.dart';
 import 'motion.dart';
 import 'photo_drawing.dart';
 
-/// Image ; tant que le design n'a pas son adresse, un dessin d'exemple ou un
-/// emplacement coloré.
+/// Image : une adresse, ou une photo du dossier `photos`. Sans l'une ni
+/// l'autre, un dessin d'exemple ou un emplacement coloré.
 class AppPicture extends StatelessWidget {
   const AppPicture({
     super.key,
@@ -67,6 +67,8 @@ class AppPicture extends StatelessWidget {
       ),
       child: src == null
           ? empty
+          : src!.startsWith('photos/')
+          ? Image.asset(src!, fit: fit, errorBuilder: (_, _, _) => empty)
           : Image.network(src!, fit: fit, errorBuilder: (_, _, _) => empty),
     );
     return Semantics(

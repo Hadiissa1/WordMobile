@@ -1,4 +1,5 @@
-/** Une archive zip sans compression : assez pour un projet de quelques dizaines de fichiers texte. */
+/** Une archive zip sans compression : assez pour un projet de quelques dizaines de fichiers. */
+import { fileBytes, type CodeFile } from "./common";
 
 const TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
   for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
@@ -20,7 +21,7 @@ function block(size: number, fields: [at: number, bytes: 2 | 4, value: number][]
   return out;
 }
 
-export function zip(files: { path: string; content: string }[], now = new Date()): Uint8Array<ArrayBuffer> {
+export function zip(files: Pick<CodeFile, "path" | "content" | "bytes">[], now = new Date()): Uint8Array<ArrayBuffer> {
   const text = new TextEncoder();
   const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
   const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
@@ -30,7 +31,7 @@ export function zip(files: { path: string; content: string }[], now = new Date()
   let indexSize = 0;
   for (const f of files) {
     const name = text.encode(f.path);
-    const data = text.encode(f.content);
+    const data = fileBytes(f);
     // Champs communs aux deux en-têtes ; le bit 11 dit que les noms sont en UTF-8.
     const common = (at: number): [number, 2 | 4, number][] => [[at, 2, 20], [at + 2, 2, 0x800], [at + 6, 2, time], [at + 8, 2, date], [at + 10, 4, crc32(data)], [at + 14, 4, data.length], [at + 18, 4, data.length], [at + 22, 2, name.length]];
     body.push(block(30, [[0, 4, 0x04034b50], ...common(4)]), name, data);

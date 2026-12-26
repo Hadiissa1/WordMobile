@@ -80,6 +80,16 @@ export function PlaceMarker({ phone, root, place }: { phone: HTMLElement | null;
   );
 }
 
+/** L'image où la photo irait. */
+export function ImageMarker({ phone, id }: { phone: HTMLElement | null; id: string }) {
+  const box = phone && measureBoxes(phone).find((b) => b.id === id);
+  return box ? (
+    <div className="image-marker" style={box.rect} data-testid="image-marker">
+      <span>Mettre ici</span>
+    </div>
+  ) : null;
+}
+
 /** Calque posé sur le téléphone pendant qu'on entoure une zone. */
 export function ZoneOverlay({ phone, onZone }: { phone: () => HTMLElement | null; onZone: (zone: Zone | null) => void }) {
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -143,7 +153,7 @@ export function shownName(el: Element): string {
   return !text ? el.id : text.length > 32 ? `${text.slice(0, 31).trimEnd()}…` : text;
 }
 
-export function ZoneBar({ root, selected, place, circling, onCircle, onAdd, onMore, onAskInsert, onAskEdit, onProps, onPlace, onClear }: {
+export function ZoneBar({ root, selected, place, circling, onCircle, onAdd, onPhoto, onMore, onAskInsert, onAskEdit, onProps, onPlace, onClear }: {
   root: Element;
   selected: Element | null;
   place: Place | null;
@@ -151,6 +161,8 @@ export function ZoneBar({ root, selected, place, circling, onCircle, onAdd, onMo
   onCircle: () => void;
   /** Ajoute une entrée de la palette à la place choisie. */
   onAdd: (key: string) => void;
+  /** Choisir une photo du dossier pour cette place. */
+  onPhoto: () => void;
   onMore: () => void;
   onAskInsert: () => void;
   onAskEdit: () => void;
@@ -175,6 +187,9 @@ export function ZoneBar({ root, selected, place, circling, onCircle, onAdd, onMo
       <>
         <button type="button" className="primary" onClick={onAskInsert}>
           ✦ Avec l'IA
+        </button>
+        <button type="button" onClick={onPhoto}>
+          Ma photo
         </button>
         {QUICK.map((q) => (
           <button key={q.key} type="button" onClick={() => onAdd(q.key)}>

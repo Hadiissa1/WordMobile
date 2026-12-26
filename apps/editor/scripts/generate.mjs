@@ -17,6 +17,7 @@ if (!["react-native", "flutter", "swiftui", "jetpack-compose"].includes(target) 
 const vite = await createServer({ root, configFile: false, server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true } });
 try {
   const { generateProject } = await vite.ssrLoadModule("/src/codegen/index.ts");
+  const { withPhotos } = await vite.ssrLoadModule("/src/photos/export.ts");
   const { TEMPLATES } = await vite.ssrLoadModule("/src/model/templates/index.ts");
   const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
   const designs = {
@@ -27,11 +28,11 @@ try {
   const [database, hosting] = (process.env.SERVICES ?? "").split(",");
   for (const id of wanted.length ? wanted : Object.keys(designs)) {
     if (!designs[id]) throw new Error(`modèle inconnu : ${id} (${Object.keys(designs).join(", ")})`);
-    const project = generateProject(hosting ? { ...designs[id], services: { database, hosting } } : designs[id], target);
+    const project = withPhotos(generateProject(hosting ? { ...designs[id], services: { database, hosting } } : designs[id], target));
     for (const f of project.files) {
       const path = join(resolve(out), id, f.path);
       mkdirSync(dirname(path), { recursive: true });
-      writeFileSync(path, f.content);
+      writeFileSync(path, f.bytes ?? f.content);
     }
     console.log(`${id} : ${project.files.length} fichiers`);
   }

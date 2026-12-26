@@ -11,7 +11,7 @@ import { loopOf, resolveMotion } from "../model/motion";
 import { walk } from "../model/tree";
 import { isContainer, type Container, type Design, type Element, type ElementOf, type Screen, type Tokens } from "../model/types";
 import {
-  camel, comment, fromLines, fullTheme, googleFont, indent, formUse, liveOf, Names, pascal, projectSlug, remarks, setsTop, sides, splitScreens, STATE_WORD, tsString, webImage,
+  camel, comment, fromLines, fullTheme, googleFont, indent, formUse, liveOf, Names, pascal, photoFiles, projectSlug, remarks, setsTop, sides, splitScreens, STATE_WORD, tsString, imageSrc,
   type CodeFile, type Dir, type GeneratedProject, type Line, type Live,
 } from "./common";
 import { accountsIn, type ScreenAccount } from "../model/account";
@@ -563,7 +563,7 @@ class ScreenWriter {
       }
       case "image": {
         const props = this.box(el, ctx, ctx.dir === "column" && !el.style?.width ? [["alignSelf", "'stretch'"]] : []);
-        const src = webImage(el.src);
+        const src = imageSrc(el.src);
         const said = this.catalog?.parts.get(el.id);
         if (this.item || said)
           return this.tag(el.id, use("Picture"), [testID, this.item ? "src={item.src}" : `src={${this.read()}.src(${tsString(said!.id)}${src ? `, ${tsString(src)}` : ""})}`, this.item ? "alt={item.title}" : `alt={${this.read()}.alt(${tsString(said!.id)}, ${tsString(el.alt)})}`, el.fit === "contain" ? 'fit="contain"' : undefined, this.attr("color", ink()), onPress, m.press, m.entering, this.style(el, props)]);
@@ -972,7 +972,7 @@ const articlesFile = (list: Article[], catalog: Catalog | null): string =>
     catalog ? "/** Les articles dessinés, en attendant ceux de la base. `row` : leur identifiant dans la table `articles` ; `order` : une commande d'exemple. */" : "/** Les articles que les écrans montrent. Remplacez-les par vos données. */",
     "export const articles = {",
     ...list.flatMap((a) => {
-      const src = webImage(a.image?.src);
+      const src = imageSrc(a.image?.src);
       return [
         `  ${tsString(a.id)}: {`,
         `    title: ${tsString(a.title)},`,
@@ -1159,6 +1159,7 @@ export function reactNativeProject(design: Design, only?: string): GeneratedProj
       ...(catalog ? [file("src/catalog.ts", KIT["src/catalog.ts"])] : []),
       ...(cart ? [file("src/cart.ts", design.services ? emptyCart(catalog ? onlineCart(KIT["src/cart.ts"]) : KIT["src/cart.ts"]) : KIT["src/cart.ts"]), file("src/cartItems.ts", cartFile(cart.lines, design.services && cart.fees)), ...(design.services ? [file("src/api.ts", accounts ? signedApi(KIT["src/api.ts"]) : KIT["src/api.ts"])] : [])] : []),
       ...(used.has("SearchResults") ? [file("src/search.ts", KIT["src/search.ts"])] : []),
+      ...photoFiles(design),
       file("index.ts", KIT["index.ts"]),
       file("package.json", `${JSON.stringify(pkg, null, 2)}\n`),
       file("app.json", `${JSON.stringify(appJson, null, 2)}\n`),

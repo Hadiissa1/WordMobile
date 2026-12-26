@@ -227,8 +227,8 @@ class Dir {
     }
     let next = "";
     return {
-      getFile: async () => ({ text: async () => this.files.get(name)! }),
-      createWritable: async () => ({ write: async (t: string) => void (next = t), close: async () => void this.files.set(name, next) }),
+      getFile: async () => ({ arrayBuffer: async () => new TextEncoder().encode(this.files.get(name)!).buffer }),
+      createWritable: async () => ({ write: async (b: Uint8Array) => void (next = new TextDecoder().decode(b)), close: async () => void this.files.set(name, next) }),
     };
   }
   async removeEntry(name: string) {
@@ -295,7 +295,7 @@ describe("dossier relié", () => {
     const open = src.getFileHandle.bind(src);
     src.getFileHandle = async (name, o) => {
       const h = await open(name, o);
-      return o?.create ? { ...h, createWritable: async () => ({ write: async (t: string) => void src.files.set(name, t), close: async () => Promise.reject(new Error("coupé")) }) } : h;
+      return o?.create ? { ...h, createWritable: async () => ({ write: async (b: Uint8Array) => void src.files.set(name, new TextDecoder().decode(b)), close: async () => Promise.reject(new Error("coupé")) }) } : h;
     };
     await expect(syncFolder(handle(dir), next)).rejects.toThrow("coupé");
     src.getFileHandle = open;

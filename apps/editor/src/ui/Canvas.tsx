@@ -1,15 +1,17 @@
 /** Le téléphone : l'écran courant dans un cadre à la taille réelle de l'appareil. */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import { DEVICES, isContainer, type Screen, type Tokens } from "../model/types";
 import type { Theme } from "../model/tokens";
 import { findById } from "../model/tree";
+import { photoTarget, type PhotoTarget } from "../model/photoFiles";
 import { placeIn, type Place, type Zone } from "../model/zone";
 import { ScreenView } from "../render/Renderer";
 import type { DragHandlers } from "./dnd";
 import { TextEdit, writtenText, type WrittenText } from "./TextEdit";
+import { dragsPhoto, PHOTO_MIME } from "./PhotosPanel";
 import { SelectionBar, type SelectionActions } from "./SelectionBar";
 import { FRAME, usePhoneScale } from "./usePhoneScale";
-import { measureBoxes, phonePoint, PlaceMarker, ZoneOverlay } from "./zone";
+import { ImageMarker, measureBoxes, phonePoint, PlaceMarker, ZoneOverlay } from "./zone";
 
 export interface CanvasProps {
   dnd?: DragHandlers;
@@ -34,11 +36,13 @@ export interface CanvasProps {
   zoom?: number | null;
   /** Dit l'échelle qui remplit la place, pour partir d'elle en zoomant. */
   onFit?: (scale: number) => void;
+  /** Une photo est tenue (`held`) : le prochain toucher dit où elle va. Elle peut aussi arriver en glissant. */
+  photo?: { held: boolean; put: (target: PhotoTarget | null, dropped?: string | File[]) => void };
   /** Change pour rejouer les animations : un nouvel écran est monté. */
   run?: number;
 }
 
-export function Canvas({ screen, tokens, theme, selected, flagged, onSelect, onNotes, onWrite, dnd, place, circling, onZone, zoom, onFit, actions, run = 0 }: CanvasProps) {
+export function Canvas({ screen, tokens, theme, selected, flagged, onSelect, onNotes, onWrite, dnd, place, circling, onZone, zoom, onFit, actions, photo, run = 0 }: CanvasProps) {
   const [phone, setPhone] = useState<HTMLDivElement | null>(null);
   const [writing, setWriting] = useState<string | null>(null);
   const click = useRef({ clientX: 0, clientY: 0 });
@@ -59,12 +63,53 @@ export function Canvas({ screen, tokens, theme, selected, flagged, onSelect, onN
     const el = id ? findById(screen.root, id) : null;
     if (onWrite && !circling && el && writtenText(el)) setWriting(el.id);
   };
+  // Où irait la photo tenue ou glissée.
+  const [aim, setAim] = useState<PhotoTarget | null>(null);
+  const held = photo?.held ?? false;
+  useEffect(() => setAim(null), [held, screen]);
+  const aimed = (e: { clientX: number; clientY: number }): PhotoTarget | null => {
+    if (!phone) return null;
+    const { x, y } = phonePoint(phone, e);
+    return photoTarget(screen.root, measureBoxes(phone), x, y);
+  };
+  const follow = (e: { clientX: number; clientY: number }) => {
+    const next = aimed(e);
+    setAim((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
+  };
+  const left = (e: MouseEvent) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setAim(null);
+  };
+  const placing = photo && {
+    onPointerMove: held ? follow : undefined,
+    onPointerLeave: () => setAim(null),
+    onDragOverCapture: (e: DragEvent) => {
+      if (!dragsPhoto(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      follow(e);
+    },
+    onDragLeave: left,
+    onDropCapture: (e: DragEvent) => {
+      if (!dragsPhoto(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setAim(null);
+      photo.put(aimed(e), e.dataTransfer.getData(PHOTO_MIME) || [...e.dataTransfer.files]);
+    },
+  };
   return (
-    <div className={`canvas${zoom ? " zoomed" : ""}`} ref={box} onClick={() => onSelect(null)}>
+    <div className={`canvas${zoom ? " zoomed" : ""}${held ? " placing" : ""}`} ref={box} onClick={() => (held ? photo?.put(null) : onSelect(null))}>
       <div className="phone-room" style={{ width: (device.width + FRAME) * scale, height: (device.height + FRAME) * scale }}>
-      <div className="phone" ref={setPhone} style={{ width: device.width, height: device.height, transform: `scale(${scale})` }} data-theme={theme} onClickCapture={(e) => (click.current = { clientX: e.clientX, clientY: e.clientY })} onDoubleClick={(e) => write(e.target)}>
+      <div className="phone" ref={setPhone} style={{ width: device.width, height: device.height, transform: `scale(${scale})` }} data-theme={theme} {...placing} onClickCapture={(e) => {
+        click.current = { clientX: e.clientX, clientY: e.clientY };
+        const target = held ? aimed(e) : null;
+        if (!target) return;
+        e.stopPropagation();
+        photo?.put(target);
+      }} onDoubleClick={(e) => write(e.target)}>
         <ScreenView key={`${screen.id}-${run}`} root={screen.root} tokens={tokens} theme={theme} selected={selected} flagged={flagged} onSelect={pick} onNotes={onNotes} dnd={dnd} animate />
-        {place && !dnd?.indicator ? <PlaceMarker phone={phone} root={screen.root} place={place} /> : null}
+        {aim?.kind === "place" ? <PlaceMarker phone={phone} root={screen.root} place={aim.place} /> : aim ? <ImageMarker phone={phone} id={aim.id} /> : null}
+        {place && !aim && !dnd?.indicator ? <PlaceMarker phone={phone} root={screen.root} place={place} /> : null}
         {phone && written ? (
           <TextEdit
             key={`${screen.id}-${written.id}`}
@@ -79,7 +124,7 @@ export function Canvas({ screen, tokens, theme, selected, flagged, onSelect, onN
         {circling && onZone ? <ZoneOverlay phone={() => phone} onZone={onZone} /> : null}
       </div>
       </div>
-      {actions && phone && chosen && !written && !place && !circling && !dnd?.indicator ? <SelectionBar phone={phone} el={chosen} tokens={tokens} theme={theme} scale={scale} onWrite={onWrite && writtenText(chosen) ? () => setWriting(chosen.id) : undefined} actions={actions} /> : null}
+      {actions && phone && chosen && !written && !place && !circling && !held && !dnd?.indicator ? <SelectionBar phone={phone} el={chosen} tokens={tokens} theme={theme} scale={scale} onWrite={onWrite && writtenText(chosen) ? () => setWriting(chosen.id) : undefined} actions={actions} /> : null}
     </div>
   );
 }

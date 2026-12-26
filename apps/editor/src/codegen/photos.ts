@@ -1,4 +1,5 @@
 /** Les dessins d'exemple dont une application a besoin, écrits dans son langage. */
+import { photoSrc, placedPhotos } from "../model/photoFiles";
 import { photosIn, type PhotoShape } from "../model/photos";
 import type { Design } from "../model/types";
 import { dartString, kotlinString, swiftString, tsString } from "./common";
@@ -11,6 +12,10 @@ export function tsPhotos(design: Design): string {
   const shape = (s: PhotoShape) => `{ ${[`path: ${tsString(s.path)}`, s.fill && `fill: '${s.fill}'`, s.stroke && `stroke: '${s.stroke}'`, s.width && `width: ${s.width}`, s.opacity && `opacity: ${s.opacity}`].filter(Boolean).join(", ")} },`;
   return file(
     "import type { PhotoDrawingData } from './components/PhotoDrawing';", "",
+    "/** Vos photos, rangées dans le dossier photos/. */",
+    "export const PHOTO_FILES: Record<string, number> = {",
+    [...placedPhotos(design).keys()].sort().map((name) => `  '${photoSrc(name)}': require('../${photoSrc(name)}'),`),
+    "};", "",
     "/**", ABOUT.map((l) => ` * ${l}`), " */",
     "export const PHOTOS: PhotoDrawingData[] = [",
     photosIn(design).flatMap((p) => ["  {", `    words: /${p.words}/,`, `    sky: ['${p.sky[0]}', '${p.sky[1]}'],`, ...(p.scene ? ["    scene: true,"] : []), "    shapes: [", ...p.shapes.map((s) => `      ${shape(s)}`), "    ],", "  },"]),

@@ -11,7 +11,7 @@
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "e2e": "node --test --test-concurrency=1 e2e/start.e2e.mjs e2e/studio.e2e.mjs e2e/editor.e2e.mjs e2e/mcp.e2e.mjs e2e/ai.e2e.mjs e2e/review.e2e.mjs e2e/project.e2e.mjs e2e/compare.e2e.mjs e2e/history.e2e.mjs e2e/notes.e2e.mjs e2e/flow.e2e.mjs e2e/phone.e2e.mjs e2e/pages.e2e.mjs e2e/zone.e2e.mjs e2e/check.e2e.mjs e2e/states.e2e.mjs e2e/taste.e2e.mjs e2e/recreate.e2e.mjs e2e/import.e2e.mjs e2e/voice.e2e.mjs e2e/data.e2e.mjs e2e/code.e2e.mjs e2e/github.e2e.mjs e2e/live.e2e.mjs e2e/touch.e2e.mjs e2e/contract.e2e.mjs e2e/catalog.e2e.mjs",
+    "e2e": "node --test --test-concurrency=1 e2e/start.e2e.mjs e2e/studio.e2e.mjs e2e/editor.e2e.mjs e2e/mcp.e2e.mjs e2e/ai.e2e.mjs e2e/review.e2e.mjs e2e/project.e2e.mjs e2e/compare.e2e.mjs e2e/history.e2e.mjs e2e/notes.e2e.mjs e2e/flow.e2e.mjs e2e/phone.e2e.mjs e2e/pages.e2e.mjs e2e/zone.e2e.mjs e2e/photos.e2e.mjs e2e/check.e2e.mjs e2e/states.e2e.mjs e2e/taste.e2e.mjs e2e/recreate.e2e.mjs e2e/import.e2e.mjs e2e/voice.e2e.mjs e2e/data.e2e.mjs e2e/code.e2e.mjs e2e/github.e2e.mjs e2e/live.e2e.mjs e2e/touch.e2e.mjs e2e/contract.e2e.mjs e2e/catalog.e2e.mjs",
     "fake-claude": "node e2e/fake-claude.mjs",
     "e2e:mcp": "node --test e2e/mcp.e2e.mjs"
   },

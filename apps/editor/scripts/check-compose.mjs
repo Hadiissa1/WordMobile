@@ -28,6 +28,8 @@ for (const id of ids) {
   packages.add(pkg);
   const src = join("app/src/main/kotlin", ...pkg.split("."));
   cpSync(join(dir, id, src), join(all, src), { recursive: true });
+  const assets = join(dir, id, "app/src/main/assets");
+  if (existsSync(assets)) cpSync(assets, join(main, "assets"), { recursive: true });
   for (const f of readdirSync(join(all, src, "screens")).sort()) {
     const name = f.replace(/\.kt$/, "");
     screens.push(`        Case("${id}-${name}") { ${pkg}.theme.AppTheme { ${pkg}.screens.${name}() } },`);

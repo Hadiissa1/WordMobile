@@ -7,6 +7,8 @@ import { shownColors, tokenName } from "./fields";
 
 export interface SelectionActions {
   onAi: () => void;
+  /** Choisir la photo de cette image. */
+  onPhoto: (id: string) => void;
   onColor: (id: string, field: "bg" | "color", ref: string) => void;
   onCopy: (id: string) => void;
   onRemove: (id: string) => void;
@@ -54,6 +56,11 @@ export function SelectionBar({ phone, el, tokens, theme, scale, onWrite, actions
       <button type="button" className="with-ai" aria-label="Modifier avec l'IA" title="Modifier avec l'IA" onClick={actions.onAi}>
         <UiIcon name="spark" size={16} /> IA
       </button>
+      {el.type === "image" ? (
+        <button type="button" aria-label="Choisir la photo" title="Choisir la photo" onClick={() => actions.onPhoto(el.id)}>
+          <UiIcon name="image" size={18} />
+        </button>
+      ) : null}
       {onWrite ? (
         <button type="button" aria-label="Écrire dedans" title="Écrire dedans (ou double-clic)" onClick={onWrite}>
           Aa

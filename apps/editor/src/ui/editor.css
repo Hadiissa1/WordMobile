@@ -924,9 +924,9 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 .studio > .topbar { background: none; border: 0; flex-wrap: nowrap; gap: 8px; min-height: 64px; padding: 10px 16px 6px; }
 .studio .brand > span { display: none; }
 .studio .brand svg { width: 38px; height: 38px; }
-.studio .project { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
-.studio .project-name { width: 150px; padding: 1px 6px; font-size: 15px; font-weight: 700; }
-.studio .target-chip { padding: 0 7px; background: none; color: var(--muted); font-size: 12px; font-weight: 500; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.studio .project { display: flex; flex: 0 1 150px; flex-direction: column; align-items: flex-start; min-width: 76px; }
+.studio .project-name { width: 100%; padding: 1px 6px; font-size: 15px; font-weight: 700; }
+.studio .target-chip { padding: 0 7px; background: none; color: var(--muted); font-size: 12px; font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .studio .toolbar, .studio .stage-bar, .studio .cloud { gap: 6px; }
 .studio .stage-bar { margin: 0 auto; }
 .studio .cloud { margin: 0; }
@@ -1005,7 +1005,12 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 .more-style summary { cursor: pointer; color: var(--accent); font-weight: 600; }
 
 /* Moins large : les boutons du haut ne gardent que leur icône. */
-@media (max-width: 1500px) { .studio .toolbar .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@media (max-width: 1500px) {
+  .studio .toolbar .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .studio > .topbar:has(.link-info) .stage-bar > .replay { display: none; }
+  .studio .link-info { max-width: 64px; }
+}
+@media (max-width: 1200px) { .studio > .topbar .stage-bar > .replay { display: none; } }
 @media (max-width: 1360px) {
   .studio .cloud .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .studio > .workspace { grid-template-columns: 76px 224px minmax(0, 1fr) 280px; }
@@ -1022,7 +1027,7 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
   .studio > .topbar { gap: 5px; min-height: 50px; padding: 5px 8px; }
   .studio .toolbar, .studio .stage-bar, .studio .cloud { gap: 4px; }
   .studio .brand svg { width: 32px; height: 32px; }
-  .studio .project { flex: 0 1 84px; }
+  .studio .project { flex: 0 1 84px; min-width: 0; }
   .studio .project-name { width: 100%; padding-inline: 4px; }
   .studio .target-chip { max-width: 100%; padding-inline: 4px; }
   .studio .cloud .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -1185,3 +1190,34 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 @keyframes demo-press { 0%, 20%, 45%, 100% { transform: none; } 30% { transform: scale(0.84); } }
 @keyframes demo-count { 0% { content: "0"; } 6% { content: "17"; } 12% { content: "46"; } 18% { content: "81"; } 24% { content: "109"; } 30%, 100% { content: "128"; } }
 @media (prefers-reduced-motion: reduce) { .demo i, .demo .demo-float, .demo-count::after { animation: none; } }
+
+/* Le dossier « Photos » : importer, puis choisir l'endroit de chacune. */
+.photos { flex: none; container-type: inline-size; display: flex; flex-direction: column; gap: 10px; min-height: 260px; border-radius: 16px; }
+.photos.over { outline: 2px dashed var(--accent); outline-offset: 4px; background: #f5f2ff; }
+.photos .panel-title, .photos p { margin: 0; }
+.photos-import { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border: 2px dashed #cbc1ff; border-radius: 13px; color: var(--accent); font-weight: 600; white-space: normal; }
+.photos-waiting { padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font-size: 13px; line-height: 1.4; }
+.photos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 12px 10px; margin: 0; padding: 0; list-style: none; }
+.photos-grid li { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.photo-card { padding: 0; aspect-ratio: 1; overflow: hidden; border: 0; border-radius: 13px; background: var(--field); cursor: grab; }
+.photo-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.photo-card:hover:not(:disabled) { box-shadow: 0 0 0 2px #c9bcff; }
+.held .photo-card { box-shadow: 0 0 0 3px var(--accent); }
+button.photo-name { flex: none; min-height: 0; padding: 3px 0 2px; line-height: 1.35; border: 0; background: none; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
+button.photo-name:hover { background: none; color: var(--accent); }
+input.photo-name { width: 100%; padding: 2px 4px; font-size: 12px; }
+.photo-foot { display: flex; align-items: center; justify-content: space-between; gap: 2px; color: var(--muted); font-size: 11px; line-height: 1.2; }
+.photo-foot .placed { color: #18794e; }
+.photo-foot button { flex: none; min-height: 28px; padding: 0 5px; color: var(--muted); }
+.wm-own-photo { position: absolute; inset: 0; min-height: 0; user-select: none; }
+.placing .phone, .placing .phone * { cursor: copy; }
+.image-marker { position: absolute; z-index: 6; display: grid; place-items: center; border: 3px solid var(--accent); border-radius: 12px; background: rgba(98, 69, 231, .22); pointer-events: none; }
+.image-marker span { padding: 3px 12px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.studio .dock > .photo-held { display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; }
+.photo-held .zone-bar-text { flex: 1; white-space: normal; }
+.own-photo { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 12px; }
+.own-photo-head { display: flex; align-items: center; gap: 10px; }
+.own-photo-head > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.own-photo-head img { width: 52px; height: 52px; flex: none; border-radius: 10px; object-fit: cover; }
+.own-photo-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.own-photo input[type="range"] { width: 100%; accent-color: var(--accent); }

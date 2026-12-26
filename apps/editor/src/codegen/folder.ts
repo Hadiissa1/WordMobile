@@ -6,7 +6,9 @@
  * l'empreinte de chaque fichier écrit : un fichier changé ailleurs (par la
  * personne ou par Claude Code) n'est ni remplacé ni supprimé.
  */
-import type { GeneratedProject } from "./common";
+import { fileBytes, type GeneratedProject } from "./common";
+
+type Bytes = Uint8Array<ArrayBuffer>;
 
 export const MANIFEST = "wordmobile.generated.json";
 const FORMAT = "wordmobile-generated/1";
@@ -31,15 +33,15 @@ export class FolderError extends Error {}
 
 /** Là où le projet est écrit : un dossier de l'ordinateur, ou un dépôt GitHub (`github.ts`). */
 export interface Disk {
-  read: (path: string) => Promise<string | null>;
-  write: (path: string, content: string) => Promise<void>;
+  read: (path: string) => Promise<Bytes | null>;
+  write: (path: string, content: Bytes) => Promise<void>;
   remove: (path: string) => Promise<void>;
 }
 
 const missing = (e: unknown) => e instanceof Error && e.name === "NotFoundError";
 
-async function hash(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+async function hash(data: Bytes): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", data);
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
@@ -66,18 +68,18 @@ async function locate(root: FileSystemDirectoryHandle, path: string, create: boo
   return [dir, name];
 }
 
-async function read(root: FileSystemDirectoryHandle, path: string): Promise<string | null> {
+async function read(root: FileSystemDirectoryHandle, path: string): Promise<Bytes | null> {
   const at = await locate(root, path, false);
   if (!at) return null;
   try {
-    return await (await (await at[0].getFileHandle(at[1])).getFile()).text();
+    return new Uint8Array(await (await (await at[0].getFileHandle(at[1])).getFile()).arrayBuffer());
   } catch (e) {
     if (missing(e)) return null;
     throw e;
   }
 }
 
-async function write(root: FileSystemDirectoryHandle, path: string, content: string): Promise<void> {
+async function write(root: FileSystemDirectoryHandle, path: string, content: Bytes): Promise<void> {
   const [dir, name] = (await locate(root, path, true))!;
   const out = await (await dir.getFileHandle(name, { create: true })).createWritable();
   await out.write(content);
@@ -94,10 +96,10 @@ const folderDisk = (root: FileSystemDirectoryHandle): Disk => ({
 });
 
 export async function readManifest(disk: Pick<Disk, "read">): Promise<Manifest | null> {
-  const text = await disk.read(MANIFEST);
-  if (text === null) return null;
+  const data = await disk.read(MANIFEST);
+  if (data === null) return null;
   try {
-    const m = JSON.parse(text) as Manifest;
+    const m = JSON.parse(new TextDecoder().decode(data)) as Manifest;
     const hashes = (v: unknown) => Array.isArray(v) && v.every((h) => typeof h === "string");
     if (m?.format === FORMAT && typeof m.slug === "string" && m.files && typeof m.files === "object" && Object.values(m.files).every(hashes)) return m;
   } catch {
@@ -137,15 +139,16 @@ export async function syncFiles(disk: Disk, project: GeneratedProject): Promise<
   const old = (await readManifest(disk))?.files ?? {};
   const result: Synced = { written: [], removed: [], kept: [] };
   const next: Manifest["files"] = {};
-  const todo: { path: string; content: string }[] = [];
+  const todo: { path: string; data: Bytes }[] = [];
   const known = (path: string) => (Object.hasOwn(old, path) ? old[path] : []);
-  for (const { path, content } of project.files) {
-    const [mine, found] = [await hash(content), await disk.read(path)];
+  for (const f of project.files) {
+    const [path, data] = [f.path, fileBytes(f)];
+    const [mine, found] = [await hash(data), await disk.read(path)];
     const there = found === null ? null : await hash(found);
     if (there === mine) next[path] = [mine];
     else if (there === null || known(path).includes(there)) {
       next[path] = [...known(path), mine];
-      todo.push({ path, content });
+      todo.push({ path, data });
     } else {
       result.kept.push(path);
       if (known(path).length) next[path] = known(path);
@@ -162,11 +165,11 @@ export async function syncFiles(disk: Disk, project: GeneratedProject): Promise<
       next[path] = old[path];
     } else result.kept.push(path);
   }
-  const save = (files: Manifest["files"]) => disk.write(MANIFEST, `${JSON.stringify({ format: FORMAT, target: project.target, slug: project.slug, files } satisfies Manifest, null, 2)}\n`);
+  const save = (files: Manifest["files"]) => disk.write(MANIFEST, new TextEncoder().encode(`${JSON.stringify({ format: FORMAT, target: project.target, slug: project.slug, files } satisfies Manifest, null, 2)}\n`));
   // Avant d'écrire : si l'onglet se ferme au milieu, chaque fichier reste reconnu.
   if (todo.length || gone.length) await save(next);
   for (const f of todo) {
-    await disk.write(f.path, f.content);
+    await disk.write(f.path, f.data);
     next[f.path] = next[f.path].slice(-1);
     result.written.push(f.path);
   }

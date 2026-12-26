@@ -1,5 +1,13 @@
-/** Le dessin d'exemple d'une image, dans l'éditeur et l'aperçu. */
+/** Une image, dans l'éditeur et l'aperçu : la photo de la personne, sinon un dessin d'exemple. */
+import type { ReactNode } from "react";
 import type { PhotoDrawing as Drawing } from "../model/photos";
+import { usePhotoUrl } from "../photos/folder";
+
+/** La photo du dossier que désigne `src` ; `children` si elle n'y est pas. */
+export function PhotoOr({ src, alt, fit = "cover", children }: { src?: string; alt: string; fit?: "cover" | "contain"; children: ReactNode }) {
+  const url = usePhotoUrl(src);
+  return url ? <img className="wm-photo wm-own-photo" src={url} alt={alt} draggable={false} style={{ objectFit: fit }} /> : children;
+}
 
 export function PhotoDrawing({ drawing, alt }: { drawing: Drawing; alt: string }) {
   return (

@@ -17,7 +17,7 @@ import { isContainer, type Container, type Design, type Element, type Screen, ty
 import { iconPath } from "../render/icons";
 import { block, KOTLIN, printer, type Arg, type Block, type Doc } from "./blocks";
 import {
-  appTitle, camel, comment, fromLines, fullTheme, googleFont, indent, kotlinString as str, formUse, liveOf, Names, pascal, projectSlug, remarks, setsTop, sides, splitScreens, STATE_WORD, webImage,
+  appTitle, camel, comment, fromLines, fullTheme, googleFont, indent, kotlinString as str, formUse, liveOf, Names, pascal, photoFiles, projectSlug, remarks, setsTop, sides, splitScreens, STATE_WORD, imageSrc,
   type CodeFile, type FullTheme, type GeneratedProject, type Line, type Live,
 } from "./common";
 import type { Catalog, More } from "./catalog";
@@ -472,7 +472,7 @@ class ScreenWriter {
         return block("AppInput", [mod(), el.kind && el.kind !== "text" && ["kind", `InputKind.${cap(el.kind)}`], !!el.label && ["label", str(el.label)], !!el.placeholder && ["placeholder", str(el.placeholder)], ...typed, this.boxArg(el)]);
       }
       case "image": {
-        const src = webImage(el.src);
+        const src = imageSrc(el.src);
         const width = resolveSize(this.tokens, el.style?.width);
         const follows = !this.item && !!this.live.sheet?.follows.has(el.id);
         const said = this.item ? undefined : this.online?.catalog?.parts.get(el.id);
@@ -763,7 +763,7 @@ const withLines = (kit: string): string => kit.replace(/(private fun find\(id: S
 
 const articlesFile = (list: Article[], catalog: Catalog | null): string => {
   const one = ({ id, title, price, initials, detail, image }: Article) => {
-    const src = webImage(image?.src);
+    const src = imageSrc(image?.src);
     return block("Article", [[null, str(title)], !!price && ["price", str(price)], !!initials && ["initials", str(initials)], !!detail && ["detail", str(detail)], !!src && ["src", str(src)], !!image && ["alt", str(image.alt)], !!catalog?.rows.has(id) && ["row", str(catalog.rows.get(id)!)], !!catalog?.papers.has(id) && ["order", "true"]]);
   };
   return ["package com.example.app.data", "", ...(catalog ? ["/**", " * Les articles dessinés, en attendant ceux de la base. `row` : leur identifiant", " * dans la table `articles` ; `order` : une commande d'exemple.", " */"] : ["/** Les articles que les écrans montrent. Remplacez-les par vos données. */"]), "val articles = mapOf(", ...list.flatMap((a) => indent(print(one(a), undefined, KOTLIN.width - 4, `${str(a.id)} to `, ","), 4).map((l) => l.text)), ")", ""].join("\n");
@@ -949,6 +949,7 @@ ${
       // Un serveur essayé sur l'ordinateur répond en http, ce qu'Android refuse sinon.
       ...(server ? [file("app/src/debug/AndroidManifest.xml", KIT["app/debug.AndroidManifest.xml"])] : []),
       file("app/src/main/res/values/strings.xml", `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="app_name">${appTitle(design.project)}</string>\n</resources>\n`),
+      ...photoFiles(design, "app/src/main/assets/photos"),
       file("app/build.gradle.kts", gradle),
       file("build.gradle.kts", KIT["build.gradle.kts"]),
       file("settings.gradle.kts", KIT["settings.gradle.kts"].replace("wordmobile-app", slug)),

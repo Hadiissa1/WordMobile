@@ -30,6 +30,8 @@ function inlineStyles(from: Element, to: Element) {
   const css = getComputedStyle(from);
   (to as HTMLElement).style.cssText = STYLES.map((p) => `${p}:${css.getPropertyValue(p)}`).join(";");
   for (const name of ["class", "title", "draggable"]) to.removeAttribute(name);
+  // Une photo n'est pas comparée, et un SVG ne sait pas la charger.
+  if (to instanceof HTMLImageElement) to.removeAttribute("src");
   // Les dessins des icônes gardent leurs attributs ; seule leur boîte est copiée.
   if (from instanceof SVGElement) return;
   Array.from(from.children).forEach((child, i) => inlineStyles(child, to.children[i]));

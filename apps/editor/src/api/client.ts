@@ -11,6 +11,7 @@ import type { Design } from "../model/types";
 import type { TargetProfile } from "../model/targetCatalog";
 import type { StoredProjectProfile } from "../model/project";
 import { editedCode, type EditedCode } from "../codegen/merge";
+import type { Photo } from "../photos/folder";
 import type { SampleData, StoredSampleData } from "../model/samples";
 import type { Issue } from "../validator";
 
@@ -129,6 +130,15 @@ export interface TeamTarget {
   profile: TargetProfile;
 }
 
+/** Une photo du projet, sans son image. */
+export interface PhotoInfo {
+  name: string;
+  width: number;
+  height: number;
+  size_bytes: number;
+  sha256: string;
+}
+
 /** Étape 7 : capture de l'écran réel envoyée par Claude Code. */
 export interface CaptureInfo {
   screen_id: string;
@@ -244,18 +254,19 @@ export class ApiClient {
   ) {}
 
   /** Envoie une requête ; toute réponse d'erreur devient une `ApiError`. */
-  private async send(method: string, path: string, opts: { body?: unknown; ifMatch?: number }): Promise<Response> {
+  private async send(method: string, path: string, opts: { body?: unknown; ifMatch?: number; image?: { type: string; bytes: Uint8Array<ArrayBuffer> } }): Promise<Response> {
     const headers: Record<string, string> = { Accept: "application/json" };
     const token = await this.token();
     if (token) headers.Authorization = `Bearer ${token}`;
     if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+    if (opts.image) headers["Content-Type"] = opts.image.type;
     if (opts.ifMatch !== undefined) headers["If-Match"] = `"${opts.ifMatch}"`;
     let res: Response;
     try {
       res = await this.fetchImpl(new URL(path, this.baseUrl).toString(), {
         method,
         headers,
-        body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+        body: opts.image ? opts.image.bytes : opts.body === undefined ? undefined : JSON.stringify(opts.body),
         credentials: "omit",
         cache: "no-store",
         redirect: "error",
@@ -334,6 +345,23 @@ export class ApiClient {
   /** `revision` : celle du design avec lequel ce code va. Un autre enregistrement entre-temps : 412, rien n'est écrasé. */
   saveCode(projectId: string, code: EditedCode, revision: number) {
     return this.request<unknown>("PUT", codePath(projectId), { body: code, ifMatch: revision }).then(() => undefined);
+  }
+  /** Les photos du projet (docs/56), sans les images. */
+  photos(projectId: string) {
+    return this.request<{ items: PhotoInfo[] }>("GET", photosPath(projectId)).then((r) => r.data.items);
+  }
+  async photo(projectId: string, name: string): Promise<Blob> {
+    return (await this.send("GET", `${photosPath(projectId)}/${encodeURIComponent(name)}`, {})).blob();
+  }
+  async savePhoto(projectId: string, p: Photo) {
+    await this.send("PUT", `${photosPath(projectId)}/${encodeURIComponent(p.name)}`, { image: p });
+  }
+  async deletePhoto(projectId: string, name: string) {
+    await this.send("DELETE", `${photosPath(projectId)}/${encodeURIComponent(name)}`, {});
+  }
+  /** Côté téléphone : une photo du design montré. */
+  async watchedPhoto(name: string): Promise<Blob> {
+    return (await this.send("GET", `/v1/phone-preview/photos/${encodeURIComponent(name)}`, {})).blob();
   }
   /** Révisions enregistrées, de la plus récente à la plus ancienne, sans les documents. */
   versions(projectId: string, opts: { limit: number; before?: number; named?: boolean }) {
@@ -478,6 +506,7 @@ function versionsPath(projectId: string): string {
   return `/v1/projects/${encodeURIComponent(projectId)}/design/versions`;
 }
 
+const photosPath = (projectId: string) => `/v1/projects/${encodeURIComponent(projectId)}/photos`;
 const codePath = (projectId: string) => `/v1/projects/${encodeURIComponent(projectId)}/code`;
 const samplePath = (projectId: string) => `/v1/projects/${encodeURIComponent(projectId)}/sample-data`;
 function variantsPath(projectId: string): string {
