@@ -3,6 +3,7 @@
 // Écrit, par sujet, des images et `etapes.json` ; montage.py en fait la vidéo.
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const [url, out, ...only] = process.argv.slice(2);
@@ -208,6 +209,33 @@ Object.assign(SCENES, {
     await t.tap("Copiez-la, puis collez-la dans Claude ou ChatGPT", button(page, "Copier la demande"), { seconds: 2.8 });
     await t.tap("Et le code ? Touchez « Les deux »", button(page, "Les deux"));
     await t.see("Les animations y sont déjà", 3);
+  },
+});
+
+Object.assign(SCENES, {
+  async photos(t, page) {
+    await open(page);
+    const pictures = ["Montagne au soleil.jpg", "Pizza maison.jpg", "Bord de mer.jpg"].map((f) => fileURLToPath(new URL(`photos/${f}`, import.meta.url)));
+    const image = (n) => page.locator('.phone [data-wm-type="image"]').nth(n);
+    const card = (name) => page.getByRole("button", { name: `Poser la photo ${name}` });
+    await t.tap("Ouvrez « Photos », à gauche", page.getByRole("tab", { name: "Photos", exact: true }));
+    const chooser = page.waitForEvent("filechooser");
+    await t.tap("Importez vos photos", button(page, "Importer des photos"), { seconds: 2.4 });
+    await (await chooser).setFiles(pictures);
+    await page.getByText("3 photos sur 40.").waitFor();
+    await t.see("Elles sont dans le dossier de votre projet", 2.6, page.locator(".photos-grid"), 1.5);
+    await t.tap("Touchez une photo", card("montagne-au-soleil.jpg"));
+    await t.tap("Puis l'endroit exact : ici, cette image", image(0), { seconds: 2.6, zoom: 1.7 });
+    await t.see("Elle est posée", 2, image(0), 1.7);
+    await t.tap("Une autre photo", card("pizza-maison.jpg"));
+    await t.tap("Sur le produit d'à côté", image(1), { seconds: 2.2, zoom: 1.7 });
+    await t.see("Vous choisissez pour chacune", 2, image(1), 1.7);
+    await t.tap("Vous pouvez aussi partir de l'image", image(2), { zoom: 1.7 });
+    await t.tap("Touchez « Choisir la photo »", button(page, "Choisir la photo"), { zoom: 1.7 });
+    await t.tap("Et prenez-la dans le dossier", card("bord-de-mer.jpg"));
+    await t.see("Trois photos, trois places", 2.6, page.locator(".phone").first(), 1.2);
+    await t.tap("Et le code ? Touchez « Les deux »", button(page, "Les deux"));
+    await t.see("Vos photos partent avec l'application", 3);
   },
 });
 

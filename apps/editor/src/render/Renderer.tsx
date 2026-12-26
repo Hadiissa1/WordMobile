@@ -13,7 +13,7 @@ import { resolveColor, resolveFont, resolveSize, type Theme } from "../model/tok
 import { cssEasing, resolveMotion } from "../model/motion";
 import { openNotes } from "../model/notes";
 import { drawingFor } from "../model/photos";
-import { PhotoDrawing } from "./photos";
+import { PhotoDrawing, PhotoOr } from "./photos";
 import type { ChangeKind } from "../model/history";
 import { headerToggle, type ToggleKind } from "../model/behavior";
 import { actionOf, iconOf, type Transition } from "../model/links";
@@ -347,14 +347,18 @@ function content(el: Element, o: RenderOptions, dir: Dir | null, start = 0): { c
           color: c(o, "color.muted", "#6B7280"),
           ...(dir === "column" && !el.style?.width ? { alignSelf: "stretch" } : {}),
         },
-        body: drawing ? (
-          <PhotoDrawing drawing={drawing} alt={el.alt} />
-        ) : (
-          <span className="wm-image-ph" title={el.src ?? ""}>
-            <Icon name="image" size={28} />
-            {/* Une vignette n'a pas la place de sa description (elle reste dans le design). */}
-            {(resolveSize(t, el.style?.width) ?? 100) < 100 ? null : <span>{el.alt}</span>}
-          </span>
+        body: (
+          <PhotoOr src={el.src} alt={el.alt} fit={el.fit}>
+            {drawing ? (
+              <PhotoDrawing drawing={drawing} alt={el.alt} />
+            ) : (
+              <span className="wm-image-ph" title={el.src ?? ""}>
+                <Icon name="image" size={28} />
+                {/* Une vignette n'a pas la place de sa description (elle reste dans le design). */}
+                {(resolveSize(t, el.style?.width) ?? 100) < 100 ? null : <span>{el.alt}</span>}
+              </span>
+            )}
+          </PhotoOr>
         ),
       };
     }

@@ -397,14 +397,14 @@ pub struct Watched {
 
 /// Un lien inconnu, expiré ou arrêté donne la même réponse 401 : on ne révèle
 /// pas s'il a existé.
-fn refused() -> ApiError {
+pub(super) fn refused() -> ApiError {
     let mut e = ApiError::unauthorized().with_code("preview_ended");
     e.message = "ce lien d'aperçu est inconnu, expiré ou arrêté".into();
     e
 }
 
 /// Empreinte du secret du téléphone.
-fn secret_hash(parts: &Parts) -> ApiResult<Vec<u8>> {
+pub(super) fn secret_hash(parts: &Parts) -> ApiResult<Vec<u8>> {
     parts
         .headers
         .get(header::AUTHORIZATION)

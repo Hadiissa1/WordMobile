@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { GeneratedProject } from "../codegen";
 import { FolderError } from "../codegen/folder";
+import { withPhotos } from "../photos/export";
 import { GitHubError, parseRepo, sendToGitHub, TOKEN_PAGE, type Sent } from "../codegen/github";
 
 const REPO_KEY = "wordmobile.github";
@@ -31,7 +32,7 @@ export function GitHubSend({ project, name, ready, title = "2. GitHub" }: { proj
     if (!target) return setError("Écrivez le dépôt comme « mon-compte/mon-application », ou collez son adresse GitHub.");
     setBusy(true);
     try {
-      const result = await sendToGitHub(target, token.trim(), project, name);
+      const result = await sendToGitHub(target, token.trim(), withPhotos(project), name);
       keptToken = token.trim();
       setSent(result);
       try {

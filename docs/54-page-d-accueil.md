@@ -5,7 +5,7 @@
 | Partie | Contenu |
 |---|---|
 | En haut | Ce que fait WordMobile, « Créer mon application » (`/langage`) ou « Reprendre … », « Se connecter » |
-| Vidéos | Un lecteur et huit sujets ; rien n'est téléchargé avant de choisir |
+| Vidéos | Un lecteur et neuf sujets ; rien n'est téléchargé avant de choisir |
 | Suite | Ce qu'on obtient, les modèles, « Première visite ? » (l'exemple qui était sous le choix du langage), les questions |
 
 Le code est dans `src/ui/HomePage.tsx` et `src/ui/home.css`. La page ne charge ni le validateur ni, sans connexion passée, le client Supabase.

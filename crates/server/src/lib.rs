@@ -18,6 +18,7 @@ pub mod contract;
 pub mod db;
 pub mod error;
 pub mod extract;
+pub mod jpeg;
 pub mod mcp;
 pub mod oidc;
 pub mod png;

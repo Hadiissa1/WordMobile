@@ -29,7 +29,7 @@ describe("envoi vers GitHub", () => {
 
   it("calcule l'empreinte de git", async () => {
     // printf 'hello\n' | git hash-object --stdin
-    expect(await blobSha("hello\n")).toBe("ce013625030ba8dba906f756967f9e9ca394464a");
+    expect(await blobSha(new TextEncoder().encode("hello\n"))).toBe("ce013625030ba8dba906f756967f9e9ca394464a");
   });
 
   it("ouvre une pull request avec tout le projet, sans toucher à la branche principale", async () => {

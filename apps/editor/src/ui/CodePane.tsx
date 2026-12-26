@@ -70,7 +70,7 @@ function useShown(project: GeneratedProject | null, screenId: string, selected: 
     before.current = project;
     if (!project || !old || old === project || old.target !== project.target) return;
     const was = new Map(old.files.map((f) => [f.path, f.content]));
-    const changed = project.files.filter((f) => was.get(f.path) !== f.content);
+    const changed = project.files.filter((f) => was.get(f.path) !== f.content && !f.photo);
     if (!changed.length) return;
     const shown = changed.find((f) => f.path === (path ?? ofScreen)) ?? changed.find((f) => f.path === ofScreen) ?? changed.find((f) => /\btheme\b/i.test(f.path)) ?? changed[0];
     if (!chosen.current) setPath(shown.path === ofScreen ? null : shown.path);
@@ -231,7 +231,7 @@ export function CodePane({ code, design, screenId, rootId, selected, onSelect, o
         {file && project ? (
           <>
             <select aria-label="Fichier" value={file.path} onChange={(e) => choose(e.target.value)}>
-              {groups(project.files).map(([group, files]) => (
+              {groups(project.files.filter((f) => !f.photo)).map(([group, files]) => (
                 <optgroup key={group} label={group}>
                   {files.map((f) => (
                     <option key={f.path} value={f.path}>

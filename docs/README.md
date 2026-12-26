@@ -66,6 +66,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 53 | [Mettre l'application en ligne](53-mise-en-ligne.md) | Page pas à pas : base, tables à coller, serveur, vérification, version web ; aucun mot de passe dans WordMobile (✅, essayé en vrai avec Supabase et Render) |
 | 54 | [La page d'accueil et ses vidéos](54-page-d-accueil.md) | Première page du site : présentation, sept vidéos filmées sur le vrai éditeur, connexion |
 | 55 | [La bibliothèque « Idées »](55-bibliotheque.md) | Animations et styles à appliquer d'un clic, demandes à copier pour Claude ou ChatGPT |
+| 56 | [Ses propres photos](56-photos.md) | Le dossier « Photos » du projet : importer, choisir l'endroit exact, les retrouver en ligne, sur le téléphone et dans le code |
 
 ## En une phrase
 

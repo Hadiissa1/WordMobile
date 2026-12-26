@@ -3,6 +3,8 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { codeTargetOf, generateProject, type CodeTarget, type GeneratedProject } from "../codegen";
 import { FolderError, placeProject, syncFolder } from "../codegen/folder";
 import { zip } from "../codegen/zip";
+import { withPhotos } from "../photos/export";
+import { usePhotos } from "../photos/folder";
 import { keepCode, mergeProject, type EditedCode, type MergedProject } from "../codegen/merge";
 import { readCode } from "../codegen/read";
 import type { Design } from "../model/types";
@@ -142,7 +144,7 @@ export function useCode({ design, valid, exporting, edits, onEdit }: { design: D
         if (!dir || wanted.current !== p) return;
         setFolder((f) => f && { ...f, saving: true });
         try {
-          const { kept } = await syncFolder(dir, p);
+          const { kept } = await syncFolder(dir, withPhotos(p));
           if (root.current === dir) setFolder((f) => f && { ...f, kept, saving: false });
         } catch (e) {
           if (root.current === dir) fail(e);
@@ -152,6 +154,8 @@ export function useCode({ design, valid, exporting, edits, onEdit }: { design: D
     [fail],
   );
   const linked = folder !== null;
+  // Une photo qui arrive après coup va aussi dans le dossier.
+  const pictures = usePhotos();
   /** Ce que contient le dossier : un autre design ou une autre techno n'y va pas. */
   const holds = useRef<{ target: CodeTarget; screens: Set<string> } | null>(null);
   useEffect(() => {
@@ -167,7 +171,7 @@ export function useCode({ design, valid, exporting, edits, onEdit }: { design: D
     const timer = setTimeout(() => push(project), QUIET_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [project, linked, push, unlink]);
+  }, [project, linked, push, unlink, pictures]);
 
   const pick = (window as { showDirectoryPicker?: (o: { id: string; mode: "readwrite" }) => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker;
   const link = async () => {
@@ -192,7 +196,7 @@ export function useCode({ design, valid, exporting, edits, onEdit }: { design: D
 
   const download = () => {
     if (!project) return;
-    const url = URL.createObjectURL(new Blob([zip(project.files.map((f) => ({ path: `${project.slug}/${f.path}`, content: f.content })))], { type: "application/zip" }));
+    const url = URL.createObjectURL(new Blob([zip(withPhotos(project).files.map((f) => ({ ...f, path: `${project.slug}/${f.path}` })))], { type: "application/zip" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = `${project.slug}.zip`;

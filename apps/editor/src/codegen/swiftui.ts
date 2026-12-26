@@ -16,7 +16,7 @@ import { resolveColor, resolveFont, resolveSize } from "../model/tokens";
 import { isContainer, type Container, type Design, type Element, type Screen, type Tokens } from "../model/types";
 import { block, printer, SWIFT, type Arg, type Block, type Doc } from "./blocks";
 import {
-  appTitle, camel, comment, fromLines, fullTheme, googleFont, indent, formUse, liveOf, Names, pascal, projectSlug, remarks, setsTop, sides, splitScreens, STATE_WORD, swiftString as str, webImage,
+  appTitle, camel, comment, fromLines, fullTheme, googleFont, indent, formUse, liveOf, Names, pascal, photoFiles, projectSlug, remarks, setsTop, sides, splitScreens, STATE_WORD, swiftString as str, imageSrc,
   type CodeFile, type FullTheme, type GeneratedProject, type Line, type Live,
 } from "./common";
 import type { Catalog, More } from "./catalog";
@@ -427,7 +427,7 @@ class ScreenWriter {
         return block("AppInput", [el.kind && el.kind !== "text" && ["kind", `.${el.kind}`], !!el.label && ["label", str(el.label)], !!el.placeholder && ["placeholder", str(el.placeholder)], ...typed, this.boxArg(el, at)]);
       }
       case "image": {
-        const src = webImage(el.src);
+        const src = imageSrc(el.src);
         const follows = !this.item && !!this.live.sheet?.follows.has(el.id);
         const said = this.item ? undefined : this.online?.catalog?.parts.get(el.id);
         return block("AppPicture", [["alt", this.item ? "item.title" : said ? `catalog.alt(${str(said.id)}, ${str(el.alt)})` : follows ? `sheet.alt(${str(el.alt)})` : str(el.alt)], this.item ? ["src", "item.src"] : said ? ["src", `catalog.src(${str(said.id)}${src ? `, ${str(src)}` : ""})`] : follows ? ["src", `sheet.src(${src ? str(src) : ""})`] : !!src && ["src", str(src)], el.fit === "contain" && ["fit", ".fit"], inkArg, this.boxArg(el, at, true), ...touch]);
@@ -728,7 +728,7 @@ const withLines = (kit: string): string => kit.replace(/(let found = .*)/, "$1 ?
 
 const articlesFile = (list: Article[], catalog: Catalog | null): string => {
   const one = ({ id, title, price, initials, detail, image }: Article) => {
-    const src = webImage(image?.src);
+    const src = imageSrc(image?.src);
     return block("Article", [["title", str(title)], !!price && ["price", str(price)], !!initials && ["initials", str(initials)], !!detail && ["detail", str(detail)], !!src && ["src", str(src)], !!image && ["alt", str(image.alt)], !!catalog?.rows.has(id) && ["row", str(catalog.rows.get(id)!)], !!catalog?.papers.has(id) && ["order", "true"]]);
   };
   return [...(catalog ? ["/// Les articles dessinés, en attendant ceux de la base. `row` : leur identifiant", "/// dans la table `articles` ; `order` : une commande d'exemple."] : ["/// Les articles que les écrans montrent. Remplacez-les par vos données."]), "let articles: [String: Article] = [", ...list.flatMap((a) => indent(print(one(a), undefined, SWIFT.width - 4, `${str(a.id)}: `, ","), 4).map((l) => l.text)), "]", ""].join("\n");
@@ -806,6 +806,7 @@ export function swiftuiProject(design: Design, only?: string): GeneratedProject 
       file("App/Theme/Theme.swift", themeFile(design.tokens, names)),
       ...components.map((p) => file(p, KIT[p])),
       ...(components.includes("App/Components/AppPicture.swift") ? [file("App/Data/Photos.swift", swiftPhotos(design))] : []),
+      ...photoFiles(design, "App/Photos"),
       ...data.map((n) => file(`App/Data/${n}.swift`, KIT[`App/Data/${n}.swift`])),
       ...(cart ? [...(online ? [file("App/Data/Cart.swift", emptyCart(catalog ? onlineCart(KIT["App/Data/Cart.swift"]) : KIT["App/Data/Cart.swift"]))] : []), file("App/Data/CartItems.swift", cartFile(cart.lines, online ? cart.fees : undefined))] : []),
       ...(sheets.size ? [file("App/Data/ArticleSheet.swift", (opened ? withLines : String)(!catalog ? KIT["App/Data/ArticleSheet.swift"] : accounts ? withOrders(KIT["App/Data/ArticleSheet.online.swift"]) : KIT["App/Data/ArticleSheet.online.swift"])), file("App/Data/Articles.swift", articlesFile([...all.values()], catalog))] : []),
