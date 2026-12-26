@@ -4,7 +4,7 @@
 //   node scripts/check-flutter.mjs <dossier> && cd <dossier>/_ensemble && flutter pub get && flutter analyze && flutter test
 // L'essai dessine chaque écran sur un grand et un petit téléphone, en clair et en
 // sombre, et échoue au moindre débordement.
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -19,6 +19,7 @@ const families = new Set();
 for (const id of ids) {
   const as = `m_${id.replace(/\W/g, "_")}`;
   cpSync(join(dir, id, "lib"), join(all, "lib", as), { recursive: true });
+  if (existsSync(join(dir, id, "photos"))) cpSync(join(dir, id, "photos"), join(all, "photos"), { recursive: true });
   imports.push(`import 'package:ensemble/${as}/theme.dart' as ${as};`);
   const family = /fontFamily: '([^']+)'/.exec(readFileSync(join(dir, id, "lib/theme.dart"), "utf8"))?.[1];
   if (family) families.add(family);
