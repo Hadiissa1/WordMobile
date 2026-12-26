@@ -90,12 +90,17 @@ fn valid_name(name: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
 }
 
-fn image(bytes: Vec<u8>) -> Response {
-    let kind = if bytes.starts_with(b"\x89PNG") {
+/// Le vrai format d'une photo rangée : PNG ou JPEG.
+pub(crate) fn media_type(bytes: &[u8]) -> &'static str {
+    if bytes.starts_with(b"\x89PNG") {
         "image/png"
     } else {
         "image/jpeg"
-    };
+    }
+}
+
+fn image(bytes: Vec<u8>) -> Response {
+    let kind = media_type(&bytes);
     (
         [
             (header::CONTENT_TYPE, HeaderValue::from_static(kind)),

@@ -5,6 +5,8 @@ mod common;
 
 use axum::body::Body;
 use axum::http::{header, Method, Request, StatusCode};
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
 use common::{TestApp, TestIdp};
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -433,4 +435,115 @@ async fn services_are_chosen_later_without_touching_the_screens() {
     let args = json!({ "project_id": p, "database": "neon", "hosting": "vercel" });
     refused(&t, &b.token, "set_services", args).await;
     assert_eq!(saved(&t, p).await.0, 2);
+}
+
+#[tokio::test]
+async fn an_assistant_sees_the_photos_and_places_them() {
+    const PHOTO: &[u8] = include_bytes!("photos/photo.jpg");
+    let t = TestApp::new().await;
+    let a = t.user("Hadi").await;
+    let b = t.user("Lina").await;
+    let p = create(&t, &a.token).await;
+    let image = |id: &str, src: &str| json!({ "id": id, "type": "image", "alt": "Pizza", "src": src, "style": { "height": 160 } });
+    let insert = |el: Value| json!({ "project_id": p, "screen_id": "accueil", "parent_id": "page", "element": el });
+
+    // Dossier vide : l'outil dit quoi faire, et une photo inventée est refusée.
+    let r = ok(&t, &a.token, "list_photos", json!({ "project_id": p })).await;
+    assert_eq!(r["photos"], json!([]));
+    assert!(r["next"].as_str().unwrap().contains("onglet « Photos »"));
+    let e = refused(
+        &t,
+        &a.token,
+        "insert_element",
+        insert(image("plat", "photos/pizza.jpg")),
+    )
+    .await;
+    assert!(
+        e.contains("photos/pizza.jpg") && e.contains("est vide"),
+        "{e}"
+    );
+
+    let req = Request::builder()
+        .method(Method::PUT)
+        .uri(format!("/v1/projects/{p}/photos/pizza.jpg"))
+        .header(header::AUTHORIZATION, format!("Bearer {}", a.token))
+        .body(Body::from(PHOTO))
+        .unwrap();
+    assert_eq!(t.send(req).await.status, StatusCode::NO_CONTENT);
+
+    // La photo part comme une image, pas dans le JSON.
+    let r = tool(
+        &t,
+        &a.token,
+        "get_photo",
+        json!({ "project_id": p, "name": "photos/pizza.jpg" }),
+    )
+    .await;
+    assert!(r.get("structuredContent").is_none());
+    let about: Value = serde_json::from_str(r["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        about,
+        json!({ "name": "pizza.jpg", "src": "photos/pizza.jpg", "width": 48, "height": 32 })
+    );
+    assert_eq!(r["content"][1]["type"], "image");
+    assert_eq!(r["content"][1]["mimeType"], "image/jpeg");
+    assert_eq!(r["content"][1]["data"], STANDARD.encode(PHOTO));
+    let e = refused(
+        &t,
+        &a.token,
+        "get_photo",
+        json!({ "project_id": p, "name": "sushi.jpg" }),
+    )
+    .await;
+    assert!(e.contains("pizza.jpg"), "{e}");
+
+    // Posée, elle est dans le design et dans la liste.
+    ok(
+        &t,
+        &a.token,
+        "insert_element",
+        insert(image("plat", "photos/pizza.jpg")),
+    )
+    .await;
+    let r = ok(&t, &a.token, "list_photos", json!({ "project_id": p })).await;
+    assert_eq!(
+        r["photos"][0]["placed"],
+        json!([{ "screen_id": "accueil", "element_id": "plat" }])
+    );
+    let e = refused(
+        &t,
+        &a.token,
+        "update_element",
+        json!({ "project_id": p, "screen_id": "accueil", "element": image("plat", "photos/sushi.jpg") }),
+    )
+    .await;
+    assert!(
+        e.contains("sushi.jpg") && e.contains("Photos du projet : pizza.jpg"),
+        "{e}"
+    );
+
+    // Une photo retirée du dossier ne bloque pas le reste du dessin.
+    sqlx::query("DELETE FROM project_photos")
+        .execute(&t.db)
+        .await
+        .unwrap();
+    ok(&t, &a.token, "insert_element", insert(button("ok", "OK"))).await;
+
+    // Un projet neuf n'a pas de photo, et une autre équipe ne voit rien.
+    let e = refused(
+        &t,
+        &a.token,
+        "create_project",
+        json!({ "name": "Neuf", "screens": [screen("a", json!([image("plat", "photos/pizza.jpg")]))] }),
+    )
+    .await;
+    assert!(e.contains("Photo introuvable"), "{e}");
+    for (name, args) in [
+        ("list_photos", json!({ "project_id": p })),
+        ("get_photo", json!({ "project_id": p, "name": "pizza.jpg" })),
+    ] {
+        let e = refused(&t, &b.token, name, args).await;
+        assert!(e.contains("introuvable") && !e.contains("Photos"), "{e}");
+    }
+    t.cleanup().await;
 }

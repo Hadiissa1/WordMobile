@@ -16,7 +16,7 @@ flowchart LR
         APP["Projet<br/>(React Native, Flutter...)"]
     end
     subgraph SRV["Serveur Rust (crates/server) ✅"]
-        MCP["POST /mcp ✅<br/>17 outils, 8 écrivent"]
+        MCP["POST /mcp ✅<br/>20 outils, 9 écrivent"]
         PRM["/.well-known/<br/>oauth-protected-resource ✅"]
         PROF["Profils de cible ✅<br/>crates/profiles"]
     end
@@ -100,7 +100,7 @@ La page de consentement montre **qui** demande (nom déclaré par l'application)
 
 ## Les outils
 
-Les outils `get_` et `list_` sont en **lecture seule** (`readOnlyHint: true`). Les trois envois `push_` et les cinq outils qui dessinent écrivent. Tous vérifient les droits comme l'API : il faut être au moins « lecteur » de l'équipe du projet, « éditeur » pour écrire. Un projet d'une autre équipe répond « introuvable », comme dans l'API.
+Les outils `get_` et `list_` sont en **lecture seule** (`readOnlyHint: true`). Les trois envois `push_` et les six outils qui dessinent écrivent. Tous vérifient les droits comme l'API : il faut être au moins « lecteur » de l'équipe du projet, « éditeur » pour écrire. Un projet d'une autre équipe répond « introuvable », comme dans l'API.
 
 | Outil | Arguments | Renvoie |
 | --- | --- | --- |
@@ -122,6 +122,8 @@ Les outils `get_` et `list_` sont en **lecture seule** (`readOnlyHint: true`). L
 | `update_element` | `project_id`, `screen_id`, `element`, `tokens` (facultatif) | Remplace un élément et son contenu |
 | `link_element` | `project_id`, `screen_id`, `element_id`, `tab` (onglet), `to` ou `back`, `transition` | Relie un élément à un écran |
 | `set_services` | `project_id`, `database`, `hosting` | Choisit la base de données et l'hébergement d'un projet existant, pour que WordMobile écrive aussi son serveur ([document 50](50-base-et-hebergement.md)) ; ne crée aucun compte |
+| `list_photos` | `project_id` | Les photos du dossier « Photos » ([document 56](56-photos.md)) : nom, `src`, taille, où chacune est posée |
+| `get_photo` | `project_id`, `name` | La photo elle-même, en image, pour que l'assistant la regarde |
 
 ### Les règles du dessin
 
@@ -130,9 +132,10 @@ Les outils `get_` et `list_` sont en **lecture seule** (`readOnlyHint: true`). L
 - Si quelqu'un enregistre au même moment, le changement est refait sur le nouveau design (trois essais) : aucun travail n'est écrasé.
 - Les tokens existants ne changent pas, on peut seulement en ajouter.
 - Aucun outil ne supprime un écran ou un projet. `update_element` peut retirer ce que contient l'élément remplacé.
+- Une image ne peut recevoir qu'une photo présente dans le dossier du projet. Sinon, l'écriture est refusée avec la liste des photos. Aucun outil n'ajoute, ne renomme ni ne retire une photo.
 - Un écran validé ([contrat de design](40-contrat-de-design.md)) est refusé tant que la validation n'est pas retirée.
 
-Chaque résultat est donné deux fois : en JSON structuré (`structuredContent`) et en texte (le même JSON), pour les clients qui ne lisent que le texte. Une erreur « métier » (projet sans design, écran inconnu, argument faux) revient comme résultat d'outil avec `isError: true` et un message qui dit quoi faire (par exemple la liste des écrans), pour que le modèle corrige son appel.
+Chaque résultat est donné deux fois : en JSON structuré (`structuredContent`) et en texte (le même JSON), pour les clients qui ne lisent que le texte. Seul `get_photo` n'a pas de `structuredContent` : certains clients ne liraient que lui et perdraient l'image. Une erreur « métier » (projet sans design, écran inconnu, argument faux) revient comme résultat d'outil avec `isError: true` et un message qui dit quoi faire (par exemple la liste des écrans), pour que le modèle corrige son appel.
 
 ### Le brief
 
@@ -226,6 +229,7 @@ Chaque appel d'outil est écrit dans les journaux (outil, personne, application 
 | `crates/server/src/mcp/mod.rs` | Transport : origine, jeton, corps, JSON-RPC, époques et en-têtes, `initialize`, `server/discover`, métadonnées OAuth |
 | `crates/server/src/mcp/tools.rs` | Les outils de lecture et d'envoi, leurs schémas, les droits de la personne |
 | `crates/server/src/mcp/draw.rs` | Les outils qui dessinent |
+| `crates/server/src/mcp/photos.rs` | Les photos du projet : la liste, une photo, et le refus d'une photo absente |
 | `crates/server/src/mcp/default_tokens.json` | Le style de départ, le même que celui de l'éditeur (vérifié par un test) |
 | `crates/server/src/mcp/brief.rs` | Le brief : structure, tokens utilisés, consignes |
 | `crates/server/src/auth.rs` | `authenticate` (tous jetons) et `AuthUser` (refuse les jetons d'application sur `/v1`) |
@@ -240,7 +244,7 @@ Chaque appel d'outil est écrit dans les journaux (outil, personne, application 
 | Profils (5) | `cargo test -p wordmobile-profiles` | Profils fournis valides et complets ; clés manquantes ou en trop, variantes, textes, liens, ids, champs inconnus, taille |
 | Brief et protocole (6) | `cargo test -p wordmobile-server --lib mcp` | Brief (structure, tokens, cible, animations et départs en cascade, notes citées, liens entre écrans), en-têtes encodés en base64, négociation de version |
 | Intégration (6) | `cargo test -p wordmobile-server --test mcp` | Parcours complet en ancienne époque, isolation des équipes, époque moderne et ses en-têtes, règles du transport (405, lots, JSON cassé, taille, origine), 401 et métadonnées OAuth, jetons d'application limités à `/mcp` et coupés par « déconnecter partout » |
-| Dessin (6) | `cargo test -p wordmobile-server --test draw` | Application créée puis modifiée, refus sans rien enregistrer, droits et équipes, écran validé, écritures simultanées, application OAuth nommée au journal |
+| Dessin (8) | `cargo test -p wordmobile-server --test draw` | Application créée puis modifiée, refus sans rien enregistrer, droits et équipes, écran validé, photos vues puis posées, écritures simultanées, application OAuth nommée au journal |
 | Page de consentement (9) | `pnpm --filter @wordmobile/editor test` | Autoriser, refuser, mise en garde si le retour n'est pas `localhost`, connexion d'abord puis retour à la demande, demande déjà acceptée, lien incomplet, sans Supabase, demande expirée, retrait d'un accès |
 | Bout en bout (3) | `pnpm --filter @wordmobile/editor e2e:mcp` | Les SDK MCP officiels v1 et v2 contre le vrai serveur et PostgreSQL (dont le rythme d'animation, la section Animations et le profil React Native) ; 401 sans jeton |
 

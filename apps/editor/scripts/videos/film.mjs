@@ -87,24 +87,28 @@ async function open(page, model = "E-commerce") {
  * Ce que Claude ou ChatGPT aurait écrit par le connecteur : leur propre
  * fenêtre n'est pas filmée, le résultat est posé dans le design.
  */
-async function answer(page) {
+async function answer(page, change) {
   await page.waitForTimeout(500);
-  await page.evaluate(() => {
+  await page.evaluate((change) => {
     const key = "wordmobile.draft.v1";
     const draft = JSON.parse(localStorage.getItem(key));
-    const put = (el) => {
-      const at = el.children?.findIndex((c) => c.id === "voir-les-offres") ?? -1;
-      if (at < 0) return el.children?.some(put) ?? false;
-      const title = el.children.find((c) => c.id === "30-sur-la-rentree");
-      el.children.splice(at, 0, { ...title, id: "compte-a-rebours", content: "02 h 14 min 36 s" });
-      return true;
-    };
-    if (!draft.design.screens.some((s) => put(s.root))) throw new Error("bouton introuvable");
+    new Function("screens", `(${change})(screens)`)(draft.design.screens);
     // L'éditeur réenregistre en quittant la page : on écrit après lui.
     window.addEventListener("pagehide", () => localStorage.setItem(key, JSON.stringify(draft)));
-  });
+  }, String(change));
   await page.goto(url);
-  await part(page, "compte-a-rebours").waitFor();
+}
+
+/** Le compte à rebours demandé dans la vidéo « ia ». */
+function countdown(screens) {
+  const put = (el) => {
+    const at = el.children?.findIndex((c) => c.id === "voir-les-offres") ?? -1;
+    if (at < 0) return el.children?.some(put) ?? false;
+    const title = el.children.find((c) => c.id === "30-sur-la-rentree");
+    el.children.splice(at, 0, { ...title, id: "compte-a-rebours", content: "02 h 14 min 36 s" });
+    return true;
+  };
+  if (!screens.some((s) => put(s.root))) throw new Error("bouton introuvable");
 }
 
 const SCENES = {
@@ -158,7 +162,8 @@ const SCENES = {
     await t.see("Ajoutez-la dans les connecteurs de Claude ou de ChatGPT", 3, button(page, "Copiée ✓", false).or(button(page, "Copier ma demande")).first());
     await t.tap("Copiez votre demande et collez-la dans Claude ou ChatGPT", button(page, "Copier ma demande"), { seconds: 3 });
     await t.see("Il dessine dans votre projet, avec votre abonnement", 2.4);
-    await answer(page);
+    await answer(page, countdown);
+    await part(page, "compte-a-rebours").waitFor();
     await t.see("Rouvrez le projet : c'est sur la page, et dans le code", 3.4, part(page, "voir-les-offres"), 1.35);
   },
   async tester(t, page) {
@@ -236,6 +241,29 @@ Object.assign(SCENES, {
     await t.see("Trois photos, trois places", 2.6, page.locator(".phone").first(), 1.2);
     await t.tap("Et le code ? Touchez « Les deux »", button(page, "Les deux"));
     await t.see("Vos photos partent avec l'application", 3);
+  },
+  // À envoyer à part : elle n'est pas sur la page d'accueil.
+  async "photos-ia"(t, page) {
+    await open(page);
+    const image = page.locator('.phone [data-wm-type="image"]').first();
+    await page.getByRole("tab", { name: "Photos", exact: true }).click();
+    const chooser = page.waitForEvent("filechooser");
+    await t.tap("Importez vos photos, puis enregistrez en ligne", button(page, "Importer des photos"), { seconds: 2.6 });
+    await (await chooser).setFiles(["Montagne au soleil.jpg", "Pizza maison.jpg", "Bord de mer.jpg"].map((f) => fileURLToPath(new URL(`photos/${f}`, import.meta.url))));
+    await page.getByText("3 photos sur 40.").waitFor();
+    await t.see("Claude et ChatGPT les voient maintenant", 2.6, page.locator(".photos-grid"), 1.5);
+    await t.tap("Choisissez l'image à changer", image, { zoom: 1.7 });
+    const ask = page.getByPlaceholder(/^Décrivez/).filter({ visible: true }).first();
+    await t.type("Dites quelle photo vous voulez", ask, "Mets ma photo de montagne ici");
+    await t.tap("Envoyez", button(page, "Envoyer à l'IA"));
+    await t.tap("Copiez la demande et collez-la dans Claude ou ChatGPT", button(page, "Copier ma demande"), { seconds: 3.2 });
+    await t.see("Il regarde vos photos et pose la bonne", 2.4);
+    await answer(page, (screens) => {
+      const first = (el) => (el.type === "image" ? el : el.children?.map(first).find(Boolean));
+      Object.assign(first(screens[0].root), { src: "photos/montagne-au-soleil.jpg", alt: "Montagne au soleil" });
+    });
+    await image.locator("img").first().waitFor();
+    await t.see("Rouvrez le projet : votre photo est à sa place", 3.4, image, 1.5);
   },
 });
 

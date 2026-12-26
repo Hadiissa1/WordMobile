@@ -31,6 +31,7 @@
 
 mod brief;
 mod draw;
+mod photos;
 mod tools;
 
 pub(crate) use brief::tokens_used;
@@ -71,7 +72,7 @@ const UNSUPPORTED_VERSION: i64 = -32022;
 const INSTRUCTIONS: &str = "WordMobile garde des designs d'écrans mobiles, dessinés dans l'éditeur WordMobile, qui en écrit le code au fur et à mesure. \
 Deux usages. \
 (1) Dessiner depuis la conversation : lisez get_design_guide une fois, puis create_project pour une nouvelle application, ou, dans un projet existant, \
-list_projects, list_screens et get_screen, puis add_screen, insert_element, update_element, link_element et set_services (base de données et hébergement). Chaque écriture est vérifiée ; \
+list_projects, list_screens et get_screen, puis add_screen, insert_element, update_element, link_element et set_services (base de données et hébergement). list_photos et get_photo montrent les photos importées par la personne, à poser dans des éléments image. Chaque écriture est vérifiée ; \
 si elle est refusée, corrigez les problèmes listés et recommencez. Une écriture remplace le design courant et garde l'ancien dans l'historique : \
 ne changez que ce que la personne a demandé. \
 (2) Appliquer un design dans un vrai projet de code : list_projects, puis list_screens, puis get_screen avec la cible du projet \
