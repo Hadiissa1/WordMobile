@@ -86,8 +86,8 @@ export function HomePage({ auth: authProp, apiUrl = import.meta.env.VITE_API_URL
           <a href="#questions">Questions</a>
         </nav>
         {session ? (
-          <a className="home-button ink" href="/langage#projets">
-            Mes projets
+          <a className="home-button ink" href="/espace">
+            Mon espace
           </a>
         ) : (
           <button type="button" className="home-button ink" onClick={() => setSigningIn(true)}>
@@ -178,7 +178,7 @@ export function HomePage({ auth: authProp, apiUrl = import.meta.env.VITE_API_URL
         </section>
       </main>
 
-      {signingIn && !session ? <CloudPanel auth={auth} api={api} session={null} link={null} returnTo={`${window.location.origin}/`} onOpen={() => undefined} onClose={() => setSigningIn(false)} /> : null}
+      {signingIn && !session ? <CloudPanel auth={auth} api={api} session={null} link={null} returnTo={`${window.location.origin}/espace`} onOpen={() => undefined} onClose={() => setSigningIn(false)} /> : null}
     </div>
   );
 }

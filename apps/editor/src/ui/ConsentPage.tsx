@@ -163,7 +163,7 @@ export function ConsentPage({ auth, search = window.location.search, href = wind
                 Autoriser
               </button>
             </div>
-            <p className="muted small">Vous pourrez retirer cet accès à tout moment dans l'éditeur (Projets en ligne, Applications connectées).</p>
+            <p className="muted small">Vous pourrez retirer cet accès à tout moment dans votre espace WordMobile (Connecteurs).</p>
           </>
         ) : null}
       </div>

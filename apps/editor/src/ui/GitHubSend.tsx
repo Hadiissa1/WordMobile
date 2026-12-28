@@ -5,7 +5,7 @@ import { FolderError } from "../codegen/folder";
 import { withPhotos } from "../photos/export";
 import { GitHubError, parseRepo, sendToGitHub, TOKEN_PAGE, type Sent } from "../codegen/github";
 
-const REPO_KEY = "wordmobile.github";
+export const REPO_KEY = "wordmobile.github";
 /** Le jeton reste en mémoire : fermer ou recharger la page l'oublie. */
 let keptToken = "";
 

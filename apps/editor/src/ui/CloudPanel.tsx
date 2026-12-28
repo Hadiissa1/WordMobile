@@ -33,7 +33,7 @@ export function CloudPanel({ auth, api, session, link, onOpen, onCreate, onClose
   );
 }
 
-function SignIn({ auth, server, returnTo }: { auth: Auth; server: string; returnTo?: string }) {
+export function SignIn({ auth, server, returnTo }: { auth: Auth; server: string; returnTo?: string }) {
   const [email, setEmail] = useState("");
   const [token, setToken] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -148,6 +148,9 @@ function Projects({ auth, api, session, link, onOpen, onCreate }: { auth: Auth; 
         <span>
           Connecté : <strong>{me?.display_name ?? session.label}</strong> <span className="muted">({session.kind === "token" ? "jeton d'API" : "Supabase"})</span>
         </span>
+        <a className="space-link" href="/espace">
+          Mon espace
+        </a>
         <button type="button" onClick={() => auth.signOut()}>
           Se déconnecter
         </button>

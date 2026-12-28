@@ -1,8 +1,9 @@
 import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import { showAppearance } from "./model/appearance";
 import { draftName } from "./model/draft";
 
-// Quatre pages. Chacune ne charge que son code : le téléphone n'a besoin ni
+// Cinq pages. Chacune ne charge que son code : le téléphone n'a besoin ni
 // de l'éditeur ni du validateur WebAssembly.
 /**
  * `/` mène à la page d'accueil tant que rien n'est commencé. Un retour de
@@ -30,6 +31,15 @@ async function page(): Promise<ReactNode> {
       window.addEventListener("hashchange", () => window.location.reload());
       return <PhonePage secret={window.location.hash.slice(1)} />;
     }
+    // L'espace client : projets, connecteurs, activité, compte (docs/58).
+    case "/espace": {
+      const { AccountPage } = await import("./ui/AccountPage");
+      if (new URLSearchParams(window.location.search).has("exemple")) {
+        const { exampleAccount } = await import("./ui/exampleAccount");
+        return <AccountPage {...exampleAccount()} />;
+      }
+      return <AccountPage />;
+    }
     case "/accueil":
       return home();
     default: {
@@ -40,5 +50,6 @@ async function page(): Promise<ReactNode> {
   }
 }
 
+showAppearance();
 const root = createRoot(document.getElementById("root")!);
 void page().then((node) => root.render(<StrictMode>{node}</StrictMode>));
