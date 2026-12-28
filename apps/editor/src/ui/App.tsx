@@ -860,7 +860,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           savedDesign.current = null;
         }
         setCloudOpen(false);
-        setToast({ kind: "ok", text: stored ? `« ${p.name} » ouvert (révision ${stored.revision}).` : `« ${p.name} » n'a pas encore de design : ${starting ? "le modèle choisi" : "le design en cours"} y sera enregistré.` });
+        setToast({ kind: "ok", text: stored && p.role === "viewer" ? `« ${p.name} » ouvert. Vous pouvez le regarder et l'essayer, pas l'enregistrer.` : stored ? `« ${p.name} » ouvert (révision ${stored.revision}).` : `« ${p.name} » n'a pas encore de design : ${starting ? "le modèle choisi" : "le design en cours"} y sera enregistré.` });
       };
       const message = "Ouvrir ce projet remplace le design en cours. Continuer ?";
       if (stored && safe === undefined) guarded(message, run);

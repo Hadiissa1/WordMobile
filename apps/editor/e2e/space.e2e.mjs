@@ -56,7 +56,7 @@ test("gérer ses projets et passer en mode nuit", { timeout: 60_000 }, async () 
 
     // Le nouveau nom vaut aussi pour le design.
     await act(copy, "Renommer");
-    await p.getByLabel("Nom du projet").fill(`${name} bis`);
+    await p.getByLabel("Nouveau nom").fill(`${name} bis`);
     await p.getByRole("dialog").getByRole("button", { name: "Renommer" }).click();
     await card(`${name} bis`).waitFor();
     assert.equal((await api("GET", `/v1/projects/${copied.id}/design`)).document.project, `${name} bis`);
@@ -92,7 +92,7 @@ test("sur un téléphone, l'espace d'exemple tient dans la largeur", { timeout: 
   try {
     const p = await browser.newPage({ viewport: { width: 375, height: 700 } });
     await p.goto(`${EDITOR}/espace?exemple`);
-    for (const part of ["Projets", "Connecteurs", "Activité", "Compte"]) {
+    for (const part of ["Projets", "Équipe", "Connecteurs", "Activité", "Compte"]) {
       await p.getByRole("navigation", { name: "Mon espace" }).getByRole("link", { name: part }).click();
       await p.waitForTimeout(150);
       assert.ok(await p.evaluate(() => document.querySelector(".space").scrollWidth <= innerWidth), part);

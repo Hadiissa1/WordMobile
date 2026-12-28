@@ -17,12 +17,12 @@ export async function renameProject(api: ApiClient, p: Project, name: string): P
   );
 }
 
-/** Copie l'application entière : écrans, code écrit à la main, exemples de données, photos. L'historique reste à l'original. */
-export async function copyProject(api: ApiClient, p: Project): Promise<Project> {
+/** Copie l'application entière : écrans, code écrit à la main, exemples de données, photos. L'historique reste à l'original. `orgId` : l'équipe qui reçoit la copie. */
+export async function copyProject(api: ApiClient, p: Project, orgId = p.org_id): Promise<Project> {
   const [stored, code, samples, photos] = await Promise.all([api.getDesign(p.id), api.getCode(p.id), api.getSampleData(p.id), api.photos(p.id)]);
   const suffix = " (copie)";
   const name = p.name.slice(0, MAX_NAME - suffix.length) + suffix;
-  const copy = await api.createProject(p.org_id, name);
+  const copy = await api.createProject(orgId, name);
   try {
     if (!stored) return copy;
     const document: Design = stored.document.project === p.name ? { ...stored.document, project: name } : stored.document;

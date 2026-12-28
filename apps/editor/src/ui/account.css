@@ -30,7 +30,7 @@ button.appearance:hover:not(:disabled) { border-color: var(--line-strong); }
 .space-main { min-width: 0; }
 .space > .space-main { padding: 40px; text-align: center; }
 .space-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-bottom: 20px; }
-.space-org { display: flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 600; }
+.space-org { margin-bottom: 14px; display: flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 600; }
 .space-org select { min-height: 40px; }
 .space-lead { margin-bottom: 20px !important; color: var(--muted); font-size: 16px; }
 .space-card { padding: 20px 22px; border-radius: 20px; background: var(--panel); box-shadow: var(--card); }
@@ -87,7 +87,41 @@ button.space-danger, button.space-danger:hover:not(:disabled) { background: #bd4
 .space-connectors ol { display: grid; gap: 14px; margin: 18px 0 2px; padding: 16px 18px 16px 38px; border-radius: 14px; background: var(--field); }
 .space-connectors ol a { color: var(--accent); font-weight: 600; }
 .space-copy { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.space-dialog .space-copy { margin: 12px 0; }
 .space-copy code { min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 13px; overflow-wrap: anywhere; }
+
+.space-invite { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
+.space-invite .space-lead { margin: 0 !important; }
+.space-invite > button, .space-team-head > button { display: inline-flex; align-items: center; gap: 7px; flex: none; }
+.space-invite > button { min-height: 44px; padding: 0 18px; border-radius: 13px; font-size: 15px; font-weight: 600; }
+.space-alone { display: flex; align-items: center; gap: 16px; }
+.space-teams { list-style: none; display: grid; gap: 16px; margin: 0; padding: 0; }
+.space-team-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.space-team-head > div { min-width: 0; overflow-wrap: anywhere; }
+.space-people { list-style: none; margin: 14px 0 0; padding: 0; }
+.space-people li { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 7px 0; border-top: 1px solid var(--line); }
+.space-people .waiting .space-avatar { background: var(--chip); color: var(--muted); }
+.space-person { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 15px; font-weight: 600; }
+.space-person .muted { font-weight: 400; }
+.space-person small { display: block; font-size: 13px; }
+.space-people select { min-height: 42px; border-radius: 12px; }
+.space-team-foot { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px -10px -8px; padding-top: 6px; }
+.space-card .space-team-foot button { padding-inline: 10px; }
+.space-welcome { margin-bottom: 26px; border: 2px solid var(--accent-line); }
+.space-welcome .space-tile { margin-bottom: 12px; background: var(--accent-soft); color: var(--accent); }
+.space-welcome h2 { margin-bottom: 4px; font-size: 20px; }
+.space-welcome p { font-size: 15px; overflow-wrap: anywhere; }
+.space-welcome .space-actions { justify-content: flex-start; }
+.space-rights { display: grid; gap: 8px; margin: 12px 0; padding: 0; border: 0; }
+.space-rights legend { margin-bottom: 6px; padding: 0; }
+.space-rights label { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 13px; cursor: pointer; }
+.space-rights label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.space-rights label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.space-dialog .space-rights input { flex: none; width: 18px; min-height: 18px; margin: 0; accent-color: var(--accent); }
+.space-rights small { display: block; color: var(--muted); font-size: 13px; }
+.space-share select { min-height: 44px; font-size: 15px; }
+.space-share .field-label, .space-share .field-hint { font-size: 13px; }
+.space-share .notice { margin-top: 14px; padding: 10px 14px; border-radius: 12px; overflow-wrap: anywhere; }
 
 .space-activity { list-style: none; margin: 0; padding: 6px 22px; border-radius: 20px; background: var(--panel); box-shadow: var(--card); }
 .space-activity li { display: flex; justify-content: space-between; gap: 20px; padding: 14px 0; }
@@ -135,6 +169,11 @@ button.space-danger, button.space-danger:hover:not(:disabled) { background: #bd4
   .space-connector > div { flex: 1 1 calc(100% - 64px); }
   .space-connector > button { width: 100%; }
   .space-row { flex-wrap: wrap; }
+  .space-invite { flex-direction: column; align-items: stretch; gap: 16px; }
+  .space-invite > button { justify-content: center; width: 100%; }
+  .space-people li { flex-wrap: wrap; }
+  .space-people li:has(select) .space-person { flex-basis: calc(100% - 50px); }
+  .space-people select { flex: 1; }
   .space-new > a { min-height: 128px; }
   .space-activity { padding: 4px 16px; }
   .space-activity li { flex-direction: column; gap: 2px; }

@@ -19,34 +19,53 @@ const PHRASES: Record<string, string> = {
   "session.revoked_all": "Tous les appareils ont été déconnectés",
   "token.created": "Jeton d'accès créé",
   "token.revoked": "Jeton d'accès retiré",
-  "invitation.created": "Invitation envoyée dans l'équipe",
+  "project.moved": "Projet % retiré de l'équipe",
+  "org.created": "Équipe créée",
+  "org.renamed": "Équipe renommée",
+  "invitation.created": "Lien d'invitation créé",
+  "invitation.revoked": "Lien d'invitation annulé",
   "invitation.accepted": "Une personne a rejoint l'équipe",
+  "member.role_changed": "Droits d'une personne changés",
   "member.removed": "Une personne a été retirée de l'équipe",
+  "member.left": "Une personne a quitté l'équipe",
 };
 
 /** Le nom du projet d'une ligne : celui du moment pour une création, sinon celui d'aujourd'hui. */
 function projectOf(a: Activity, names: ReadonlyMap<string, string>): string {
   const d = a.details ?? {};
-  const own = a.action === "project.renamed" ? d.to : a.action === "project.created" || a.action === "project.deleted" ? d.name : undefined;
+  const own = a.action === "project.renamed" ? d.to : ["project.created", "project.deleted", "project.moved"].includes(a.action) ? d.name : undefined;
   const name = typeof own === "string" ? own : a.target_id && names.get(a.target_id);
   return name ? `« ${name} »` : "un projet";
 }
 
 /** `null` : une ligne technique, sans intérêt ici. */
 export function activityText(a: Activity, names: ReadonlyMap<string, string>): string | null {
-  const text = PHRASES[a.action]?.split("%").join(projectOf(a, names));
+  const phrase = a.action === "project.moved" && a.details?.way === "in" ? "Projet % ajouté à l'équipe" : PHRASES[a.action];
+  const text = phrase?.split("%").join(projectOf(a, names));
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : null;
 }
 
-/** Les plus récentes d'abord ; la même ligne répétée à la suite (vingt photos) n'en fait qu'une. */
-export function activityLines(entries: readonly Activity[], names: ReadonlyMap<string, string>): { id: number; at: string; text: string; times: number }[] {
-  const lines: { id: number; at: string; text: string; times: number }[] = [];
+export interface ActivityLine {
+  id: number;
+  at: string;
+  text: string;
+  times: number;
+  /** Qui l'a fait, si son nom est connu. */
+  who?: string;
+}
+/**
+ * Les plus récentes d'abord ; la même ligne répétée à la suite (vingt photos)
+ * n'en fait qu'une. `people` : les noms à montrer, quand on est plusieurs.
+ */
+export function activityLines(entries: readonly Activity[], names: ReadonlyMap<string, string>, people: ReadonlyMap<string, string> = new Map()): ActivityLine[] {
+  const lines: ActivityLine[] = [];
   for (const a of [...entries].sort((x, y) => Date.parse(y.at) - Date.parse(x.at))) {
     const text = activityText(a, names);
     if (!text) continue;
+    const who = a.actor_id ? people.get(a.actor_id) : undefined;
     const last = lines.at(-1);
-    if (last?.text === text && last.at.slice(0, 10) === a.at.slice(0, 10)) last.times++;
-    else lines.push({ id: a.id, at: a.at, text, times: 1 });
+    if (last?.text === text && last.who === who && last.at.slice(0, 10) === a.at.slice(0, 10)) last.times++;
+    else lines.push({ id: a.id, at: a.at, text, times: 1, ...(who ? { who } : {}) });
   }
   return lines;
 }

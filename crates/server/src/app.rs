@@ -94,6 +94,7 @@ pub fn router(state: AppState) -> Router {
             "/orgs/{org_id}/invitations/{invitation_id}",
             axum::routing::delete(routes::invitations::revoke),
         )
+        .route("/invitations/look", post(routes::invitations::look))
         .route("/invitations/accept", post(routes::invitations::accept))
         .route(
             "/orgs/{org_id}/projects",
@@ -110,6 +111,10 @@ pub fn router(state: AppState) -> Router {
             get(routes::projects::get)
                 .patch(routes::projects::rename)
                 .delete(routes::projects::delete),
+        )
+        .route(
+            "/projects/{project_id}/move",
+            post(routes::projects::move_to),
         )
         .route(
             "/projects/{project_id}/design",

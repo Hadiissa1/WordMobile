@@ -4,13 +4,14 @@
  * Le même serveur et la même connexion que l'éditeur ; rien n'est chargé avant.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ApiClient, ApiError, explain, type Activity, type Me, type Org, type Project } from "../api/client";
+import { ApiClient, ApiError, explain, type Activity, type InvitationLook, type Me, type Org, type Project } from "../api/client";
 import { copyProject, renameProject } from "../api/projects";
 import { Auth, readAuthConfig, type OAuthGrant, type SessionInfo } from "../auth/session";
 import { activityLines, ago } from "../model/activity";
 import { fileName } from "../model/brief";
 import { CONNECTORS, sortGrants, type ConnectorId } from "../model/connectors";
 import { DRAFT_KEY } from "../model/draft";
+import { forgetInvitation, takeInvitation } from "../model/invitation";
 import { upgradeDesign } from "../model/motion";
 import type { Design } from "../model/types";
 import { AppearanceSwitch } from "./AppearanceSwitch";
@@ -18,18 +19,19 @@ import { HomeLink, UiIcon, type UiIconName } from "./Brand";
 import { SignIn } from "./CloudPanel";
 import { REPO_KEY } from "./GitHubSend";
 import { PageThumb } from "./PagesPanel";
+import { Ask, Copy, Rename } from "./SpaceDialogs";
+import { homeOf, InvitationCard, isPrivate, RIGHTS, ShareDialog, TeamPage } from "./TeamPage";
 import "./account.css";
 
-type Section = "projets" | "connecteurs" | "activite" | "compte";
+type Section = "projets" | "equipe" | "connecteurs" | "activite" | "compte";
 const SECTIONS: { id: Section; label: string; icon: UiIconName }[] = [
   { id: "projets", label: "Projets", icon: "project" },
+  { id: "equipe", label: "Équipe", icon: "team" },
   { id: "connecteurs", label: "Connecteurs", icon: "plug" },
   { id: "activite", label: "Activité", icon: "history" },
   { id: "compte", label: "Compte", icon: "user" },
 ];
 const sectionAt = (): Section => SECTIONS.find((s) => `#${s.id}` === window.location.hash)?.id ?? "projets";
-
-const ROLES: Record<Org["role"], string> = { owner: "propriétaire", editor: "éditeur", viewer: "lecteur" };
 
 /** Le design resté dans ce navigateur, et le projet en ligne auquel il est lié. */
 interface LocalDraft {
@@ -72,6 +74,11 @@ export function AccountPage({ auth: authProp, apiUrl = import.meta.env.VITE_API_
   const [section, setSection] = useState(sectionAt);
   const [toast, setToast] = useState<{ text: string; failed: boolean } | null>(null);
   const say = useCallback<Say>((text, failed = false) => setToast({ text, failed }), []);
+  const [invitation, setInvitation] = useState(() => takeInvitation(example));
+  const endInvitation = useCallback(() => {
+    if (!example) forgetInvitation();
+    setInvitation(null);
+  }, [example]);
 
   useEffect(() => {
     document.title = "Mon espace, WordMobile";
@@ -83,10 +90,14 @@ export function AccountPage({ auth: authProp, apiUrl = import.meta.env.VITE_API_
     return off;
   }, [auth]);
   useEffect(() => {
-    const moved = () => setSection(sectionAt());
+    const moved = () => {
+      // Un lien d'invitation ouvert dans le même onglet ne change que la fin de l'adresse.
+      if (window.location.hash.startsWith("#invitation=")) setInvitation(takeInvitation(example));
+      setSection(sectionAt());
+    };
     window.addEventListener("hashchange", moved);
     return () => window.removeEventListener("hashchange", moved);
-  }, []);
+  }, [example]);
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 6000);
@@ -121,9 +132,9 @@ export function AccountPage({ auth: authProp, apiUrl = import.meta.env.VITE_API_
         </p>
       ) : null}
       {session ? (
-        <Space key={session.label} auth={auth} api={api} session={session} me={me} onMe={setMe} section={section} example={example} say={say} />
+        <Space key={session.label} auth={auth} api={api} session={session} me={me} onMe={setMe} section={section} example={example} say={say} invitation={invitation} onInvitationEnd={endInvitation} />
       ) : ready ? (
-        <SignedOut auth={auth} server={apiUrl} />
+        <SignedOut auth={auth} server={apiUrl} invited={!!invitation} />
       ) : (
         <main className="space-main">
           <p className="muted" role="status">
@@ -140,13 +151,13 @@ export function AccountPage({ auth: authProp, apiUrl = import.meta.env.VITE_API_
   );
 }
 
-function SignedOut({ auth, server }: { auth: Auth; server: string }) {
+function SignedOut({ auth, server, invited }: { auth: Auth; server: string; invited: boolean }) {
   const draft = useMemo(readDraft, []);
   return (
     <main className="space-out">
       <section>
-        <h1>Votre espace</h1>
-        <p className="space-lead">Tous vos projets, vos connecteurs et vos réglages au même endroit, sur chacun de vos appareils.</p>
+        <h1>{invited ? "Une invitation vous attend" : "Votre espace"}</h1>
+        <p className="space-lead">{invited ? "Connectez-vous pour voir qui vous invite et sur quel projet. Rien n'est accepté avant votre accord." : "Tous vos projets, vos connecteurs et vos réglages au même endroit, sur chacun de vos appareils."}</p>
         <div className="space-card">
           <SignIn auth={auth} server={server} returnTo={`${window.location.origin}/espace`} />
         </div>
@@ -166,24 +177,53 @@ function SignedOut({ auth, server }: { auth: Auth; server: string }) {
   );
 }
 
-function Space({ auth, api, session, me, onMe, section, example, say }: { auth: Auth; api: ApiClient; session: SessionInfo; me: Me | null; onMe: (me: Me | null) => void; section: Section; example: boolean; say: Say }) {
+/** Les projets de toutes ses équipes : ceux qu'on partage sont à côté des siens. */
+async function readProjects(api: ApiClient, orgs: readonly Org[]): Promise<Project[]> {
+  const lists = await Promise.all(
+    orgs.map(async (o) => {
+      const all: Project[] = [];
+      let after: string | undefined;
+      do {
+        const page = await api.projects(o.id, after);
+        all.push(...page.items);
+        after = page.next ?? undefined;
+      } while (after);
+      return all;
+    }),
+  );
+  return lists.flat();
+}
+
+interface SpaceProps {
+  auth: Auth;
+  api: ApiClient;
+  session: SessionInfo;
+  me: Me | null;
+  onMe: (me: Me | null) => void;
+  section: Section;
+  example: boolean;
+  say: Say;
+  invitation: string | null;
+  onInvitationEnd: () => void;
+}
+
+function Space({ auth, api, session, me, onMe, section, example, say, invitation, onInvitationEnd }: SpaceProps) {
   const [orgs, setOrgs] = useState<Org[]>([]);
-  const [org, setOrg] = useState("");
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [error, setError] = useState<ApiError | Error | null>(null);
   const [slow, setSlow] = useState(false);
   const [round, setRound] = useState(0);
+  const [sharing, setSharing] = useState<{ project?: Project; org?: Org } | null>(null);
 
   useEffect(() => {
     let alive = true;
     setError(null);
-    Promise.all([api.me(), api.orgs()])
-      .then(([m, o]) => {
+    Promise.all([api.me(), api.orgs().then(async (o) => [o, await readProjects(api, o)] as const)])
+      .then(([m, [o, p]]) => {
         if (!alive) return;
         onMe(m);
         setOrgs(o);
-        setOrg((was) => (o.some((x) => x.id === was) ? was : (o[0]?.id ?? "")));
-        if (!o.length) setProjects([]);
+        setProjects(p);
       })
       .catch((e: Error) => alive && setError(e));
     return () => {
@@ -191,24 +231,24 @@ function Space({ auth, api, session, me, onMe, section, example, say }: { auth: 
     };
   }, [api, onMe, round]);
 
-  useEffect(() => {
-    if (!org) return;
-    let alive = true;
-    setProjects(null);
-    void (async () => {
-      const all: Project[] = [];
-      let after: string | undefined;
-      do {
-        const page = await api.projects(org, after);
-        all.push(...page.items);
-        after = page.next ?? undefined;
-      } while (after && alive);
-      if (alive) setProjects(all);
-    })().catch((e: Error) => alive && setError(e));
-    return () => {
-      alive = false;
-    };
-  }, [api, org, round]);
+  /** Relit les équipes et les projets, sans vider la page. Après un geste réussi : une panne ne dit pas qu'il a échoué. */
+  const refresh = useCallback(async () => {
+    try {
+      const o = await api.orgs();
+      const p = await readProjects(api, o);
+      setOrgs(o);
+      setProjects(p);
+    } catch (e) {
+      setError(e as Error);
+    }
+  }, [api]);
+
+  const joined = async (look: InvitationLook) => {
+    onInvitationEnd();
+    await refresh();
+    window.location.hash = "#projets";
+    say(look.projects.length === 1 ? `« ${look.projects[0]} » est maintenant dans vos projets.` : `Vous êtes dans l'équipe « ${look.team} ».`);
+  };
 
   // Le serveur gratuit s'endort : le premier appel peut attendre une minute.
   const waiting = !error && projects === null;
@@ -218,7 +258,6 @@ function Space({ auth, api, session, me, onMe, section, example, say }: { auth: 
     return () => clearTimeout(t);
   }, [waiting]);
 
-  const role = orgs.find((o) => o.id === org)?.role;
   const body = (): ReactNode => {
     if (section === "connecteurs") return <Connectors auth={auth} session={session} address={`${api.baseUrl.replace(/\/+$/, "")}/mcp`} say={say} />;
     if (section === "compte") return <Account auth={auth} api={api} session={session} me={me} onMe={onMe} say={say} />;
@@ -237,8 +276,9 @@ function Space({ auth, api, session, me, onMe, section, example, say }: { auth: 
           {slow ? "Le serveur se réveille, cela peut prendre une minute…" : "Chargement…"}
         </p>
       );
-    if (section === "activite") return <ActivityList key={org} api={api} org={org} owner={role === "owner"} projects={projects} />;
-    return <Projects api={api} projects={projects} role={role} example={example} say={say} onChange={setProjects} />;
+    if (section === "activite") return <ActivityPage api={api} orgs={orgs} projects={projects} />;
+    if (section === "equipe") return <TeamPage api={api} me={me} orgs={orgs} projects={projects} onChange={refresh} onShare={(org) => setSharing({ org })} say={say} />;
+    return <Projects api={api} projects={projects} orgs={orgs} example={example} say={say} onChange={setProjects} onRefresh={refresh} onShare={(project) => setSharing({ project })} />;
   };
 
   return (
@@ -252,23 +292,13 @@ function Space({ auth, api, session, me, onMe, section, example, say }: { auth: 
         ))}
       </nav>
       <main className="space-main">
+        {invitation ? <InvitationCard api={api} token={invitation} onJoined={joined} onClose={onInvitationEnd} onSignOut={() => void auth.signOut()} /> : null}
         <div className="space-head">
           <h1>{section === "projets" ? "Mes projets" : SECTIONS.find((s) => s.id === section)!.label}</h1>
-          {orgs.length > 1 && (section === "projets" || section === "activite") ? (
-            <label className="space-org">
-              <span>Équipe</span>
-              <select value={org} onChange={(e) => setOrg(e.target.value)}>
-                {orgs.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name} ({ROLES[o.role]})
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
         </div>
         {body()}
       </main>
+      {sharing && projects ? <ShareDialog api={api} example={example} orgs={orgs} projects={projects} {...sharing} onMoved={refresh} onInvited={() => void refresh()} onClose={() => setSharing(null)} /> : null}
     </div>
   );
 }
@@ -278,9 +308,11 @@ function Space({ auth, api, session, me, onMe, section, example, say }: { auth: 
 const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const screensOf = (d: Design) => `${d.screens.length} écran${d.screens.length > 1 ? "s" : ""}`;
 
-function Projects({ api, projects, role, example, say, onChange }: { api: ApiClient; projects: Project[]; role: Org["role"] | undefined; example: boolean; say: Say; onChange: (projects: Project[]) => void }) {
+function Projects({ api, projects, orgs, example, say, onChange, onRefresh, onShare }: { api: ApiClient; projects: Project[]; orgs: Org[]; example: boolean; say: Say; onChange: (projects: Project[]) => void; onRefresh: () => Promise<void>; onShare: (project: Project) => void }) {
+  const home = homeOf(orgs);
+  const orgOf = (p: Project) => orgs.find((o) => o.id === p.org_id);
   const [search, setSearch] = useState("");
-  const [asked, setAsked] = useState<{ do: "rename" | "delete"; project: Project } | null>(null);
+  const [asked, setAsked] = useState<{ do: "rename" | "delete" | "unshare"; project: Project } | null>(null);
   const [copying, setCopying] = useState<string | null>(null);
   const [draft, setDraft] = useState(() => (example ? null : readDraft()));
   const latest = useRef(projects);
@@ -292,7 +324,7 @@ function Projects({ api, projects, role, example, say, onChange }: { api: ApiCli
   const copy = async (p: Project) => {
     setCopying(p.id);
     try {
-      const made = await copyProject(api, p);
+      const made = await copyProject(api, p, home?.id);
       onChange([made, ...latest.current]);
       say(`« ${made.name} » est prêt.`);
     } catch (e) {
@@ -326,7 +358,7 @@ function Projects({ api, projects, role, example, say, onChange }: { api: ApiCli
         </label>
       ) : null}
       <ul className="space-projects">
-        {role !== "viewer" && !wanted ? (
+        {!wanted ? (
           <li className="space-new">
             <a href="/langage">
               <span aria-hidden="true">
@@ -338,25 +370,34 @@ function Projects({ api, projects, role, example, say, onChange }: { api: ApiCli
           </li>
         ) : null}
         {local ? <DraftCard draft={local} /> : null}
-        {shown.map((p) => (
-          <ProjectCard
-            key={p.id}
-            api={api}
-            project={p}
-            busy={copying === p.id}
-            onOpen={example ? () => say("C'est un projet d'exemple : connectez-vous pour ouvrir les vôtres.") : undefined}
-            actions={[
-              ...(role !== "viewer" ? [{ label: "Renommer", run: () => setAsked({ do: "rename" as const, project: p }) }] : []),
-              ...(role !== "viewer" ? [{ label: "Faire une copie", run: () => void copy(p) }] : []),
-              { label: "Télécharger le fichier", run: () => void download(p) },
-              ...(role === "owner" ? [{ label: "Supprimer", danger: true, run: () => setAsked({ do: "delete" as const, project: p }) }] : []),
-            ]}
-          />
-        ))}
+        {shown.map((p) => {
+          const org = orgOf(p);
+          const role = org?.role;
+          const shared = !isPrivate(org, orgs);
+          return (
+            <ProjectCard
+              key={p.id}
+              api={api}
+              project={p}
+              busy={copying === p.id}
+              tag={role === "viewer" ? RIGHTS.viewer.name : shared ? "Partagé" : undefined}
+              onOpen={example ? () => say("C'est un projet d'exemple : connectez-vous pour ouvrir les vôtres.") : undefined}
+              actions={[
+                ...(role === "owner" ? [{ label: shared ? "Inviter quelqu'un" : "Partager", run: () => onShare(p) }] : []),
+                ...(role !== "viewer" ? [{ label: "Renommer", run: () => setAsked({ do: "rename" as const, project: p }) }] : []),
+                ...(role !== "viewer" ? [{ label: "Faire une copie", run: () => void copy(p) }] : []),
+                { label: "Télécharger le fichier", run: () => void download(p) },
+                ...(role === "owner" && shared && home && home.id !== p.org_id ? [{ label: "Arrêter de partager", run: () => setAsked({ do: "unshare" as const, project: p }) }] : []),
+                ...(role === "owner" ? [{ label: "Supprimer", danger: true, run: () => setAsked({ do: "delete" as const, project: p }) }] : []),
+              ]}
+            />
+          );
+        })}
       </ul>
       {!shown.length && !local && wanted ? <p className="muted">Aucun projet ne s'appelle ainsi.</p> : null}
       {asked?.do === "rename" ? (
         <Rename
+          what="le projet"
           name={asked.project.name}
           onClose={() => setAsked(null)}
           onSave={async (name) => {
@@ -366,6 +407,21 @@ function Projects({ api, projects, role, example, say, onChange }: { api: ApiCli
             say(`Le projet s'appelle maintenant « ${name} ».`);
           }}
         />
+      ) : null}
+      {asked?.do === "unshare" && home ? (
+        <Ask
+          title={`Arrêter de partager « ${asked.project.name} » ?`}
+          confirm="Arrêter de partager"
+          onClose={() => setAsked(null)}
+          run={async () => {
+            await api.moveProject(asked.project.id, home.id);
+            setAsked(null);
+            say(`« ${asked.project.name} » n'est plus partagé.`);
+            await onRefresh();
+          }}
+        >
+          <p>Les autres personnes n'y auront plus accès, tout de suite. Le projet et leurs changements restent chez vous.</p>
+        </Ask>
       ) : null}
       {asked?.do === "delete" ? (
         <Ask
@@ -424,7 +480,7 @@ interface MenuAction {
   run: () => void;
 }
 
-function ProjectCard({ api, project, busy, onOpen, actions }: { api: ApiClient; project: Project; busy: boolean; /** À la place de l'ouverture dans le studio. */ onOpen?: () => void; actions: MenuAction[] }) {
+function ProjectCard({ api, project, busy, tag, onOpen, actions }: { api: ApiClient; project: Project; busy: boolean; /** « Partagé », ou les droits qu'on y a. */ tag?: string; /** À la place de l'ouverture dans le studio. */ onOpen?: () => void; actions: MenuAction[] }) {
   const card = useRef<HTMLLIElement>(null);
   const [near, setNear] = useState(typeof IntersectionObserver === "undefined");
   /** `undefined` : pas encore lu ; `null` : pas d'écran. */
@@ -459,7 +515,10 @@ function ProjectCard({ api, project, busy, onOpen, actions }: { api: ApiClient; 
         <Cover design={design} />
         <strong>{project.name}</strong>
       </a>
-      <p>{busy ? "Copie en cours…" : [design ? screensOf(design) : null, `modifié ${ago(project.updated_at)}`].filter(Boolean).join(" · ")}</p>
+      <p>
+        {tag && !busy ? <span className="pill">{tag}</span> : null}
+        {busy ? "Copie en cours…" : [design ? screensOf(design) : null, `modifié ${ago(project.updated_at)}`].filter(Boolean).join(" · ")}
+      </p>
       <Menu label={`Actions pour ${project.name}`} actions={actions} disabled={busy} />
     </li>
   );
@@ -513,136 +572,9 @@ function Menu({ label, actions, disabled }: { label: string; actions: MenuAction
   );
 }
 
-/* ---------- Fenêtres ---------- */
-
-function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const box = useRef<HTMLDivElement>(null);
-  const close = useRef(onClose);
-  close.current = onClose;
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    (box.current?.querySelector<HTMLElement>("[data-first]") ?? box.current)?.focus();
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") return close.current();
-      if (e.key !== "Tab") return;
-      // Le clavier reste dans la fenêtre.
-      const all = [...(box.current?.querySelectorAll<HTMLElement>("button:not(:disabled), input, a[href]") ?? [])];
-      const end = e.shiftKey ? all[0] : all.at(-1);
-      if (document.activeElement !== end && document.activeElement !== box.current) return;
-      e.preventDefault();
-      (e.shiftKey ? all.at(-1) : all[0])?.focus();
-    };
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("keydown", key);
-      before?.focus?.();
-    };
-  }, []);
-  return (
-    <div className="dialog-backdrop" role="presentation" onClick={onClose}>
-      <div className="dialog space-dialog" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={box} onClick={(e) => e.stopPropagation()}>
-        <h2>{title}</h2>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-/** Une question avant un geste qu'on ne défait pas. */
-function Ask({ title, confirm, run, onClose, children }: { title: string; confirm: string; run: () => Promise<void>; onClose: () => void; children: ReactNode }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <Dialog title={title} onClose={() => !busy && onClose()}>
-      {children}
-      {error ? (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      ) : null}
-      <div className="space-actions">
-        <button type="button" data-first onClick={onClose} disabled={busy}>
-          Annuler
-        </button>
-        <button
-          type="button"
-          className="space-danger"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            setError(null);
-            run().catch((e: unknown) => {
-              setError(e instanceof ApiError ? explain(e) : (e as Error).message);
-              setBusy(false);
-            });
-          }}
-        >
-          {confirm}
-        </button>
-      </div>
-    </Dialog>
-  );
-}
-
-function Rename({ name, onSave, onClose }: { name: string; onSave: (name: string) => Promise<void>; onClose: () => void }) {
-  const [value, setValue] = useState(name);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <Dialog title="Renommer le projet" onClose={() => !busy && onClose()}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          const next = value.trim();
-          if (!next || next === name) return onClose();
-          setBusy(true);
-          setError(null);
-          onSave(next).catch((err: unknown) => {
-            setError(explain(err));
-            setBusy(false);
-          });
-        }}
-      >
-        <label className="field">
-          <span className="field-label">Nom du projet</span>
-          <input data-first type="text" required value={value} maxLength={200} onFocus={(e) => e.target.select()} onChange={(e) => setValue(e.target.value)} />
-        </label>
-        {error ? (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        ) : null}
-        <div className="space-actions">
-          <button type="button" onClick={onClose} disabled={busy}>
-            Annuler
-          </button>
-          <button type="submit" className="primary" disabled={busy || !value.trim()}>
-            Renommer
-          </button>
-        </div>
-      </form>
-    </Dialog>
-  );
-}
-
 /* ---------- Connecteurs ---------- */
 
 const since = (at: string) => new Date(at).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
-
-function Copy({ text, label }: { text: string; label: string }) {
-  const [said, setSaid] = useState("");
-  return (
-    <span className="space-copy">
-      <code>{text}</code>
-      <button type="button" onClick={() => void (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error())).then(() => setSaid("Copié."), () => setSaid("Sélectionnez le texte pour le copier."))}>
-        {label}
-      </button>
-      <span className="muted small" role="status">
-        {said}
-      </span>
-    </span>
-  );
-}
 
 function Steps({ id, address }: { id: ConnectorId; address: string }) {
   if (id === "claude-code")
@@ -820,13 +752,43 @@ function Connectors({ auth, session, address, say }: { auth: Auth; session: Sess
 
 /* ---------- Activité ---------- */
 
-function ActivityList({ api, org, owner, projects }: { api: ApiClient; org: string; owner: boolean; projects: Project[] }) {
+function ActivityPage({ api, orgs, projects }: { api: ApiClient; orgs: Org[]; projects: Project[] }) {
+  const [picked, setPicked] = useState("");
+  const org = orgs.find((o) => o.id === picked) ?? orgs[0];
+  return (
+    <>
+      {orgs.length > 1 ? (
+        <label className="space-org">
+          <span>Équipe</span>
+          <select value={org?.id} onChange={(e) => setPicked(e.target.value)}>
+            {orgs.map((o) => (
+              <option key={o.id} value={o.id}>
+                {isPrivate(o, orgs) ? "Mes projets privés" : o.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      {org ? <ActivityList key={org.id} api={api} org={org} projects={projects} /> : <p className="muted">Rien pour l'instant.</p>}
+    </>
+  );
+}
+
+function ActivityList({ api, org, projects }: { api: ApiClient; org: Org; projects: Project[] }) {
+  const owner = org.role === "owner";
   const [entries, setEntries] = useState<Activity[] | null>(null);
+  const [people, setPeople] = useState<ReadonlyMap<string, string>>(new Map());
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
-    Promise.all([owner ? api.orgActivity(org, 100) : [], api.myActivity(20)]).then(
-      ([team, mine]) => alive && setEntries([...team, ...mine]),
+    // Seul, il est inutile de dire qui.
+    const names = owner && (org.members ?? 1) > 1 ? api.members(org.id) : [];
+    Promise.all([owner ? api.orgActivity(org.id, 100) : [], api.myActivity(20), names]).then(
+      ([team, mine, all]) => {
+        if (!alive) return;
+        setPeople(new Map(all.map((m) => [m.user_id, m.display_name])));
+        setEntries([...team, ...mine]);
+      },
       (e: unknown) => alive && setError(explain(e)),
     );
     return () => {
@@ -845,15 +807,16 @@ function ActivityList({ api, org, owner, projects }: { api: ApiClient; org: stri
         Chargement…
       </p>
     );
-  const lines = activityLines(entries, new Map(projects.map((p) => [p.id, p.name]))).slice(0, 40);
+  const lines = activityLines(entries, new Map(projects.map((p) => [p.id, p.name])), people).slice(0, 40);
   return (
     <>
-      <p className="space-lead">{owner ? "Ce qui a changé dans vos projets, fait par vous ou par une application reliée." : "Vos propres actions. Le journal de l'équipe est réservé à ses propriétaires."}</p>
+      <p className="space-lead">{owner ? "Ce qui a changé dans ces projets, fait par une personne ou par une application reliée." : "Vos propres actions. Le journal de l'équipe est réservé à ses propriétaires."}</p>
       {lines.length ? (
         <ul className="space-activity">
           {lines.map((l) => (
             <li key={l.id}>
               <span>
+                {l.who ? <strong>{l.who} : </strong> : null}
                 {l.text}
                 {l.times > 1 ? <span className="muted"> ({l.times} fois)</span> : null}
               </span>

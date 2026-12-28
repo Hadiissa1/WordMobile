@@ -273,6 +273,7 @@ jobs:
         run: |
           cargo build -p wordmobile-server
           ./target/debug/wordmobile-server create-user CI | grep '^jeton' | awk '{print $3}' > /tmp/token
+          ./target/debug/wordmobile-server create-user Nour | grep '^jeton' | awk '{print $3}' > /tmp/guest-token
           # Étape 4 : l'IA branchée sur un faux serveur Claude (aucune vraie clé).
           node apps/editor/e2e/fake-claude.mjs 8790 > /tmp/fake-claude.log 2>&1 &
           # Les essais s'enchaînent avec un seul compte : débit relevé ici seulement.
@@ -288,7 +289,7 @@ jobs:
           pnpm --filter @wordmobile/editor preview > /tmp/preview.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS -o /dev/null http://localhost:4173 && break; sleep 1; done
           mkdir -p /tmp/shots
-          WM_AI=1 WM_TOKEN=$(cat /tmp/token) WM_SCREENSHOTS=/tmp/shots pnpm --filter @wordmobile/editor e2e
+          WM_AI=1 WM_TOKEN=$(cat /tmp/token) WM_GUEST_TOKEN=$(cat /tmp/guest-token) WM_SCREENSHOTS=/tmp/shots pnpm --filter @wordmobile/editor e2e
       - name: Captures et journaux en cas d'échec
         if: failure()
         run: tail -n 50 /tmp/server.log /tmp/preview.log /tmp/fake-claude.log || true

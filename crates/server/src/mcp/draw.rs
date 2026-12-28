@@ -108,7 +108,7 @@ pub(super) fn tools() -> Vec<Value> {
                         "required": ["database", "hosting"],
                         "additionalProperties": false,
                     },
-                    "org_id": { "type": "string", "format": "uuid", "description": "Équipe où créer le projet. Inutile s'il n'y en a qu'une." },
+                    "org_id": { "type": "string", "format": "uuid", "description": "Équipe où créer le projet. Sans elle : l'équipe personnelle, que personne d'autre ne voit." },
                 },
                 "required": ["name", "screens"],
                 "additionalProperties": false,
@@ -461,8 +461,20 @@ pub(super) fn create_project<'a>(
     })
 }
 
-/// La seule équipe où la personne peut créer, ou la liste pour choisir.
+/// L'équipe personnelle : la première rejointe, dont on est propriétaire. Un
+/// projet n'arrive jamais sans le dire dans une équipe partagée. Sans elle :
+/// la seule équipe où l'on peut créer, ou la liste pour choisir.
 async fn only_org(tx: &mut sqlx::PgConnection, user: &AuthUser) -> Result<Uuid, ToolError> {
+    let own: Option<Uuid> = sqlx::query_scalar(
+        "SELECT org_id FROM memberships WHERE user_id = $1 AND role = 'owner'
+          ORDER BY created_at, org_id LIMIT 1",
+    )
+    .bind(user.user_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    if let Some(id) = own {
+        return Ok(id);
+    }
     let orgs: Vec<(Uuid, String)> = sqlx::query_as(
         "SELECT o.id, o.name FROM organizations o
            JOIN memberships m ON m.org_id = o.id AND m.user_id = $1

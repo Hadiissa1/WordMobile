@@ -7,6 +7,7 @@ import { activityLines, ago } from "../src/model/activity";
 import { setAppearance } from "../src/model/appearance";
 import { connectorOf } from "../src/model/connectors";
 import { DRAFT_KEY } from "../src/model/draft";
+import { invitationLink } from "../src/model/invitation";
 import { AccountPage } from "../src/ui/AccountPage";
 import { App } from "../src/ui/App";
 import { exampleAccount } from "../src/ui/exampleAccount";
@@ -29,7 +30,7 @@ describe("l'espace client", () => {
     await space();
     await screen.findByRole("link", { name: /Boutique Horizon/ });
     menu("Boutique Horizon", "Renommer");
-    fireEvent.change(screen.getByLabelText("Nom du projet"), { target: { value: "Chez Hadi" } });
+    fireEvent.change(screen.getByLabelText("Nouveau nom"), { target: { value: "Chez Hadi" } });
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Renommer" }));
     await screen.findByRole("link", { name: /Chez Hadi/ });
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -98,7 +99,102 @@ describe("l'espace client", () => {
     const [p] = (await api.projects("equipe")).items;
     await expect(copyProject(api, p)).rejects.toThrow();
     expect(seen.at(-1)).toMatch(/^DELETE \/v1\/projects\/copie-/);
-    expect((await api.projects("equipe")).items).toHaveLength(4);
+    expect((await api.projects("equipe")).items).toHaveLength(3);
+  });
+});
+
+describe("travailler à plusieurs", () => {
+  const TOKEN = `wmi_${"a".repeat(43)}`;
+  /** Le compte d'exemple, avec d'autres réponses pour certaines demandes. */
+  async function visit(hash: string, answers: Record<string, (body: Record<string, unknown>) => Response> = {}) {
+    const account = exampleAccount();
+    const sent: string[] = [];
+    const fetchImpl = async (url: string, init: RequestInit) => {
+      const key = `${init.method} ${new URL(url).pathname}`;
+      sent.push(`${key} ${init.body ?? ""}`.trim());
+      return answers[key]?.(init.body ? JSON.parse(String(init.body)) : {}) ?? account.fetchImpl!(url, init);
+    };
+    window.history.replaceState(null, "", `/espace${hash}`);
+    const page = render(<AccountPage {...account} example={false} fetchImpl={fetchImpl as unknown as typeof fetch} apiUrl="http://api.test" />);
+    await screen.findByText("Camille", { selector: ".space-me-name" });
+    return { sent, page };
+  }
+  const refuse = (status: number, code: string) => () => new Response(JSON.stringify({ error: { code, message: "non" } }), { status });
+
+  it("partage un seul projet : il change d'équipe avant que le lien existe", async () => {
+    const { sent } = await visit("");
+    await screen.findByRole("link", { name: /Boutique Horizon/ });
+    menu("Boutique Horizon", "Partager");
+    const ask = screen.getByRole("dialog", { name: "Partager « Boutique Horizon »" });
+    within(ask).getByText(/Vos autres projets restent privés/);
+    fireEvent.click(within(ask).getByRole("radio", { name: /Peut regarder/ }));
+    fireEvent.click(within(ask).getByRole("button", { name: "Créer le lien" }));
+    await screen.findByText(/\/espace#invitation=wmi_/);
+    const writes = sent.filter((x) => x.startsWith("POST"));
+    expect(writes).toEqual(["POST /v1/projects/ecommerce/move {}", 'POST /v1/orgs/equipe-ecommerce/invitations {"role":"viewer"}']);
+    fireEvent.click(screen.getByRole("button", { name: "Terminé" }));
+    expect(screen.getAllByText("Partagé")).toHaveLength(2);
+
+    // Plus partagé : il revient chez soi.
+    menu("Boutique Horizon", "Arrêter de partager");
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Arrêter de partager" }));
+    await waitFor(() => expect(screen.getAllByText("Partagé")).toHaveLength(1));
+    expect(sent).toContain('POST /v1/projects/ecommerce/move {"org_id":"equipe"}');
+  });
+
+  it("ne crée pas de lien si le projet n'a pas pu être mis à part", async () => {
+    const { sent } = await visit("", { "POST /v1/projects/ecommerce/move": refuse(409, "quota_exceeded") });
+    await screen.findByRole("link", { name: /Boutique Horizon/ });
+    menu("Boutique Horizon", "Partager");
+    fireEvent.click(screen.getByRole("button", { name: "Créer le lien" }));
+    await within(screen.getByRole("dialog")).findByRole("alert");
+    expect(sent.some((x) => x.includes("/invitations {"))).toBe(false);
+  });
+
+  it("change les droits, confirme avant de tout donner, et retire quelqu'un", async () => {
+    const { sent } = await visit("#equipe");
+    const team = await screen.findByRole("listitem", { name: "Carnet de voyage" });
+    fireEvent.change(await within(team).findByLabelText("Droits de Nour"), { target: { value: "viewer" } });
+    await screen.findByText("Nour : peut regarder.");
+    fireEvent.change(within(team).getByLabelText("Droits de Nour"), { target: { value: "owner" } });
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Annuler" }));
+    expect(sent.filter((x) => x.startsWith("PATCH"))).toHaveLength(1);
+    fireEvent.click(within(team).getByRole("button", { name: "Retirer Sacha" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Retirer" }));
+    await waitFor(() => expect(within(team).queryByLabelText("Droits de Sacha")).toBeNull());
+    // Seule propriétaire : elle ne peut pas laisser l'équipe sans personne.
+    expect(within(team).queryByRole("button", { name: "Quitter l'équipe" })).toBeNull();
+  });
+
+  it("montre l'invitation avant de l'accepter, et la garde le temps de se connecter", async () => {
+    window.history.replaceState(null, "", invitationLink(TOKEN, false, ""));
+    const out = render(<AccountPage auth={new Auth(readAuthConfig({}))} />);
+    await screen.findByText("Une invitation vous attend");
+    // Le secret ne reste pas dans l'adresse.
+    expect(window.location.hash).toBe("");
+    out.unmount();
+
+    const look = { org_id: "x", team: "Studio", role: "editor", invited_by: "Nour", projects: ["Café du port"], project_count: 1, already_member: false };
+    const { sent, page } = await visit("", {
+      "POST /v1/invitations/look": () => new Response(JSON.stringify(look)),
+      "POST /v1/invitations/accept": () => new Response(JSON.stringify({ org_id: "x", role: "editor" })),
+    });
+    await screen.findByText("Nour vous invite");
+    expect(sent.some((x) => x.includes("accept"))).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Rejoindre" }));
+    await screen.findByText("« Café du port » est maintenant dans vos projets.");
+    expect(sent).toContain(`POST /v1/invitations/accept {"token":"${TOKEN}"}`);
+    page.unmount();
+    // Répondue : elle ne revient pas.
+    await visit("");
+    expect(screen.queryByText("Nour vous invite")).toBeNull();
+  });
+
+  it("dit clairement qu'un lien a déjà servi", async () => {
+    await visit(`#invitation=${TOKEN}`, { "POST /v1/invitations/look": refuse(404, "invalid_invitation") });
+    await screen.findByText(/n'est plus valable/);
+    fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
+    expect(localStorage.getItem("wordmobile.invitation")).toBeNull();
   });
 });
 
@@ -133,6 +229,13 @@ describe("journal et connecteurs", () => {
     const day = "2026-12-20T10:0";
     const lines = activityLines([line(1, "project_photo.saved", `${day}1:00Z`), line(2, "project_photo.saved", `${day}2:00Z`), line(3, "inconnu.fait", `${day}3:00Z`)], names);
     expect(lines).toEqual([{ id: 2, at: `${day}2:00Z`, text: "Photo ajoutée dans « Essai $& Café »", times: 2 }]);
+  });
+
+  it("dit qui a fait quoi, quand on est plusieurs", () => {
+    const at = "2026-12-20T10:00:00Z";
+    const mine = line(1, "project_photo.saved", at);
+    const lines = activityLines([mine, { ...mine, id: 2, actor_id: "n" }], new Map([["p", "Café"]]), new Map([["u", "Camille"], ["n", "Nour"]]));
+    expect(lines.map((l) => l.who)).toEqual(["Camille", "Nour"]);
   });
 
   it("dit le temps passé simplement", () => {

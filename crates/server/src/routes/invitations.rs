@@ -218,16 +218,80 @@ fn invalid() -> ApiError {
     )
 }
 
+/// Ce que l'invitation propose.
+#[derive(Serialize)]
+pub struct Look {
+    pub org_id: Uuid,
+    pub team: String,
+    pub role: String,
+    /// Absent si le compte de cette personne n'existe plus.
+    pub invited_by: Option<String>,
+    /// Les cinq derniers projets modifiés de l'équipe.
+    pub projects: Vec<String>,
+    pub project_count: i64,
+    pub already_member: bool,
+}
+
+#[derive(sqlx::FromRow)]
+struct LookRow {
+    status: String,
+    org_id: Option<Uuid>,
+    team: Option<String>,
+    role: Option<String>,
+    invited_by: Option<String>,
+    projects: Option<Vec<String>>,
+    project_count: Option<i64>,
+}
+
+fn token_hash(token: &str) -> Result<Vec<u8>, ApiError> {
+    let token = token.trim();
+    if token.len() != INVITATION_LEN || !token.starts_with(INVITATION_PREFIX) {
+        return Err(invalid());
+    }
+    Ok(hash_token(token))
+}
+
+fn email_mismatch() -> ApiError {
+    ApiError::forbidden("cette invitation est réservée à une autre adresse e-mail (vérifiée)")
+        .with_code("email_mismatch")
+}
+
+/// Montre une invitation avant de l'accepter. Le lien est dans le corps de
+/// la demande, pas dans l'adresse : il n'entre dans aucun journal.
+pub async fn look(
+    State(state): State<AppState>,
+    user: AuthUser,
+    extract::Json(body): extract::Json<Accept>,
+) -> ApiResult<Json<Look>> {
+    let hash = token_hash(&body.token)?;
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    let row: LookRow = sqlx::query_as("SELECT * FROM wm_look_invitation($1)")
+        .bind(hash)
+        .fetch_one(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    match (row.status.as_str(), row.org_id, row.team, row.role) {
+        ("open" | "already_member", Some(org_id), Some(team), Some(role)) => Ok(Json(Look {
+            org_id,
+            team,
+            role,
+            invited_by: row.invited_by,
+            projects: row.projects.unwrap_or_default(),
+            project_count: row.project_count.unwrap_or(0),
+            already_member: row.status == "already_member",
+        })),
+        ("email_mismatch", ..) => Err(email_mismatch()),
+        _ => Err(invalid()),
+    }
+}
+
 /// Accepte une invitation : la personne connectée rejoint l'équipe.
 pub async fn accept(
     State(state): State<AppState>,
     user: AuthUser,
     extract::Json(body): extract::Json<Accept>,
 ) -> ApiResult<Json<Joined>> {
-    let token = body.token.trim();
-    if token.len() != INVITATION_LEN || !token.starts_with(INVITATION_PREFIX) {
-        return Err(invalid());
-    }
+    let hash = token_hash(&body.token)?;
     let mut tx = begin_as(&state.db, user.user_id).await?;
     let (status, org_id, role, invitation_id): (
         String,
@@ -237,7 +301,7 @@ pub async fn accept(
     ) = sqlx::query_as(
         "SELECT status, org_id, role, invitation_id FROM wm_accept_invitation($1, $2)",
     )
-    .bind(hash_token(token))
+    .bind(hash)
     .bind(state.config.max_members_per_org as i32)
     .fetch_one(&mut *tx)
     .await?;
@@ -253,10 +317,7 @@ pub async fn accept(
             tx.commit().await?;
             Ok(Json(Joined { org_id, role }))
         }
-        ("email_mismatch", ..) => Err(ApiError::forbidden(
-            "cette invitation est réservée à une autre adresse e-mail (vérifiée)",
-        )
-        .with_code("email_mismatch")),
+        ("email_mismatch", ..) => Err(email_mismatch()),
         ("already_member", ..) => Err(ApiError::conflict(
             "already_member",
             "vous êtes déjà membre de cette équipe",
