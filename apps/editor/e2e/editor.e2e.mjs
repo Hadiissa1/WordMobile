@@ -99,19 +99,21 @@ test("concevoir un écran, l'enregistrer en ligne, gérer un conflit", { timeout
     await b.page.locator(`[data-open="${name}"]`).click();
     await b.page.locator(".toast", { hasText: "révision 1" }).waitFor();
     assert.equal(await b.page.locator('.phone [data-wm-id="title"]').textContent(), "Bonjour Hadi");
+    // La première change ce titre aussi, sans enregistrer encore.
+    await p.getByRole("tab", { name: "Style" }).click();
+    // La bannière est choisie : sa petite barre couvre la droite du titre, le début reste libre.
+    await p.locator('.phone [data-wm-id="title"]').click({ position: { x: 8, y: 8 } });
+    await p.locator(".inspector textarea").fill("Version de A");
+
     await b.page.locator('.phone [data-wm-id="title"]').click();
     await b.page.getByRole("tab", { name: "Style" }).click();
     await b.page.locator(".inspector textarea").fill("Version de B");
     await b.page.getByRole("button", { name: "Enregistrer", exact: true }).click();
     await b.page.locator(".toast", { hasText: "révision 2" }).waitFor();
 
-    // La première enregistre à son tour : conflit, rien n'est écrasé.
-    await p.getByRole("tab", { name: "Style" }).click();
-    // La bannière est choisie : sa petite barre couvre la droite du titre, le début reste libre.
-    await p.locator('.phone [data-wm-id="title"]').click({ position: { x: 8, y: 8 } });
-    await p.locator(".inspector textarea").fill("Version de A");
-    await p.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    // Le même texte changé des deux côtés : la première est prévenue, rien n'est écrasé.
     await p.getByText("Rien n'a été écrasé").waitFor();
+    assert.equal(await p.locator('.phone [data-wm-id="title"]').textContent(), "Version de A");
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/conflit.png` });
     await p.getByRole("button", { name: /Charger la version en ligne/ }).click();
     await p.locator(".toast", { hasText: "Version du serveur chargée" }).waitFor();

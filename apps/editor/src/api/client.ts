@@ -327,6 +327,11 @@ export class ApiClient {
       throw e;
     }
   }
+  /** Le design s'il a changé depuis la révision `known`, sinon `null`. */
+  async newerDesign(projectId: string, known: number): Promise<StoredDesign | null> {
+    const { data } = await this.request<Omit<StoredDesign, "document"> & { document?: Design }>("GET", `/v1/projects/${encodeURIComponent(projectId)}/design?known=${known}`);
+    return data?.document && data.revision !== known ? { ...data, document: data.document } : null;
+  }
   /**
    * Enregistre le design. `revision` est celle qu'on remplace (`null` pour
    * le tout premier design du projet). Si quelqu'un a enregistré entre-temps,

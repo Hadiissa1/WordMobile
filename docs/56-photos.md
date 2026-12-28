@@ -28,7 +28,7 @@ L'assistant relié à WordMobile ([document 18](18-serveur-mcp.md)) lit le dossi
 
 1. importer les photos dans WordMobile, puis enregistrer le projet en ligne ;
 2. écrire à Claude ou ChatGPT, par exemple : « Dans mon projet WordMobile Restaurant, mets chaque photo sur le bon plat » ;
-3. rouvrir le projet dans WordMobile.
+3. garder le projet ouvert dans WordMobile : il se met à jour tout seul ([document 57](57-projet-a-jour.md)).
 
 Une photo qui n'est pas dans le dossier est refusée : aucun trou n'arrive dans l'application.
 

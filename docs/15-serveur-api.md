@@ -118,7 +118,7 @@ Toutes les routes métier sont sous `/v1` et demandent un jeton dans `Authorizat
 | `GET /v1/projects/{id}` | lecteur | Un projet |
 | `PATCH /v1/projects/{id}` | éditeur | Renomme |
 | `DELETE /v1/projects/{id}` | propriétaire | Supprime le projet, son design et son historique |
-| `GET /v1/projects/{id}/design` | lecteur | Design courant + révision (en-tête `ETag`) |
+| `GET /v1/projects/{id}/design` | lecteur | Design courant + révision (en-tête `ETag`). Avec `?known=4`, sans le document si la révision 4 est encore la dernière ([document 57](57-projet-a-jour.md)) |
 | `PUT /v1/projects/{id}/design` | éditeur | Enregistre un design validé (voir plus bas) |
 | `GET /v1/projects/{id}/design/versions?limit=&before=&named=` | lecteur | Historique (sans les documents) ; `named=true` : seulement les versions nommées |
 | `GET /v1/projects/{id}/design/versions/{rev}` | lecteur | Une révision complète |

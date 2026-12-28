@@ -27,7 +27,7 @@ export function AskElsewhere({ address, request }: { /** Adresse à donner à Cl
             </>
           ) : null}
         </li>
-        <li>Rouvrez le projet ici pour voir le résultat.</li>
+        <li>Gardez le projet en ligne ouvert ici : il se met à jour tout seul.</li>
       </ol>
       <p role="status">{said}</p>
     </section>
