@@ -33,6 +33,18 @@ export interface Project {
   updated_at: string;
   design_revision: number | null;
 }
+/** Une ligne du journal : qui a fait quoi, sur quoi. */
+export interface Activity {
+  id: number;
+  at: string;
+  actor_id: string | null;
+  org_id: string | null;
+  action: string;
+  target_type: string | null;
+  target_id: string | null;
+  via: string;
+  details: Record<string, unknown> | null;
+}
 export interface Page<T> {
   items: T[];
   next: string | null;
@@ -297,6 +309,21 @@ export class ApiClient {
   me() {
     return this.request<Me>("GET", "/v1/me").then((r) => r.data);
   }
+  rename(displayName: string) {
+    return this.request<Me>("PATCH", "/v1/me", { body: { display_name: displayName } }).then((r) => r.data);
+  }
+  /** Déconnecte tous les appareils, celui-ci compris. */
+  logoutAll() {
+    return this.request<unknown>("POST", "/v1/me/logout-all").then(() => undefined);
+  }
+  /** Ses propres actions, hors des équipes (déconnexions, jetons). */
+  myActivity(limit = 50) {
+    return this.request<Activity[]>("GET", `/v1/me/audit?limit=${limit}`).then((r) => r.data);
+  }
+  /** Le journal d'une équipe : réservé à ses propriétaires. */
+  orgActivity(orgId: string, limit = 50) {
+    return this.request<Activity[]>("GET", `/v1/orgs/${encodeURIComponent(orgId)}/audit?limit=${limit}`).then((r) => r.data);
+  }
   orgs() {
     return this.request<Org[]>("GET", "/v1/orgs").then((r) => r.data);
   }
@@ -317,6 +344,16 @@ export class ApiClient {
   }
   createProject(orgId: string, name: string) {
     return this.request<Project>("POST", `/v1/orgs/${encodeURIComponent(orgId)}/projects`, { body: { name } }).then((r) => r.data);
+  }
+  project(projectId: string) {
+    return this.request<Project>("GET", projectPath(projectId)).then((r) => r.data);
+  }
+  renameProject(projectId: string, name: string) {
+    return this.request<Project>("PATCH", projectPath(projectId), { body: { name } }).then((r) => r.data);
+  }
+  /** Supprime le projet et tout son historique : réservé au propriétaire, sans retour. */
+  deleteProject(projectId: string) {
+    return this.request<unknown>("DELETE", projectPath(projectId)).then(() => undefined);
   }
   /** Design courant d'un projet, ou `null` s'il n'en a pas encore. */
   async getDesign(projectId: string): Promise<StoredDesign | null> {
@@ -501,9 +538,6 @@ export class ApiClient {
   styleForgetAll() {
     return this.request<StyleMemory>("DELETE", "/v1/me/style").then((r) => r.data);
   }
-  logoutAll() {
-    return this.request<unknown>("POST", "/v1/me/logout-all").then(() => undefined);
-  }
 }
 
 const targetsPath = (orgId: string) => `/v1/orgs/${encodeURIComponent(orgId)}/targets`;
@@ -511,6 +545,7 @@ function versionsPath(projectId: string): string {
   return `/v1/projects/${encodeURIComponent(projectId)}/design/versions`;
 }
 
+const projectPath = (projectId: string) => `/v1/projects/${encodeURIComponent(projectId)}`;
 const photosPath = (projectId: string) => `/v1/projects/${encodeURIComponent(projectId)}/photos`;
 const codePath = (projectId: string) => `/v1/projects/${encodeURIComponent(projectId)}/code`;
 const samplePath = (projectId: string) => `/v1/projects/${encodeURIComponent(projectId)}/sample-data`;

@@ -309,6 +309,35 @@ Object.assign(SCENES, {
   },
 });
 
+// L'espace client, filmé sur le compte d'exemple : aucun vrai compte n'est montré.
+Object.assign(SCENES, {
+  async espace(t, page) {
+    await page.goto(`${url}/espace?exemple`);
+    const menu = page.getByRole("navigation", { name: "Mon espace" });
+    const go = (name) => menu.getByRole("link", { name });
+    await page.locator(".space-project .wm-screen").first().waitFor();
+    await t.see("Voici votre espace : tous vos projets au même endroit", 3);
+    await t.tap("Les trois points ouvrent les actions d'un projet", button(page, "Actions pour Boutique Horizon"));
+    await t.tap("Renommer, copier, télécharger ou supprimer", button(page, "Renommer"), { seconds: 2.4 });
+    await t.type("Donnez-lui un nouveau nom", page.getByLabel("Nom du projet"), "Ma belle boutique");
+    await t.tap("C'est tout", page.getByRole("dialog").getByRole("button", { name: "Renommer" }));
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await t.see("Le nouveau nom est là tout de suite", 2);
+    await page.locator(".toast").waitFor({ state: "hidden", timeout: 15_000 });
+    await t.tap("« Connecteurs » : les outils reliés à votre compte", go("Connecteurs"));
+    await t.see("Claude est relié, et vous pouvez retirer son accès", 3, button(page, "Retirer l'accès de Claude"), 1.3);
+    await t.tap("Pour en relier un autre, touchez « Relier »", button(page, "Relier ChatGPT"));
+    await t.see("Les étapes sont écrites, l'adresse se copie", 3, page.locator(".space-connectors ol").first(), 1.3);
+    await t.tap("« Activité » : ce qui a changé, et quand", go("Activité"));
+    await t.see("Vos gestes, et ceux de Claude ou ChatGPT", 2.6);
+    await t.tap("La lune passe WordMobile en mode nuit", page.getByRole("switch", { name: "Mode nuit" }).first(), { zoom: 1.8 });
+    await t.tap("Vos projets, la nuit", go("Projets"), { zoom: 1 });
+    await t.see("Les écrans de vos applications gardent leurs couleurs", 3);
+    await t.tap("Le soleil ramène le jour", page.getByRole("switch", { name: "Mode nuit" }).first(), { zoom: 1.8 });
+    await t.see("WordMobile se souvient de votre choix", 2.6);
+  },
+});
+
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 for (const [name, scene] of Object.entries(SCENES)) {
   if (only.length && !only.includes(name)) continue;

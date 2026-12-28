@@ -843,7 +843,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
 
   /* ---------- En ligne ---------- */
 
-  const openProject = async (p: Project) => {
+  /** `safe` : déjà vérifié (vrai : rien à perdre ici) ; sinon, l'éditeur juge d'après ce qu'il a vu changer. */
+  const openProject = async (p: Project, safe?: boolean) => {
     try {
       const [stored, online] = await Promise.all([api.getDesign(p.id), api.getCode(p.id)]);
       const run = () => {
@@ -861,12 +862,53 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
         setCloudOpen(false);
         setToast({ kind: "ok", text: stored ? `« ${p.name} » ouvert (révision ${stored.revision}).` : `« ${p.name} » n'a pas encore de design : ${starting ? "le modèle choisi" : "le design en cours"} y sera enregistré.` });
       };
-      if (stored) guarded("Ouvrir ce projet remplace le design en cours. Continuer ?", run);
+      const message = "Ouvrir ce projet remplace le design en cours. Continuer ?";
+      if (stored && safe === undefined) guarded(message, run);
+      else if (safe === false) setConfirm({ message: stored ? message : `« ${p.name} » n'a pas encore de design. Y ranger celui en cours ?`, confirmLabel: "Continuer", run });
       else run();
     } catch (e) {
       setToast({ kind: "error", text: explain(e) });
     }
   };
+
+  /** Rien n'a changé ici depuis le dernier enregistrement en ligne, même après une page rechargée. */
+  const savedOnline = async (): Promise<boolean> => {
+    if (!link?.revision || review.total) return false;
+    try {
+      await photos.ready;
+      const [base, online, sent] = await Promise.all([api.versionDocument(link.projectId, link.revision), api.getCode(link.projectId), api.photos(link.projectId)]);
+      return same(upgradeDesign(base), upgradeDesign(design)) && same(online, edits) && photos.list().every((x) => sent.some((y) => y.sha256 === x.sha256));
+    } catch {
+      return false;
+    }
+  };
+
+  // « Ouvrir » dans l'espace client : `/?projet=…`.
+  const wantedProject = useRef(new URLSearchParams(location.search).get("projet"));
+  useEffect(() => {
+    const id = wantedProject.current;
+    if (!id || !validatorReady) return;
+    if (!session) {
+      // La connexion gardée est relue avant de demander de se connecter.
+      let alive = true;
+      auth.restore().then((s) => alive && !s && setCloudOpen(true), () => alive && setCloudOpen(true));
+      return () => {
+        alive = false;
+      };
+    }
+    wantedProject.current = null;
+    window.history.replaceState(null, "", window.location.pathname);
+    setCloudOpen(false);
+    if (link?.projectId === id) return;
+    void (async () => {
+      try {
+        const [p, safe] = await Promise.all([api.project(id), draft ? savedOnline() : true]);
+        await openProject(p, safe);
+      } catch (e) {
+        setToast({ kind: "error", text: explain(e) });
+      }
+    })();
+  }, [session, validatorReady]);
 
   /** Le code écrit à la main va avec la révision du design qui vient d'être enregistrée. */
   const saveCode = async (projectId: string, revision: number, overwrite = false) => {
@@ -1246,8 +1288,13 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             Exporter
           </button>
           <button type="button" onClick={() => setCloudOpen(true)}>
-            <UiIcon name="user" size={18} /> <span className="name">{session ? "Projets en ligne" : "Se connecter"}</span>
+            <UiIcon name={session ? "project" : "user"} size={18} /> <span className="name">{session ? "Projets en ligne" : "Se connecter"}</span>
           </button>
+          {session ? (
+            <a className="space-button" href="/espace" title="Mon espace : projets, connecteurs, compte">
+              <UiIcon name="user" size={18} /> <span className="sr-only">Mon espace</span>
+            </a>
+          ) : null}
         </div>
       </header>
 

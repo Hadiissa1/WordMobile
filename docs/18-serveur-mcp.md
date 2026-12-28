@@ -96,7 +96,7 @@ sequenceDiagram
     S-->>CC: résultat
 ```
 
-La page de consentement montre **qui** demande (nom déclaré par l'application), **où** la personne sera renvoyée (l'adresse vérifiée par Supabase, normalement `localhost` pour Claude Code), et ce que l'accès permet ou non. La liste **Applications connectées** (éditeur, Projets en ligne) permet de retirer un accès.
+La page de consentement montre **qui** demande (nom déclaré par l'application), **où** la personne sera renvoyée (l'adresse vérifiée par Supabase, normalement `localhost` pour Claude Code), et ce que l'accès permet ou non. La liste **Applications connectées** (éditeur, Projets en ligne) et les **Connecteurs** de [l'espace client](58-espace-client.md) permettent de retirer un accès.
 
 ## Les outils
 
