@@ -319,7 +319,7 @@ Object.assign(SCENES, {
     await t.see("Voici votre espace : tous vos projets au même endroit", 3);
     await t.tap("Les trois points ouvrent les actions d'un projet", button(page, "Actions pour Boutique Horizon"));
     await t.tap("Renommer, copier, télécharger ou supprimer", button(page, "Renommer"), { seconds: 2.4 });
-    await t.type("Donnez-lui un nouveau nom", page.getByLabel("Nom du projet"), "Ma belle boutique");
+    await t.type("Donnez-lui un nouveau nom", page.getByLabel("Nouveau nom"), "Ma belle boutique");
     await t.tap("C'est tout", page.getByRole("dialog").getByRole("button", { name: "Renommer" }));
     await page.getByRole("dialog").waitFor({ state: "hidden" });
     await t.see("Le nouveau nom est là tout de suite", 2);
@@ -335,6 +335,35 @@ Object.assign(SCENES, {
     await t.see("Les écrans de vos applications gardent leurs couleurs", 3);
     await t.tap("Le soleil ramène le jour", page.getByRole("switch", { name: "Mode nuit" }).first(), { zoom: 1.8 });
     await t.see("WordMobile se souvient de votre choix", 2.6);
+  },
+});
+
+// Travailler à plusieurs (docs/59), sur le compte d'exemple.
+Object.assign(SCENES, {
+  async equipe(t, page) {
+    await page.goto(`${url}/espace?exemple`);
+    const menu = page.getByRole("navigation", { name: "Mon espace" });
+    const go = (name) => menu.getByRole("link", { name });
+    const ask = page.getByRole("dialog");
+    await page.locator(".space-project .wm-screen").first().waitFor();
+    await t.see("Travailler à plusieurs sur un projet", 2.4);
+    await t.tap("Touchez les trois points du projet à partager", button(page, "Actions pour Boutique Horizon"));
+    await t.tap("Puis « Partager »", button(page, "Partager"));
+    await t.see("Seul ce projet sera partagé, les autres restent privés", 3);
+    await t.tap("Choisissez ses droits : modifier ou regarder", ask.getByRole("radio", { name: /Peut modifier/ }), { seconds: 2.4 });
+    await t.tap("Créez le lien d'invitation", ask.getByRole("button", { name: "Créer le lien" }));
+    await t.tap("Copiez-le, et envoyez-le à la personne", ask.getByRole("button", { name: "Copier le lien" }), { seconds: 2.4 });
+    const link = await ask.locator("code").innerText();
+    await t.tap("C'est prêt", ask.getByRole("button", { name: "Terminé" }));
+    await t.tap("« Équipe » : qui a accès à quoi", go("Équipe"));
+    await t.see("Changez les droits, ou retirez quelqu'un", 3, page.getByLabel("Droits de Nour"), 1.3);
+    await page.goto("about:blank");
+    await page.goto(link);
+    await page.getByText("Nour vous invite").waitFor();
+    await t.see("La personne invitée voit qui l'invite, et sur quoi", 3);
+    await t.tap("Elle accepte", button(page, "Rejoindre"));
+    await page.locator(".toast").waitFor();
+    await t.see("Le projet est maintenant dans ses projets", 3);
   },
 });
 

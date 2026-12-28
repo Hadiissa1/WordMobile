@@ -732,6 +732,171 @@ async fn a_team_always_keeps_an_owner() {
     t.cleanup().await;
 }
 
+// ---------- Partager un projet ----------
+
+async fn move_to(t: &TestApp, project: Uuid, token: &str, body: Value) -> common::Res {
+    t.post(&format!("/v1/projects/{project}/move"), token, body)
+        .await
+}
+
+#[tokio::test]
+async fn sharing_one_project_keeps_the_others_private() {
+    let t = TestApp::new().await;
+    let a = t.user("Ada").await;
+    let b = t.user("Bob").await;
+    let shared = t.project(&a, "Boutique").await;
+    let private = t.project(&a, "Secret").await;
+    t.put_design(shared, &a.token, &common::example(), None)
+        .await;
+
+    // Le projet part dans sa propre équipe, avec son design.
+    let r = move_to(&t, shared, &a.token, json!({})).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.json);
+    assert_eq!(r.json["design_revision"], 1);
+    let team: Uuid = r.json["org_id"].as_str().unwrap().parse().unwrap();
+    assert_ne!(team, a.org);
+
+    let r = invite(&t, team, &a.token, json!({ "role": "viewer" })).await;
+    let link = json!({ "token": r.json["token"] });
+    // Regarder l'invitation ne la consomme pas.
+    for _ in 0..2 {
+        let r = t.post("/v1/invitations/look", &b.token, link.clone()).await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.json);
+        assert_eq!(r.json["invited_by"], "Ada");
+        assert_eq!(r.json["team"], "Boutique");
+        assert_eq!(r.json["role"], "viewer");
+        assert_eq!(r.json["projects"], json!(["Boutique"]));
+        assert_eq!(r.json["already_member"], false);
+    }
+    let r = t
+        .post("/v1/invitations/accept", &b.token, link.clone())
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    // Son lien rouvert le dit ; pour une autre personne, il n'existe plus.
+    let r = t.post("/v1/invitations/look", &b.token, link.clone()).await;
+    assert_eq!(r.json["already_member"], true);
+    let c = t.user("Cleo").await;
+    let r = t.post("/v1/invitations/look", &c.token, link).await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+
+    let design = |p: Uuid| format!("/v1/projects/{p}/design");
+    assert_eq!(
+        t.get(&design(shared), &b.token).await.status,
+        StatusCode::OK
+    );
+    assert_eq!(
+        t.get(&design(private), &b.token).await.status,
+        StatusCode::NOT_FOUND
+    );
+    // Un lecteur regarde seulement.
+    let r = t
+        .put_design(shared, &b.token, &common::example(), Some("\"1\""))
+        .await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN);
+
+    // Son équipe personnelle reste la première, même plus récente.
+    let orgs = t.get("/v1/orgs", &b.token).await;
+    assert_eq!(orgs.json[0]["id"], b.org.to_string());
+    assert_eq!(orgs.json[0]["members"], 1);
+    assert_eq!(orgs.json[1]["members"], 2);
+
+    // Repris chez soi : l'accès cesse tout de suite.
+    let r = move_to(&t, shared, &a.token, json!({ "org_id": a.org })).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.json);
+    assert_eq!(
+        t.get(&design(shared), &b.token).await.status,
+        StatusCode::NOT_FOUND
+    );
+    let ways: Vec<(Uuid, String)> = sqlx::query_as(
+        "SELECT org_id, details->>'way' FROM audit_log WHERE action = 'project.moved' ORDER BY id",
+    )
+    .fetch_all(&t.db)
+    .await
+    .unwrap();
+    let ways: Vec<(Uuid, &str)> = ways.iter().map(|(o, w)| (*o, w.as_str())).collect();
+    assert_eq!(
+        ways,
+        [(a.org, "out"), (team, "in"), (team, "out"), (a.org, "in")]
+    );
+    t.cleanup().await;
+}
+
+#[tokio::test]
+async fn only_an_owner_of_both_teams_moves_a_project() {
+    let t = TestApp::with(|c| c.max_projects_per_org = 1).await;
+    let a = t.user("Ada").await;
+    let b = t.user("Bob").await;
+    let project = t.project(&a, "P").await;
+    let to_b = json!({ "org_id": b.org });
+
+    // Une équipe étrangère n'existe pas, un projet étranger non plus.
+    let r = move_to(&t, project, &a.token, to_b.clone()).await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+    let r = move_to(&t, project, &b.token, to_b.clone()).await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+    // Un éditeur ne peut ni prendre le projet ni le partager.
+    t.add_member(a.org, b.id, "editor").await;
+    for body in [to_b.clone(), json!({})] {
+        let r = move_to(&t, project, &b.token, body).await;
+        assert_eq!(r.status, StatusCode::FORBIDDEN);
+    }
+    // La base le refuse aussi, sans le code des routes.
+    let mut tx = wordmobile_server::db::begin_as(&t.app_db, b.id)
+        .await
+        .unwrap();
+    let status: String = sqlx::query_scalar("SELECT status FROM wm_move_project($1, $2, 10)")
+        .bind(project)
+        .bind(b.org)
+        .fetch_one(&mut *tx)
+        .await
+        .unwrap();
+    assert_eq!(status, "forbidden");
+    tx.rollback().await.unwrap();
+
+    // Le quota de l'équipe d'arrivée compte.
+    t.add_member(b.org, a.id, "owner").await;
+    t.project(&b, "Déjà là").await;
+    let r = move_to(&t, project, &a.token, to_b).await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
+    assert_eq!(r.json["error"]["code"], "quota_exceeded");
+    let org: Uuid = sqlx::query_scalar("SELECT org_id FROM projects WHERE id = $1")
+        .bind(project)
+        .fetch_one(&t.db)
+        .await
+        .unwrap();
+    assert_eq!(org, a.org);
+    t.cleanup().await;
+}
+
+#[tokio::test]
+async fn an_invitation_for_someone_else_says_nothing() {
+    let idp = TestIdp::new("k1");
+    let t = TestApp::with_idp(&idp).await;
+    let a = t.user("Ada").await;
+    let r = invite(
+        &t,
+        a.org,
+        &a.token,
+        json!({ "role": "editor", "email": "bob@exemple.fr" }),
+    )
+    .await;
+    let link = json!({ "token": r.json["token"] });
+    let c = t.user("Cleo").await;
+    let r = t.post("/v1/invitations/look", &c.token, link).await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN);
+    assert_eq!(r.json["error"]["code"], "email_mismatch");
+    assert!(!r.json.to_string().contains("Ada"));
+    let r = t
+        .post(
+            "/v1/invitations/look",
+            &c.token,
+            json!({ "token": "wmi_non" }),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+    t.cleanup().await;
+}
+
 // ---------- Équipes ----------
 
 #[tokio::test]

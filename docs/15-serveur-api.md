@@ -113,6 +113,8 @@ Toutes les routes métier sont sous `/v1` et demandent un jeton dans `Authorizat
 | `POST /v1/orgs/{org}/invitations` | propriétaire | Crée une invitation (`role`, `email` facultatif, `expires_in_days` de 1 à 30, 7 par défaut) ; le lien `wmi_...` n'est montré qu'une fois |
 | `DELETE /v1/orgs/{org}/invitations/{id}` | propriétaire | Révoque une invitation |
 | `POST /v1/invitations/accept` | compte | Rejoint l'équipe (`{"token": "wmi_..."}`) |
+| `POST /v1/invitations/look` | compte | Montre une invitation sans l'accepter : qui invite, équipe, rôle, projets (`{"token": "wmi_..."}`) |
+| `POST /v1/projects/{id}/move` | propriétaire des deux équipes | Déplace un projet (`{"org_id": "..."}`) ; sans `org_id`, dans une nouvelle équipe à son nom. Voir [travailler à plusieurs](59-travailler-a-plusieurs.md) |
 | `GET /v1/orgs/{org}/projects?limit=&after=` | lecteur | Projets de l'équipe, paginés |
 | `POST /v1/orgs/{org}/projects` | éditeur | Crée un projet (`{"name": "..."}`) |
 | `GET /v1/projects/{id}` | lecteur | Un projet |
@@ -288,7 +290,7 @@ Comment c'est fait (migration `0002_accounts_rls.sql`) :
 1. **Un rôle restreint.** L'API travaille avec le rôle `wordmobile_app` : pas super-utilisateur, pas de droit de contourner les règles (`NOBYPASSRLS`), et seulement les droits SQL utiles, **colonne par colonne** (par exemple, on peut renommer un projet mais pas changer son équipe).
 2. **Une transaction par requête, au nom de la personne.** Le réglage `wordmobile.user_id` est local à la transaction : il disparaît avec elle et ne passe jamais à la requête suivante qui réutilise la connexion. Sans lui, aucune ligne n'est visible.
 3. **Des règles sur les 8 tables** : on lit les lignes de ses équipes ; on écrit selon son rôle ; on ne signe qu'en son propre nom (`created_by`, `updated_by`) ; ses jetons et rien d'autre ; les invitations ne sont visibles que des propriétaires.
-4. **Quelques fonctions contrôlées** (`SECURITY DEFINER`, chemin de recherche figé, appelables seulement par `wordmobile_app`) pour ce qui se passe avant de savoir qui appelle : retrouver un jeton, première connexion, accepter une invitation, créer une équipe.
+4. **Quelques fonctions contrôlées** (`SECURITY DEFINER`, chemin de recherche figé, appelables seulement par `wordmobile_app`) pour ce qui se passe avant de savoir qui appelle : retrouver un jeton, première connexion, voir et accepter une invitation, créer une équipe, déplacer un projet.
 5. **Supabase** : la migration retire aussi les droits que Supabase donne par défaut à ses rôles `anon` et `authenticated` sur le schéma public, et les règles ne s'appliquent qu'à `wordmobile_app` : l'API REST automatique de Supabase ne voit rien.
 
 ## Sécurité de base (F4)
@@ -327,6 +329,7 @@ Les actions sensibles laissent une trace dans la table `audit_log` :
 | `member.role_changed`, `member.removed`, `member.left` | Rôle changé (ancien et nouveau), membre retiré, départ volontaire |
 | `invitation.created`, `invitation.revoked`, `invitation.accepted` | Cycle de vie d'une invitation |
 | `project.created`, `project.renamed`, `project.deleted` | Projets |
+| `project.moved` | Projet changé d'équipe : une ligne dans chaque journal (`way` : `out` ou `in`), sans nommer l'autre équipe |
 | `project_code.saved` | Code écrit à la main enregistré : révision et nombre de fichiers, jamais le code |
 | `project_photo.saved`, `project_photo.deleted` | Photo enregistrée ou retirée : son nom et son poids |
 
@@ -450,7 +453,7 @@ Ce sont les tables du [modèle de données produit](11-architecture-produit.md#m
 Les tests Redis lisent `REDIS_URL`. Sans elle, ils sont sautés en local (avec un message) ; en CI, `WM_REQUIRE_REDIS=1` les fait échouer si Redis manque, pour qu'ils ne soient jamais sautés sans qu'on le voie.
 
 - `tests/api.rs` (28) : l'API de F2 ;
-- `tests/accounts.rs` (18) : connexion OIDC, invitations, membres, équipes ;
+- `tests/accounts.rs` (21) : connexion OIDC, invitations, membres, équipes ;
 - `tests/rls.rs` (7) : la base **seule**, sans le code des routes, refuse l'accès d'une équipe à l'autre ;
 - `tests/security.rs` (15) : journal d'audit, limites partagées dans Redis, en-têtes (F4) ;
 - `tests/deploy.rs` (3) : contrôles au démarrage (F5) ;

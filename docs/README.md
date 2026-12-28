@@ -69,6 +69,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 56 | [Ses propres photos](56-photos.md) | Le dossier « Photos » du projet : importer, choisir l'endroit exact, les retrouver en ligne, sur le téléphone et dans le code |
 | 57 | [Un projet à jour tout seul](57-projet-a-jour.md) | Ce que Claude, ChatGPT ou une autre fenêtre enregistre arrive dans le studio ouvert, sans perdre le travail en cours |
 | 58 | [L'espace client](58-espace-client.md) | Ses projets, ses connecteurs, l'activité, son compte, et le mode nuit de WordMobile |
+| 59 | [Travailler à plusieurs](59-travailler-a-plusieurs.md) | Partager un seul projet par un lien, choisir les droits, répondre à une invitation |
 
 ## En une phrase
 

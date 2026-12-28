@@ -329,7 +329,7 @@ async fn only_editors_draw_and_only_in_their_teams() {
     .await;
     assert_eq!(saved(&t, p).await.0, 1);
 
-    // Éditeur de deux équipes : l'outil demande laquelle.
+    // Éditeur d'une équipe partagée : ce qu'on crée sans rien dire reste chez soi.
     sqlx::query("UPDATE memberships SET role = 'editor' WHERE user_id = $1 AND org_id = $2")
         .bind(b.id)
         .bind(a.org)
@@ -338,14 +338,29 @@ async fn only_editors_draw_and_only_in_their_teams() {
         .unwrap();
     ok(&t, &b.token, "add_screen", add).await;
     let new = json!({ "name": "Où ?", "screens": two_screens() });
-    let e = refused(&t, &b.token, "create_project", new.clone()).await;
+    ok(&t, &b.token, "create_project", new.clone()).await;
+    let org: Uuid = sqlx::query_scalar("SELECT org_id FROM projects WHERE name = 'Où ?'")
+        .fetch_one(&t.db)
+        .await
+        .unwrap();
+    assert_eq!(org, b.org);
+    // Sans équipe à soi, l'outil demande laquelle.
+    let c = t.user("Cleo").await;
+    t.add_member(a.org, c.id, "editor").await;
+    t.add_member(b.org, c.id, "editor").await;
+    sqlx::query("DELETE FROM organizations WHERE id = $1")
+        .bind(c.org)
+        .execute(&t.db)
+        .await
+        .unwrap();
+    let e = refused(&t, &c.token, "create_project", new.clone()).await;
     assert!(
         e.contains(&a.org.to_string()) && e.contains(&b.org.to_string()),
         "{e}"
     );
     let mut new = new;
     new["org_id"] = json!(b.org);
-    ok(&t, &b.token, "create_project", new).await;
+    ok(&t, &c.token, "create_project", new).await;
     t.cleanup().await;
 }
 

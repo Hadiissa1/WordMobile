@@ -24,7 +24,36 @@ export interface Me {
 export interface Org {
   id: string;
   name: string;
-  role: "owner" | "editor" | "viewer";
+  role: Role;
+  /** Nombre de membres, soi compris. */
+  members?: number;
+}
+export type Role = "owner" | "editor" | "viewer";
+export interface Member {
+  user_id: string;
+  display_name: string;
+  role: Role;
+  joined_at: string;
+}
+/** Une invitation en attente ; le lien entier n'est donné qu'à sa création. */
+export interface Invitation {
+  id: string;
+  org_id: string;
+  role: Role;
+  email: string | null;
+  created_at: string;
+  expires_at: string;
+}
+/** Ce qu'un lien d'invitation propose. */
+export interface InvitationLook {
+  org_id: string;
+  team: string;
+  role: Role;
+  invited_by: string | null;
+  /** Les cinq derniers projets de l'équipe, au plus. */
+  projects: string[];
+  project_count: number;
+  already_member: boolean;
 }
 export interface Project {
   id: string;
@@ -32,6 +61,8 @@ export interface Project {
   name: string;
   updated_at: string;
   design_revision: number | null;
+  /** Le rôle de la personne connectée. */
+  role?: Role;
 }
 /** Une ligne du journal : qui a fait quoi, sur quoi. */
 export interface Activity {
@@ -327,6 +358,43 @@ export class ApiClient {
   orgs() {
     return this.request<Org[]>("GET", "/v1/orgs").then((r) => r.data);
   }
+  renameOrg(orgId: string, name: string) {
+    return this.request<Org>("PATCH", orgPath(orgId), { body: { name } }).then((r) => r.data);
+  }
+  /** Supprime l'équipe et tout ce qu'elle contient. */
+  deleteOrg(orgId: string) {
+    return this.request<unknown>("DELETE", orgPath(orgId)).then(() => undefined);
+  }
+  members(orgId: string) {
+    return this.request<Member[]>("GET", `${orgPath(orgId)}/members`).then((r) => r.data);
+  }
+  changeRole(orgId: string, userId: string, role: Role) {
+    return this.request<Member>("PATCH", `${orgPath(orgId)}/members/${encodeURIComponent(userId)}`, { body: { role } }).then((r) => r.data);
+  }
+  /** Retire quelqu'un ; avec son propre id, on quitte l'équipe. */
+  removeMember(orgId: string, userId: string) {
+    return this.request<unknown>("DELETE", `${orgPath(orgId)}/members/${encodeURIComponent(userId)}`).then(() => undefined);
+  }
+  /** Invitations en attente : réservé aux propriétaires. */
+  invitations(orgId: string) {
+    return this.request<Invitation[]>("GET", `${orgPath(orgId)}/invitations`).then((r) => r.data);
+  }
+  invite(orgId: string, role: Role, email?: string) {
+    return this.request<Invitation & { token: string }>("POST", `${orgPath(orgId)}/invitations`, { body: { role, ...(email ? { email } : {}) } }).then((r) => r.data);
+  }
+  revokeInvitation(orgId: string, id: string) {
+    return this.request<unknown>("DELETE", `${orgPath(orgId)}/invitations/${encodeURIComponent(id)}`).then(() => undefined);
+  }
+  lookInvitation(token: string) {
+    return this.request<InvitationLook>("POST", "/v1/invitations/look", { body: { token } }).then((r) => r.data);
+  }
+  acceptInvitation(token: string) {
+    return this.request<{ org_id: string; role: Role }>("POST", "/v1/invitations/accept", { body: { token } }).then((r) => r.data);
+  }
+  /** Déplace le projet ; sans équipe, il en reçoit une nouvelle, à son nom. */
+  moveProject(projectId: string, orgId?: string) {
+    return this.request<Project>("POST", `${projectPath(projectId)}/move`, { body: orgId ? { org_id: orgId } : {} }).then((r) => r.data);
+  }
   teamTargets(orgId: string) {
     return this.request<{ items: TeamTarget[] }>("GET", targetsPath(orgId)).then((r) => r.data.items);
   }
@@ -540,6 +608,7 @@ export class ApiClient {
   }
 }
 
+const orgPath = (orgId: string) => `/v1/orgs/${encodeURIComponent(orgId)}`;
 const targetsPath = (orgId: string) => `/v1/orgs/${encodeURIComponent(orgId)}/targets`;
 function versionsPath(projectId: string): string {
   return `/v1/projects/${encodeURIComponent(projectId)}/design/versions`;
@@ -572,7 +641,13 @@ export function explain(e: unknown): string {
     case "unauthorized":
       return "Connexion expirée ou refusée. Reconnectez-vous.";
     case "forbidden":
-      return "Votre rôle dans cette équipe ne permet pas cette action.";
+      return "Vos droits dans cette équipe ne permettent pas cette action.";
+    case "invalid_invitation":
+      return "Ce lien d'invitation n'est plus valable : il a déjà servi, a expiré ou a été annulé.";
+    case "email_mismatch":
+      return "Cette invitation est réservée à une autre adresse e-mail.";
+    case "last_owner":
+      return "Une équipe garde toujours au moins un propriétaire.";
     case "revision_conflict":
       return "Quelqu'un a enregistré ce design pendant que vous le modifiiez.";
     case "invalid_design":

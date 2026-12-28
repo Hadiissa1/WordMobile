@@ -25,10 +25,12 @@ pub struct Project {
     pub updated_at: DateTime<Utc>,
     /// Révision du design courant, absente si le projet n'a pas encore de design.
     pub design_revision: Option<i64>,
+    /// Rôle de la personne qui demande, dans l'équipe du projet.
+    pub role: String,
 }
 
 const SELECT_PROJECT: &str = "SELECT p.id, p.org_id, p.name, p.created_at, p.updated_at,
-        d.revision AS design_revision
+        d.revision AS design_revision, wm_org_role(p.org_id) AS role
    FROM projects p
    LEFT JOIN designs d ON d.project_id = p.id";
 
@@ -131,7 +133,8 @@ pub(crate) async fn insert(
     }
     let project: Project = sqlx::query_as(
         "INSERT INTO projects (org_id, name, created_by) VALUES ($1, $2, $3)
-         RETURNING id, org_id, name, created_at, updated_at, NULL::bigint AS design_revision",
+         RETURNING id, org_id, name, created_at, updated_at, NULL::bigint AS design_revision,
+                   wm_org_role(org_id) AS role",
     )
     .bind(org_id)
     .bind(name)
@@ -201,6 +204,76 @@ pub async fn rename(
             .details(serde_json::json!({ "from": old, "to": name })),
     )
     .await?;
+    tx.commit().await?;
+    get(State(state), user, Path(project_id)).await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MoveProject {
+    /// L'équipe d'arrivée ; absente : une nouvelle équipe, au nom du projet.
+    pub org_id: Option<Uuid>,
+}
+
+/// Déplace le projet dans une autre équipe : c'est ainsi qu'on partage un
+/// seul projet. Il faut être propriétaire des deux équipes.
+pub async fn move_to(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(project_id): Path<Uuid>,
+    extract::Json(body): extract::Json<MoveProject>,
+) -> ApiResult<Json<Project>> {
+    let mut tx = begin_as(&state.db, user.user_id).await?;
+    project_role(&mut tx, user.user_id, project_id, Need::Admin).await?;
+    let org_id = match body.org_id {
+        Some(id) => {
+            org_role(&mut tx, user.user_id, id, Need::Admin).await?;
+            id
+        }
+        None => {
+            let name: String = sqlx::query_scalar("SELECT name FROM projects WHERE id = $1")
+                .bind(project_id)
+                .fetch_one(&mut *tx)
+                .await?;
+            super::orgs::insert(&mut tx, &user, &name).await?
+        }
+    };
+    let (status, from, name): (String, Option<Uuid>, Option<String>) =
+        sqlx::query_as("SELECT status, from_org, name FROM wm_move_project($1, $2, $3)")
+            .bind(project_id)
+            .bind(org_id)
+            .bind(state.config.max_projects_per_org)
+            .fetch_one(&mut *tx)
+            .await?;
+    match (status.as_str(), from) {
+        ("moved", Some(from)) => {
+            // Une ligne dans chaque journal ; aucun ne nomme l'autre équipe.
+            for (org, way) in [(from, "out"), (org_id, "in")] {
+                audit::record(
+                    &mut tx,
+                    &user,
+                    Entry::new(Action::ProjectMoved)
+                        .org(org)
+                        .target("project", project_id)
+                        .details(serde_json::json!({ "name": name, "way": way })),
+                )
+                .await?;
+            }
+        }
+        ("same", _) => {}
+        ("full", _) => {
+            return Err(ApiError::conflict(
+                "quota_exceeded",
+                format!(
+                    "au plus {} projets par équipe",
+                    state.config.max_projects_per_org
+                ),
+            ))
+        }
+        // Droits retirés entre la vérification et le déplacement.
+        ("forbidden", _) => return Err(ApiError::forbidden("réservé aux propriétaires")),
+        _ => return Err(ApiError::not_found("projet introuvable")),
+    }
     tx.commit().await?;
     get(State(state), user, Path(project_id)).await
 }
