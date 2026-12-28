@@ -13,6 +13,7 @@ import { articlesIn, type Sheet } from "../model/article";
 import { cartIn, type ScreenCart } from "../model/cart";
 import { formsIn, NO_FORMS, type ScreenForms } from "../model/form";
 import { photoName, placedPhotos } from "../model/photoFiles";
+import { samplesIn } from "../model/photos";
 import { findById } from "../model/tree";
 import type { Design, Element, Screen, Style, Tokens } from "../model/types";
 
@@ -31,6 +32,8 @@ export interface CodeFile {
   screenId?: string;
   /** Nom de la photo que contient le fichier, à la place d'un texte. */
   photo?: string;
+  /** Une photo d'exemple de WordMobile, et non une de la personne. */
+  sample?: true;
   /** Le contenu d'une photo, ajouté au moment d'écrire le projet (`photos/export.ts`). */
   bytes?: Uint8Array<ArrayBuffer>;
 }
@@ -287,9 +290,11 @@ export const setsTop = (s: Style["padding"]): boolean => s !== undefined && (typ
 /** Image que l'application peut montrer : une adresse, ou une photo de son dossier (`photos/pizza.jpg`). */
 export const imageSrc = (src: string | undefined): string | undefined => (src && (photoName(src) || /^https:\/\/[^\s]+$/i.test(src)) ? src : undefined);
 
-/** Les photos posées dans le design, rangées dans `folder` du projet. */
-export const photoFiles = (design: Design, folder = "photos"): CodeFile[] =>
-  [...placedPhotos(design).keys()].sort().map((name) => ({ path: `${folder}/${name}`, content: "", photo: name }));
+/** Les photos posées dans le design, rangées dans `folder` du projet ; `samples` : aussi les photos d'exemple. */
+export const photoFiles = (design: Design, samples: boolean, folder = "photos"): CodeFile[] => [
+  ...[...placedPhotos(design).keys()].sort().map((name) => ({ path: `${folder}/${name}`, content: "", photo: name })),
+  ...(samples ? samplesIn(design) : []).map((p) => ({ path: `${folder}/${p.file}`, content: "", photo: p.file, sample: true as const })),
+];
 
 /** Ce que dit un élément au développeur : ses notes ouvertes et sa donnée reliée. */
 export function remarks(el: Element): string[] {

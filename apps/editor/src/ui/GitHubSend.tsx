@@ -32,7 +32,7 @@ export function GitHubSend({ project, name, ready, title = "2. GitHub" }: { proj
     if (!target) return setError("Écrivez le dépôt comme « mon-compte/mon-application », ou collez son adresse GitHub.");
     setBusy(true);
     try {
-      const result = await sendToGitHub(target, token.trim(), withPhotos(project), name);
+      const result = await sendToGitHub(target, token.trim(), await withPhotos(project), name);
       keptToken = token.trim();
       setSent(result);
       try {

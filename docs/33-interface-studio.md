@@ -49,7 +49,7 @@ son identité et ses pages. Les fonctions des étapes 1 à 13 y sont toutes.
   - **À droite**, le style du texte se choisit sur des tuiles « Aa », les
     couleurs sur des ronds, et la page ouverte par un bouton se voit en image.
   - **En haut** : téléphone, code ou les deux, clair ou sombre, aperçu, export.
-- **Des dessins d'exemple** remplacent les photos que le design n'a pas encore
+- **Des photos d'exemple** remplacent les photos que le design n'a pas encore
   (`src/model/photos.ts`), choisis d'après la description de l'image. Ils sont
   les mêmes dans l'éditeur, l'aperçu et le code des quatre langages
   (`src/codegen/photos.ts`) : l'application écrite n'emporte que ceux que ses

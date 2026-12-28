@@ -779,8 +779,8 @@ export function swiftuiProject(design: Design, only?: string): GeneratedProject 
     return [write(name, page, states), ...states.map((s) => write(s.name, s.screen, []))];
   });
   const code = screens.map((f) => f.content.replace(/"(?:\\.|[^"\\])*"/g, '""')).join("\n");
-  const optional = ["AddedLines", "AppButton", "AppInput", "AppPicture", "AppHeader", "AppTabBar", "AppTable", "AppToggle", "CartLines", "Chart", "CountUp", "Drawing", "NoOrders", "PhotoDrawing", "ProfilePhoto", "Scene3D", "Search", "SearchResults", "Sent", "Shares"];
-  const calls: Record<string, string> = { AppToggle: "(?:AppToggle|AppHeader)", Drawing: "(?:Drawing|AppPicture)", PhotoDrawing: "AppPicture", Search: "search", ProfilePhoto: "profilePhoto" };
+  const optional = ["AddedLines", "AppButton", "AppInput", "AppPicture", "AppHeader", "AppTabBar", "AppTable", "AppToggle", "CartLines", "Chart", "CountUp", "Drawing", "NoOrders", "ProfilePhoto", "Scene3D", "Search", "SearchResults", "Sent", "Shares"];
+  const calls: Record<string, string> = { AppToggle: "(?:AppToggle|AppHeader)", Drawing: "(?:Drawing|AppPicture)", Search: "search", ProfilePhoto: "profilePhoto" };
   const { all, sheets } = articlesIn(design);
   const cart = cartIn(design);
   const [catalog, accounts] = [online?.catalog ?? null, online?.accounts ?? null];
@@ -806,7 +806,7 @@ export function swiftuiProject(design: Design, only?: string): GeneratedProject 
       file("App/Theme/Theme.swift", themeFile(design.tokens, names)),
       ...components.map((p) => file(p, KIT[p])),
       ...(components.includes("App/Components/AppPicture.swift") ? [file("App/Data/Photos.swift", swiftPhotos(design))] : []),
-      ...photoFiles(design, "App/Photos"),
+      ...photoFiles(design, components.includes("App/Components/AppPicture.swift"), "App/Photos"),
       ...data.map((n) => file(`App/Data/${n}.swift`, KIT[`App/Data/${n}.swift`])),
       ...(cart ? [...(online ? [file("App/Data/Cart.swift", emptyCart(catalog ? onlineCart(KIT["App/Data/Cart.swift"]) : KIT["App/Data/Cart.swift"]))] : []), file("App/Data/CartItems.swift", cartFile(cart.lines, online ? cart.fees : undefined))] : []),
       ...(sheets.size ? [file("App/Data/ArticleSheet.swift", (opened ? withLines : String)(!catalog ? KIT["App/Data/ArticleSheet.swift"] : accounts ? withOrders(KIT["App/Data/ArticleSheet.online.swift"]) : KIT["App/Data/ArticleSheet.online.swift"])), file("App/Data/Articles.swift", articlesFile([...all.values()], catalog))] : []),

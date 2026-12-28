@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Image : une adresse, ou une photo du dossier `Photos`. Sans l'une ni
-/// l'autre, un dessin d'exemple ou un emplacement coloré.
+/// l'autre, une photo d'exemple ou un emplacement coloré.
 struct AppPicture: View {
     let alt: String
     var src: String?
@@ -28,14 +28,20 @@ struct AppPicture: View {
     }
 
     /// `photos/pizza.jpg` : une image livrée avec l'application.
-    private var photo: UIImage? {
+    private func photo(_ src: String?) -> UIImage? {
         guard let src, src.hasPrefix("photos/") else { return nil }
         return UIImage(named: String(src.dropFirst(7)))
     }
 
+    /// La photo d'exemple qui correspond à la description.
+    private var sample: UIImage? {
+        let words = alt.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased()
+        return photo(samples.first { words.range(of: $0.words, options: .regularExpression) != nil }?.src)
+    }
+
     @ViewBuilder
     private var content: some View {
-        if let photo {
+        if let photo = photo(src) {
             Color.clear.overlay { Image(uiImage: photo).resizable().aspectRatio(contentMode: fit) }
         } else if let src, let url = URL(string: src) {
             // L'image remplit sa boîte sans jamais l'agrandir.
@@ -55,8 +61,8 @@ struct AppPicture: View {
 
     @ViewBuilder
     private var missing: some View {
-        if let drawing = PhotoDrawingData.of(alt) {
-            Color.clear.overlay { PhotoDrawing(drawing: drawing) }
+        if let sample {
+            Color.clear.overlay { Image(uiImage: sample).resizable().aspectRatio(contentMode: fit) }
         } else {
             empty
         }

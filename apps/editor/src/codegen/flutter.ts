@@ -11,7 +11,6 @@ import type { Action, Shape } from "@wordmobile/schema";
 import { headerToggle, type Choice, withMarks } from "../model/behavior";
 import { articlesIn, type Article } from "../model/article";
 import { cartIn, savedName, type CartLine } from "../model/cart";
-import { placedPhotos } from "../model/photoFiles";
 import { readsKept, type Source } from "../model/form";
 import { layoutDiagram, NODE_FONT } from "../model/diagram";
 import { iconOf } from "../model/links";
@@ -1097,7 +1096,6 @@ export function flutterProject(design: Design, only?: string): GeneratedProject 
     return [write(file, name, page, states), ...states.map((s) => write(s.file, s.name, s.screen, []))];
   });
   if (used.has("app_header")) used.add("app_toggle");
-  if (used.has("app_picture")) used.add("photo_drawing");
   if (["app_button", "app_picture", "app_toggle"].some((w) => used.has(w))) used.add("motion");
   if (["app_button", "app_input", "app_picture", "app_header", "app_tab_bar"].some((w) => used.has(w))) used.add("box_style");
   const cart = cartIn(design);
@@ -1153,6 +1151,7 @@ void main() {
   });
 }
 `;
+  const pictures = photoFiles(design, used.has("app_picture"));
   // Un paquet dont rien ne se sert n'est pas demandé.
   const pubspec = KIT["pubspec.kit.yaml"]
     .replace(/^name: .*$/m, `name: ${slug}`)
@@ -1161,10 +1160,10 @@ void main() {
     .replace(/^ {2}image_picker: .*\n/m, used.has("profile_photo") ? "$&" : "")
     .replace(/^ {2}flutter_secure_storage: .*\n/m, accounts ? "$&" : "")
     .replace(/^ {2}url_launcher: .*\n/m, orders ? "$&" : "")
-    .replace(/^ {2}flutter_svg: .*\n/m, used.has("drawing") || used.has("photo_drawing") ? "$&" : "")
+    .replace(/^ {2}flutter_svg: .*\n/m, used.has("drawing") ? "$&" : "")
     .replace(/^ {2}shared_preferences: .*\n/m, saves ? "$&" : "")
     .replace(/^ {2}google_fonts: .*\n/m, googleFont(design.tokens.font.family) ? "$&" : "")
-    .replace(/ {2}uses-material-design: true\n/, placedPhotos(design).size ? "$&\n  assets:\n    - photos/\n" : "$&");
+    .replace(/ {2}uses-material-design: true\n/, pictures.length ? "$&\n  assets:\n    - photos/\n" : "$&");
   const run = ["flutter create --platforms=android,ios .", "flutter run"];
   const file = (path: string, content: string): CodeFile => ({ path, content });
   return {
@@ -1190,7 +1189,7 @@ void main() {
       ...(used.has("search_results") ? [file("lib/search.dart", KIT["lib/search.dart"])] : []),
       ...[...used].sort().map((w) => file(`lib/widgets/${w}.dart`, KIT[`lib/widgets/${w}.dart`])),
       file("test/widget_test.dart", test),
-      ...photoFiles(design),
+      ...pictures,
       file("pubspec.yaml", pubspec),
       file("analysis_options.yaml", KIT["analysis_options.kit.yaml"]),
       file(".gitignore", KIT["gitignore"]),

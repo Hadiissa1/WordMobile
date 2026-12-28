@@ -835,7 +835,7 @@ export function composeProject(design: Design, only?: string): GeneratedProject 
 
   const code = screens.map((f) => f.content).join("\n");
   const has = (word: string) => new RegExp(`\\b${word}\\(`).test(code.replace(/"(?:\\.|[^"\\])*"/g, '""'));
-  const optional: Record<string, string> = { AddedLines: "AddedLines", AppButton: "AppButton", AppInput: "AppInput", AppPicture: "AppPicture", AppHeader: "AppHeader", AppTabBar: "AppTabBar", AppTable: "AppTable", AppToggle: "(?:AppToggle|AppHeader)", CartLines: "CartLines", NoOrders: "NoOrders", PhotoDrawing: "AppPicture", ProfilePhoto: "profilePhoto", Search: "search", SearchResults: "SearchResults", Sent: "Sent", Chart: "Chart", CountUp: "CountUp", Drawing: "Drawing", Scene: "Scene" };
+  const optional: Record<string, string> = { AddedLines: "AddedLines", AppButton: "AppButton", AppInput: "AppInput", AppPicture: "AppPicture", AppHeader: "AppHeader", AppTabBar: "AppTabBar", AppTable: "AppTable", AppToggle: "(?:AppToggle|AppHeader)", CartLines: "CartLines", NoOrders: "NoOrders", ProfilePhoto: "profilePhoto", Search: "search", SearchResults: "SearchResults", Sent: "Sent", Chart: "Chart", CountUp: "CountUp", Drawing: "Drawing", Scene: "Scene" };
   const components = Object.keys(KIT)
     .filter((p) => p.startsWith("components/"))
     .filter((p) => {
@@ -949,7 +949,7 @@ ${
       // Un serveur essayé sur l'ordinateur répond en http, ce qu'Android refuse sinon.
       ...(server ? [file("app/src/debug/AndroidManifest.xml", KIT["app/debug.AndroidManifest.xml"])] : []),
       file("app/src/main/res/values/strings.xml", `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="app_name">${appTitle(design.project)}</string>\n</resources>\n`),
-      ...photoFiles(design, "app/src/main/assets/photos"),
+      ...photoFiles(design, has("AppPicture"), "app/src/main/assets/photos"),
       file("app/build.gradle.kts", gradle),
       file("build.gradle.kts", KIT["build.gradle.kts"]),
       file("settings.gradle.kts", KIT["settings.gradle.kts"].replace("wordmobile-app", slug)),

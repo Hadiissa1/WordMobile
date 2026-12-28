@@ -1055,7 +1055,6 @@ export function reactNativeProject(design: Design, only?: string): GeneratedProj
   });
   // Ce que les composants utilisent entre eux.
   if (used.has("Header")) used.add("Toggle");
-  if (used.has("Picture")) used.add("PhotoDrawing");
   if (["Button", "Input", "Picture", "Header", "TabBar", "SearchResults", "Toggle", "CartLines", "AddedLines"].some((c) => used.has(c))) used.add("Icon");
   const cart = cartIn(design);
   const { all, sheets } = articlesIn(design);
@@ -1159,7 +1158,7 @@ export function reactNativeProject(design: Design, only?: string): GeneratedProj
       ...(catalog ? [file("src/catalog.ts", KIT["src/catalog.ts"])] : []),
       ...(cart ? [file("src/cart.ts", design.services ? emptyCart(catalog ? onlineCart(KIT["src/cart.ts"]) : KIT["src/cart.ts"]) : KIT["src/cart.ts"]), file("src/cartItems.ts", cartFile(cart.lines, design.services && cart.fees)), ...(design.services ? [file("src/api.ts", accounts ? signedApi(KIT["src/api.ts"]) : KIT["src/api.ts"])] : [])] : []),
       ...(used.has("SearchResults") ? [file("src/search.ts", KIT["src/search.ts"])] : []),
-      ...photoFiles(design),
+      ...photoFiles(design, used.has("Picture")),
       file("index.ts", KIT["index.ts"]),
       file("package.json", `${JSON.stringify(pkg, null, 2)}\n`),
       file("app.json", `${JSON.stringify(appJson, null, 2)}\n`),

@@ -12,8 +12,8 @@ import { isContainer, type Element, type ElementOf, type Style, type Tokens } fr
 import { resolveColor, resolveFont, resolveSize, type Theme } from "../model/tokens";
 import { cssEasing, resolveMotion } from "../model/motion";
 import { openNotes } from "../model/notes";
-import { drawingFor } from "../model/photos";
-import { PhotoDrawing, PhotoOr } from "./photos";
+import { sampleFor } from "../model/photos";
+import { PhotoOr, SampleImage } from "./photos";
 import type { ChangeKind } from "../model/history";
 import { headerToggle, type ToggleKind } from "../model/behavior";
 import { actionOf, iconOf, type Transition } from "../model/links";
@@ -335,7 +335,7 @@ function content(el: Element, o: RenderOptions, dir: Dir | null, start = 0): { c
       };
     }
     case "image": {
-      const drawing = drawingFor(el.alt);
+      const sample = sampleFor(el.alt);
       return {
         css: {
           display: "flex",
@@ -349,8 +349,8 @@ function content(el: Element, o: RenderOptions, dir: Dir | null, start = 0): { c
         },
         body: (
           <PhotoOr src={el.src} alt={el.alt} fit={el.fit}>
-            {drawing ? (
-              <PhotoDrawing drawing={drawing} alt={el.alt} />
+            {sample ? (
+              <SampleImage sample={sample} alt={el.alt} />
             ) : (
               <span className="wm-image-ph" title={el.src ?? ""}>
                 <Icon name="image" size={28} />
