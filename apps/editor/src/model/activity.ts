@@ -34,7 +34,7 @@ function projectOf(a: Activity, names: ReadonlyMap<string, string>): string {
 
 /** `null` : une ligne technique, sans intérêt ici. */
 export function activityText(a: Activity, names: ReadonlyMap<string, string>): string | null {
-  const text = PHRASES[a.action]?.replace("%", () => projectOf(a, names));
+  const text = PHRASES[a.action]?.split("%").join(projectOf(a, names));
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : null;
 }
 
