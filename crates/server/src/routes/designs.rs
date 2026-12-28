@@ -33,7 +33,15 @@ pub struct DesignOut {
     pub size_bytes: i32,
     pub updated_by: Option<Uuid>,
     pub updated_at: DateTime<Utc>,
-    pub document: Value,
+    /// Absent si l'appelant a déjà cette révision.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub document: Option<Value>,
+}
+
+#[derive(Deserialize)]
+pub struct Known {
+    /// Révision que l'éditeur montre déjà : rien à renvoyer si c'est la dernière.
+    known: Option<i64>,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -55,14 +63,17 @@ pub async fn get(
     State(state): State<AppState>,
     user: AuthUser,
     Path(project_id): Path<Uuid>,
+    Query(q): Query<Known>,
 ) -> ApiResult<Response> {
     let mut tx = begin_as(&state.db, user.user_id).await?;
     project_role(&mut tx, user.user_id, project_id, Need::Read).await?;
     let design: DesignOut = sqlx::query_as(
-        "SELECT project_id, revision, schema_version, size_bytes, updated_by, updated_at, document
+        "SELECT project_id, revision, schema_version, size_bytes, updated_by, updated_at,
+                CASE WHEN revision IS DISTINCT FROM $2 THEN document END AS document
            FROM designs WHERE project_id = $1",
     )
     .bind(project_id)
+    .bind(q.known)
     .fetch_optional(&mut *tx)
     .await?
     .ok_or_else(|| {

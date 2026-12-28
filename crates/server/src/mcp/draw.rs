@@ -349,7 +349,7 @@ async fn change(
         tx.commit().await?;
         answer["project_id"] = json!(project);
         answer["revision"] = json!(saved.revision);
-        answer["next"] = json!("Enregistré. Dites à la personne d'ouvrir ou de rouvrir le projet dans l'éditeur WordMobile pour voir l'écran et son code ; l'Historique garde la version d'avant.");
+        answer["next"] = json!("Enregistré. Si le projet est ouvert dans l'éditeur WordMobile, il s'y met à jour tout seul ; sinon, dites à la personne de l'ouvrir pour voir l'écran et son code ; l'Historique garde la version d'avant.");
         return Ok(answer);
     }
 }

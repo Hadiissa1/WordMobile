@@ -17,7 +17,7 @@ import "./home.css";
 
 /** Une vidéo : son fichier dans public/videos, sa durée en secondes. */
 export const VIDEOS = [
-  { id: "visite", title: "Tout voir en une minute", detail: "De l'idée à l'application.", seconds: 60 },
+  { id: "visite", title: "Tout voir en une minute", detail: "De l'idée à l'application.", seconds: 59 },
   { id: "creer", title: "Créer son application", detail: "Le langage, le modèle, et c'est parti.", seconds: 17 },
   { id: "modifier", title: "Changer une page", detail: "Les textes et les couleurs, directement.", seconds: 22 },
   { id: "ajouter", title: "Ajouter ce qui manque", detail: "Un graphique, un bouton, une page.", seconds: 16 },

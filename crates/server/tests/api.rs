@@ -529,6 +529,14 @@ async fn design_roundtrip_with_revisions() {
     );
     assert_eq!(r.json["schema_version"], "0.2");
 
+    // L'éditeur qui suit le projet ne reçoit le document que s'il a changé.
+    let since = |known: i64| format!("/v1/projects/{p}/design?known={known}");
+    let r = t.get(&since(1), &u.token).await;
+    assert_eq!((r.status, &r.json["revision"]), (StatusCode::OK, &json!(1)));
+    assert!(r.json.get("document").is_none());
+    let r = t.get(&since(0), &u.token).await;
+    assert_eq!(r.json["document"], original);
+
     // Écrire sans dire quelle révision on remplace : refusé.
     let r = t.put_design(p, &u.token, &example(), None).await;
     assert_eq!(r.status, StatusCode::PRECONDITION_REQUIRED);

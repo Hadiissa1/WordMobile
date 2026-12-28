@@ -7,11 +7,12 @@ import { placedPhotos } from "../model/photoFiles";
 import { photos, usePhotos, type Photo } from "../photos/folder";
 import { loadPhotos, sendPhotos } from "../photos/online";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { ApiClient, ApiError, explain, type AiProposal, type Project } from "../api/client";
+import { ApiClient, ApiError, explain, type AiProposal, type Project, type StoredDesign } from "../api/client";
 import { Auth, readAuthConfig, type SessionInfo } from "../auth/session";
 import { applyProposal } from "../model/ai";
 import { blankDesign, blankScreen } from "../model/blank";
-import { withDefaultMotion } from "../model/motion";
+import { upgradeDesign, withDefaultMotion } from "../model/motion";
+import { mergeDesigns, whatChanged } from "../model/together";
 import { adoptIntoDesign, type StoredProjectProfile } from "../model/project";
 import { CATALOG, makeElement, type CatalogEntry } from "../model/catalog";
 import { useDragDrop } from "./dnd";
@@ -44,7 +45,8 @@ import { ContractPanel, ContractView } from "./ContractPanel";
 import { useContract } from "./useContract";
 import { HistoryPanel, HistoryView } from "./HistoryPanel";
 import { useHistory } from "./useHistory";
-import { restoreScreen, variantDocument, type Snapshot } from "../model/history";
+import { useOnline } from "./useOnline";
+import { restoreScreen, same, variantDocument, type Snapshot } from "../model/history";
 import { FlowPanel, FlowView } from "./FlowPanel";
 import { useFlow } from "./useFlow";
 import { linksTo, pruneLinks, renameTarget } from "../model/links";
@@ -927,6 +929,42 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
       setToast({ kind: "error", text: explain(e) });
     }
   };
+
+  /** Une version plus récente vient d'arriver en ligne : elle se montre ici, sans rien perdre de ce qui n'est pas enregistré. */
+  const takeOnline = async (stored: StoredDesign) => {
+    if (!link?.revision) return;
+    const wanted = link;
+    // Après une page rechargée, la version de départ se relit en ligne.
+    const [online, base] = await Promise.all([api.getCode(wanted.projectId), savedDesign.current ?? api.versionDocument(wanted.projectId, link.revision)]);
+    const latest = latestRef.current;
+    // Pendant un enregistrement ou un texte en cours d'écriture, on attend le tour suivant.
+    if (latest.saving || latest.link !== wanted || document.querySelector(".text-edit")) return;
+    const theirs = upgradeDesign(stored.document);
+    if (!canOpen(validateDesign(theirs))) return;
+    const mine = latest.design;
+    const start = upgradeDesign(base);
+    const clean = same(start, mine);
+    const together = clean ? theirs : mergeDesigns(start, mine, theirs);
+    const codeKept = savedCode.current !== latest.edits && !same(online, latest.edits) && Object.keys(latest.edits).length > 0;
+    if (!together || !validateDesign(together).ok || (codeKept && !same(online, savedCode.current ?? {}))) return setConflict(stored.revision);
+    // La page ouverte et l'élément choisi le restent, s'ils existent encore.
+    const at = latest.design.screens[latest.screenIndex]?.id;
+    const index = together.screens.findIndex((s) => s.id === at);
+    const select = index >= 0 && latest.selected && findById(together.screens[index].root, latest.selected) ? latest.selected : null;
+    dispatch({ type: "edit", design: together, code: codeKept ? latest.edits : online, screen: Math.max(0, index), select });
+    savedDesign.current = theirs;
+    savedCode.current = online;
+    setLink({ ...wanted, revision: stored.revision });
+    setServerIssues(null);
+    say(`Mis à jour depuis le projet en ligne : ${whatChanged(start, theirs)}.${clean ? "" : " Vos changements sont gardés : pensez à les enregistrer."}`);
+    const allSent = savedPhotos.current === photos.list();
+    await loadPhotos(api, wanted.projectId, photos, () => latestRef.current.link?.projectId === wanted.projectId);
+    if (allSent) savedPhotos.current = photos.list();
+  };
+  // Lu après une attente : l'état du moment, pas celui du départ.
+  const latestRef = useRef({ design, edits, selected, screenIndex, link, saving });
+  latestRef.current = { design, edits, selected, screenIndex, link, saving };
+  useOnline({ api, link, active: !!session && !starting && !saving && conflict === null && review.total === 0, take: takeOnline });
 
   const createProject = async (orgId: string, name: string) => {
     const p = await api.createProject(orgId, name);

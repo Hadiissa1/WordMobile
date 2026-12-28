@@ -164,7 +164,7 @@ const SCENES = {
     await t.see("Il dessine dans votre projet, avec votre abonnement", 2.4);
     await answer(page, countdown);
     await part(page, "compte-a-rebours").waitFor();
-    await t.see("Rouvrez le projet : c'est sur la page, et dans le code", 3.4, part(page, "voir-les-offres"), 1.35);
+    await t.see("Votre page se met à jour toute seule, et le code aussi", 3.4, part(page, "voir-les-offres"), 1.35);
   },
   async tester(t, page) {
     await open(page, "Livraison");
@@ -263,7 +263,49 @@ Object.assign(SCENES, {
       Object.assign(first(screens[0].root), { src: "photos/montagne-au-soleil.jpg", alt: "Montagne au soleil" });
     });
     await image.locator("img").first().waitFor();
-    await t.see("Rouvrez le projet : votre photo est à sa place", 3.4, image, 1.5);
+    await t.see("Votre écran se met à jour : la photo est à sa place", 3.4, image, 1.5);
+  },
+});
+
+// À envoyer à part. Rien n'est simulé : il faut le serveur WordMobile
+// (WM_API_URL) et un jeton (WM_TOKEN) ; le changement arrive par le connecteur.
+Object.assign(SCENES, {
+  async "a-jour"(t, page) {
+    const api = async (method, where, body, more = {}) => {
+      const res = await fetch(`${process.env.WM_API_URL ?? "http://127.0.0.1:8080"}${where}`, { method, headers: { Authorization: `Bearer ${process.env.WM_TOKEN}`, "Content-Type": "application/json", ...more }, body: body && JSON.stringify(body) });
+      if (!res.ok) throw new Error(`${method} ${where} : ${res.status}`);
+      return res.json();
+    };
+    await open(page);
+    await button(page, "Se connecter").click();
+    await page.getByLabel("Jeton wm_…").fill(process.env.WM_TOKEN);
+    await button(page, "Utiliser ce jeton").click();
+    const name = `Ma boutique ${Date.now()}`;
+    await page.getByLabel("Nom du nouveau projet").fill(name);
+    await button(page, "Créer avec le design actuel").click();
+    await page.locator(".toast", { hasText: "révision 1" }).waitFor();
+    const [org] = await api("GET", "/v1/orgs");
+    const project = (await api("GET", `/v1/orgs/${org.id}/projects?limit=100`)).items.find((p) => p.name === name);
+    const { document } = await api("GET", `/v1/projects/${project.id}/design`);
+    await page.locator(".toast").first().waitFor({ state: "hidden", timeout: 15_000 });
+
+    const phone = page.locator(".phone").first();
+    await t.see("Votre projet en ligne est ouvert dans WordMobile", 2.6, phone, 1.2);
+    await t.tap("Vous travaillez : ici, le titre", part(page, "30-sur-la-rentree"), { zoom: 1.7 });
+    await t.type("Vous n'avez pas encore enregistré", page.locator(".inspector textarea").first(), "Les soldes d'hiver");
+    await t.see("Au même moment, vous demandez un compte à rebours à Claude", 3, phone, 1.2);
+    const find = (el) => (el.children?.some((c) => c.id === "voir-les-offres") ? el : el.children?.map(find).find(Boolean));
+    const parent = find(document.screens[0].root);
+    const title = parent.children.find((c) => c.id === "30-sur-la-rentree");
+    const element = { ...title, id: "compte-a-rebours", content: "02 h 14 min 36 s" };
+    const said = await api("POST", "/mcp", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "insert_element", arguments: { project_id: project.id, screen_id: document.screens[0].id, parent_id: parent.id, after_id: title.id, element } } }, { "MCP-Protocol-Version": "2025-11-25" });
+    if (said.result.isError) throw new Error(JSON.stringify(said.result.content));
+    await part(page, "compte-a-rebours").waitFor({ timeout: 12_000 });
+    await t.see("Il arrive tout seul, et votre titre est gardé", 3.4, part(page, "compte-a-rebours"), 1.6);
+    await t.see("WordMobile vous dit ce qui a changé", 3, page.locator(".toast").first(), 1.6);
+    await t.tap("Enregistrez : les deux sont dans le projet", button(page, "Enregistrer"), { seconds: 2.6 });
+    await page.locator(".toast", { hasText: "Enregistré en ligne" }).waitFor();
+    await t.see("Vous n'avez plus besoin de rouvrir le projet", 3, phone, 1.2);
   },
 });
 

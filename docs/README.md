@@ -67,6 +67,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 54 | [La page d'accueil et ses vidéos](54-page-d-accueil.md) | Première page du site : présentation, sept vidéos filmées sur le vrai éditeur, connexion |
 | 55 | [La bibliothèque « Idées »](55-bibliotheque.md) | Animations et styles à appliquer d'un clic, demandes à copier pour Claude ou ChatGPT |
 | 56 | [Ses propres photos](56-photos.md) | Le dossier « Photos » du projet : importer, choisir l'endroit exact, les retrouver en ligne, sur le téléphone et dans le code |
+| 57 | [Un projet à jour tout seul](57-projet-a-jour.md) | Ce que Claude, ChatGPT ou une autre fenêtre enregistre arrive dans le studio ouvert, sans perdre le travail en cours |
 
 ## En une phrase
 

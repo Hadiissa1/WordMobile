@@ -46,7 +46,7 @@ Il faut que WordMobile soit **en ligne en HTTPS** avec la connexion OAuth régl�
 
 L'assistant ouvre ensuite la page de consentement de WordMobile, puis on peut écrire, par exemple : « Dans WordMobile, crée une application de réservation de coiffeur avec quatre écrans reliés », puis « ajoute un bouton Partager sur la fiche ». Selon ses réglages, l'assistant demande l'accord avant chaque écriture.
 
-Un éditeur déjà ouvert ne se met pas à jour tout seul : il faut rouvrir le projet. S'il a des changements non enregistrés, il signale le conflit au lieu d'écraser.
+Un projet ouvert dans l'éditeur se met à jour tout seul, sans perdre ce qui n'est pas enregistré ([document 57](57-projet-a-jour.md)).
 
 ## Brancher Claude Code
 
@@ -257,7 +257,7 @@ Les tests d'intégration demandent PostgreSQL (`DATABASE_URL`), comme ceux du se
 - **`get_screenshot`** (capture du design) : demande un rendu côté serveur ; toujours reporté. L'étape 7 s'en passe : la comparaison se fait dans l'éditeur.
 - **Profil de projet** : ✅ fait à l'étape 6 ([document 22](22-import-projet.md)).
 - **Capture de l'écran réel** : ✅ faite à l'étape 7 ([document 23](23-comparer-ecran-reel.md)).
-- **Dessin depuis une conversation** : ✅ fait. Restent un droit séparé « lecture seule » par application, et la mise à jour en direct de l'éditeur ouvert.
+- **Dessin depuis une conversation** : ✅ fait. Reste un droit séparé « lecture seule » par application.
 - **Publication** dans les annuaires de Claude et de ChatGPT : après la mise en ligne.
 - **Autres technos** : ✅ étape 21 ([document 42](42-catalogue-de-technos.md)).
 - **Tables `MCP_GRANT`** du [modèle produit](11-architecture-produit.md) : non créées, les accès OAuth sont gardés par Supabase (liste et retrait dans l'éditeur).
