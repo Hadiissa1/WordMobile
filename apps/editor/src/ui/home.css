@@ -88,3 +88,6 @@
   .home-phones .start-thumb { animation: none; }
   .home-play { transition: none; }
 }
+
+.home-foot { padding: 22px 24px; text-align: center; font-size: 14px; }
+.home-foot a { display: inline-block; padding: 12px; color: var(--muted); }

@@ -177,6 +177,9 @@ export function HomePage({ auth: authProp, apiUrl = import.meta.env.VITE_API_URL
           <div className="home-actions">{begin}</div>
         </section>
       </main>
+      <footer className="home-foot">
+        <a href="/confidentialite">Confidentialité</a>
+      </footer>
 
       {signingIn && !session ? <CloudPanel auth={auth} api={api} session={null} link={null} returnTo={`${window.location.origin}/espace`} onOpen={() => undefined} onClose={() => setSigningIn(false)} /> : null}
     </div>
