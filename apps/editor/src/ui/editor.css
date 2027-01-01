@@ -295,6 +295,7 @@ div.signin > section > *, .signin-sent > * { margin: 0; }
 .providers { display: grid; gap: 10px; padding: 0; list-style: none; }
 .providers button { display: flex; align-items: center; justify-content: center; gap: 10px; border-color: var(--line-strong); }
 .providers svg { flex: none; }
+.signin p a { color: var(--muted); }
 .signin-last { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; text-align: center; }
 .signin-or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
 .signin-or::before, .signin-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
