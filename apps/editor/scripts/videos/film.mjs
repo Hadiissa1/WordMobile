@@ -367,6 +367,31 @@ Object.assign(SCENES, {
   },
 });
 
+// Se connecter (docs/17). Supabase est simulé et la page de Google n'est pas
+// filmée : elle appartient à Google. L'éditeur doit être construit avec
+// VITE_SUPABASE_URL et VITE_SUPABASE_PUBLISHABLE_KEY.
+Object.assign(SCENES, {
+  async connexion(t, page) {
+    await page.route("**/auth/v1/**", (route) => {
+      const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+      const at = new URL(route.request().url()).pathname;
+      if (at.endsWith("/settings")) return route.fulfill({ headers, json: { external: { google: true, github: true } } });
+      if (at.endsWith("/authorize")) return route.fulfill({ status: 302, headers: { location: `${url}/espace?exemple` } });
+      return route.fulfill({ headers, json: {} });
+    });
+    await page.goto(`${url}/accueil`);
+    await t.see("Se connecter à WordMobile avec Google", 2.4);
+    await t.tap("Touchez « Se connecter »", button(page, "Se connecter"));
+    const google = button(page, "Continuer avec Google");
+    await google.waitFor();
+    await t.see("Sans mot de passe à inventer", 2.4);
+    await t.tap("Touchez « Continuer avec Google »", google, { seconds: 2.4 });
+    await page.locator(".space-project .wm-screen").first().waitFor();
+    await t.see("Choisissez votre compte chez Google, et vous voilà dans votre espace", 3.4);
+    await t.see("Vos projets vous suivent sur tous vos appareils", 3);
+  },
+});
+
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 for (const [name, scene] of Object.entries(SCENES)) {
   if (only.length && !only.includes(name)) continue;
