@@ -181,8 +181,21 @@ jobs:
           export DATABASE_URL=postgres://postgres:postgres@localhost:5432/src
           ./target/debug/wordmobile-server create-user Ada | grep '^jeton' | awk '{print $3}' > /tmp/token
           ./target/debug/wordmobile-server create-user Bob > /dev/null
+          psql "$DATABASE_URL" -c "CREATE SCHEMA auth" -c "CREATE TABLE auth.users (id int, email text)" \
+            -c "INSERT INTO auth.users VALUES (1, 'a@example.org'), (2, 'b@example.org')"
       - name: Sauvegarde
         run: DATABASE_URL=postgres://postgres:postgres@localhost:5432/src scripts/backup.sh /tmp/backup
+      - name: Sauvegarde de nuit (première adresse injoignable, la seconde répond)
+        env:
+          PGSSLMODE: disable
+          BACKUP_DATABASE_USER: postgres
+          BACKUP_DATABASE_HOSTS: localhost:1 localhost:5432
+        run: |
+          scripts/backup-online.sh /tmp/online
+          test -s /tmp/online/public.dump
+          if PGPASSWORD=faux scripts/backup-online.sh /tmp/refus; then
+            echo "un mauvais mot de passe aurait dû échouer"; exit 1
+          fi
       - name: Restauration vérifiée
         run: TARGET_URL=postgres://postgres:postgres@localhost:5432/dst scripts/restore-check.sh /tmp/backup
       - name: Le serveur repart sur la base restaurée, avec les mêmes jetons

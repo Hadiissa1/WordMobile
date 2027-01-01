@@ -28,12 +28,12 @@ flowchart LR
 | Description Render | `render.yaml` | ✅ Service web + Key Value, région Francfort, offre gratuite |
 | Contrôles au démarrage | `crates/server/src/db.rs`, migration `0004` | ✅ Voir plus bas |
 | Journaux, traces, métriques | `crates/server/src/telemetry.rs` | ✅ Journaux toujours ; OpenTelemetry si configuré |
-| Sauvegardes | `scripts/backup.sh`, `scripts/restore-check.sh`, `.github/workflows/backup.yml` | ✅ Testées par la CI ; 🔜 à activer (secret + clé) |
+| Sauvegardes | `scripts/backup.sh`, `scripts/restore-check.sh`, `.github/workflows/backup.yml` | ✅ Testées par la CI ; 🔜 à activer (un secret, partie 4) |
 | Audits de sécurité | `deny.toml`, `.github/workflows/codeql.yml`, `.github/dependabot.yml` | ✅ À chaque PR |
 
 ## Mise en ligne, pas à pas
 
-Compter environ une heure la première fois. Tout se fait dans les tableaux de bord, sans installer d'outil, sauf `age` pour la clé de sauvegarde.
+Compter environ une heure la première fois. Tout se fait dans les tableaux de bord, sans installer d'outil.
 
 ### 1. Supabase (base et connexion des personnes)
 
@@ -114,15 +114,18 @@ sequenceDiagram
     Note over GH: artefact gardé 30 jours,<br/>illisible sans la clé privée
 ```
 
-- [ ] Sur son ordinateur : installer [age](https://github.com/FiloSottile/age), puis `age-keygen -o wordmobile-backup.key`. La commande affiche la **clé publique** (`age1...`). Le fichier `.key` est la **clé privée** : le garder hors du dépôt et hors de GitHub (gestionnaire de mots de passe, clé USB). Sans elle, les sauvegardes sont illisibles, pour tout le monde.
-- [ ] GitHub, *Settings → Secrets and variables → Actions* :
-  - variable `BACKUP_AGE_RECIPIENT` = la clé publique `age1...` ;
-  - secret `BACKUP_DATABASE_URL` = la chaîne du pooler en mode session, avec le rôle `postgres` (pg_dump doit tout lire), et `?sslmode=require`.
+Un seul réglage est secret, et le propriétaire le colle lui-même :
+
+- [ ] GitHub, *Settings → Secrets and variables → Actions → New repository secret* : `BACKUP_DATABASE_PASSWORD` = le mot de passe de la base, seul (le même que `DATABASE_PASSWORD` sur Render). Le changer aux deux endroits s'il change dans Supabase.
 - [ ] *Actions → Sauvegarde → Run workflow* pour un premier essai ; il doit finir vert avec un artefact `sauvegarde-chiffree`.
+
+Le reste est public et écrit dans `scripts/backup.env` : l'adresse de la base et la **clé publique** age, qui sert seulement à fermer les sauvegardes. La **clé privée**, qui les ouvre, est chez le propriétaire : `Documents/WordMobile sauvegardes/wordmobile-backup.key`, hors du dépôt et hors de GitHub. **Sans elle, les sauvegardes sont illisibles, pour tout le monde** : en garder une copie ailleurs (gestionnaire de mots de passe, clé USB). Pour une nouvelle clé : `age-keygen -o wordmobile-backup.key`, puis mettre la clé publique affichée (`age1...`) dans `scripts/backup.env` ; garder l'ancienne 30 jours.
+
+**Si un réglage manque ou si la base ne répond pas, le workflow échoue** et GitHub envoie un e-mail. Avant le 1er janvier 2027, il se terminait en vert sans rien enregistrer.
 
 Ce qui est vérifié à **chaque** sauvegarde : la restauration complète dans une base vide, le nombre exact de lignes de chaque table, la sécurité au niveau des lignes sur chaque table, l'historique des migrations. Une sauvegarde qui ne se restaure pas fait échouer le workflow, et GitHub envoie un e-mail.
 
-Les comptes Supabase Auth (schéma `auth`) sont sauvegardés à part (`auth.dump`, données seules) ; leur restauration n'est pas testée automatiquement, car ce schéma appartient à Supabase.
+Les comptes Supabase Auth (schéma `auth`) sont sauvegardés à part (`auth.dump`, données seules). Le fichier est relu en entier et le nombre de comptes comparé ; leur restauration n'est pas testée automatiquement, car ce schéma appartient à Supabase.
 
 #### Restaurer après un incident
 

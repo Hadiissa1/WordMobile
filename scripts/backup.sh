@@ -7,6 +7,7 @@
 #   public.dump   les données de WordMobile (schéma public), format pg_dump
 #                 « custom » (compressé, restaurable table par table) ;
 #   auth.dump     les comptes Supabase Auth (schéma auth), s'il existe ;
+#   auth-users    le nombre de comptes dans auth.dump ;
 #   counts.tsv    le nombre de lignes de chaque table, pour vérifier une
 #                 restauration.
 #
@@ -32,6 +33,8 @@ if [ "$has_auth" = "1" ]; then
   # Données seules : la structure du schéma auth appartient à Supabase.
   "$PG_DUMP" --dbname="$DATABASE_URL" --format=custom --schema=auth \
     --data-only --no-owner --file="$out/auth.dump"
+  "$PSQL" "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 \
+    -c "SELECT count(*) FROM auth.users" > "$out/auth-users"
 fi
 
 # Comptes exacts de chaque table du schéma public.
