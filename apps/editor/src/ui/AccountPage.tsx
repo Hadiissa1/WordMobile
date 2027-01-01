@@ -18,6 +18,7 @@ import { AppearanceSwitch } from "./AppearanceSwitch";
 import { HomeLink, UiIcon, type UiIconName } from "./Brand";
 import { SignIn } from "./SignIn";
 import { REPO_KEY } from "./GitHubSend";
+import { HowTo } from "./HowTo";
 import { PageThumb } from "./PagesPanel";
 import { Ask, Copy, Rename } from "./SpaceDialogs";
 import { homeOf, InvitationCard, isPrivate, RIGHTS, ShareDialog, TeamPage } from "./TeamPage";
@@ -651,6 +652,7 @@ function Connectors({ auth, session, address, say }: { auth: Auth; session: Sess
   return (
     <>
       <p className="space-lead">Reliez les outils que vous utilisez déjà. Votre abonnement suffit, il n'y a rien à payer en plus.</p>
+      <HowTo video="claude" title="Voir comment faire, en vidéo" time="1:14" />
       {error ? (
         <p className="error" role="alert">
           {error}{" "}

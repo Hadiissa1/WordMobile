@@ -24,6 +24,7 @@ export const VIDEOS = [
   { id: "photos", title: "Mettre ses propres photos", detail: "Importez-les, puis choisissez où va chacune.", seconds: 33 },
   { id: "idees", title: "Animer et changer de style", detail: "Un clic dans « Idées », et c'est fait.", seconds: 33 },
   { id: "ia", title: "Demander à Claude ou ChatGPT", detail: "Avec l'abonnement que vous avez déjà.", seconds: 21 },
+  { id: "claude", title: "Travailler avec Claude", detail: "De l'exemple choisi à l'écran qui change.", seconds: 74 },
   { id: "tester", title: "Essayer l'application", detail: "Comme sur un vrai téléphone.", seconds: 16 },
   { id: "code", title: "Récupérer le code", detail: "Le projet complet, puis la mise en ligne.", seconds: 21 },
 ];

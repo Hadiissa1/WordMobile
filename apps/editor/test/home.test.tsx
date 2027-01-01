@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Auth, readAuthConfig } from "../src/auth/session";
 import { DRAFT_KEY } from "../src/model/draft";
+import { AskElsewhere } from "../src/ui/AskElsewhere";
 import { HomePage, VIDEOS } from "../src/ui/HomePage";
 
 const open = () => render(<HomePage auth={new Auth(readAuthConfig({}))} />);
@@ -26,6 +27,15 @@ describe("page d'accueil", () => {
     expect(container.querySelector("video")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Récupérer le code/ }));
     expect(container.querySelector("video")?.getAttribute("src")).toBe("/videos/code.mp4");
+  });
+
+  it("montre comment travailler avec Claude, là où l'on écrit sa demande", () => {
+    const { container } = render(<AskElsewhere address="https://exemple.fr/mcp" request={null} />);
+    expect(container.querySelector("video")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Voir comment faire/ }));
+    expect(container.querySelector("video")?.getAttribute("src")).toBe("/videos/claude.mp4");
+    fireEvent.click(screen.getByRole("button", { name: "Fermer la vidéo" }));
+    expect(container.querySelector("video")).toBeNull();
   });
 
   it("chaque sujet a sa vidéo et son image", () => {
