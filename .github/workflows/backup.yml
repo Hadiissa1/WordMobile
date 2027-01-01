@@ -79,7 +79,15 @@ jobs:
           . scripts/backup.env
           cd "$RUNNER_TEMP"
           name="wordmobile-$(date -u +%Y-%m-%dT%H%M)"
-          tar -C backup -cf - . | age -r "$BACKUP_AGE_RECIPIENT" -o "$name.tar.age"
+          # Une seconde clé, jetée à la fin, sert à rouvrir l'archive ici :
+          # on vérifie le fichier gardé, pas seulement ce qu'on y a mis.
+          age-keygen -o check.key 2>/dev/null
+          tar -C backup -cf - . | age -r "$BACKUP_AGE_RECIPIENT" -r "$(age-keygen -y check.key)" -o "$name.tar.age"
+          mkdir reread
+          age -d -i check.key "$name.tar.age" | tar -C reread -xf -
+          diff -r backup reread
+          echo "archive chiffrée, rouverte et identique"
+          rm -rf check.key reread
           rm -rf backup
           echo "ARCHIVE=$RUNNER_TEMP/$name.tar.age" >> "$GITHUB_ENV"
           ls -l "$name.tar.age"
