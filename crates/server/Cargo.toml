@@ -27,7 +27,7 @@ sha2 = "0.10"
 # Déjà là par rustls : chiffrement des jetons GitHub.
 ring = "0.17"
 rand = "0.9"
-base64 = "0.22"
+base64 = "0.23"
 thiserror = "2"
 jsonwebtoken = { version = "10", default-features = false, features = ["rust_crypto"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
