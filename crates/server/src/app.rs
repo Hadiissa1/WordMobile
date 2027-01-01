@@ -28,6 +28,8 @@ pub struct AppState {
     pub oidc: Option<Arc<Verifier>>,
     /// Étape 4 : l'IA (absente si `ANTHROPIC_API_KEY` n'est pas réglée).
     pub ai: Option<Arc<crate::ai::Ai>>,
+    /// Lien permanent avec GitHub (absent sans GitHub App).
+    pub github: Option<Arc<crate::github::GitHub>>,
 }
 
 impl AppState {
@@ -42,12 +44,17 @@ impl AppState {
             ai.spawn(db.clone());
             ai
         });
+        let github = config
+            .github
+            .clone()
+            .map(|c| Arc::new(crate::github::GitHub::new(c)));
         AppState {
             db,
             config: Arc::new(config),
             limits,
             oidc,
             ai,
+            github,
         }
     }
 }
@@ -73,6 +80,15 @@ pub fn router(state: AppState) -> Router {
             "/me/style/preferences/{family}/{trait}",
             axum::routing::delete(routes::style_memory::forget),
         )
+        // Lien permanent avec GitHub (docs/48).
+        .route(
+            "/me/github",
+            get(routes::github::status)
+                .post(routes::github::finish)
+                .delete(routes::github::unlink),
+        )
+        .route("/me/github/start", post(routes::github::start))
+        .route("/me/github/token", post(routes::github::token))
         .route("/orgs/{org_id}/audit", get(routes::audit::org))
         .route("/orgs", get(routes::orgs::list).post(routes::orgs::create))
         .route(

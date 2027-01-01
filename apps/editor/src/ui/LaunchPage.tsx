@@ -6,6 +6,7 @@ import type { Design } from "../model/types";
 import { Brand } from "./Brand";
 import { GitHubSend } from "./GitHubSend";
 import { ServicesField } from "./ServicesField";
+import type { GitHubLink } from "./useGitHubLink";
 import type { CodeState } from "./useCode";
 
 interface Kept {
@@ -38,7 +39,7 @@ function useKept(project: string): [Kept, (next: Partial<Kept>) => void] {
   ];
 }
 
-export function LaunchPage({ design, code, onServices, onClose }: { design: Design; code: CodeState; onServices: (services: Services | undefined) => void; onClose: () => void }) {
+export function LaunchPage({ design, code, github, onServices, onClose }: { design: Design; code: CodeState; github: GitHubLink | null; onServices: (services: Services | undefined) => void; onClose: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const [kept, keep] = useKept(design.project);
@@ -165,7 +166,7 @@ export function LaunchPage({ design, code, onServices, onClose }: { design: Desi
                           Votre navigateur refuse la copie. Le texte est aussi dans le dossier server/ du projet.
                         </p>
                       ) : null}
-                      {step.id === "code" ? <GitHubSend project={project!} name={design.project} ready={code.current} title="Envoyer le code" /> : null}
+                      {step.id === "code" ? <GitHubSend project={project!} name={design.project} ready={code.current} title="Envoyer le code" link={github} /> : null}
                       <button type="button" className={done ? undefined : "primary"} onClick={() => finish(step.id)}>
                         {done ? "Refaire cette étape" : "C'est fait"}
                       </button>

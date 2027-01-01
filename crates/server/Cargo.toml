@@ -24,6 +24,8 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "fmt"] }
 governor = "0.10"
 sha2 = "0.10"
+# Déjà là par rustls : chiffrement des jetons GitHub.
+ring = "0.17"
 rand = "0.9"
 base64 = "0.22"
 thiserror = "2"

@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { showAppearance } from "./model/appearance";
 import { draftName } from "./model/draft";
 
-// Six pages. Chacune ne charge que son code : le téléphone n'a besoin ni
+// Sept pages. Chacune ne charge que son code : le téléphone n'a besoin ni
 // de l'éditeur ni du validateur WebAssembly.
 /**
  * `/` mène à la page d'accueil tant que rien n'est commencé. Un retour de
@@ -39,6 +39,11 @@ async function page(): Promise<ReactNode> {
         return <AccountPage {...exampleAccount()} />;
       }
       return <AccountPage />;
+    }
+    // Relier GitHub, et le retour de GitHub (docs/48).
+    case "/github": {
+      const { GitHubPage, takeGitHubReturn } = await import("./ui/GitHubPage");
+      return <GitHubPage back={takeGitHubReturn()} />;
     }
     // Ce que WordMobile sait de chacun (docs/16, connexion avec Google).
     case "/confidentialite": {

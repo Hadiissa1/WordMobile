@@ -7,7 +7,7 @@ const sha = (kind, text) => createHash("sha1").update(`${kind} ${Buffer.byteLeng
 export class FakeGitHub {
   /** `files` : null pour un dépôt sans commit. */
   constructor(files = { "README.md": "# Bonjour\n" }, { repo = "moi/mon-app", token = "github_pat_bon" } = {}) {
-    Object.assign(this, { repo, token, blobs: new Map(), trees: new Map(), commits: new Map(), refs: new Map(), pulls: [], calls: [] });
+    Object.assign(this, { repo, token, blobs: new Map(), trees: new Map(), commits: new Map(), refs: new Map(), pulls: [], calls: [], /** Des dépôts choisis pour WordMobile (lien permanent). */ chosen: true });
     if (files) this.refs.set("main", this.commit(this.tree(files), []));
   }
   blob(text) {
@@ -50,6 +50,9 @@ export class FakeGitHub {
     const { pathname, searchParams } = new URL(url);
     this.calls.push(`${method} ${pathname}`);
     if (auth !== `Bearer ${this.token}`) return { status: 401, body: { message: "Bad credentials" } };
+    if (method === "GET" && pathname === "/user/installations") return { status: 200, body: { installations: this.chosen ? [{ id: 7, suspended_at: null }] : [] } };
+    if (method === "GET" && pathname === "/user/installations/7/repositories")
+      return { status: 200, body: { repositories: [{ full_name: this.repo, private: true, archived: false, permissions: { push: true } }, { full_name: "moi/vieux", private: false, archived: true, permissions: { push: true } }, { full_name: "ami/lu", private: false, archived: false, permissions: { push: false } }] } };
     const base = `/repos/${this.repo}`;
     if (pathname !== base && !pathname.startsWith(`${base}/`)) return { status: 404, body: { message: "Not Found" } };
     const path = decodeURIComponent(pathname.slice(base.length));

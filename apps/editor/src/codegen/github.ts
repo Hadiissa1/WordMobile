@@ -1,7 +1,7 @@
 /**
  * Envoie le projet dans un dépôt GitHub, sans serveur ni service payant : le
  * navigateur parle directement à l'API de GitHub, avec un jeton limité au
- * dépôt que la personne choisit.
+ * dépôt que la personne choisit (donné par le lien permanent, ou collé).
  *
  * Rien n'arrive sur la branche principale sans la personne : le code va sur une
  * branche à part, avec une pull request à accepter. Tant qu'elle est ouverte,
@@ -53,11 +53,11 @@ function explain(status: number, limited: boolean): string {
 
 type Call = <T>(method: string, path: string, body?: unknown) => Promise<T>;
 
-function caller(repo: string, token: string): Call {
+function caller(root: string, token: string): Call {
   return async <T>(method: string, path: string, body?: unknown) => {
     let res: Response;
     try {
-      res = await fetch(`${API}/repos/${repo}${path}`, {
+      res = await fetch(`${API}${root}${path}`, {
         method,
         cache: "no-store",
         headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
@@ -69,6 +69,34 @@ function caller(repo: string, token: string): Call {
     if (!res.ok) throw new GitHubError(explain(res.status, res.headers.get("x-ratelimit-remaining") === "0" || res.headers.has("retry-after")), res.status);
     return (await res.json()) as T;
   };
+}
+
+export interface Repo {
+  name: string;
+  private: boolean;
+}
+
+/** Les dépôts que la personne a choisis pour WordMobile, et où elle peut écrire. */
+export async function listRepos(token: string): Promise<Repo[]> {
+  const call = caller("/user/installations", token);
+  const pages = async <T>(path: string, read: (page: Record<string, unknown>) => T[]): Promise<T[]> => {
+    const all: T[] = [];
+    // Mille dépôts suffisent pour une liste à l'écran.
+    for (let n = 1; n <= 10; n++) {
+      const page = read(await call("GET", `${path}?per_page=100&page=${n}`));
+      all.push(...page);
+      if (page.length < 100) break;
+    }
+    return all;
+  };
+  type Raw = { full_name: string; private: boolean; archived: boolean; permissions?: { push?: boolean } };
+  const places = await pages("", (p) => p.installations as { id: number; suspended_at: string | null }[]);
+  const lists = await Promise.all(places.filter((i) => !i.suspended_at).map((i) => pages(`/${i.id}/repositories`, (p) => p.repositories as Raw[])));
+  return lists
+    .flat()
+    .filter((r) => !r.archived && r.permissions?.push !== false)
+    .map((r) => ({ name: r.full_name, private: r.private }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -136,7 +164,7 @@ async function place(call: Call, tree: Entry[], project: GeneratedProject): Prom
 
 /** Envoie le projet. `title` : le nom de l'application, pour la pull request. */
 export async function sendToGitHub(repo: string, token: string, project: GeneratedProject, title: string, now = new Date()): Promise<Sent> {
-  const call = caller(repo, token);
+  const call = caller(`/repos/${repo}`, token);
   const info = await call<{ default_branch: string; archived: boolean }>("GET", "");
   if (info.archived) throw new GitHubError("Ce dépôt est archivé : GitHub n'y accepte plus de changement.");
   const branchHead = async (name: string) => (await call<{ object: { sha: string } }>("GET", `/git/ref/heads/${name.split("/").map(encodeURIComponent).join("/")}`)).object.sha;

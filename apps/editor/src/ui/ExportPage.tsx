@@ -10,9 +10,10 @@ import { Brand } from "./Brand";
 import type { CloudLink } from "./CloudPanel";
 import type { CodeState } from "./useCode";
 import { GitHubSend } from "./GitHubSend";
+import type { GitHubLink } from "./useGitHubLink";
 import { Thumb } from "./StartPage";
 
-export function ExportPage({ design, screen, link, dirty, problems, apiUrl, code, onDownload, onLaunch, onCheck, onOpenCloud, onClose }: {
+export function ExportPage({ design, screen, link, dirty, problems, apiUrl, code, github, onDownload, onLaunch, onCheck, onOpenCloud, onClose }: {
   design: Design;
   screen: Screen;
   link: CloudLink | null;
@@ -21,6 +22,7 @@ export function ExportPage({ design, screen, link, dirty, problems, apiUrl, code
   problems: number;
   apiUrl: string;
   code: CodeState;
+  github: GitHubLink | null;
   onDownload: () => void;
   onLaunch: () => void;
   onCheck: () => void;
@@ -106,7 +108,7 @@ export function ExportPage({ design, screen, link, dirty, problems, apiUrl, code
               ) : null}
             </section>
 
-            {code.project ? <GitHubSend project={code.project} name={design.project} ready={code.current} /> : null}
+            {code.project ? <GitHubSend project={code.project} name={design.project} ready={code.current} link={github} /> : null}
 
             <section className="page-row">
               <div>
