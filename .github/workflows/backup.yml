@@ -2,12 +2,14 @@
 # avec restauration vérifiée à chaque fois.
 #
 # L'offre gratuite de Supabase ne fournit pas de sauvegardes : ce workflow
-# les fait. Tant que le secret et la variable ci-dessous n'existent pas, il
-# ne fait rien (et le dit). Réglage : docs/16-mise-en-ligne.md.
+# les fait. Il ÉCHOUE (et GitHub envoie un e-mail) si un réglage manque :
+# une sauvegarde absente ne doit jamais ressembler à une réussite.
+# Réglage : docs/16-mise-en-ligne.md.
 #
-#   Secret   BACKUP_DATABASE_URL   connexion propriétaire (pooler, mode session)
-#   Variable BACKUP_AGE_RECIPIENT  clé PUBLIQUE age (age1...) ; la clé privée
-#                                  reste hors de GitHub, chez le propriétaire
+#   Secret BACKUP_DATABASE_PASSWORD  le mot de passe de la base, seul (le même
+#                                    que DATABASE_PASSWORD sur Render)
+#   scripts/backup.env               adresse de la base et clé PUBLIQUE age ;
+#                                    la clé privée reste chez le propriétaire
 #
 # La sauvegarde est chiffrée AVANT d'être stockée : l'artefact (gardé 30
 # jours) est illisible sans la clé privée, même si le dépôt est public.
@@ -47,23 +49,17 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-    env:
-      DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
-      AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
     steps:
-      - name: Réglages présents ?
-        id: ready
-        run: |
-          if [ -z "$DATABASE_URL" ] || [ -z "$AGE_RECIPIENT" ]; then
-            echo "::notice::Sauvegarde non configurée (secret BACKUP_DATABASE_URL ou variable BACKUP_AGE_RECIPIENT absent) : rien à faire."
-            echo "go=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "go=true" >> "$GITHUB_OUTPUT"
-          fi
       - uses: actions/checkout@v4
-        if: steps.ready.outputs.go == 'true'
+      - name: Réglages présents ?
+        env:
+          PASSWORD: ${{ secrets.BACKUP_DATABASE_PASSWORD }}
+        run: |
+          if [ -z "$PASSWORD" ]; then
+            echo "::error::Aucune sauvegarde : le secret BACKUP_DATABASE_PASSWORD manque (docs/16, partie 4)."
+            exit 1
+          fi
       - name: Outils (clients PostgreSQL 17, age)
-        if: steps.ready.outputs.go == 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-common age
@@ -71,24 +67,31 @@ jobs:
           sudo apt-get install -y -qq postgresql-client-17
           echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
       - name: Sauvegarde
-        if: steps.ready.outputs.go == 'true'
-        run: scripts/backup.sh "$RUNNER_TEMP/backup"
+        env:
+          PGPASSWORD: ${{ secrets.BACKUP_DATABASE_PASSWORD }}
+        run: scripts/backup-online.sh "$RUNNER_TEMP/backup"
       - name: Restauration vérifiée dans une base vide
-        if: steps.ready.outputs.go == 'true'
         env:
           TARGET_URL: postgres://postgres:postgres@localhost:5432/postgres
         run: scripts/restore-check.sh "$RUNNER_TEMP/backup"
       - name: Chiffrement (age)
-        if: steps.ready.outputs.go == 'true'
         run: |
+          . scripts/backup.env
           cd "$RUNNER_TEMP"
           name="wordmobile-$(date -u +%Y-%m-%dT%H%M)"
-          tar -C backup -cf - . | age -r "$AGE_RECIPIENT" -o "$name.tar.age"
+          # Une seconde clé, jetée à la fin, sert à rouvrir l'archive ici :
+          # on vérifie le fichier gardé, pas seulement ce qu'on y a mis.
+          age-keygen -o check.key 2>/dev/null
+          tar -C backup -cf - . | age -r "$BACKUP_AGE_RECIPIENT" -r "$(age-keygen -y check.key)" -o "$name.tar.age"
+          mkdir reread
+          age -d -i check.key "$name.tar.age" | tar -C reread -xf -
+          diff -r backup reread
+          echo "archive chiffrée, rouverte et identique"
+          rm -rf check.key reread
           rm -rf backup
           echo "ARCHIVE=$RUNNER_TEMP/$name.tar.age" >> "$GITHUB_ENV"
           ls -l "$name.tar.age"
       - uses: actions/upload-artifact@v4
-        if: steps.ready.outputs.go == 'true'
         with:
           name: sauvegarde-chiffree
           path: ${{ env.ARCHIVE }}

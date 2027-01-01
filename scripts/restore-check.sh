@@ -6,7 +6,9 @@
 #
 # Vérifications : chaque table a exactement le nombre de lignes noté au
 # moment de la sauvegarde ; chaque table de données a toujours la sécurité
-# au niveau des lignes ; l'historique des migrations est présent.
+# au niveau des lignes ; l'historique des migrations est présent ; les
+# comptes Supabase Auth se relisent en entier (sans être restaurés : leur
+# schéma appartient à Supabase).
 # Sert à la fois au test automatique de chaque sauvegarde et à une vraie
 # restauration après incident (voir docs/16-mise-en-ligne.md).
 set -euo pipefail
@@ -71,6 +73,17 @@ migrations=$(psql_t -c "SELECT count(*) FROM _sqlx_migrations WHERE success")
 if [ "$migrations" -lt 1 ]; then
   echo "ÉCART : historique des migrations absent" >&2
   fail=1
+fi
+
+if [ -f "$dir/auth.dump" ]; then
+  "$PG_RESTORE" -f /dev/null "$dir/auth.dump"
+  expected=$(cat "$dir/auth-users")
+  got=$("$PG_RESTORE" --data-only --table=users -f - "$dir/auth.dump" \
+    | awk '/^COPY /{on=1; next} /^\\\.$/{on=0} on{n++} END{print n+0}')
+  if [ "$got" != "$expected" ]; then
+    echo "ÉCART : comptes : $got dans la sauvegarde, $expected attendus" >&2
+    fail=1
+  fi
 fi
 
 if [ "$fail" != "0" ]; then
