@@ -5,7 +5,7 @@
 | Partie | Contenu |
 |---|---|
 | En haut | Ce que fait WordMobile, « Créer mon application » (`/langage`) ou « Reprendre … », « Se connecter » |
-| Vidéos | Un lecteur et neuf sujets ; rien n'est téléchargé avant de choisir |
+| Vidéos | Un lecteur et dix sujets ; rien n'est téléchargé avant de choisir |
 | Suite | Ce qu'on obtient, les modèles, « Première visite ? » (l'exemple qui était sous le choix du langage), les questions |
 
 Le code est dans `src/ui/HomePage.tsx` et `src/ui/home.css`. La page ne charge ni le validateur ni, sans connexion passée, le client Supabase.
@@ -21,5 +21,20 @@ python3 apps/editor/scripts/videos/montage.py /tmp/prises apps/editor/public/vid
 ```
 
 `film.mjs` joue les gestes et prend une image par étape ; `montage.py` ajoute les mouvements, les légendes, le rond rose et le son (ffmpeg, Pillow, NumPy et la police Inter). La musique est écrite note par note dans `son.py` : elle est à nous, sans droits à payer. Un sujet en dernier argument ne refait que lui. Les durées affichées sont dans `VIDEOS` (`HomePage.tsx`).
+
+### « Travailler avec Claude »
+
+Cette vidéo (`claude.mp4`) a son propre montage, dans `scripts/videos/claude`. Elle est aussi dans *Mon espace → Connecteurs* et sous « Avec Claude ou ChatGPT » (`src/ui/HowTo.tsx`). Il faut l'éditeur construit avec `scripts/editor-online.env`, le serveur WordMobile et un jeton :
+
+```sh
+cd apps/editor/scripts/videos/claude
+WM_TOKEN=wm_… node film.mjs http://localhost:4173 /tmp/claude
+node montage.mjs /tmp/claude /tmp/essai 12 40     # seulement les images à 12 s et 40 s
+node montage.mjs /tmp/claude ../../../public/videos/claude.mp4
+```
+
+`film.html` dessine chaque image à partir de l'instant demandé (`render(t)`) ; les textes et les instants sont en haut du script. Les changements passent vraiment par le connecteur. Seuls la connexion et les panneaux de Claude, marqués « Illustration », sont reconstitués.
+
+### Les autres
 
 La fenêtre de Claude ou de ChatGPT n'est pas filmée : la vidéo « ia » montre la demande dans WordMobile, puis un résultat posé dans le design par le script.

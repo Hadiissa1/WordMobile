@@ -1,5 +1,6 @@
 /** Passer sa demande par Claude ou ChatGPT, avec son abonnement : sans clé d'API sur le serveur. */
 import { useState } from "react";
+import { HowTo } from "./HowTo";
 
 export function AskElsewhere({ address, request }: { /** Adresse à donner à Claude ou ChatGPT. */ address: string; /** Demande déjà écrite, avec le projet et l'écran. */ request: string | null }) {
   const [said, setSaid] = useState("");
@@ -8,6 +9,7 @@ export function AskElsewhere({ address, request }: { /** Adresse à donner à Cl
     <section className="ask-elsewhere">
       <strong>Avec Claude ou ChatGPT</strong>
       <p>Votre abonnement suffit, il n'y a rien à payer en plus.</p>
+      <HowTo video="claude" title="Voir comment faire, en vidéo" time="1:14" />
       <ol>
         <li>
           Une seule fois : ajoutez WordMobile dans les connecteurs de Claude ou les plugins de ChatGPT, avec cette adresse.

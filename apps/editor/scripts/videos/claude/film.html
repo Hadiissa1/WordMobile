@@ -1,0 +1,335 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Travailler avec Claude : le montage</title>
+<!-- Chaque image de la vidéo est `render(t)`, t en secondes : rien ne dépend de l'horloge. Joué par montage.mjs. -->
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1920px; height: 1200px; overflow: hidden; background: #1d1550; font-family: Inter, sans-serif; color: #1b1a2b; }
+  #bg, #glow { position: absolute; inset: 0; }
+  #bg { background: linear-gradient(125deg, #1d1550, #4a31c4 62%, #7f64f3); }
+  #glow { width: 1500px; height: 1500px; border-radius: 50%; background: radial-gradient(closest-side, #b9a8ff66, #b9a8ff00); }
+  .layer { position: absolute; left: 0; top: 0; }
+  #title { width: 1920px; height: 120px; display: flex; align-items: center; justify-content: center; gap: 30px; color: #fff; font-size: 66px; font-weight: 700; letter-spacing: -0.035em; white-space: nowrap; }
+  #title b { display: grid; place-items: center; width: 92px; height: 92px; border-radius: 30px; background: #fff; color: #4a31c4; font-size: 54px; }
+  #window { width: 1472px; height: 920px; left: 224px; top: 206px; border-radius: 28px; overflow: hidden; background: #f4f2ff; box-shadow: 0 50px 110px #0c063fa8, 0 0 0 1px #ffffff40; transform-origin: 50% 60%; }
+  #camera { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; }
+  #camera img { position: absolute; inset: 0; width: 1440px; height: 900px; }
+  .ring { position: absolute; border: 5px solid #ff4d8d; border-radius: 20px; }
+  .ripple { position: absolute; width: 150px; height: 150px; margin: -75px; border-radius: 50%; border: 9px solid #ff4d8d; background: #ff4d8d33; }
+  #cursor { width: 76px; height: 76px; filter: drop-shadow(0 8px 10px #0006); transform-origin: 14px 8px; }
+  #steps { left: 660px; top: 1156px; width: 600px; display: flex; gap: 14px; }
+  #steps i { flex: 1; height: 8px; border-radius: 8px; background: #ffffff38; overflow: hidden; }
+  #steps i::after { content: ""; display: block; height: 100%; width: var(--w); border-radius: 8px; background: #fff; }
+  .card { background: #fff; border-radius: 34px; box-shadow: 0 50px 110px #0c063fa8; }
+  .who { display: flex; align-items: center; gap: 18px; font-size: 34px; font-weight: 700; }
+  .who svg { width: 60px; height: 60px; padding: 12px; border-radius: 18px; background: #ffe3d3; color: #d2552b; }
+  .who small { margin-left: auto; font-size: 21px; font-weight: 500; color: #757389; }
+  #chat { left: 90px; top: 206px; width: 1000px; height: 920px; padding: 36px 40px; display: flex; flex-direction: column; }
+  #talk { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 22px; overflow: hidden; padding: 24px 0; }
+  #talk p { max-width: 830px; padding: 24px 30px; border-radius: 28px; font-size: 34px; line-height: 1.35; transform-origin: 100% 100%; }
+  #talk .me { align-self: flex-end; background: #ece8ff; border-bottom-right-radius: 8px; }
+  #talk .it { align-self: flex-start; padding-left: 0; transform-origin: 0 100%; }
+  #talk .tool { align-self: flex-start; display: flex; align-items: center; gap: 14px; padding: 16px 24px; border: 2px solid #e3dff5; font-size: 28px; color: #5b5870; }
+  .spin { width: 28px; height: 28px; border-radius: 50%; border: 5px solid #d8d1fb; border-top-color: #6245e7; }
+  .ok { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #12a06a; color: #fff; font-size: 19px; font-weight: 800; }
+  #ask { min-height: 168px; padding: 24px 100px 24px 30px; border: 3px solid #d8d1fb; border-radius: 30px; font-size: 34px; line-height: 1.35; position: relative; }
+  #ask span { border-right: 4px solid #6245e7; }
+  #send { position: absolute; right: 20px; bottom: 20px; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: #6245e7; color: #fff; font-size: 38px; font-weight: 700; }
+  .phone { position: absolute; overflow: hidden; }
+  .phone img { position: absolute; transform-origin: 0 0; width: 1440px; }
+  .bezel { filter: drop-shadow(0 46px 60px #0c063fb0); }
+  #form { left: 410px; top: 300px; width: 1100px; padding: 50px 56px; }
+  #form h2 { margin: 34px 0 30px; font-size: 44px; letter-spacing: -0.02em; }
+  #form label { display: block; margin-bottom: 26px; font-size: 27px; font-weight: 600; color: #5b5870; }
+  #form div.field { height: 88px; margin-top: 12px; padding: 0 28px; display: flex; align-items: center; border: 3px solid #d8d1fb; border-radius: 22px; font-size: 34px; font-weight: 500; color: #1b1a2b; white-space: pre; }
+  #form .go { margin-left: auto; margin-top: 12px; width: 240px; height: 88px; display: grid; place-items: center; border-radius: 22px; background: #1b1a2b; color: #fff; font-size: 34px; font-weight: 700; }
+  #hook { left: 120px; top: 340px; width: 1120px; color: #fff; }
+  #hook h1 { font-size: 106px; line-height: 1.06; letter-spacing: -0.05em; }
+  #hook h1 span { display: inline-block; }
+  #bubble { left: 120px; top: 690px; padding: 32px 40px; border-radius: 36px 36px 36px 10px; background: #fff; font-size: 42px; font-weight: 600; transform-origin: 0 100%; white-space: nowrap; box-shadow: 0 30px 70px #0c063f90; }
+  #end { width: 1920px; height: 1200px; color: #fff; }
+  #end h1 { position: absolute; left: 150px; top: 130px; font-size: 88px; letter-spacing: -0.045em; }
+  #end li { position: absolute; left: 150px; list-style: none; display: flex; align-items: center; gap: 32px; font-size: 52px; font-weight: 600; letter-spacing: -0.02em; }
+  #end li b { display: grid; place-items: center; width: 92px; height: 92px; border-radius: 28px; background: #fff; color: #4a31c4; font-size: 48px; }
+  #end footer { position: absolute; left: 150px; top: 985px; display: flex; align-items: center; gap: 24px; font-size: 46px; font-weight: 700; }
+  #end footer svg { width: 84px; }
+</style>
+<div id="bg"></div>
+<div id="glow"></div>
+<div id="hook" class="layer"><h1></h1></div>
+<div id="bubble" class="layer"></div>
+<div id="window" class="layer"><div id="camera"></div></div>
+<div id="form" class="layer card">
+  <div class="who"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z" /></svg>Dans Claude<small>Illustration</small></div>
+  <h2>Ajouter un connecteur personnalisé</h2>
+  <label>Nom<div class="field" id="f-name"></div></label>
+  <label>Adresse<div class="field" id="f-url"></div></label>
+  <div class="go">Ajouter</div>
+</div>
+<div id="chat" class="layer card">
+  <div class="who"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z" /></svg>Claude<small>Illustration</small></div>
+  <div id="talk"></div>
+  <div id="ask"><span></span><div id="send">↑</div></div>
+</div>
+<div id="phone" class="layer bezel"></div>
+<div id="title" class="layer"></div>
+<div id="end" class="layer">
+  <h1>C'est tout.</h1>
+  <ul></ul>
+  <footer><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#fff" /><path d="M8 12l6 16 6-13 6 13 6-16" fill="none" stroke="#4a31c4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" /></svg>WordMobile : à vous de jouer</footer>
+</div>
+<div id="ripples" class="layer"></div>
+<svg id="cursor" class="layer" viewBox="0 0 24 24"><path d="M4.5 2.5v17l4.6-4.3 2.9 6.6 3-1.3-2.9-6.5h6.4z" fill="#1b1a2b" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" /></svg>
+<div id="steps" class="layer"><i></i><i></i><i></i><i></i></div>
+<script>
+  const BAR = (4 * 60) / 92; // La musique de son.py : les chapitres tombent sur ses mesures.
+  const [S1, S2, S3, S4, S5, S6, END] = [2, 5.5, 9.5, 16.5, 23.5, 25.5, 28.5].map((b) => b * BAR);
+  const BOX = window.PRISES;
+  const $ = (q) => document.querySelector(q);
+  const clamp = (x) => Math.min(1, Math.max(0, x));
+  const at = (t, from, d) => clamp((t - from) / d);
+  const out = (x) => 1 - (1 - x) ** 4;
+  const inout = (x) => (x < 0.5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2);
+  const back = (x) => 1 + 2.4 * (x - 1) ** 3 + 1.4 * (x - 1) ** 2;
+  const mix = (a, b, k) => a + (b - a) * k;
+  const put = (el, { x = 0, y = 0, s = 1, o = 1, blur = 0, r = 0 }) => {
+    el.style.visibility = o <= 0 ? "hidden" : "visible";
+    el.style.opacity = o;
+    el.style.transform = `translate(${x}px,${y}px) scale(${s}) rotate(${r}deg)`;
+    if (el.id !== "phone" && el.id !== "cursor") el.style.filter = blur > 0.2 ? `blur(${blur}px)` : "";
+  };
+  const mid = (shot, key) => { const [x, y, w, h] = BOX[shot][key]; return [x + w / 2, y + h / 2]; };
+  /** Le texte écrit entre `from` et `from + d`. */
+  const typed = (t, text, from, d) => text.slice(0, Math.round(text.length * at(t, from, d)));
+
+  /* ---------- Le contenu ---------- */
+  const TITLES = [
+    { t: S1, n: 1, text: "Choisissez un exemple" },
+    { t: S2, n: 2, text: "Enregistrez-le en ligne" },
+    { t: S2 + 7.6, n: 2, text: "Claude peut maintenant le trouver", soft: true },
+    { t: S3, n: 3, text: "Reliez Claude, une seule fois" },
+    { t: S3 + 4.1, n: 3, text: "Copiez l'adresse de WordMobile", soft: true },
+    { t: S3 + 6.7, n: 3, text: "Collez-la dans les connecteurs de Claude", soft: true },
+    { t: S3 + 11.2, n: 3, text: "Autorisez l'accès", soft: true },
+    { t: S3 + 14.9, n: 3, text: "C'est relié", soft: true },
+    { t: S4, n: 4, text: "Dites-lui sur quoi travailler" },
+    { t: S4 + 8.3, n: 4, text: "Votre écran change tout seul", soft: true },
+    { t: S4 + 13.2, n: 4, text: "Continuez, comme dans une discussion", soft: true },
+    { t: S5, n: null, text: "Et le vrai code s'écrit en même temps", soft: true },
+  ];
+  // Les images de la fenêtre, et la caméra : [instant, x, y, zoom].
+  const name = (i) => `nom-${i}`;
+  const SHOTS = [
+    [S1, "modeles"], [S1 + 3.3, "modele-choisi"], [S1 + 6.1, "studio"],
+    [S2, "studio"], [S2 + 2.5, "dialogue"], ...Array.from({ length: 11 }, (_, i) => [S2 + 3.7 + i * 0.1, name(i + 1)]), [S2 + 6.1, "enregistre"],
+    [S3, "connecteurs"], [S3 + 3.1, "etapes"], [S3 + 5.5, "copie"], [S3 + 10.8, "accord"], [S3 + 14.6, "relie"],
+    [S5, "apres-1"], [S5 + 1, "code"],
+  ];
+  const WHOLE = [720, 450, 1];
+  const cam = (shot, key, z) => [...mid(shot, key), z];
+  const CAMERA = [
+    [S1, ...WHOLE], [S1 + 2.1, ...cam("modeles", "carte", 1.7)], [S1 + 4.2, ...cam("modele-choisi", "commencer", 1.5)], [S1 + 6.1, ...WHOLE],
+    [S2, ...WHOLE], [S2 + 1.3, ...cam("studio", "enligne", 1.9)], [S2 + 2.6, ...cam("dialogue", "boite", 2.1)], [S2 + 6.2, ...cam("enregistre", "toast", 1.8)], [S2 + 8.2, ...WHOLE],
+    [S3, ...WHOLE], [S3 + 1.5, 888, 330, 1.25], [S3 + 3.3, 888, 360, 1.25], [S3 + 10.8, ...cam("accord", "carte", 1.25)], [S3 + 12.3, 780, 560, 1.5], [S3 + 14.6, 888, 330, 1.25],
+    [S5, ...WHOLE], [S5 + 1.6, mid("code", "code")[0] - 130, 400, 1.5],
+  ];
+  // Le curseur, dans la page filmée : [instant d'arrivée, prise, cible, clic ?].
+  const TAPS = [
+    [S1 + 3.1, "modeles", "carte"], [S1 + 5.8, "modele-choisi", "commencer"],
+    [S2 + 2.3, "studio", "enligne"], [S2 + 3.4, "dialogue", "nom"], [S2 + 5.8, "nomme", "creer"],
+    [S3 + 2.9, "connecteurs", "relier"], [S3 + 5.3, "etapes", "copier"], [S3 + 14.1, "accord", "autoriser"],
+  ].map(([t, shot, key]) => ({ t, p: mid(shot, key) }));
+  const WINDOW = [[S1 + 1.1, S2 - 0.35], [S2 + 1.1, S3 - 0.35], [S3 + 1.1, S3 + 6.5], [S3 + 11, S4 - 0.35], [S5 + 0.1, S6 - 0.3]];
+  const FORM = [S3 + 6.7, S3 + 10.8];
+  const ADDRESS = "https://wordmobile-api.onrender.com/mcp";
+  const ASK1 = "Avec WordMobile, travaille sur mon projet « Ma boutique ». Sur l'écran d'accueil, ajoute un bouton « Promotions ».";
+  const ASK2 = "Parfait ! Change le titre en « -50 % ce week‑end ».";
+  const SENT1 = S4 + 5.9, DONE1 = S4 + 8.3, SENT2 = S4 + 13.1, DONE2 = S4 + 14.9;
+  const TALK = [
+    { t: SENT1, kind: "me", text: ASK1 },
+    { t: SENT1 + 0.6, kind: "tool", text: "WordMobile : ajoute un élément", done: DONE1 },
+    { t: DONE1 + 0.7, kind: "it", text: "C'est fait : le bouton « Promotions » est sur l'accueil et ouvre le catalogue." },
+    { t: SENT2, kind: "me", text: ASK2 },
+    { t: SENT2 + 0.5, kind: "tool", text: "WordMobile : modifie un élément", done: DONE2 },
+    { t: DONE2 + 0.6, kind: "it", text: "Le nouveau titre est en place." },
+  ];
+  const HOOK = "Et si Claude travaillait dans votre application ?".replace(" ?", "\u00a0?").split(" ");
+  const RECAP = ["Choisissez un exemple", "Enregistrez-le en ligne", "Reliez Claude, une seule fois", "Dites-lui le nom du projet"];
+
+  /* ---------- Les sons, pour son.py ---------- */
+  window.SON = {
+    seconds: END,
+    taps: [...TAPS.map((x) => x.t), SENT1, SENT2, S3 + 10.3],
+    effects: [
+      ...[S1, S2, S3, S4, S5, S6].map((t) => ["souffle", t - 0.25]), ["souffle", FORM[0] - 0.2], ["souffle", FORM[1]],
+      ...[2.9, S2 + 6.3, S3 + 14.9, DONE1, DONE2].map((t) => ["carillon", t]),
+      ...Array.from({ length: 11 }, (_, i) => ["touche", S2 + 3.7 + i * 0.1]),
+      ...Array.from({ length: 30 }, (_, i) => ["touche", S4 + 2.1 + i * 0.117]), ...Array.from({ length: 14 }, (_, i) => ["touche", S4 + 11.2 + i * 0.11]),
+      ...RECAP.map((_, i) => ["touche", S6 + 0.5 + i * (BAR / 4)]),
+    ],
+  };
+
+  /* ---------- La page ---------- */
+  const images = {};
+  for (const shot of new Set(SHOTS.map((s) => s[1]))) {
+    const img = new Image();
+    img.src = `${window.DOSSIER}/${shot}.png`;
+    $("#camera").append((images[shot] = img));
+  }
+  const ring = $("#camera").appendChild(Object.assign(document.createElement("div"), { className: "ring" }));
+  $("#hook h1").innerHTML = HOOK.map((w) => `<span>${w}</span>`).join(" ");
+  $("#end ul").innerHTML = RECAP.map((r, i) => `<li style="top:${320 + i * 150}px"><b>${i + 1}</b>${r}</li>`).join("");
+  $("#talk").innerHTML = TALK.map((m) => `<p class="${m.kind}">${m.kind === "tool" ? '<i class="spin"></i>' : ""}<span>${m.text}</span></p>`).join("");
+  // Le téléphone, découpé dans les vraies captures du studio.
+  const PH = 920, [px, py, pw, ph] = BOX.avant.phone, K = PH / ph;
+  const phone = $("#phone");
+  phone.innerHTML = `<div class="phone" style="width:${pw * K}px;height:${PH}px;border-radius:${0.135 * pw * K}px"></div>`;
+  for (const shot of ["avant", "apres-1", "apres-2"]) {
+    const img = new Image();
+    img.src = `${window.DOSSIER}/${shot}.png`;
+    img.style.transform = `scale(${K}) translate(${-px}px,${-py}px)`;
+    img.dataset.shot = shot;
+    phone.firstChild.append(img);
+  }
+  const glow = phone.appendChild(Object.assign(document.createElement("div"), { className: "ring" }));
+  Object.assign(glow.style, { borderColor: "#fff", boxShadow: "0 0 0 5px #ff4d8d, 0 0 46px #ff4d8d" });
+
+  const visible = (t, [a, b]) => out(at(t, a, 0.6)) * (1 - at(t, b, 0.35));
+
+  /** Le téléphone à l'instant t : l'avant, puis chaque changement avec son anneau. */
+  function phoneAt(t, one, two, place) {
+    put(phone, place);
+    for (const img of phone.querySelectorAll("img")) img.style.opacity = img.dataset.shot === "avant" ? 1 : at(t, img.dataset.shot === "apres-1" ? one : two, 0.3);
+    const second = t >= two;
+    const [x, y, w, h] = BOX[second ? "apres-2" : "apres-1"][second ? "titre" : "bouton"];
+    const k = at(t, second ? two : one, 1.5), pad = mix(40, 10, back(Math.min(1, k * 2.6)));
+    Object.assign(glow.style, { left: `${(x - px) * K - pad}px`, top: `${(y - py) * K - pad}px`, width: `${w * K + 2 * pad}px`, height: `${h * K + 2 * pad}px`, opacity: t < one ? 0 : Math.min(1, k * 8) * (1 - at(k, 0.75, 0.25)) });
+  }
+
+  window.render = (t) => {
+    put($("#glow"), { x: 700 + 420 * Math.sin(t / 7), y: -500 + 260 * Math.cos(t / 5) });
+
+    /* Ouverture */
+    const gone = at(t, S1 - 0.35, 0.35);
+    put($("#hook"), { o: t < S1 ? 1 - gone : 0, x: -160 * gone ** 2 });
+    $("#hook h1").querySelectorAll("span").forEach((w, i) => {
+      const k = at(t, 0.1 + i * 0.13, 0.55);
+      w.style.transform = `translateY(${70 * (1 - out(k))}px)`;
+      w.style.opacity = k;
+    });
+    const say = typed(t, "Ajoute un bouton « Promotions »", 1.5, 0.95);
+    $("#bubble").textContent = say || " ";
+    put($("#bubble"), { s: back(at(t, 1.35, 0.4)), o: t < S1 ? at(t, 1.35, 0.15) * (1 - gone) : 0, x: -160 * gone ** 2 });
+
+    /* Le titre de chaque étape : grand au centre, puis en haut. */
+    let now = -1;
+    TITLES.forEach((x, i) => { if (t >= x.t) now = i; });
+    const title = $("#title"), c = TITLES[now];
+    if (!c || t >= S6) put(title, { o: 0 });
+    else {
+      const next = TITLES[now + 1]?.t ?? S6;
+      const html = `${c.n ? `<b>${c.n}</b>` : ""}<span>${c.text}</span>`;
+      if (title.dataset.now !== html) title.innerHTML = title.dataset.now = html;
+      const leave = at(t, next - 0.18, 0.18);
+      if (c.soft) put(title, { y: 52 + 26 * (1 - out(at(t, c.t, 0.35))), o: at(t, c.t, 0.2) * (1 - leave) });
+      else {
+        const up = inout(at(t, c.t + 0.85, 0.6));
+        put(title, { y: mix(530, 52, up), s: mix(1.5, 1, up) * mix(0.8, 1, back(at(t, c.t, 0.45))), o: at(t, c.t, 0.18) * (1 - leave) });
+      }
+    }
+
+    /* La fenêtre de WordMobile */
+    const span = WINDOW.find(([a, b]) => t >= a && t <= b + 0.35);
+    const show = span ? visible(t, span) : 0;
+    const win = $("#window");
+    put(win, { o: show, y: span ? 150 * (1 - out(at(t, span[0], 0.7))) : 0, s: span ? mix(0.9, 1, out(at(t, span[0], 0.7))) - 0.05 * at(t, span[1], 0.35) : 1, blur: span ? 10 * at(t, span[1], 0.35) : 0 });
+    let i = 0;
+    SHOTS.forEach(([a], j) => { if (t >= a) i = j; });
+    for (const img of Object.values(images)) Object.assign(img.style, { opacity: 0, zIndex: 0, visibility: "hidden" });
+    if (i > 0) Object.assign(images[SHOTS[i - 1][1]].style, { opacity: 1, zIndex: 1, visibility: "" });
+    Object.assign(images[SHOTS[i][1]].style, { opacity: SHOTS[i][1].startsWith("nom-") ? 1 : at(t, SHOTS[i][0], 0.2), zIndex: 2, visibility: "" });
+    let j = 0;
+    CAMERA.forEach(([a], n) => { if (t >= a) j = n; });
+    const to = CAMERA[j], from = CAMERA[Math.max(0, j - 1)];
+    // Un nouveau chapitre commence sur son propre cadre.
+    const k = [S1, S2, S3, S3 + 10.8, S5].includes(to[0]) ? 1 : inout(at(t, to[0], 0.85));
+    const z = mix(from[3], to[3], k), W = 1472 / 1440;
+    const cx = Math.min(Math.max(mix(from[1], to[1], k), 720 / z), 1440 - 720 / z), cy = Math.min(Math.max(mix(from[2], to[2], k), 450 / z), 900 - 450 / z);
+    $("#camera").style.transform = `scale(${W}) translate(${720 - cx * z}px,${450 - cy * z}px) scale(${z})`;
+    const screen = ([x, y]) => [224 + W * (720 + (x - cx) * z), 206 + W * (450 + (y - cy) * z)];
+    const good = t >= S3 + 14.9 && t < S4;
+    const [gx, gy, gw, gh] = BOX.relie.etat, gp = mix(26, 7, back(at(t, S3 + 14.9, 0.5)));
+    Object.assign(ring.style, { opacity: good ? 1 : 0, zIndex: 5, left: `${gx - gp}px`, top: `${gy - gp}px`, width: `${gw + 2 * gp}px`, height: `${gh + 2 * gp}px`, borderColor: "#12a06a", borderWidth: "3px" });
+
+    /* Claude : le connecteur */
+    const f = visible(t, FORM);
+    put($("#form"), { o: f, y: 130 * (1 - out(at(t, FORM[0], 0.6))), s: 1 - 0.05 * at(t, FORM[1], 0.35), blur: 10 * at(t, FORM[1], 0.35) });
+    $("#f-name").textContent = typed(t, "WordMobile", FORM[0] + 0.9, 0.7);
+    $("#f-url").textContent = t >= FORM[0] + 2.2 ? ADDRESS : "";
+    $("#f-url").style.background = `rgba(98,69,231,${0.22 * (t >= FORM[0] + 2.2 ? 1 - at(t, FORM[0] + 2.2, 0.7) : 0)})`;
+
+    /* Claude : la discussion, à côté du téléphone */
+    const chat = visible(t, [S4 + 1.1, S5 - 0.35]);
+    put($("#chat"), { o: chat, x: -170 * (1 - out(at(t, S4 + 1.1, 0.7))) });
+    const first = t < SENT1;
+    const text = first ? typed(t, ASK1, S4 + 2.1, 3.5) : typed(t, ASK2, S4 + 11.2, 1.6);
+    const field = $("#ask span");
+    field.textContent = t >= SENT2 ? "" : text;
+    field.style.borderColor = Math.floor(t * 2) % 2 && !text ? "transparent" : "#6245e7";
+    const press = Math.min(at(t, SENT1 - 0.1, 0.1) * (1 - at(t, SENT1 + 0.05, 0.15)) + at(t, SENT2 - 0.1, 0.1) * (1 - at(t, SENT2 + 0.05, 0.15)), 1);
+    $("#send").style.transform = `scale(${1 - 0.18 * press})`;
+    $("#send").style.opacity = text && t < SENT2 ? 1 : 0.35;
+    document.querySelectorAll("#talk p").forEach((p, n) => {
+      const m = TALK[n], a = at(t, m.t, 0.4);
+      p.style.display = t >= m.t ? "" : "none";
+      p.style.opacity = a;
+      p.style.transform = `translateY(${30 * (1 - out(a))}px) scale(${mix(0.92, 1, out(a))})`;
+      if (m.done) {
+        const mark = p.firstChild, ok = t >= m.done;
+        mark.className = ok ? "ok" : "spin";
+        mark.textContent = ok ? "✓" : "";
+        mark.style.transform = ok ? "" : `rotate(${t * 420}deg)`;
+      }
+    });
+    const pwide = pw * K;
+    if (t < S1) phoneAt(t, 2.9, 999, { x: 1340, y: 140 + 200 * (1 - out(at(t, 0.35, 0.9))) + 10 * Math.sin(t * 1.3), o: at(t, 0.35, 0.3) * (1 - gone), r: 3 });
+    else if (t >= S4 && t < S5) phoneAt(t, DONE1, DONE2, { x: 1090 + (1920 - 1090 - pwide) / 2 + 170 * (1 - out(at(t, S4 + 1.25, 0.7))), y: 206, o: visible(t, [S4 + 1.25, S5 - 0.35]) });
+    else if (t >= S6) phoneAt(t, 0, 0, { x: 1310, y: 140 + 200 * (1 - out(at(t, S6 + 0.2, 0.9))) + 10 * Math.sin(t * 1.3), o: at(t, S6 + 0.2, 0.3), r: 3 });
+    else put(phone, { o: 0 });
+    if (t >= S6) glow.style.opacity = 0;
+
+    /* Le curseur et ses clics */
+    const r = $("#form .go").getBoundingClientRect();
+    const all = [...TAPS.map((x) => ({ t: x.t, p: screen(x.p) })), { t: FORM[0] + 3.6, p: [r.x + r.width / 2, r.y + r.height / 2] }].sort((a, b) => a.t - b.t);
+    const n = all.findIndex((x) => t <= x.t + 0.45);
+    const cur = all[n], prev = all[n - 1];
+    const cursor = $("#cursor");
+    const lead = cur ? cur.t - t : 99;
+    if (!cur || lead > 1.15 || (!span && f === 0)) put(cursor, { o: 0 });
+    else {
+      // Il arrive en courbe, de l'endroit du clic d'avant s'il est tout proche.
+      const near = prev && cur.t - prev.t < 3;
+      const a = near ? [Math.min(Math.max(prev.p[0], 300), 1620), Math.min(Math.max(prev.p[1], 300), 1050)] : [cur.p[0] - 330, Math.min(cur.p[1] + 300, 1050)];
+      const m = inout(at(t, cur.t - 0.95, 0.8)), bow = Math.sin(Math.PI * m) * 50;
+      const down = at(t, cur.t - 0.08, 0.08) * (1 - at(t, cur.t + 0.04, 0.14));
+      put(cursor, { x: mix(a[0], cur.p[0], m) + bow - 14, y: mix(a[1], cur.p[1], m) - 8, s: 1 - 0.2 * down, o: at(t, cur.t - 1.15, 0.2) * (1 - at(t, cur.t + 0.25, 0.2)) });
+    }
+    $("#ripples").innerHTML = all.filter((x) => t >= x.t && t < x.t + 0.5).map((x) => { const q = at(t, x.t, 0.5); return `<div class="ripple" style="left:${x.p[0]}px;top:${x.p[1]}px;transform:scale(${mix(0.25, 1.25, out(q))});opacity:${1 - q}"></div>`; }).join("");
+
+    /* L'avancement */
+    const starts = [S1, S2, S3, S4, S5];
+    put($("#steps"), { o: at(t, S1 + 1.1, 0.4) * (1 - at(t, S6 - 0.3, 0.3)) });
+    document.querySelectorAll("#steps i").forEach((el, q) => el.style.setProperty("--w", `${100 * at(t, starts[q], starts[q + 1] - starts[q])}%`));
+
+    /* La fin */
+    put($("#end"), { o: t >= S6 ? 1 : 0 });
+    if (t >= S6) {
+      const h = at(t, S6, 0.5);
+      Object.assign($("#end h1").style, { opacity: h, transform: `translateY(${50 * (1 - out(h))}px)` });
+      document.querySelectorAll("#end li").forEach((li, q) => { const a = at(t, S6 + 0.5 + q * (BAR / 4), 0.45); Object.assign(li.style, { opacity: Math.min(1, a * 2), transform: `translateX(${-90 * (1 - back(a))}px)` }); });
+      const e = at(t, S6 + 3.5, 0.5);
+      Object.assign($("#end footer").style, { opacity: e, transform: `translateY(${40 * (1 - out(e))}px)` });
+    }
+  };
+  window.ready = Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode())]);
+</script>
