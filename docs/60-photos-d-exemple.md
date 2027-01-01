@@ -13,6 +13,8 @@ Une description sans mot connu garde un cadre avec son texte.
 | Les vignettes, 320 pixels | `public/exemples/petit/` |
 | Auteur, page et licence de chacune | `public/exemples/credits.json` |
 
+Les cartes des modèles (`src/ui/ModelArt.tsx`) montrent deux vrais écrans de chacun, donc les mêmes photos.
+
 Une page ne charge que les images visibles, et la petite version quand elle suffit.
 
 ## Dans l'application créée

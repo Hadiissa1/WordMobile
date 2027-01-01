@@ -18,7 +18,7 @@ son identité et ses pages. Les fonctions des étapes 1 à 13 y sont toutes.
 | 03 Thème, 04 Mouvement | Onglets **Style**, **Thème** et **Animation** en haut à droite |
 | 08 et 09 Aperçu | **Aperçu** : plein écran sombre, iPhone 15 ou Pixel 8, les liens marchent |
 | 10 à 12 Export, Claude Code | **Exporter** : brief à copier, commande `claude mcp add`, fichier à télécharger |
-| Langage, galerie | Deux pages, `/langage`, puis `/modeles` et ses illustrations ([doc 30](30-demarrer-un-projet.md)) |
+| Langage, galerie | Deux pages, `/langage`, puis `/modeles` et les vrais écrans de chaque modèle ([doc 30](30-demarrer-un-projet.md)) |
 | Scénario de Lina | **Scénario guidé**, joué dans le vrai studio |
 
 ## Ce qui vient de la première interface
@@ -52,8 +52,8 @@ son identité et ses pages. Les fonctions des étapes 1 à 13 y sont toutes.
 - **Des photos d'exemple** remplacent les photos que le design n'a pas encore
   (`src/model/photos.ts`), choisies d'après la description de l'image
   ([doc 60](60-photos-d-exemple.md)). Elles sont les mêmes dans l'éditeur,
-  l'aperçu et le code des quatre langages. La photo de la personne prend leur place ; une description sans mot
-  connu garde un cadre avec son texte.
+  l'aperçu et le code des quatre langages. La photo de la personne prend leur
+  place ; une description sans mot connu garde un cadre avec son texte.
 - **Des mots simples** : les éléments portent leur texte, les couleurs et les
   tailles un nom français (`tokenName`, `src/ui/fields.tsx`). L'identifiant et
   le rôle sont en bas du panneau, sous « Pour les développeurs ».

@@ -19,7 +19,7 @@ import "./home.css";
 export const VIDEOS = [
   { id: "visite", title: "Tout voir en une minute", detail: "De l'idée à l'application.", seconds: 59 },
   { id: "creer", title: "Créer son application", detail: "Le langage, le modèle, et c'est parti.", seconds: 17 },
-  { id: "modifier", title: "Changer une page", detail: "Les textes et les couleurs, directement.", seconds: 22 },
+  { id: "modifier", title: "Changer une page", detail: "Les textes et les couleurs, directement.", seconds: 21 },
   { id: "ajouter", title: "Ajouter ce qui manque", detail: "Un graphique, un bouton, une page.", seconds: 16 },
   { id: "photos", title: "Mettre ses propres photos", detail: "Importez-les, puis choisissez où va chacune.", seconds: 33 },
   { id: "idees", title: "Animer et changer de style", detail: "Un clic dans « Idées », et c'est fait.", seconds: 33 },
@@ -138,7 +138,7 @@ export function HomePage({ auth: authProp, apiUrl = import.meta.env.VITE_API_URL
           <ul className="home-models">
             {TEMPLATES.map((t) => (
               <li key={t.id}>
-                <ModelArt id={t.id} />
+                <ModelArt id={t.id} width={62} />
                 <strong>{t.name}</strong>
               </li>
             ))}

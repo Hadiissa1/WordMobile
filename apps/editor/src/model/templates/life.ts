@@ -29,8 +29,8 @@ export const fitness = template({
       body: [
         k.cap("Exercice 1 sur 2", "primary"),
         k.progress("avancement de la séance", 50),
-        k.image("Démonstration des pompes", 260),
-        k.col([k.title("Pompes"), k.body("12 répétitions, dos bien droit", "muted")], { role: "exercice", align: "center" }),
+        k.image("Démonstration du rowing", 260),
+        k.col([k.title("Rowing haltères"), k.body("12 répétitions, dos bien droit", "muted")], { role: "exercice", align: "center" }),
         k.row([k.icon("pause", { size: 56, color: "primary" }), k.icon("skip-forward", { size: 32, to: "next-exercise" })], { role: "commandes", justify: "center", gap: 6 }),
       ],
       footer: [k.button("Exercice suivant", { to: "next-exercise" })],
@@ -40,8 +40,8 @@ export const fitness = template({
       body: [
         k.cap("Exercice 2 sur 2", "primary"),
         k.progress("avancement de la séance", 99),
-        k.image("Démonstration des squats", 260),
-        k.col([k.title("Squats"), k.body("15 répétitions, talons au sol", "muted")], { role: "exercice", align: "center" }),
+        k.image("Démonstration du soulevé de terre", 260),
+        k.col([k.title("Soulevé de terre"), k.body("15 répétitions, talons au sol", "muted")], { role: "exercice", align: "center" }),
         k.row([k.icon("skip-back", { size: 32, back: true }), k.icon("pause", { size: 56, color: "primary" })], { role: "commandes", justify: "center", gap: 6 }),
       ],
       footer: [k.button("Terminer la séance", { to: "finished" })],

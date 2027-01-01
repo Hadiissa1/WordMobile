@@ -696,7 +696,11 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 .start-model strong, .start-model .small { padding: 0 6px; }
 /* Le bouton radio reste là pour le clavier et les lecteurs d'écran ; toute la carte se touche. */
 .start-model input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.model-art { display: block; width: 100%; aspect-ratio: 312 / 172; border-radius: 13px; margin-bottom: 8px; }
+.model-art { display: flex; justify-content: center; gap: 6%; width: 100%; aspect-ratio: 312 / 172; padding-top: 7%; box-sizing: border-box; overflow: hidden; border-radius: 13px; margin-bottom: 8px; }
+.model-art .page-thumb { flex: none; border-radius: 10px 10px 0 0; }
+.model-art .page-thumb + .page-thumb { margin-top: 7%; }
+.model-art > .wm-sample { width: 100%; height: 100%; object-fit: cover; }
+.example-phone .model-art { padding-top: 0; }
 .model-art.blank { display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-size: 34px; }
 .start-thumb { display: block; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; pointer-events: none; max-width: 100%; box-sizing: content-box; }
 .start-thumb-screen { display: block; transform-origin: top left; }

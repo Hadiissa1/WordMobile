@@ -4,7 +4,7 @@
  * six étapes qui se jouent sur la page d'accueil, sans ouvrir le studio.
  */
 import { useState } from "react";
-import { ModelArt } from "./ModelArt";
+import { ProductPhoto } from "./ModelArt";
 
 const STEPS = [
   { title: "Choisir TypeScript", detail: "Créer une app React Native.", note: "Lina choisit la carte TypeScript. Claude Code écrira donc son app en React Native.", next: "Ouvrir le modèle" },
@@ -105,12 +105,12 @@ function Phone({ step, paid, onButton }: { step: number; paid: boolean; onButton
           {paid ? "✓" : "1"}
         </span>
       ) : (
-        <ModelArt id="ecommerce" />
+        <ProductPhoto />
       )}
       <span className="example-kind">{cart ? (paid ? "Terminé" : "Récapitulatif") : "E-commerce"}</span>
       <strong className="example-title">{cart ? (paid ? "Commande confirmée" : "Mon panier") : "Sac Horizon"}</strong>
       {paid ? null : <span className="example-price">{cart ? "Total 89 €" : "89 €"}</span>}
-      <span className="example-text">{cart ? (paid ? "Votre colis est en préparation." : "Sac Horizon × 1") : "Toile recyclée · Sable"}</span>
+      <span className="example-text">{cart ? (paid ? "Votre colis est en préparation." : "Sac Horizon × 1") : "Toile recyclée · Marin"}</span>
       <button type="button" className={`example-buy${styled ? " styled" : ""}${step === SELECT ? " selected" : ""}`} onClick={onButton}>
         {cart ? (paid ? "Voir le brief" : "Valider la commande") : "Ajouter au panier"}
       </button>
