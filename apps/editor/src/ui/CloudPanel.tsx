@@ -4,10 +4,9 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { ApiClient, explain, type Me, type Org, type Project } from "../api/client";
-import type { Auth, Provider, SessionInfo } from "../auth/session";
+import type { Auth, SessionInfo } from "../auth/session";
 import { ConnectedApps } from "./ConsentPage";
-
-const PROVIDER_NAMES: Record<Provider, string> = { github: "GitHub", google: "Google", gitlab: "GitLab", azure: "Microsoft", apple: "Apple" };
+import { SignIn } from "./SignIn";
 
 export interface CloudLink {
   orgId: string;
@@ -29,80 +28,6 @@ export function CloudPanel({ auth, api, session, link, onOpen, onCreate, onClose
         </header>
         {session ? <Projects auth={auth} api={api} session={session} link={link} onOpen={onOpen} onCreate={onCreate} /> : <SignIn auth={auth} server={api.baseUrl} returnTo={returnTo} />}
       </div>
-    </div>
-  );
-}
-
-export function SignIn({ auth, server, returnTo }: { auth: Auth; server: string; returnTo?: string }) {
-  const [email, setEmail] = useState("");
-  const [token, setToken] = useState("");
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  return (
-    <div className="signin">
-      {auth.supabaseEnabled ? (
-        <section>
-          <h4>Se connecter</h4>
-          <p className="muted">Pour garder vos projets et les retrouver sur tous vos appareils. Sans mot de passe.</p>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setBusy(true);
-              setMsg(null);
-              try {
-                await auth.signInWithEmail(email.trim(), returnTo);
-                setMsg({ ok: true, text: "Lien envoyé. Ouvrez l'e-mail dans ce même navigateur." });
-              } catch (err) {
-                setMsg({ ok: false, text: `Échec : ${(err as Error).message}` });
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            <label className="field">
-              <span className="field-label">Adresse e-mail</span>
-              <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-            </label>
-            <button type="submit" className="primary" disabled={busy}>
-              Recevoir un lien de connexion
-            </button>
-          </form>
-          {auth.config.providers.length ? (
-            <div className="providers">
-              {auth.config.providers.map((p) => (
-                <button key={p} type="button" onClick={() => auth.signInWithProvider(p, returnTo).catch((err) => setMsg({ ok: false, text: (err as Error).message }))}>
-                  Continuer avec {PROVIDER_NAMES[p]}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </section>
-      ) : (
-        <p className="notice">La connexion par Supabase n'est pas encore branchée sur cet éditeur. En attendant, utilisez un jeton d'API (voir docs/17).</p>
-      )}
-      <details open={!auth.supabaseEnabled}>
-        <summary>Pour les développeurs : jeton d'API</summary>
-        <p className="muted small">Serveur : {server}</p>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            try {
-              auth.useApiToken(token);
-              setToken("");
-            } catch (err) {
-              setMsg({ ok: false, text: (err as Error).message });
-            }
-          }}
-        >
-          <label className="field">
-            <span className="field-label">Jeton wm_…</span>
-            <input type="password" autoComplete="off" spellCheck={false} value={token} onChange={(e) => setToken(e.target.value)} />
-            <span className="field-hint">Gardé seulement le temps de l'onglet, jamais enregistré.</span>
-          </label>
-          <button type="submit">Utiliser ce jeton</button>
-        </form>
-      </details>
-      {msg ? <p className={msg.ok ? "notice" : "error"}>{msg.text}</p> : null}
     </div>
   );
 }

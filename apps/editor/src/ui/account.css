@@ -141,7 +141,7 @@ button.space-danger, button.space-danger:hover:not(:disabled) { background: #bd4
 
 .space-out { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); align-items: start; gap: 48px; width: min(960px, 100%); margin: 0 auto; padding: 52px 24px; }
 .space-out section { display: grid; justify-items: start; gap: 14px; }
-.space-out .space-card { width: 100%; }
+.space-out .space-card { width: min(484px, 100%); }
 .space-out .space-lead { margin-bottom: 4px !important; }
 .space-out .space-projects { width: 100%; }
 

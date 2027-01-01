@@ -6,7 +6,7 @@ import { ConnectedApps, ConsentPage } from "../src/ui/ConsentPage";
 /** Fausse connexion Supabase : juste ce que la page utilise. */
 class FakeAuth {
   supabaseEnabled = true;
-  config = { providers: ["github"], supabaseUrl: "https://x.supabase.co", supabaseKey: "k" };
+  config = { providers: ["github"], emailCode: false, supabaseUrl: "https://x.supabase.co", supabaseKey: "k" };
   session: SessionInfo | null;
   listeners = new Set<(s: SessionInfo | null) => void>();
   request: OAuthRequest = {
@@ -23,6 +23,8 @@ class FakeAuth {
   oauthDecide = vi.fn(async (_id: string, approve: boolean) => (approve ? "http://localhost:53682/callback?code=abc" : "http://localhost:53682/callback?error=access_denied"));
   signInWithEmail = vi.fn(async (_email: string, _returnTo?: string) => undefined);
   signInWithProvider = vi.fn(async () => undefined);
+  returnError = null;
+  openProviders = async () => this.config.providers;
   oauthGrants = vi.fn(async () => this.grants);
   oauthRevoke = vi.fn(async (id: string) => {
     this.grants = this.grants.filter((g) => g.clientId !== id);

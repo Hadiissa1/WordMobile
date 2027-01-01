@@ -1,8 +1,8 @@
 /**
  * Connexion de la personne. Deux façons :
  *
- * 1. **Supabase Auth** (choisi le 12 décembre 2026) : lien par e-mail, ou
- *    fournisseurs activés dans Supabase (GitHub, Google...). Le jeton
+ * 1. **Supabase Auth** (choisi le 12 décembre 2026) : e-mail (lien ou code),
+ *    ou fournisseurs activés dans Supabase (Google, Apple, GitHub...). Le jeton
  *    obtenu est vérifié par le serveur Rust (OIDC, docs/15).
  * 2. **Jeton d'API `wm_...`** collé à la main : utile en local et tant que
  *    Supabase n'est pas branché. Gardé en mémoire seulement : il disparaît
@@ -17,10 +17,28 @@ export type Provider = "github" | "google" | "gitlab" | "azure" | "apple";
 const EMAIL_ERRORS: Record<string, string> = {
   over_email_send_rate_limit: "trop d'e-mails envoyés en une heure. Attendez un peu, ou connectez-vous autrement.",
   over_request_rate_limit: "trop d'essais. Attendez quelques minutes.",
-  email_address_not_authorized: "l'envoi d'e-mails n'est pas encore ouvert à cette adresse.",
+  email_address_not_authorized: "l'envoi d'e-mails n'est pas encore ouvert à cette adresse. Connectez-vous autrement.",
+  otp_expired: "ce code est faux ou n'est plus valable. Vérifiez-le, ou demandez-en un autre.",
 };
+const explainEmail = (error: { code?: string; message: string }) => (error.code && EMAIL_ERRORS[error.code]) || error.message;
 
-const KNOWN_PROVIDERS: readonly Provider[] = ["github", "google", "gitlab", "azure", "apple"];
+/** Dans l'ordre où les boutons sont montrés. */
+const KNOWN_PROVIDERS: readonly Provider[] = ["google", "apple", "github", "gitlab", "azure"];
+
+/**
+ * Le refus écrit dans l'adresse au retour d'un fournisseur. Lu au chargement,
+ * avant que Supabase ne nettoie l'adresse.
+ */
+export function readReturnError(search: string, hash: string): string | null {
+  const from = [search, hash.replace(/^#/, "")].map((part) => new URLSearchParams(part));
+  const read = (name: string) => from.map((p) => p.get(name)).find(Boolean) ?? null;
+  const error = read("error");
+  if (!error) return null;
+  if (read("error_code") === "otp_expired") return "Ce lien n'est plus valable ou a déjà servi. Demandez-en un autre.";
+  // Jamais le texte reçu : n'importe qui peut l'écrire dans un lien.
+  return error === "access_denied" ? "La connexion a été annulée. Vous pouvez réessayer." : "La connexion n'a pas abouti. Réessayez, ou choisissez une autre façon.";
+}
+const returnError = typeof window === "undefined" ? null : readReturnError(window.location.search, window.location.hash);
 
 export interface SessionInfo {
   kind: "supabase" | "token";
@@ -30,17 +48,18 @@ export interface SessionInfo {
 export interface AuthConfig {
   supabaseUrl?: string;
   supabaseKey?: string;
+  /** Boutons montrés si Supabase ne dit pas lesquels sont activés. */
   providers: Provider[];
+  /** L'e-mail envoyé contient un code à taper (modèle d'e-mail de Supabase). */
+  emailCode: boolean;
 }
 
 export function readAuthConfig(env: Record<string, string | undefined> = import.meta.env): AuthConfig {
-  const providers = (env.VITE_SUPABASE_PROVIDERS ?? "")
-    .split(",")
-    .map((p) => p.trim().toLowerCase())
-    .filter((p): p is Provider => (KNOWN_PROVIDERS as readonly string[]).includes(p));
+  const asked = (env.VITE_SUPABASE_PROVIDERS ?? "").split(",").map((p) => p.trim().toLowerCase());
+  const providers = KNOWN_PROVIDERS.filter((p) => asked.includes(p));
   const url = env.VITE_SUPABASE_URL?.trim();
   const key = env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
-  return { supabaseUrl: url || undefined, supabaseKey: key || undefined, providers };
+  return { supabaseUrl: url || undefined, supabaseKey: key || undefined, providers, emailCode: env.VITE_SUPABASE_EMAIL?.trim().toLowerCase() === "code" };
 }
 
 type Listener = (s: SessionInfo | null) => void;
@@ -63,6 +82,10 @@ export class Auth {
   private apiToken: string | null = null;
   private listeners = new Set<Listener>();
   private current: SessionInfo | null = null;
+
+  /** Pourquoi la connexion qu'on vient d'essayer n'a pas abouti. */
+  readonly returnError: string | null = returnError;
+  private opened: Promise<Provider[]> | null = null;
 
   constructor(readonly config: AuthConfig) {}
 
@@ -110,13 +133,34 @@ export class Auth {
   }
 
   /**
-   * Envoie un lien de connexion par e-mail. `returnTo` : page où revenir
+   * Les fournisseurs activés dans Supabase : un bouton apparaît dès qu'on en
+   * active un, sans republier l'éditeur, et aucun bouton ne mène à une erreur.
+   */
+  openProviders(): Promise<Provider[]> {
+    this.opened ??= fetch(`${this.config.supabaseUrl}/auth/v1/settings`, { headers: { apikey: this.config.supabaseKey ?? "" } })
+      .then(async (r) => {
+        const external = r.ok ? ((await r.json()) as { external?: Record<string, unknown> }).external : null;
+        return external ? KNOWN_PROVIDERS.filter((p) => external[p] === true) : this.config.providers;
+      })
+      .catch(() => this.config.providers);
+    return this.opened;
+  }
+
+  /**
+   * Envoie un lien de connexion (ou un code) par e-mail. `returnTo` : page où revenir
    * (par défaut l'éditeur, sans paramètres).
    */
   async signInWithEmail(email: string, returnTo = window.location.origin + window.location.pathname): Promise<void> {
     const c = await this.supabase();
     const { error } = await c.auth.signInWithOtp({ email, options: { emailRedirectTo: returnTo } });
-    if (error) throw new Error((error.code && EMAIL_ERRORS[error.code]) || error.message);
+    if (error) throw new Error(explainEmail(error));
+  }
+
+  /** Le code reçu par e-mail : il marche même si l'e-mail est lu sur un autre appareil. */
+  async confirmEmailCode(email: string, code: string): Promise<void> {
+    const c = await this.supabase();
+    const { error } = await c.auth.verifyOtp({ email, token: code.replace(/\s/g, ""), type: "email" });
+    if (error) throw new Error(explainEmail(error));
   }
 
   async signInWithProvider(provider: Provider, returnTo = window.location.origin + window.location.pathname): Promise<void> {

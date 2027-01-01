@@ -16,7 +16,7 @@ import { upgradeDesign } from "../model/motion";
 import type { Design } from "../model/types";
 import { AppearanceSwitch } from "./AppearanceSwitch";
 import { HomeLink, UiIcon, type UiIconName } from "./Brand";
-import { SignIn } from "./CloudPanel";
+import { SignIn } from "./SignIn";
 import { REPO_KEY } from "./GitHubSend";
 import { PageThumb } from "./PagesPanel";
 import { Ask, Copy, Rename } from "./SpaceDialogs";
