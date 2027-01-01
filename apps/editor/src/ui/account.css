@@ -179,3 +179,11 @@ button.space-danger, button.space-danger:hover:not(:disabled) { background: #bd4
   .space-activity li { flex-direction: column; gap: 2px; }
 }
 @media (prefers-reduced-motion: reduce) { .appearance-thumb, .space-cover .page-thumb { transition: none; } }
+
+/* Confidentialité : un texte à lire, sur une colonne. */
+.privacy { width: min(720px, 100%); margin: 0 auto; padding: 48px 24px 72px; font-size: 16px; line-height: 1.6; }
+.privacy h1 { margin: 0 0 10px; }
+.privacy h2 { margin: 32px 0 8px; font-size: 19px; }
+.privacy p { margin: 0 0 10px; }
+.privacy ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.privacy a { color: var(--accent); }

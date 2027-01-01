@@ -179,6 +179,9 @@ export function SignIn({ auth, server, returnTo, title = "Se connecter", lead = 
               </form>
             </>
           )}
+          <p className="small">
+            <a href="/confidentialite">Ce que WordMobile garde de vous</a>
+          </p>
         </section>
       ) : (
         <p className="notice">La connexion par Supabase n'est pas encore branchée sur cet éditeur. En attendant, utilisez un jeton d'API (voir docs/17).</p>
