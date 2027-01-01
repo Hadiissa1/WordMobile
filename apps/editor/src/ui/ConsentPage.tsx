@@ -13,9 +13,9 @@
  * Supabase.
  */
 import { useEffect, useState } from "react";
-import type { Auth, OAuthGrant, OAuthRequest, Provider, SessionInfo } from "../auth/session";
+import type { Auth, OAuthGrant, OAuthRequest, SessionInfo } from "../auth/session";
+import { SignIn } from "./SignIn";
 
-const PROVIDER_NAMES: Record<Provider, string> = { github: "GitHub", google: "Google", gitlab: "GitLab", azure: "Microsoft", apple: "Apple" };
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,200}$/;
 
 type State =
@@ -121,7 +121,7 @@ export function ConsentPage({ auth, search = window.location.search, href = wind
         </h1>
         {state.kind === "loading" ? <p className="muted">Chargement…</p> : null}
         {state.kind === "error" ? <p className="error">{state.text}</p> : null}
-        {state.kind === "signin" ? <SignIn auth={auth} returnTo={href} /> : null}
+        {state.kind === "signin" ? <SignIn auth={auth} returnTo={href} title="Connectez-vous pour continuer" lead="Une application demande l'accès à vos designs WordMobile. Connectez-vous d'abord." /> : null}
         {state.kind === "leaving" ? <p className="notice">{state.approved === false ? "Accès refusé. Vous pouvez fermer cette page." : "C'est fait : retournez dans l'application."}</p> : null}
         {state.kind === "ask" ? (
           <>
@@ -168,47 +168,6 @@ export function ConsentPage({ auth, search = window.location.search, href = wind
         ) : null}
       </div>
     </main>
-  );
-}
-
-function SignIn({ auth, returnTo }: { auth: Auth; returnTo: string }) {
-  const [email, setEmail] = useState("");
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  return (
-    <section>
-      <h2>Connectez-vous pour continuer</h2>
-      <p className="muted small">Une application demande l'accès à vos designs WordMobile. Connectez-vous d'abord.</p>
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setMsg(null);
-          try {
-            await auth.signInWithEmail(email.trim(), returnTo);
-            setMsg({ ok: true, text: "Lien envoyé. Ouvrez l'e-mail dans ce même navigateur." });
-          } catch (err) {
-            setMsg({ ok: false, text: `Échec : ${(err as Error).message}` });
-          }
-        }}
-      >
-        <label className="field">
-          <span className="field-label">Adresse e-mail</span>
-          <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        <button type="submit" className="primary">
-          Recevoir un lien de connexion
-        </button>
-      </form>
-      {auth.config.providers.length ? (
-        <div className="providers">
-          {auth.config.providers.map((p) => (
-            <button key={p} type="button" onClick={() => auth.signInWithProvider(p, returnTo).catch((err: Error) => setMsg({ ok: false, text: err.message }))}>
-              Continuer avec {PROVIDER_NAMES[p]}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      {msg ? <p className={msg.ok ? "notice" : "error"}>{msg.text}</p> : null}
-    </section>
   );
 }
 

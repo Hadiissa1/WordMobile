@@ -94,7 +94,8 @@ Modèle : `apps/editor/.env.example`. **Ces valeurs finissent dans le code envoy
 | `VITE_API_URL` | Adresse du serveur Rust | `http://127.0.0.1:8080` |
 | `VITE_SUPABASE_URL` | Projet Supabase (`https://<ref>.supabase.co`) | absent : connexion par jeton seulement |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Clé publique Supabase (`sb_publishable_...`), faite pour le navigateur | absent |
-| `VITE_SUPABASE_PROVIDERS` | Fournisseurs activés dans Supabase, en plus du lien par e-mail : `github`, `google`, `gitlab`, `azure`, `apple` | aucun |
+| `VITE_SUPABASE_PROVIDERS` | Boutons montrés si Supabase ne dit pas lesquels sont activés : `google`, `apple`, `github`, `gitlab`, `azure` | aucun |
+| `VITE_SUPABASE_EMAIL` | `code` : l'e-mail contient un code à taper (modèle d'e-mail à changer, docs/16) | lien |
 
 Côté serveur : `CORS_ALLOWED_ORIGINS` liste les adresses exactes de l'éditeur (voir [plus bas](#sécurité)).
 
@@ -104,9 +105,9 @@ Le serveur vérifie déjà les jetons Supabase ([docs/15](15-serveur-api.md#bran
 
 1. *Authentication → URL Configuration* : mettre l'adresse de l'éditeur dans **Site URL** et dans **Redirect URLs** (en local : `http://localhost:5173`). Le lien reçu par e-mail ramène à cette adresse.
 2. *Project Settings → API Keys* : copier la **clé publiable** (`sb_publishable_...`) dans `VITE_SUPABASE_PUBLISHABLE_KEY`. Jamais la clé secrète.
-3. Facultatif : activer GitHub ou Google dans *Authentication → Providers*, puis les lister dans `VITE_SUPABASE_PROVIDERS`.
+3. Facultatif : activer Google, Apple ou GitHub dans *Authentication → Providers* ([docs/16](16-mise-en-ligne.md)). Leurs boutons apparaissent seuls (`src/ui/SignIn.tsx`).
 
-La connexion utilise le flux **PKCE** : le lien reçu par e-mail ne marche que dans le navigateur qui l'a demandé. « Se déconnecter » ferme aussi la session chez Supabase.
+La connexion utilise le flux **PKCE** : le lien reçu par e-mail ne marche que dans le navigateur qui l'a demandé. Avec un code (`VITE_SUPABASE_EMAIL=code`), cette limite disparaît. « Se déconnecter » ferme aussi la session chez Supabase.
 
 ## Organisation du code
 
@@ -190,7 +191,7 @@ Quand Claude Code se connecte au serveur MCP par OAuth, Supabase envoie la perso
 | Modèle (Vitest) | `test/tree.test.ts`, `test/store.test.ts` | Opérations sur l'arbre (jamais de modification en place), ids libres, chemins d'erreur → élément, annuler / rétablir, regroupement des frappes, limite d'historique |
 | Palette et préréglages | `test/catalog.test.ts` | Chaque entrée et chaque préréglage donnent un design **accepté par le vrai validateur Rust** (WebAssembly) ; recherche par description |
 | Aperçu | `test/render.test.tsx` | Tokens résolus (clair et sombre), exemple ShopyLine affiché, aucune image externe, aucun HTML injecté |
-| Client et connexion | `test/api.test.ts`, `test/auth.test.ts` | Jeton sans cookie, `If-Match`, conflit 412, design refusé 422, limite 429, panne réseau, jeton gardé en mémoire seulement |
+| Client et connexion | `test/api.test.ts`, `test/auth.test.ts`, `test/signin.test.tsx` | Jeton sans cookie, `If-Match`, conflit 412, design refusé 422, limite 429, panne réseau, jeton gardé en mémoire seulement |
 | Glisser-déposer | `test/dnd.test.tsx` | Placement avant / après / dedans, décalage dans le même parent, refus de ranger un conteneur en lui-même, zones selon le pointeur ; dans l'interface : palette → téléphone, téléphone → carte puis annuler, calques |
 | Interface (Testing Library) | `test/app.test.tsx` | Ajouter, modifier, annuler ; raccourcis ; token retiré → élément encadré ; préréglage ; brouillon gardé ; création d'un projet et conflit |
 | Animations | `test/motion.test.tsx` | Design neuf en 0.2 et valide, ouverture d'une 0.1, préréglages sans effet sur les rythmes, aperçu (effets, délais, cascade, ressort), onglet Animation puis annuler, rythmes dans l'onglet Thème |

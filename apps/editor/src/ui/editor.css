@@ -284,9 +284,23 @@ button.guide-link { margin-top: auto; padding: 18px 0 16px; align-self: flex-sta
 .dialog { background: var(--panel); border-radius: 12px; padding: 16px 20px 20px; width: min(520px, 92vw); max-height: 86vh; overflow-y: auto; box-shadow: 0 30px 80px rgba(0,0,0,.25); }
 .dialog-head { display: flex; justify-content: space-between; align-items: center; }
 .dialog-head h3 { margin: 0; }
-.signin form { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+div.signin > section, .signin-sent { display: grid; justify-items: stretch; gap: 14px; }
+div.signin > section > *, .signin-sent > * { margin: 0; }
+.signin form { display: flex; flex-direction: column; gap: 10px; }
 .signin form .field { width: 100%; }
-.providers { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.signin form input { min-height: 44px; }
+.signin form button, .providers button { width: 100%; min-height: 46px; font-weight: 600; }
+.signin .signin-title { font-size: 20px; line-height: 1.3; }
+.signin .signin-title + p { margin-top: -8px; }
+.providers { display: grid; gap: 10px; padding: 0; list-style: none; }
+.providers button { display: flex; align-items: center; justify-content: center; gap: 10px; border-color: var(--line-strong); }
+.providers svg { flex: none; }
+.signin-last { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; text-align: center; }
+.signin-or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
+.signin-or::before, .signin-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.signin-sent > .link { justify-self: start; min-height: 44px; text-align: left; }
+.signin-sent p { overflow-wrap: anywhere; }
+.signin .signin-code { font-size: 22px; letter-spacing: 0.25em; text-align: center; }
 .account { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .account > span { flex: 1; min-width: 0; }
 .space-link { color: var(--accent); font-weight: 600; }

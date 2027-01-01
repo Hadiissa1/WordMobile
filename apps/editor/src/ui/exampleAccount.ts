@@ -11,7 +11,7 @@ import type { AccountPageProps } from "./AccountPage";
 class ExampleAuth extends Auth {
   private grants: OAuthGrant[];
   constructor(now: number) {
-    super({ providers: [] });
+    super({ providers: [], emailCode: false });
     this.grants = [{ clientId: "claude", name: "Claude", scopes: [], grantedAt: new Date(now - 3 * 86_400_000).toISOString() }];
   }
   override get session() {
