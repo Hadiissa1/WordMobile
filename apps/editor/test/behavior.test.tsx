@@ -49,7 +49,7 @@ describe("ce qui vit dans un écran", () => {
   it("trouve les cartes d'une boutique, et les rangées à cacher avec elles", () => {
     const d = make("ecommerce");
     const { finder, choices } = behaviorOf(at(d, "catalog"));
-    expect(finder!.items.map((i) => i.title)).toEqual(["Lampe de bureau", "Coussin en lin", "Gourde isotherme", "Tapis de sport", "Veste légère", "Sac en toile"]);
+    expect(finder!.items.map((i) => i.title)).toEqual(["Lampe de bureau", "Coussin en lin", "Haltères en fonte", "Tapis de sport", "Veste légère", "Sac en toile"]);
     expect(finder!.items[0]).toMatchObject({ to: "product", text: "Lampe de bureau Maison 45,00 €" });
     expect([...finder!.zones]).toEqual([["produits", ["carte-produit", "carte-produit-2"]], ["produits-2", ["carte-produit-3", "carte-produit-4"]], ["produits-3", ["carte-produit-5", "carte-produit-6"]]]);
     expect(finder!.before).toBe("produits");

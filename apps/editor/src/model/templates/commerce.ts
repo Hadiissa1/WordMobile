@@ -32,7 +32,7 @@ export const ecommerce = template({
         k.search("Chercher un article"),
         k.chips("Tout", "Mode", "Maison", "Sport"),
         k.split([product(k, "Lampe de bureau", "Maison", "45,00 €"), product(k, "Coussin en lin", "Maison", "24,90 €")], "produits"),
-        k.split([product(k, "Gourde isotherme", "Sport", "19,90 €"), product(k, "Tapis de sport", "Sport", "34,00 €")], "produits"),
+        k.split([product(k, "Haltères en fonte", "Sport", "19,90 €"), product(k, "Tapis de sport", "Sport", "34,00 €")], "produits"),
         k.split([product(k, "Veste légère", "Mode", "89,00 €"), product(k, "Sac en toile", "Mode", "39,90 €")], "produits"),
       ],
     })],
@@ -43,7 +43,7 @@ export const ecommerce = template({
         k.row([k.title("39,90 €", "primary"), k.row([k.icon("star", { color: "primary", size: 18 }), k.cap("4,7 (128 avis)")], { role: "note", gap: 1 })], { role: "prix et note", justify: "between" }),
         k.body("Choisi pour durer, vérifié avant chaque envoi. Une question ? Notre équipe vous répond en moins de 24 heures."),
         k.sub("Couleur"),
-        k.chips("Sable", "Noir", "Olive"),
+        k.chips("Marin", "Noir", "Olive"),
         k.list("livraison", [k.item("Livraison offerte", "Chez vous sous 3 jours", { icon: "truck", info: true }), k.item("Retour gratuit", "Pendant 30 jours", { icon: "refresh", info: true })]),
       ],
       footer: [k.button("Ajouter au panier", { icon: "cart", to: "cart" })],
@@ -52,7 +52,7 @@ export const ecommerce = template({
       header: { title: "Panier" },
       tab: 2,
       body: [
-        k.list("articles du panier", [k.item("Sac en toile", "Sable, quantité 1", { icon: "bag", right: "39,90 €", remove: true }), k.item("Gourde isotherme", "Bleu, quantité 2", { icon: "bag", right: "39,80 €", remove: true })]),
+        k.list("articles du panier", [k.item("Sac en toile", "Marin, quantité 1", { icon: "bag", right: "39,90 €", remove: true }), k.item("Haltères en fonte", "Bleu, quantité 2", { icon: "bag", right: "39,80 €", remove: true })]),
         k.card("récapitulatif", [
           k.row([k.body("Sous-total", "muted"), k.body("79,70 €")], { role: "sous-total", justify: "between" }),
           k.row([k.body("Livraison", "muted"), k.body("Offerte", "success")], { role: "livraison", justify: "between" }),
@@ -158,7 +158,7 @@ export const food = template({
     ["restaurant", "Menu", (k) => ({
       header: { title: "Le Four à Bois", back: true, actions: ["heart"] },
       body: [
-        k.image("Photo du restaurant", 160),
+        k.image("Photo : Le Four à Bois", 160),
         k.row([k.icon("star", { color: "primary", size: 18 }), k.body("4,8"), k.cap("Ouvert jusqu'à 22 h 30")], { role: "note et horaires" }),
         k.chips("Tout", "Pizzas", "Entrées", "Desserts"),
         k.list("plats", [dish(k, "Margherita", "Pizza, tomate et basilic", "9,50 €", { add: true }), dish(k, "Quatre fromages", "Pizza, crème et fromages", "12,00 €", { add: true }), dish(k, "Végétarienne", "Pizza, légumes grillés", "11,50 €", { add: true }), dish(k, "Burrata", "Entrée à partager", "8,00 €", { add: true }), dish(k, "Tiramisu", "Dessert fait maison", "5,00 €", { add: true })]),
@@ -238,7 +238,7 @@ export const travel = template({
       const stay = (name: string, place: string, price: string) => k.card("carte logement", [k.image(`Photo : ${name}`, 170), k.row([k.sub(name), k.body(price, "primary")], { role: "nom et prix", justify: "between" }), k.cap(place)], { to: "stay", gap: 1, style: { padding: "space.3" } });
       return {
         tab: 0,
-        body: [k.title("Où partez-vous ?"), k.search("Ville, région, pays"), k.chips("Tout", "Mer", "Montagne", "Ville"), stay("Maison du port", "Mer, Marseille, 4 voyageurs", "110 € / nuit"), stay("Chalet des pins", "Montagne, Annecy, 6 voyageurs", "165 € / nuit"), stay("Loft des quais", "Ville, Lyon, 2 voyageurs", "95 € / nuit")],
+        body: [k.title("Où partez-vous ?"), k.search("Ville, région, pays"), k.chips("Tout", "Mer", "Montagne", "Ville"), stay("Maison du port", "Mer, Norvège, 4 voyageurs", "110 € / nuit"), stay("Chalet des pins", "Montagne, Annecy, 6 voyageurs", "165 € / nuit"), stay("Loft des quais", "Ville, Lyon, 2 voyageurs", "95 € / nuit")],
       };
     }],
     ["stay", "Logement", (k) => ({
@@ -246,7 +246,7 @@ export const travel = template({
       body: [
         k.image("Photo du logement", 240),
         k.title("Maison du port"),
-        k.row([k.icon("pin", { color: "muted", size: 18 }), k.body("Mer, Marseille, 4 voyageurs", "muted")], { role: "lieu", gap: 1 }),
+        k.row([k.icon("pin", { color: "muted", size: 18 }), k.body("Mer, Norvège, 4 voyageurs", "muted")], { role: "lieu", gap: 1 }),
         k.body("Un logement lumineux et calme, avec tout le nécessaire pour un court ou un long séjour."),
         k.split([k.stat("Chambres", "3"), k.stat("Lits", "4"), k.stat("Note", "4,9")], "chiffres du logement"),
         k.list("équipements", [k.item("Wi-Fi rapide", "Fibre partout", { icon: "check", info: true }), k.item("Cuisine équipée", "Four, lave-vaisselle", { icon: "check", info: true })]),
@@ -292,7 +292,7 @@ export const travel = template({
     })],
     ["favorites", "Mes favoris", (k) => ({
       header: { title: "Mes favoris", back: true },
-      body: [k.list("logements favoris", [k.item("Maison du port", "Mer, Marseille, 4 voyageurs", { icon: "heart", right: "110 €", to: "stay" }), k.item("Loft des quais", "Ville, Lyon, 2 voyageurs", { icon: "heart", right: "95 €", to: "stay" })])],
+      body: [k.list("logements favoris", [k.item("Maison du port", "Mer, Norvège, 4 voyageurs", { icon: "heart", right: "110 €", to: "stay" }), k.item("Loft des quais", "Ville, Lyon, 2 voyageurs", { icon: "heart", right: "95 €", to: "stay" })])],
     })],
     ["payments", "Paiements", (k) => ({
       header: { title: "Paiements", back: true },

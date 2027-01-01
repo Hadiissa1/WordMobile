@@ -1,47 +1,57 @@
 import { render } from "@testing-library/react";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CODE_TARGETS, generateProject } from "../src/codegen";
 import { TEMPLATES } from "../src/model/templates";
 import type { Element } from "../src/model/types";
-import { drawingFor, photosIn } from "../src/model/photos";
+import { PHOTOS, sampleFor, samplesIn, sampleUrl } from "../src/model/photos";
 import { ScreenView } from "../src/render/Renderer";
 import { shownColors } from "../src/ui/fields";
 
 const alts = (el: Element): string[] => (el.type === "image" ? [el.alt] : "children" in el ? el.children.flatMap(alts) : []);
 
-describe("dessins d'exemple", () => {
-  it("presque toutes les images des modèles ont un dessin", () => {
+describe("photos d'exemple", () => {
+  it("presque toutes les images des modèles ont une photo", () => {
     const all = TEMPLATES.flatMap((t) => t.make("iphone-15").screens.flatMap((s) => alts(s.root)));
-    expect([...new Set(all.filter((a) => !drawingFor(a)))]).toEqual(["Choisir une photo", "Aperçu du document"]);
+    expect([...new Set(all.filter((a) => !sampleFor(a)))]).toEqual(["Choisir une photo", "Aperçu du document"]);
   });
 
-  it("le dessin garde la description ; une image inconnue garde son cadre", () => {
+  it("la photo garde la description ; une image inconnue garde son cadre", () => {
     const tokens = TEMPLATES[0].make("iphone-15").tokens;
     const show = (alt: string) => render(<ScreenView root={{ id: "i", type: "image", alt }} tokens={tokens} theme="light" />);
     expect(show("Photo : Sac en toile").getByRole("img", { name: "Photo : Sac en toile" })).toBeTruthy();
     expect(show("Quelque chose").getByText("Quelque chose")).toBeTruthy();
     // Un mot entier : « sacré » n'est pas un sac.
-    expect(drawingFor("Sacré-Cœur")).toBeNull();
+    expect(sampleFor("Sacré-Cœur")).toBeNull();
   });
 
-  it("l'application écrite emporte les dessins que ses textes appellent, et eux seuls", () => {
+  it("chaque photo existe en deux tailles, avec son auteur et sa licence", () => {
+    const credits = JSON.parse(readFileSync("public/exemples/credits.json", "utf8")) as { fichier: string; page: string; auteur: string; licence: string }[];
+    for (const { file } of PHOTOS) {
+      for (const small of [true, false]) expect(existsSync(`public${sampleUrl(file, small)}`), file).toBe(true);
+      const credit = credits.find((c) => sampleUrl(file).endsWith(`/${c.fichier}`));
+      expect(credit?.page, file).toMatch(/^https:\/\//);
+      expect(credit?.auteur && credit.licence, file).toBeTruthy();
+    }
+    expect(credits).toHaveLength(PHOTOS.length);
+  });
+
+  it("l'application écrite emporte les photos que ses textes appellent, et elles seules", () => {
     const shop = TEMPLATES.find((t) => t.id === "ecommerce")!.make("iphone-15");
-    const mine = photosIn(shop).map((p) => p.words);
-    expect(mine).toContain(drawingFor("Sac en toile")!.words);
-    expect(mine).not.toContain(drawingFor("Pizza")!.words);
+    const mine = samplesIn(shop).map((p) => p.file);
+    expect(mine).toContain("exemple-sac.jpg");
+    expect(mine).not.toContain("exemple-pizza.jpg");
     for (const { id } of CODE_TARGETS) {
       const { files } = generateProject(shop, id);
-      const photos = files.find((f) => /photos\.\w+$/i.test(f.path))!.content;
-      // Chaque dessin y est, avec tous ses tracés.
-      for (const p of photosIn(shop)) for (const s of p.shapes) expect(photos).toContain(s.path);
-      expect(photos).not.toContain("pizza");
-      expect(files.some((f) => /photo_?drawing\.\w+$/i.test(f.path))).toBe(true);
+      const list = files.find((f) => /photos\.\w+$/i.test(f.path))!.content;
+      for (const name of mine) expect(list, id).toContain(`photos/${name}`);
+      expect(files.filter((f) => f.sample).map((f) => f.photo), id).toEqual(mine);
     }
   });
 
   it("sans image, rien n'est ajouté à l'application", () => {
     const bank = TEMPLATES.find((t) => t.id === "banking")!.make("iphone-15");
-    for (const { id } of CODE_TARGETS) expect(generateProject(bank, id).files.filter((f) => /photos\.\w+$|photo_?drawing/i.test(f.path))).toEqual([]);
+    for (const { id } of CODE_TARGETS) expect(generateProject(bank, id).files.filter((f) => /photos\.\w+$/i.test(f.path) || f.photo)).toEqual([]);
   });
 
   it("deux couleurs qui se voient pareilles ne se montrent qu'une fois, la choisie d'abord", () => {

@@ -48,7 +48,7 @@ try {
 
   const drawn = [
     row("coussin-en-lin", "Coussin en lin", "Maison", "24,90 €", 2490),
-    row("gourde-isotherme", "Gourde isotherme", "Sport", "19,90 €", 1990),
+    row("halteres-en-fonte", "Haltères en fonte", "Sport", "19,90 €", 1990),
     row("tapis-de-sport", "Tapis de sport", "Sport", "34,00 €", 3400),
     row("veste-legere", "Veste en jean", "Mode", "89,00 €", 8900),
     // Le montant payé l'emporte sur le prix écrit.

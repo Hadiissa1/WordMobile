@@ -15,7 +15,7 @@ describe("articlesOf", () => {
     const { all, sheets, links } = articlesOf(make("ecommerce"));
     expect(sheets.get("product")!.drawn.title).toBe("Sac en toile");
     expect(all.size).toBe(11);
-    expect([...links.get("catalog")!.values()]).toEqual(["lampe-de-bureau", "coussin-en-lin", "gourde-isotherme", "tapis-de-sport", "veste-legere", "sac-en-toile"]);
+    expect([...links.get("catalog")!.values()]).toEqual(["lampe-de-bureau", "coussin-en-lin", "halteres-en-fonte", "tapis-de-sport", "veste-legere", "sac-en-toile"]);
   });
 
   it("trouve les fiches de chaque modèle, avec ou sans prix", () => {

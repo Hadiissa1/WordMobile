@@ -77,7 +77,7 @@ void main() {
     await t.tap(find.text('Ajouter au panier'));
     await t.pumpAndSettle();
     expect(find.byType(CartScreen), findsOneWidget);
-    expect(find.text('Sable, quantité 2'), findsOneWidget);
+    expect(find.text('Marin, quantité 2'), findsOneWidget);
     expect(find.text('79,80\u00a0€'), findsOneWidget);
     expect(find.text('119,60\u00a0€'), findsNWidgets(2));
 
@@ -91,14 +91,14 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Tapis de sport'), findsOneWidget);
     expect(find.text('153,60\u00a0€'), findsNWidgets(2));
-    expect(find.text('Sable, quantité 1'), findsOneWidget);
-    cart.change('+Tapis de sport/Sable', 0);
+    expect(find.text('Marin, quantité 1'), findsOneWidget);
+    cart.change('+Tapis de sport/Marin', 0);
 
     // Une autre couleur a sa propre ligne.
     cart.add('Sac en toile', '39,90 €', 'Noir');
     await t.pumpAndSettle();
     expect(find.text('Noir, quantité 1'), findsOneWidget);
-    expect(find.text('Sable, quantité 2'), findsOneWidget);
+    expect(find.text('Marin, quantité 2'), findsOneWidget);
     cart.change('+Sac en toile/Noir', 0);
 
     // Un article qui n'est pas dans le design.

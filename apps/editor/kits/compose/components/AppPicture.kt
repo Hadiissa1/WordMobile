@@ -28,11 +28,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.example.app.data.SAMPLES
 import com.example.app.theme.AppColors
 import com.example.app.theme.AppText
 import com.example.app.theme.MotionToken
+import java.text.Normalizer
 
-/** Image : une adresse, ou une photo du dossier `assets/photos`. Sans l'une ni l'autre, un dessin d'exemple ou un emplacement coloré. */
+private val ACCENTS = Regex("[\\u0300-\\u036f]")
+
+/** La photo d'exemple qui correspond à la description d'une image. */
+private fun sampleFor(alt: String): String? {
+    val words = Normalizer.normalize(alt.lowercase(), Normalizer.Form.NFD).replace(ACCENTS, "")
+    return SAMPLES.firstOrNull { (known, _) -> known.containsMatchIn(words) }?.second
+}
+
+/** Image : une adresse, ou une photo du dossier `assets/photos`. Sans l'une ni l'autre, une photo d'exemple ou un emplacement coloré. */
 @Composable
 fun AppPicture(
     alt: String,
@@ -46,7 +56,8 @@ fun AppPicture(
     onClick: (() -> Unit)? = null,
 ) {
     var failed by remember(src) { mutableStateOf(false) }
-    val drawing = remember(alt) { drawingFor(alt) }
+    val sample = remember(alt) { sampleFor(alt) }
+    val shown = if (failed) sample else src ?: sample
     val color = ink ?: AppColors.current.muted
     val touch = if (onClick == null && press == null) Modifier else Modifier.tap(press) { onClick?.invoke() }
     Box(
@@ -62,16 +73,14 @@ fun AppPicture(
             .padding(box.padding ?: PaddingValues()),
         contentAlignment = Alignment.Center,
     ) {
-        if (src != null && !failed) {
+        if (shown != null) {
             AsyncImage(
-                model = if (src.startsWith("photos/")) "file:///android_asset/$src" else src,
+                model = if (shown.startsWith("photos/")) "file:///android_asset/$shown" else shown,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = fit,
                 onError = { failed = true },
             )
-        } else if (drawing != null) {
-            PhotoDrawing(drawing, Modifier.fillMaxSize())
         } else {
             Column(
                 modifier = Modifier.clearAndSetSemantics {},

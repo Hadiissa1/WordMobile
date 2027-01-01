@@ -42,9 +42,9 @@ export async function tryShop({ el, text, shot }) {
   await text("Tapis de sport").waitFor();
   await gone(text("Lampe de bureau"));
   await shot("filtre");
-  await search().fill("gourde");
+  await search().fill("haltères");
   await gone(text("Tapis de sport"));
-  await text("Gourde isotherme").waitFor();
+  await text("Haltères en fonte").waitFor();
   await el("tout").click();
   await search().fill("");
 
@@ -65,12 +65,12 @@ export async function tryShop({ el, text, shot }) {
   await el("tabbar").getByText("Catalogue").click();
   await text("Sac en toile").click();
   await el("ajouter-au-panier").click();
-  await text("Sable, quantité 2").waitFor();
+  await text("Marin, quantité 2").waitFor();
   await text("79,80 €").waitFor();
   assert.equal(await text("164,60 €").count(), 2);
   await shot("panier");
   await el("icon-trash-2").click();
-  await gone(text("Gourde isotherme"));
+  await gone(text("Haltères en fonte"));
   await el("passer-au-paiement").click();
   await text("Payer 124,80 €").waitFor();
   // Toucher un moyen de paiement le choisit.
@@ -87,9 +87,9 @@ export async function tryShop({ el, text, shot }) {
 /** Le panier tel que laissé par `tryShop`. */
 export async function tryKeptShop({ el, text }) {
   await el("tabbar").getByText("Panier").click();
-  await text("Sable, quantité 2").waitFor();
+  await text("Marin, quantité 2").waitFor();
   await text("Lampe de bureau").waitFor();
-  await gone(text("Gourde isotherme"));
+  await gone(text("Haltères en fonte"));
 }
 
 /** Le sac en noir a sa propre ligne ; une fois payé, le panier est vide. Après `tryKeptShop`. */
@@ -99,7 +99,7 @@ export async function tryPaidShop({ el, text }) {
   await el("noir").click();
   await el("ajouter-au-panier").click();
   await text("Noir, quantité 1").waitFor();
-  await text("Sable, quantité 2").waitFor();
+  await text("Marin, quantité 2").waitFor();
   await el("passer-au-paiement").click();
   await text("Payer 164,70 €").click();
   await text("Merci !").waitFor();

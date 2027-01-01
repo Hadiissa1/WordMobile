@@ -144,7 +144,7 @@ export function useCode({ design, valid, exporting, edits, onEdit }: { design: D
         if (!dir || wanted.current !== p) return;
         setFolder((f) => f && { ...f, saving: true });
         try {
-          const { kept } = await syncFolder(dir, withPhotos(p));
+          const { kept } = await syncFolder(dir, await withPhotos(p));
           if (root.current === dir) setFolder((f) => f && { ...f, kept, saving: false });
         } catch (e) {
           if (root.current === dir) fail(e);
@@ -194,9 +194,10 @@ export function useCode({ design, valid, exporting, edits, onEdit }: { design: D
     }
   };
 
-  const download = () => {
+  const download = async () => {
     if (!project) return;
-    const url = URL.createObjectURL(new Blob([zip(withPhotos(project).files.map((f) => ({ ...f, path: `${project.slug}/${f.path}` })))], { type: "application/zip" }));
+    const { files } = await withPhotos(project);
+    const url = URL.createObjectURL(new Blob([zip(files.map((f) => ({ ...f, path: `${project.slug}/${f.path}` })))], { type: "application/zip" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = `${project.slug}.zip`;

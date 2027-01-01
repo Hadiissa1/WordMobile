@@ -152,24 +152,25 @@ describe("dossier des photos", () => {
 describe("photos dans l'application créée", () => {
   const PATHS: Record<string, string> = { "react-native": "photos/pizza.jpg", flutter: "photos/pizza.jpg", swiftui: "App/Photos/pizza.jpg", "jetpack-compose": "app/src/main/assets/photos/pizza.jpg" };
 
-  it("chaque langage reçoit la vraie photo, et son écran la montre", () => {
+  it("chaque langage reçoit la vraie photo, et son écran la montre", async () => {
     const { design } = withPizza();
     const pizza = photo("pizza.jpg");
     for (const { id } of CODE_TARGETS) {
       const plain = generateProject(design, id);
       expect(missingPhotos(plain), id).toEqual(["pizza.jpg"]);
-      const project = withPhotos(plain, (n) => (n === "pizza.jpg" ? pizza : null));
+      const fake = async () => new Uint8Array([1]);
+      const project = await withPhotos(plain, (n) => (n === "pizza.jpg" ? pizza : null), fake);
       expect(project.files.find((f) => f.path === PATHS[id])?.bytes, id).toBe(pizza.bytes);
       expect(project.files.some((f) => f.screenId && f.content.includes("photos/pizza.jpg")), id).toBe(true);
       // Une photo perdue ne bloque pas l'application : un carré gris la remplace.
-      expect(withPhotos(plain, () => null).files.find((f) => f.photo)!.bytes![0], id).toBe(0x89);
-      expect(generateProject(shop(), id).files.some((f) => f.photo), id).toBe(false);
+      expect((await withPhotos(plain, () => null, fake)).files.find((f) => f.photo === "pizza.jpg")!.bytes![0], id).toBe(0x89);
+      expect(generateProject(shop(), id).files.some((f) => f.photo && !f.sample), id).toBe(false);
     }
   });
 
   it("l'archive et GitHub gardent les octets de la photo", async () => {
     const pizza = photo("pizza.jpg");
-    const project = withPhotos(generateProject(withPizza().design, "react-native"), () => pizza);
+    const project = await withPhotos(generateProject(withPizza().design, "react-native"), () => pizza, async () => pizza.bytes);
     const archive = zip(project.files);
     expect(Buffer.from(archive).includes(Buffer.from(pizza.bytes))).toBe(true);
 

@@ -32,6 +32,9 @@ TOUR = [
     ("6. Récupérez le vrai code", "code", [1, 7, 9]),
 ]
 
+# L'image fixe avant la lecture : la dernière, sauf si une autre montre mieux le sujet.
+POSTER = {"ajouter": 8}
+
 
 def font(weight, size):
     return ImageFont.truetype(FONT % weight, size)
@@ -185,7 +188,7 @@ def main():
             steps = json.loads((takes / name / "etapes.json").read_text())
             for step in steps:
                 film.step(takes / name, step)
-            poster = takes / name / steps[-1]["file"]
+            poster = takes / name / steps[POSTER.get(name, -1)]["file"]
         seconds = film.close()
         Image.open(poster).convert("RGB").resize((W, H), Image.LANCZOS).save(out / f"{name}.jpg", quality=82)
         print(f"{name} : {seconds:.0f} s, {(out / f'{name}.mp4').stat().st_size // 1024} Kio")
