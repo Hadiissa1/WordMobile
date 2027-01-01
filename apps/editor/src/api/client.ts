@@ -64,6 +64,14 @@ export interface Project {
   /** Le rôle de la personne connectée. */
   role?: Role;
 }
+/** Le lien permanent avec GitHub (docs/48). */
+export interface GitHubLinkStatus {
+  /** Faux : ce serveur n'a pas de GitHub App. */
+  available: boolean;
+  linked: { login: string; linked_at: string } | null;
+  /** Où choisir ses dépôts, sur GitHub. */
+  choose_url: string | null;
+}
 /** Une ligne du journal : qui a fait quoi, sur quoi. */
 export interface Activity {
   id: number;
@@ -346,6 +354,24 @@ export class ApiClient {
   /** Déconnecte tous les appareils, celui-ci compris. */
   logoutAll() {
     return this.request<unknown>("POST", "/v1/me/logout-all").then(() => undefined);
+  }
+  githubStatus() {
+    return this.request<GitHubLinkStatus>("GET", "/v1/me/github").then((r) => r.data);
+  }
+  /** L'adresse de GitHub où accepter le lien. */
+  githubStart() {
+    return this.request<{ url: string }>("POST", "/v1/me/github/start").then((r) => r.data.url);
+  }
+  githubFinish(code: string, state: string) {
+    return this.request<GitHubLinkStatus>("POST", "/v1/me/github", { body: { code, state } }).then((r) => r.data);
+  }
+  /** Un jeton GitHub de quelques heures. `renew` : GitHub vient de refuser le précédent. */
+  githubToken(renew = false) {
+    return this.request<{ token: string }>("POST", "/v1/me/github/token", { body: { renew } }).then((r) => r.data.token);
+  }
+  /** `revoked: false` : GitHub n'a pas répondu, l'accès reste à retirer chez lui. */
+  githubUnlink() {
+    return this.request<{ revoked: boolean }>("DELETE", "/v1/me/github").then((r) => r.data);
   }
   /** Ses propres actions, hors des équipes (déconnexions, jetons). */
   myActivity(limit = 50) {
@@ -644,6 +670,10 @@ export function explain(e: unknown): string {
       return "Vos droits dans cette équipe ne permettent pas cette action.";
     case "invalid_invitation":
       return "Ce lien d'invitation n'est plus valable : il a déjà servi, a expiré ou a été annulé.";
+    case "github_refused":
+      return "GitHub n'a pas confirmé la demande. Recommencez.";
+    case "github_unlinked":
+      return "GitHub n'est plus relié. Reliez-le à nouveau.";
     case "email_mismatch":
       return "Cette invitation est réservée à une autre adresse e-mail.";
     case "last_owner":

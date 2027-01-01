@@ -19,6 +19,8 @@ const PHRASES: Record<string, string> = {
   "session.revoked_all": "Tous les appareils ont été déconnectés",
   "token.created": "Jeton d'accès créé",
   "token.revoked": "Jeton d'accès retiré",
+  "github.linked": "Compte GitHub relié",
+  "github.unlinked": "Compte GitHub retiré",
   "project.moved": "Projet % retiré de l'équipe",
   "org.created": "Équipe créée",
   "org.renamed": "Équipe renommée",

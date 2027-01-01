@@ -153,11 +153,17 @@ Jamais envoyé : jetons, corps de requête, contenu des designs, adresses e-mail
 - [ ] *Settings → Code security* : activer **Secret scanning**, **Push protection**, **Dependabot alerts** et **Dependabot security updates** (gratuit pour un dépôt public).
 - [ ] *Settings → Rules* (ou *Branches*) pour `main` : exiger une PR et une CI verte (jobs Rust, serveur, image Docker, sauvegarde, audit des dépendances, CodeQL).
 
+**Le lien permanent des clients avec GitHub** ([docs/48](48-github.md)). Sans cette partie, chacun colle un jeton à l'envoi.
+
+- [ ] Ouvrir [la page de création, déjà remplie](https://github.com/settings/apps/new?name=WordMobile+Studio&description=Envoie+le+code+de+votre+application+dans+le+d%C3%A9p%C3%B4t+que+vous+choisissez%2C+par+une+pull+request.&url=https%3A%2F%2Fwordmobile.hidev-solutions-lib.workers.dev&callback_urls%5B%5D=https%3A%2F%2Fwordmobile.hidev-solutions-lib.workers.dev%2Fgithub&setup_url=https%3A%2F%2Fwordmobile.hidev-solutions-lib.workers.dev%2Fgithub&setup_on_update=true&public=true&webhook_active=false&contents=write&pull_requests=write). Laisser cochée l'expiration des jetons (*Expire user authorization tokens*), sinon le serveur refuse le lien. **Create GitHub App**.
+- [ ] Sur Render, *Environment* : `GITHUB_APP_CLIENT_ID` = le *Client ID* affiché (pas l'*App ID*), `GITHUB_APP_SLUG` = la fin de l'adresse publique `github.com/apps/<slug>`. Ces deux valeurs sont publiques.
+- [ ] Sur la page de l'application, **Generate a new client secret**, et le coller sur Render dans `GITHUB_APP_CLIENT_SECRET`. Il ne va nulle part ailleurs. Le lien s'ouvre au redémarrage. Changer ce secret plus tard défait tous les liens : chacun relie GitHub à nouveau.
+
 ### 7. Connexion de Claude Code (OAuth, étape 3)
 
 Sans cette partie, Claude Code se branche déjà avec un jeton `wm_` (voir [le serveur MCP](18-serveur-mcp.md#1-avec-un-jeton-dapi-marche-dès-aujourdhui)). Elle permet la connexion sans jeton à copier : `/mcp` dans Claude Code ouvre le navigateur.
 
-- [ ] L'éditeur doit être en ligne (son adresse est la page de consentement). Vercel et Cloudflare sont déjà réglés (partie 2 bis) ; un autre hébergeur doit servir `index.html` pour `/oauth/consent`, `/telephone`, `/langage`, `/modeles`, `/catalogue` et `/scenario` (réécriture « SPA »).
+- [ ] L'éditeur doit être en ligne (son adresse est la page de consentement). Vercel et Cloudflare sont déjà réglés (partie 2 bis) ; un autre hébergeur doit servir `index.html` pour `/oauth/consent`, `/telephone`, `/langage`, `/github`, `/modeles`, `/catalogue` et `/scenario` (réécriture « SPA »).
 - [ ] *Authentication → URL Configuration* : **Site URL** = l'adresse de l'éditeur ; dans **Redirect URLs**, ajouter `https://<éditeur>/**` (pour revenir sur la demande après la connexion par e-mail).
 - [ ] *Authentication → OAuth Server* : activer le serveur OAuth 2.1, **Authorization Path** = `/oauth/consent`, et activer l'**inscription automatique des clients** (Dynamic Client Registration) : Claude Code s'inscrit seul ([Supabase, MCP](https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication)).
 - [ ] Sur Render : `OIDC_ISSUER` déjà réglé (partie 2) ; l'adresse publique est connue du serveur.

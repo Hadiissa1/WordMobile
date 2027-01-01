@@ -43,6 +43,7 @@ import { ComparePanel, CompareView } from "./ComparePanel";
 import { useComparison } from "./useComparison";
 import { ContractPanel, ContractView } from "./ContractPanel";
 import { useContract } from "./useContract";
+import { useGitHubLink } from "./useGitHubLink";
 import { HistoryPanel, HistoryView } from "./HistoryPanel";
 import { useHistory } from "./useHistory";
 import { useOnline } from "./useOnline";
@@ -269,6 +270,8 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
     return off;
   }, [auth]);
   const api = useMemo(() => new ApiClient(apiUrl, () => auth.accessToken(), fetchImpl), [apiUrl, auth, fetchImpl]);
+
+  const github = useGitHubLink(api, session?.kind === "supabase" && (page === "export" || page === "launch"));
 
   // Étape 21 : les technos ajoutées par les équipes.
   const teamGuides = useTeamGuides(api, session ? `${session.kind} ${session.label}` : undefined, page === "catalog" || rightTab === "project" || starting?.step === "language");
@@ -1688,6 +1691,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           problems={issues.length}
           apiUrl={apiUrl}
           code={code}
+          github={github}
           onDownload={exportFile}
           onLaunch={() => setPage("launch")}
           onCheck={() => {
@@ -1698,7 +1702,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
           onClose={() => setPage(null)}
         />
       ) : null}
-      {page === "launch" ? <LaunchPage design={design} code={code} onServices={setServices} onClose={() => setPage("export")} /> : null}
+      {page === "launch" ? <LaunchPage design={design} code={code} github={github} onServices={setServices} onClose={() => setPage("export")} /> : null}
       {guide ? <Coach step={step} low={page !== null} onStyle={() => dispatch({ type: "edit", design: styleForGuide(design) })} onClose={() => setGuide(null)} /> : null}
       {phoneDialog}
       {cloudPanel}

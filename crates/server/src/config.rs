@@ -84,6 +84,8 @@ pub struct Config {
     pub public_url: Option<String>,
     /// Étape 4 : réglages de l'IA (absents : IA désactivée).
     pub ai: Option<crate::ai::AiConfig>,
+    /// GitHub App du lien permanent (absente : lien non proposé).
+    pub github: Option<crate::github::GitHubConfig>,
 }
 
 impl std::fmt::Debug for Config {
@@ -103,6 +105,7 @@ impl std::fmt::Debug for Config {
             .field("cors_origins", &self.cors_origins)
             .field("public_url", &self.public_url)
             .field("ai", &self.ai)
+            .field("github", &self.github)
             .field(
                 "oidc_issuer",
                 &self.oidc.as_ref().map(|o| o.issuer.as_str()),
@@ -141,6 +144,7 @@ impl Config {
             cors_origins: Vec::new(),
             public_url: None,
             ai: None,
+            github: None,
         }
     }
 
@@ -217,6 +221,7 @@ impl Config {
             c.public_url = Some(url);
         }
         c.ai = crate::ai::AiConfig::from_env()?;
+        c.github = crate::github::GitHubConfig::from_env()?;
         if c.db_max_connections == 0
             || c.ip_rate_per_sec == 0
             || c.ip_burst == 0

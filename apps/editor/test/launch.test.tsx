@@ -56,7 +56,7 @@ describe("les étapes de la mise en ligne", () => {
 function Page({ services }: { services?: Services }) {
   const [design, setDesign] = useState(() => shop(services));
   const code = { project: generateProject(design, "react-native"), current: true } as unknown as CodeState;
-  return <LaunchPage design={design} code={code} onServices={(next) => setDesign(shop(next))} onClose={() => {}} />;
+  return <LaunchPage github={null} design={design} code={code} onServices={(next) => setDesign(shop(next))} onClose={() => {}} />;
 }
 
 describe("la page Mettre en ligne", () => {

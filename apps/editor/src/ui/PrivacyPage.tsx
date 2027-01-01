@@ -47,6 +47,9 @@ export function PrivacyPage({ contact = import.meta.env.VITE_CONTACT_EMAIL }: { 
         <h2>La connexion avec Google</h2>
         <p>Nous demandons seulement votre adresse e-mail, votre nom et votre photo de profil. Ils servent à vous reconnaître, jamais à autre chose. WordMobile n'a accès ni à vos e-mails, ni à vos fichiers, ni à vos contacts. Vous pouvez retirer cet accès dans les réglages de votre compte Google.</p>
 
+        <h2>Le lien avec GitHub</h2>
+        <p>Si vous reliez GitHub, nous gardons le nom de votre compte GitHub et un accès chiffré, limité aux dépôts que vous choisissez. Il sert seulement à y envoyer le code de votre application, quand vous le demandez. Vous pouvez le retirer à tout moment dans votre espace, partie Connecteurs.</p>
+
         <h2>Qui peut voir vos projets</h2>
         <p>Vous, les personnes que vous invitez, et les applications que vous reliez vous-même, comme Claude ou ChatGPT. Un accès se retire dans votre espace. Un lien d'aperçu sur téléphone montre le projet à ceux qui l'ont.</p>
 

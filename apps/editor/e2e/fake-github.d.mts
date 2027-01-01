@@ -12,6 +12,7 @@ export class FakeGitHub {
   refs: Map<string, string>;
   pulls: FakePull[];
   calls: string[];
+  chosen: boolean;
   files(branch: string): Record<string, string>;
   edit(branch: string, files: Record<string, string>): void;
   merge(pull: FakePull): void;

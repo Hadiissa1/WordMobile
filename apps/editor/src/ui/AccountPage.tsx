@@ -19,6 +19,7 @@ import { HomeLink, UiIcon, type UiIconName } from "./Brand";
 import { SignIn } from "./SignIn";
 import { REPO_KEY } from "./GitHubSend";
 import { HowTo } from "./HowTo";
+import { LINK_PAGE, useGitHubLink } from "./useGitHubLink";
 import { PageThumb } from "./PagesPanel";
 import { Ask, Copy, Rename } from "./SpaceDialogs";
 import { homeOf, InvitationCard, isPrivate, RIGHTS, ShareDialog, TeamPage } from "./TeamPage";
@@ -260,7 +261,7 @@ function Space({ auth, api, session, me, onMe, section, example, say, invitation
   }, [waiting]);
 
   const body = (): ReactNode => {
-    if (section === "connecteurs") return <Connectors auth={auth} session={session} address={`${api.baseUrl.replace(/\/+$/, "")}/mcp`} say={say} />;
+    if (section === "connecteurs") return <Connectors auth={auth} api={api} session={session} address={`${api.baseUrl.replace(/\/+$/, "")}/mcp`} say={say} />;
     if (section === "compte") return <Account auth={auth} api={api} session={session} me={me} onMe={onMe} say={say} />;
     if (error)
       return (
@@ -614,7 +615,7 @@ function lastRepo(): string {
   }
 }
 
-function Connectors({ auth, session, address, say }: { auth: Auth; session: SessionInfo; address: string; say: Say }) {
+function Connectors({ auth, api, session, address, say }: { auth: Auth; api: ApiClient; session: SessionInfo; address: string; say: Say }) {
   const [grants, setGrants] = useState<OAuthGrant[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<ConnectorId | null>(null);
@@ -639,6 +640,8 @@ function Connectors({ auth, session, address, say }: { auth: Auth; session: Sess
     return () => document.removeEventListener("visibilitychange", back);
   }, [load]);
   const sorted = sortGrants(grants ?? []);
+  const github = useGitHubLink(api, known);
+  const [unlinking, setUnlinking] = useState(false);
 
   const access = (g: OAuthGrant) => (
     <p key={g.clientId} className="space-access">
@@ -713,9 +716,30 @@ function Connectors({ auth, session, address, say }: { auth: Auth; session: Sess
               <h2>GitHub</h2>
               <p>Reçoit le code de votre application. L'envoi se fait dans le projet, bouton « Exporter ».</p>
             </div>
-            <span className="space-state">À la demande</span>
+            {github?.login ? (
+              <span className="space-state on">Relié</span>
+            ) : github ? (
+              <a className="button primary" href={LINK_PAGE} target="_blank" rel="noreferrer">
+                Relier<span className="sr-only"> GitHub</span>
+              </a>
+            ) : (
+              <span className="space-state">À la demande</span>
+            )}
           </div>
-          <p className="space-access">
+          {github?.login ? (
+            <p className="space-access">
+              <span>
+                Compte {github.login}, relié le {since(github.linkedAt!)}.{" "}
+                <a href={github.chooseUrl} target="_blank" rel="noreferrer">
+                  Choisir les dépôts
+                </a>
+              </span>
+              <button type="button" className="quiet danger" aria-label="Retirer l'accès à GitHub" onClick={() => setUnlinking(true)}>
+                Retirer l'accès
+              </button>
+            </p>
+          ) : null}
+          {github?.login && !repo ? null : <p className="space-access">
             <span>{repo ? `Dernier dépôt utilisé ici : ${repo}` : "WordMobile ne garde aucun accès à votre compte GitHub."}</span>
             {repo ? (
               <button
@@ -729,10 +753,25 @@ function Connectors({ auth, session, address, say }: { auth: Auth; session: Sess
                 Oublier ce dépôt
               </button>
             ) : null}
-          </p>
+          </p>}
         </li>
       </ul>
       <p className="muted">La base de données et l'hébergement se choisissent dans chaque projet, bouton « Exporter » puis « Mettre en ligne ».</p>
+      {unlinking && github ? (
+        <Ask
+          title="Retirer l'accès à GitHub ?"
+          confirm="Retirer l'accès"
+          onClose={() => setUnlinking(false)}
+          run={async () => {
+            const { revoked } = await github.unlink();
+            setUnlinking(false);
+            if (revoked) say("GitHub n'est plus relié.");
+            else say("WordMobile a oublié le lien, mais GitHub n'a pas répondu. Retirez aussi WordMobile dans GitHub : Settings, Applications.", true);
+          }}
+        >
+          <p>WordMobile ne pourra plus envoyer votre code. Vos dépôts et le code déjà envoyé restent comme ils sont.</p>
+        </Ask>
+      ) : null}
       {leaving ? (
         <Ask
           title={`Retirer l'accès de ${leaving.name || "cette application"} ?`}

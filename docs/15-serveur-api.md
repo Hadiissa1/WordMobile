@@ -132,6 +132,7 @@ Toutes les routes métier sont sous `/v1` et demandent un jeton dans `Authorizat
 | `POST /v1/validate` | compte | Valide un design sans l'enregistrer (rapport du validateur) |
 | `POST /v1/projects/{id}/ai/jobs`, `GET /v1/ai/jobs/{id}`, `GET /v1/ai/usage` | éditeur / auteur / compte | Étape 4 : demandes à l'IA, voir [l'IA](20-ia.md#lapi) |
 | `GET`, `DELETE /v1/me/style`, `PUT`, `DELETE /v1/me/style/decisions/{id}`, `DELETE /v1/me/style/preferences/{famille}/{trait}` | compte | Étape 15 : sa mémoire du style, voir [la mémoire du style](35-memoire-du-style.md#api) |
+| `GET`, `POST`, `DELETE /v1/me/github`, `POST /v1/me/github/start`, `POST /v1/me/github/token` | compte (sauf `GET` : connexion dans l'éditeur, pas un jeton `wm_`) | Lien permanent avec GitHub, voir [GitHub](48-github.md#relier-github-une-fois) |
 | `POST /v1/projects/{id}/phone-preview`, `GET`, `PUT`, `DELETE /v1/projects/{id}/phone-preview/{aperçu}` | éditeur (`DELETE` : lecteur, pour son propre lien) | Étape 11 : aperçu sur téléphone, voir [l'aperçu](27-apercu-telephone.md) |
 | `GET /v1/phone-preview` | lien d'aperçu `wmp_...` | Étape 11 : ce que lit le téléphone |
 | `PUT /v1/projects/{id}/phone-preview/{aperçu}/requests`, `PUT .../requests/{demande}` | éditeur, pour son propre lien | Étape 18 : accepter les demandes du téléphone, en prendre une et dire comment elle a fini, voir [la dictée](38-dictee-vocale.md) |

@@ -761,6 +761,10 @@ div.signin > section > *, .signin-sent > * { margin: 0; }
 .github-send form { flex-basis: 100%; display: grid; gap: 12px; }
 .github-send .field input { width: min(420px, 100%); min-height: 42px; }
 .github-send form button { justify-self: start; }
+.github-send .field select { width: min(420px, 100%); min-height: 42px; }
+.github-send > a.button { flex-shrink: 0; }
+.github-once { flex-basis: 100%; margin: 0; }
+a.button.primary { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 0 16px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; }
 .launch-offer { background: var(--accent-soft); }
 .launch-count { font-weight: 700; }
 .launch, .launch-body ol { margin: 0; padding: 0; }

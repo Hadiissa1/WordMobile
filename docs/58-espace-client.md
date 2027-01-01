@@ -6,7 +6,7 @@
 |---|---|
 | Projets | Voir la première page de chaque projet, chercher, ouvrir, renommer, copier, télécharger le fichier, supprimer (avec confirmation) |
 | Équipe | Partager un projet, choisir les droits, retirer quelqu'un ([travailler à plusieurs](59-travailler-a-plusieurs.md)) |
-| Connecteurs | Voir si Claude, ChatGPT et Claude Code sont reliés, les relier en suivant les étapes, retirer un accès |
+| Connecteurs | Voir si Claude, ChatGPT et Claude Code sont reliés, les relier en suivant les étapes, retirer un accès ; pareil pour [GitHub](48-github.md) |
 | Activité | Lire ce qui a changé, quand, et si une application reliée l'a fait |
 | Compte | Changer son nom affiché, choisir le jour ou la nuit, se déconnecter ici ou partout |
 
@@ -25,7 +25,6 @@ L'interrupteur « Mode nuit » change WordMobile, jamais les écrans dessinés :
 
 ## Limites
 
-- GitHub n'est pas relié en permanence : le jeton est demandé à chaque envoi et n'est pas gardé.
 - Supprimer son compte n'est pas encore possible.
 
 ## Essais

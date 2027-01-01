@@ -143,10 +143,10 @@ impl From<sqlx::Error> for ApiError {
                 ApiError::unavailable()
             }
             other => {
-                // Délai SQL dépassé (code 57014) : on répond 503, pas 500.
+                // Délai SQL dépassé (57014) ou ligne prise trop longtemps (55P03) : on répond 503, pas 500.
                 if let sqlx::Error::Database(db) = &other {
                     match db.code().as_deref() {
-                        Some("57014") => {
+                        Some("57014" | "55P03") => {
                             tracing::warn!("requête SQL interrompue (délai dépassé)");
                             return ApiError::unavailable();
                         }

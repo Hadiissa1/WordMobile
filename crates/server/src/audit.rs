@@ -58,6 +58,8 @@ pub enum Action {
     PhonePreviewStopped,
     PhoneRequestsAllowed,
     PhoneRequestsRefused,
+    GithubLinked,
+    GithubUnlinked,
 }
 
 impl Action {
@@ -100,6 +102,8 @@ impl Action {
             Action::PhonePreviewStopped => "phone_preview.stopped",
             Action::PhoneRequestsAllowed => "phone_preview.requests_allowed",
             Action::PhoneRequestsRefused => "phone_preview.requests_refused",
+            Action::GithubLinked => "github.linked",
+            Action::GithubUnlinked => "github.unlinked",
         }
     }
 }

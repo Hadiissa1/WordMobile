@@ -60,6 +60,8 @@ services:
       #   PUBLIC_URL : seulement avec un nom de domaine à soi, sinon le serveur
       #     prend l'adresse donnée par Render ;
       #   ANTHROPIC_API_KEY : IA (étape 4), clé dédiée avec limite de dépenses ;
+      #   GITHUB_APP_CLIENT_ID, GITHUB_APP_SLUG et GITHUB_APP_CLIENT_SECRET :
+      #     lien permanent avec GitHub (docs/16, partie 6) ;
       #   OTEL_EXPORTER_OTLP_ENDPOINT et OTEL_EXPORTER_OTLP_HEADERS : traces.
       # Quotas du jour (UTC) : demandes par personne et par équipe.
       - key: AI_DAILY_LIMIT_PER_USER

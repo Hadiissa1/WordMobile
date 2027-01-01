@@ -181,6 +181,13 @@ button.space-danger, button.space-danger:hover:not(:disabled) { background: #bd4
 @media (prefers-reduced-motion: reduce) { .appearance-thumb, .space-cover .page-thumb { transition: none; } }
 
 /* Confidentialité : un texte à lire, sur une colonne. */
+.space-access a { color: var(--accent); font-weight: 600; }
+.github-page { width: min(560px, 100%); margin: 0 auto; padding: 48px 24px; }
+.github-page h1 { margin: 0 0 18px; }
+.github-page .space-card { display: grid; justify-items: start; gap: 14px; font-size: 16px; line-height: 1.55; }
+.github-page p { margin: 0; }
+.github-links { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.github-links a { color: var(--accent); font-weight: 600; }
 .privacy { width: min(720px, 100%); margin: 0 auto; padding: 48px 24px 72px; font-size: 16px; line-height: 1.6; }
 .privacy h1 { margin: 0 0 10px; }
 .privacy h2 { margin: 32px 0 8px; font-size: 19px; }

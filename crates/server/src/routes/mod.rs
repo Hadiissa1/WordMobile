@@ -6,6 +6,7 @@ pub mod audit;
 pub mod captures;
 pub mod contract;
 pub mod designs;
+pub mod github;
 pub mod health;
 pub mod invitations;
 pub mod me;
