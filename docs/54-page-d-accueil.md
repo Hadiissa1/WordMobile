@@ -35,6 +35,16 @@ node montage.mjs /tmp/claude ../../../public/videos/claude.mp4
 
 `film.html` dessine chaque image à partir de l'instant demandé (`render(t)`) ; les textes et les instants sont en haut du script. Les changements passent vraiment par le connecteur. Seuls la connexion et les panneaux de Claude, marqués « Illustration », sont reconstitués.
 
+### « Envoyer le code sur GitHub »
+
+Même montage que la précédente. Elle est dans *Mon espace → Connecteurs* et dans *Exporter*, tant que GitHub n'est pas relié. Le code envoyé est celui que l'éditeur écrit ; la connexion et GitHub sont simulés (`e2e/fake-github.mjs`), et les pages de GitHub, marquées « Illustration », sont redessinées.
+
+```sh
+cd apps/editor/scripts/videos/claude
+node ../github/film.mjs http://localhost:4173 /tmp/github
+FILM=../github/film.html node montage.mjs /tmp/github ../../../public/videos/github.mp4
+```
+
 ### Les autres
 
 La fenêtre de Claude ou de ChatGPT n'est pas filmée : la vidéo « ia » montre la demande dans WordMobile, puis un résultat posé dans le design par le script.

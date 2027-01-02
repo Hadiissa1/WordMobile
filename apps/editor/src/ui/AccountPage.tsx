@@ -657,7 +657,7 @@ function Connectors({ auth, api, session, address, say }: { auth: Auth; api: Api
   return (
     <>
       <p className="space-lead">Reliez les outils que vous utilisez déjà. Votre abonnement suffit, il n'y a rien à payer en plus.</p>
-      <HowTo video="claude" title="Voir comment faire, en vidéo" time="1:14" />
+      <HowTo video="claude" title="Voir comment faire avec Claude" time="1:14" />
       {error ? (
         <p className="error" role="alert">
           {error}{" "}
@@ -728,6 +728,7 @@ function Connectors({ auth, api, session, address, say }: { auth: Auth; api: Api
               <span className="space-state">À la demande</span>
             )}
           </div>
+          {github ? <HowTo video="github" title="Voir comment faire avec GitHub" time="1:00" /> : null}
           {github?.login ? (
             <p className="space-access">
               <span>

@@ -160,7 +160,7 @@ Jamais envoyé : jetons, corps de requête, contenu des designs, adresses e-mail
 
 - [ ] Ouvrir [la page de création, déjà remplie](https://github.com/settings/apps/new?name=WordMobile+Studio&description=Envoie+le+code+de+votre+application+dans+le+d%C3%A9p%C3%B4t+que+vous+choisissez%2C+par+une+pull+request.&url=https%3A%2F%2Fwordmobile.hidev-solutions-lib.workers.dev&callback_urls%5B%5D=https%3A%2F%2Fwordmobile.hidev-solutions-lib.workers.dev%2Fgithub&setup_url=https%3A%2F%2Fwordmobile.hidev-solutions-lib.workers.dev%2Fgithub&setup_on_update=true&public=true&webhook_active=false&contents=write&pull_requests=write). Laisser cochée l'expiration des jetons (*Expire user authorization tokens*), sinon le serveur refuse le lien. **Create GitHub App**.
 - [ ] Sur Render, *Environment* : `GITHUB_APP_CLIENT_ID` = le *Client ID* affiché (pas l'*App ID*), `GITHUB_APP_SLUG` = la fin de l'adresse publique `github.com/apps/<slug>`. Ces deux valeurs sont publiques.
-- [ ] Sur la page de l'application, **Generate a new client secret**, et le coller sur Render dans `GITHUB_APP_CLIENT_SECRET`. Il ne va nulle part ailleurs. Le lien s'ouvre au redémarrage. Changer ce secret plus tard défait tous les liens : chacun relie GitHub à nouveau.
+- [ ] Sur la page de l'application, onglet **Credentials** → **Client secrets** → **New secret**. Si GitHub propose une durée, prendre la plus longue et noter la date : un secret expiré coupe tous les liens. Le coller sur Render dans `GITHUB_APP_CLIENT_SECRET`. Il ne va nulle part ailleurs. Le lien s'ouvre au redémarrage. Changer ce secret plus tard défait tous les liens : chacun relie GitHub à nouveau.
 
 ### 7. Connexion de Claude Code (OAuth, étape 3)
 
