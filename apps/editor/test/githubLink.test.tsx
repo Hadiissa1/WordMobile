@@ -113,6 +113,7 @@ describe("le lien permanent avec GitHub", () => {
     render(<Send api={api()} />);
     const go = await screen.findByRole("link", { name: "Relier GitHub" });
     expect([go.getAttribute("href"), go.getAttribute("target")]).toEqual(["/github", "_blank"]);
+    screen.getByRole("button", { name: /^Voir en vidéo/ });
     fireEvent.click(screen.getByRole("button", { name: "Utiliser plutôt un jeton" }));
     screen.getByLabelText("Jeton GitHub");
     server.login = "ada-dev";

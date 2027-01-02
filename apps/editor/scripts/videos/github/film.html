@@ -1,0 +1,323 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Envoyer son code sur GitHub : le montage</title>
+<!-- Comme ../claude/film.html : chaque image est `render(t)`, t en secondes. Joué par ../claude/montage.mjs. -->
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1920px; height: 1200px; overflow: hidden; background: #1d1550; font-family: Inter, sans-serif; color: #1b1a2b; }
+  #bg, #glow { position: absolute; inset: 0; }
+  #bg { background: linear-gradient(125deg, #1d1550, #4a31c4 62%, #7f64f3); }
+  #glow { width: 1500px; height: 1500px; border-radius: 50%; background: radial-gradient(closest-side, #b9a8ff66, #b9a8ff00); }
+  .layer { position: absolute; left: 0; top: 0; }
+  #title { width: 1920px; height: 120px; display: flex; align-items: center; justify-content: center; gap: 30px; color: #fff; font-size: 66px; font-weight: 700; letter-spacing: -0.035em; white-space: nowrap; }
+  #title b { display: grid; place-items: center; width: 92px; height: 92px; border-radius: 30px; background: #fff; color: #4a31c4; font-size: 54px; }
+  #window { width: 1472px; height: 920px; left: 224px; top: 206px; border-radius: 28px; overflow: hidden; background: #f4f2ff; box-shadow: 0 50px 110px #0c063fa8, 0 0 0 1px #ffffff40; transform-origin: 50% 60%; }
+  #camera { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; }
+  #camera img { position: absolute; inset: 0; width: 1440px; height: 900px; }
+  .ring { position: absolute; border: 5px solid #ff4d8d; border-radius: 20px; }
+  .ripple { position: absolute; width: 150px; height: 150px; margin: -75px; border-radius: 50%; border: 9px solid #ff4d8d; background: #ff4d8d33; }
+  #cursor { width: 76px; height: 76px; filter: drop-shadow(0 8px 10px #0006); transform-origin: 14px 8px; }
+  #steps { left: 660px; top: 1156px; width: 600px; display: flex; gap: 14px; }
+  #steps i { flex: 1; height: 8px; border-radius: 8px; background: #ffffff38; overflow: hidden; }
+  #steps i::after { content: ""; display: block; height: 100%; width: var(--w); border-radius: 8px; background: #fff; }
+  .card { background: #fff; border-radius: 34px; box-shadow: 0 50px 110px #0c063fa8; }
+  .who { display: flex; align-items: center; gap: 18px; font-size: 34px; font-weight: 700; }
+  .who svg { width: 60px; height: 60px; padding: 12px; border-radius: 18px; background: #ffe3d3; color: #d2552b; }
+  .who small { margin-left: auto; font-size: 21px; font-weight: 500; color: #757389; }
+  .phone { position: absolute; overflow: hidden; }
+  .phone img { position: absolute; transform-origin: 0 0; width: 1440px; }
+  .bezel { filter: drop-shadow(0 46px 60px #0c063fb0); }
+  #hook { left: 120px; top: 340px; width: 1120px; color: #fff; }
+  #hook h1 { font-size: 98px; line-height: 1.06; letter-spacing: -0.05em; }
+  #hook h1 span { display: inline-block; }
+  #bubble { left: 120px; top: 760px; padding: 32px 44px; border-radius: 28px; background: #6245e7; color: #fff; border: 3px solid #ffffff60; font-size: 42px; font-weight: 600; transform-origin: 0 100%; white-space: nowrap; box-shadow: 0 30px 70px #0c063f90; }
+  .file { position: absolute; padding: 18px 26px; border-radius: 20px; background: #fff; font: 600 30px ui-monospace, "DejaVu Sans Mono", monospace; color: #4a31c4; box-shadow: 0 24px 50px #0c063f80; white-space: nowrap; }
+  .git { left: 410px; top: 290px; width: 1100px; padding: 44px 52px; }
+  #g-accord { top: 390px; }
+  .git .who svg { background: #e6e9ef; color: #1b1a2b; }
+  .git h2 { margin: 32px 0 26px; font-size: 42px; letter-spacing: -0.02em; }
+  .git p { margin: 18px 0; font-size: 31px; line-height: 1.4; color: #5b5870; }
+  .git .go { margin: 30px 0 0 auto; width: max-content; height: 84px; padding: 0 38px; display: grid; place-items: center; border-radius: 20px; background: #1a7f43; color: #fff; font-size: 31px; font-weight: 700; }
+  .pick { display: flex; align-items: center; gap: 24px; height: 92px; margin-bottom: 18px; padding: 0 28px; border: 3px solid #e3dff5; border-radius: 22px; font-size: 32px; font-weight: 600; }
+  .pick i { width: 34px; height: 34px; border-radius: 50%; border: 4px solid #b9b5cc; }
+  .pick.on { border-color: #6245e7; background: #f4f1ff; }
+  .pick.on i { border: 11px solid #6245e7; }
+  .pick small { margin-left: auto; font-size: 24px; font-weight: 500; color: #757389; }
+  #files { height: 372px; overflow: hidden; border: 3px solid #e3dff5; border-radius: 22px; }
+  #files div { height: 62px; padding: 0 26px; display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #efedf8; font: 500 26px ui-monospace, "DejaVu Sans Mono", monospace; }
+  #files b { color: #1a7f43; }
+  #state { display: inline-block; margin-left: 16px; padding: 8px 22px; border-radius: 40px; color: #fff; font-size: 25px; vertical-align: middle; letter-spacing: 0; }
+  #end { width: 1920px; height: 1200px; color: #fff; }
+  #end h1 { position: absolute; left: 150px; top: 130px; font-size: 88px; letter-spacing: -0.045em; }
+  #end li { position: absolute; left: 150px; list-style: none; display: flex; align-items: center; gap: 32px; font-size: 52px; font-weight: 600; letter-spacing: -0.02em; }
+  #end li b { display: grid; place-items: center; width: 92px; height: 92px; border-radius: 28px; background: #fff; color: #4a31c4; font-size: 48px; }
+  #end footer { position: absolute; left: 150px; top: 985px; display: flex; align-items: center; gap: 24px; font-size: 46px; font-weight: 700; }
+  #end footer svg { width: 84px; }
+</style>
+<div id="bg"></div>
+<div id="glow"></div>
+<div id="hook" class="layer"><h1></h1></div>
+<div id="bubble" class="layer">Envoyer sur GitHub</div>
+<div id="window" class="layer"><div id="camera"></div></div>
+<div id="g-accord" class="layer card git">
+  <div class="who"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.5" /><circle cx="6" cy="19" r="2.5" /><circle cx="18" cy="8" r="2.5" /><path d="M6 7.5v9M18 10.5c0 4-6 3-11 6" /></svg>Sur GitHub<small>Illustration</small></div>
+  <h2>WordMobile Studio demande votre accord</h2>
+  <p>Votre mot de passe reste chez GitHub.<br />WordMobile ne le voit jamais.</p>
+  <div class="go">Authorize WordMobile Studio</div>
+</div>
+<div id="g-depots" class="layer card git">
+  <div class="who"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.5" /><circle cx="6" cy="19" r="2.5" /><circle cx="18" cy="8" r="2.5" /><path d="M6 7.5v9M18 10.5c0 4-6 3-11 6" /></svg>Sur GitHub<small>Illustration</small></div>
+  <h2>Où WordMobile peut-il écrire ?</h2>
+  <div class="pick" id="p-tous"><i></i>All repositories<small>tous vos dépôts</small></div>
+  <div class="pick" id="p-un"><i></i>Only select repositories<small>seulement ceux choisis</small></div>
+  <div class="pick" id="p-depot">camille/ma-boutique<small>le dépôt de l'application</small></div>
+  <div class="go">Install</div>
+</div>
+<div id="g-pull" class="layer card git">
+  <div class="who"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.5" /><circle cx="6" cy="19" r="2.5" /><circle cx="18" cy="8" r="2.5" /><path d="M6 7.5v9M18 10.5c0 4-6 3-11 6" /></svg>Sur GitHub<small>Illustration</small></div>
+  <h2><span></span><b id="state"></b></h2>
+  <div id="files"><section></section></div>
+  <div class="go">Merge pull request</div>
+</div>
+<div id="phone" class="layer bezel"></div>
+<div id="chips"></div>
+<div id="title" class="layer"></div>
+<div id="end" class="layer">
+  <h1>C'est tout.</h1>
+  <ul></ul>
+  <footer><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#fff" /><path d="M8 12l6 16 6-13 6 13 6-16" fill="none" stroke="#4a31c4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" /></svg>WordMobile : à vous de jouer</footer>
+</div>
+<div id="ripples" class="layer"></div>
+<svg id="cursor" class="layer" viewBox="0 0 24 24"><path d="M4.5 2.5v17l4.6-4.3 2.9 6.6 3-1.3-2.9-6.5h6.4z" fill="#1b1a2b" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" /></svg>
+<div id="steps" class="layer"><i></i><i></i><i></i><i></i><i></i></div>
+<script>
+  const BAR = (4 * 60) / 92; // La musique de son.py : les chapitres tombent sur ses mesures.
+  const [S1, S2, S3, S4, S5, S6, END] = [2, 5, 9, 13, 16.5, 20, 23].map((b) => b * BAR);
+  const BOX = window.PRISES;
+  const $ = (q) => document.querySelector(q);
+  const clamp = (x) => Math.min(1, Math.max(0, x));
+  const at = (t, from, d) => clamp((t - from) / d);
+  const out = (x) => 1 - (1 - x) ** 4;
+  const inout = (x) => (x < 0.5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2);
+  const back = (x) => 1 + 2.4 * (x - 1) ** 3 + 1.4 * (x - 1) ** 2;
+  const mix = (a, b, k) => a + (b - a) * k;
+  const put = (el, { x = 0, y = 0, s = 1, o = 1, blur = 0, r = 0 }) => {
+    el.style.visibility = o <= 0 ? "hidden" : "visible";
+    el.style.opacity = o;
+    el.style.transform = `translate(${x}px,${y}px) scale(${s}) rotate(${r}deg)`;
+    if (el.id !== "phone" && el.id !== "cursor") el.style.filter = blur > 0.2 ? `blur(${blur}px)` : "";
+  };
+  const mid = (shot, key) => { const [x, y, w, h] = BOX[shot][key]; return [x + w / 2, y + h / 2]; };
+
+  /* ---------- Le contenu ---------- */
+  const PICK = S2 + 3.2, BACK = S2 + 7.7, SENT = S3 + 5.9, MERGE = S4 + 6.3, AGAIN = S5 + 6.2;
+  const TITLES = [
+    { t: S1, n: 1, text: "Reliez GitHub, une seule fois" },
+    { t: S1 + 3.4, n: 1, text: "Donnez votre accord", soft: true },
+    { t: S2, n: 2, text: "Choisissez votre dépôt" },
+    { t: PICK + 0.1, n: 2, text: "WordMobile ne verra pas les autres", soft: true },
+    { t: BACK, n: 2, text: "C'est relié", soft: true },
+    { t: S3, n: 3, text: "Envoyez le code, en un clic" },
+    { t: SENT, n: 3, text: `${BOX.pull.sent} fichiers : toute l'application`, soft: true },
+    { t: S4, n: 4, text: "Relisez, puis acceptez" },
+    { t: S4 + 3.1, n: 4, text: "Rien n'entre sans votre accord", soft: true },
+    { t: MERGE, n: 4, text: "Le code est chez vous", soft: true },
+    { t: S5, n: 5, text: "Un changement ? Le même bouton" },
+    { t: AGAIN, n: 5, text: "Seul le fichier changé est envoyé", soft: true },
+  ];
+  // Les images de la fenêtre, et la caméra : [instant, x, y, zoom].
+  const SHOTS = [
+    [S1, "connecteurs"], [S2, "choisir"], [BACK, "relie"],
+    [S3, "studio"], [S3 + 2.7, "exporter"], [SENT, "envoye"],
+    [S5, "studio"], [S5 + 1.7, "change"], [S5 + 3.5, "encore"], [AGAIN, "a-jour"],
+  ];
+  const WHOLE = [720, 450, 1];
+  const cam = (shot, key, z) => [...mid(shot, key), z];
+  const CAMERA = [
+    [S1, ...WHOLE], [S1 + 1.5, 842, 600, 1.38],
+    [S2, 720, 300, 1.3], [S2 + 1.4, ...cam("choisir", "carte", 1.9)], [BACK, ...cam("relie", "carte", 1.9)],
+    [S3, ...WHOLE], [S3 + 1.4, 1000, 300, 1.5], [S3 + 2.7, ...WHOLE], [S3 + 3.9, 480, 640, 1.65],
+    [S5, ...cam("change", "phone", 1.3)], [S5 + 1.5, ...cam("change", "titre", 2)], [S5 + 2.3, 900, 300, 1.3], [S5 + 3.5, 480, 640, 1.65],
+  ];
+  // Un nouveau cadre, sans glisser depuis le précédent.
+  const CUTS = [S1, S2, BACK, S3, S3 + 2.7, S5, S5 + 3.5];
+  // Les clics : dans la page filmée, ou sur un élément dessiné ici.
+  const TAPS = [
+    { t: S1 + 3, p: mid("connecteurs", "relier") }, { t: S1 + 6.8, el: "#g-accord .go" },
+    { t: S2 + 2.9, p: mid("choisir", "choisir") }, { t: PICK + 1.5, el: "#p-un" }, { t: PICK + 2.7, el: "#p-depot" }, { t: PICK + 4.1, el: "#g-depots .go" },
+    { t: S3 + 2.5, p: mid("studio", "exporter") }, { t: S3 + 5.5, p: mid("exporter", "envoyer") },
+    { t: MERGE - 0.3, el: "#g-pull .go" },
+    { t: S5 + 3.3, p: mid("change", "exporter") }, { t: AGAIN - 0.3, p: mid("encore", "envoyer") },
+  ];
+  const WINDOW = [[S1 + 1.1, S1 + 3.3], [S2 + 1.1, S2 + 3.1], [BACK, S3 - 0.35], [S3 + 1.1, S4 - 0.35], [S5 + 1.1, S6 - 0.35]];
+  const CARDS = [["#g-accord", S1 + 3.6, S2 - 0.35], ["#g-depots", PICK + 0.2, BACK - 0.3], ["#g-pull", S4 + 1.1, S5 - 0.35]];
+  // Ce qui vient de réussir : [instant, fin, prise, cible].
+  const RINGS = [[BACK + 0.3, S3, "relie", "carte"], [SENT + 0.3, S4, "envoye", "fini"], [S5 + 1.8, S5 + 2.9, "change", "titre"], [AGAIN + 0.3, S6, "a-jour", "fini"]];
+  const HOOK = "Et si tout le code de votre application arrivait chez vous ?".replace(" ?", "\u00a0?").split(" ");
+  const CHIPS = [["App.tsx", 1230, 190], ["HomeScreen.tsx", 1560, 470], ["CartScreen.tsx", 1130, 860], ["articles.ts", 1640, 940]];
+  const RECAP = ["Reliez GitHub, une seule fois", "Choisissez votre dépôt", "Envoyez le code, en un clic", "Relisez, puis acceptez", "Un changement ? Renvoyez"];
+
+  /* ---------- Les sons, pour son.py ---------- */
+  window.SON = {
+    seconds: END,
+    taps: [3.7, ...TAPS.map((x) => x.t)],
+    effects: [
+      ...[S1, S2, S3, S4, S5, S6].map((t) => ["souffle", t - 0.25]), ...[CARDS[0][1], CARDS[1][1], BACK].map((t) => ["souffle", t - 0.2]),
+      ...[BACK + 0.3, SENT + 0.1, MERGE, AGAIN + 0.1].map((t) => ["carillon", t]),
+      ...CHIPS.map((_, i) => ["touche", 3.8 + i * 0.14]),
+      ...RECAP.map((_, i) => ["touche", S6 + 0.5 + i * (BAR / 4)]),
+    ],
+  };
+
+  /* ---------- La page ---------- */
+  const images = {};
+  for (const shot of new Set(SHOTS.map((s) => s[1]))) {
+    const img = new Image();
+    img.src = `${window.DOSSIER}/${shot}.png`;
+    $("#camera").append((images[shot] = img));
+  }
+  const ring = $("#camera").appendChild(Object.assign(document.createElement("div"), { className: "ring" }));
+  $("#hook h1").innerHTML = HOOK.map((w) => `<span>${w}</span>`).join(" ");
+  $("#chips").innerHTML = CHIPS.map(([f]) => `<div class="file layer">${f}</div>`).join("");
+  $("#end ul").innerHTML = RECAP.map((r, i) => `<li style="top:${300 + i * 130}px"><b>${i + 1}</b>${r}</li>`).join("");
+  $("#g-pull h2 span").textContent = BOX.pull.title;
+  const screens = BOX.pull.files.filter((f) => f.endsWith("Screen.tsx"));
+  $("#files section").innerHTML = ["App.tsx", ...screens, ...BOX.pull.files.filter((f) => f.startsWith("src/components"))].map((f) => `<div>${f}<b>+</b></div>`).join("");
+  // Le téléphone, découpé dans la vraie capture du studio.
+  const PH = 920, [px, py, pw, ph] = BOX.studio.phone, K = PH / ph;
+  const phone = $("#phone");
+  phone.innerHTML = `<div class="phone" style="width:${pw * K}px;height:${PH}px;border-radius:${0.135 * pw * K}px"></div>`;
+  for (const shot of ["studio", "change"]) {
+    const img = new Image();
+    img.src = `${window.DOSSIER}/${shot}.png`;
+    img.style.transform = `scale(${K}) translate(${-px}px,${-py}px)`;
+    img.dataset.shot = shot;
+    phone.firstChild.append(img);
+  }
+  const visible = (t, [a, b]) => out(at(t, a, 0.6)) * (1 - at(t, b, 0.35));
+
+  window.render = (t) => {
+    put($("#glow"), { x: 700 + 420 * Math.sin(t / 7), y: -500 + 260 * Math.cos(t / 5) });
+
+    /* Ouverture : un clic, et les fichiers sortent du téléphone. */
+    const gone = at(t, S1 - 0.35, 0.35);
+    put($("#hook"), { o: t < S1 ? 1 - gone : 0, x: -160 * gone ** 2 });
+    $("#hook h1").querySelectorAll("span").forEach((w, i) => {
+      const k = at(t, 0.1 + i * 0.13, 0.55);
+      w.style.transform = `translateY(${70 * (1 - out(k))}px)`;
+      w.style.opacity = k;
+    });
+    const hit = at(t, 3.62, 0.08) * (1 - at(t, 3.75, 0.15));
+    put($("#bubble"), { s: back(at(t, 2.1, 0.4)) * (1 - 0.08 * hit), o: t < S1 ? at(t, 2.1, 0.15) * (1 - gone) : 0, x: -160 * gone ** 2 });
+    document.querySelectorAll("#chips .file").forEach((el, i) => {
+      const k = at(t, 3.8 + i * 0.14, 0.6), [, x, y] = CHIPS[i];
+      put(el, { x: mix(1420, x, back(k)), y: mix(640, y, out(k)) + 8 * Math.sin(t * 2 + i), s: mix(0.3, 1, out(k)), o: t < S1 ? Math.min(1, k * 4) * (1 - gone) : 0 });
+    });
+
+    /* Le titre de chaque étape : grand au centre, puis en haut. */
+    let now = -1;
+    TITLES.forEach((x, i) => { if (t >= x.t) now = i; });
+    const title = $("#title"), c = TITLES[now];
+    if (!c || t >= S6) put(title, { o: 0 });
+    else {
+      const next = TITLES[now + 1]?.t ?? S6;
+      const html = `${c.n ? `<b>${c.n}</b>` : ""}<span>${c.text}</span>`;
+      if (title.dataset.now !== html) title.innerHTML = title.dataset.now = html;
+      const leave = at(t, next - 0.18, 0.18);
+      if (c.soft) put(title, { y: 52 + 26 * (1 - out(at(t, c.t, 0.35))), o: at(t, c.t, 0.2) * (1 - leave) });
+      else {
+        const up = inout(at(t, c.t + 0.85, 0.6));
+        put(title, { y: mix(530, 52, up), s: mix(1.5, 1, up) * mix(0.8, 1, back(at(t, c.t, 0.45))), o: at(t, c.t, 0.18) * (1 - leave) });
+      }
+    }
+
+
+    /* La fenêtre de WordMobile */
+    const span = WINDOW.find(([a, b]) => t >= a && t <= b + 0.35);
+    const win = $("#window");
+    put(win, { o: span ? visible(t, span) : 0, y: span ? 150 * (1 - out(at(t, span[0], 0.7))) : 0, s: span ? mix(0.9, 1, out(at(t, span[0], 0.7))) - 0.05 * at(t, span[1], 0.35) : 1, blur: span ? 10 * at(t, span[1], 0.35) : 0 });
+    let i = 0;
+    SHOTS.forEach(([a], j) => { if (t >= a) i = j; });
+    for (const img of Object.values(images)) Object.assign(img.style, { opacity: 0, zIndex: 0, visibility: "hidden" });
+    if (i > 0) Object.assign(images[SHOTS[i - 1][1]].style, { opacity: 1, zIndex: 1, visibility: "" });
+    Object.assign(images[SHOTS[i][1]].style, { opacity: at(t, SHOTS[i][0], 0.2), zIndex: 2, visibility: "" });
+    let j = 0;
+    CAMERA.forEach(([a], n) => { if (t >= a) j = n; });
+    const to = CAMERA[j], from = CAMERA[Math.max(0, j - 1)];
+    const k = CUTS.includes(to[0]) ? 1 : inout(at(t, to[0], 0.85));
+    const z = mix(from[3], to[3], k), W = 1472 / 1440;
+    const cx = Math.min(Math.max(mix(from[1], to[1], k), 720 / z), 1440 - 720 / z), cy = Math.min(Math.max(mix(from[2], to[2], k), 450 / z), 900 - 450 / z);
+    $("#camera").style.transform = `scale(${W}) translate(${720 - cx * z}px,${450 - cy * z}px) scale(${z})`;
+    const screen = ([x, y]) => [224 + W * (720 + (x - cx) * z), 206 + W * (450 + (y - cy) * z)];
+    const good = RINGS.find(([a, b]) => t >= a && t < b);
+    if (good) {
+      const [gx, gy, gw, gh] = BOX[good[2]][good[3]], gp = mix(26, 8, back(at(t, good[0], 0.5)));
+      Object.assign(ring.style, { zIndex: 5, left: `${gx - gp}px`, top: `${gy - gp}px`, width: `${gw + 2 * gp}px`, height: `${gh + 2 * gp}px`, borderColor: "#12a06a", borderWidth: "3px" });
+    }
+    ring.style.opacity = good ? at(t, good[0], 0.2) : 0;
+
+    /* Les pages de GitHub, redessinées */
+    let card = 0;
+    for (const [el, a, b] of CARDS) {
+      const o = visible(t, [a, b]);
+      card = Math.max(card, o);
+      put($(el), { o, y: 130 * (1 - out(at(t, a, 0.6))), s: 1 - 0.05 * at(t, b, 0.35), blur: 10 * at(t, b, 0.35) });
+    }
+    $("#p-un").classList.toggle("on", t >= PICK + 1.5);
+    $("#p-tous").classList.toggle("on", t < PICK + 1.5);
+    const depot = $("#p-depot");
+    depot.classList.toggle("on", t >= PICK + 2.7);
+    depot.style.opacity = mix(0.3, 1, at(t, PICK + 1.5, 0.3));
+    $("#g-depots .go").style.opacity = mix(0.35, 1, at(t, PICK + 2.7, 0.3));
+    const merged = t >= MERGE;
+    $("#state").textContent = merged ? "Merged" : "Open";
+    $("#state").style.background = merged ? "#6f42c1" : "#1a7f43";
+    $("#g-pull .go").textContent = merged ? "✓ C'est dans votre projet" : "Merge pull request";
+    $("#g-pull .go").style.background = merged ? "#6f42c1" : "";
+    $("#files section").style.transform = `translateY(${-62 * 17 * inout(at(t, S4 + 2, 3.3))}px)`;
+
+    if (t < S1) put(phone, { x: 1310, y: 140 + 200 * (1 - out(at(t, 0.35, 0.9))) + 10 * Math.sin(t * 1.3), o: at(t, 0.35, 0.3) * (1 - gone), r: 3, s: 1 - 0.02 * hit });
+    else if (t >= S6) put(phone, { x: 1310, y: 140 + 200 * (1 - out(at(t, S6 + 0.2, 0.9))) + 10 * Math.sin(t * 1.3), o: at(t, S6 + 0.2, 0.3), r: 3 });
+    else put(phone, { o: 0 });
+    for (const img of phone.querySelectorAll("img")) img.style.opacity = img.dataset.shot === "studio" || t >= S6 ? 1 : 0;
+
+    /* Le curseur et ses clics */
+    const spot = (x) => {
+      if (x.p) return screen(x.p);
+      const r = $(x.el).getBoundingClientRect();
+      return [r.x + Math.min(r.width / 2, 300), r.y + r.height / 2];
+    };
+    const all = [{ t: 3.7, el: "#bubble" }, ...TAPS].map((x) => ({ t: x.t, p: spot(x) }));
+    const n = all.findIndex((x) => t <= x.t + 0.45);
+    const cur = all[n], prev = all[n - 1];
+    const cursor = $("#cursor");
+    const lead = cur ? cur.t - t : 99;
+    if (!cur || lead > 1.15 || (t >= S1 && !span && card === 0)) put(cursor, { o: 0 });
+    else {
+      // Il arrive en courbe, de l'endroit du clic d'avant s'il est tout proche.
+      const near = prev && cur.t - prev.t < 3;
+      const a = near ? [Math.min(Math.max(prev.p[0], 300), 1620), Math.min(Math.max(prev.p[1], 300), 1050)] : [cur.p[0] - 330, Math.min(cur.p[1] + 300, 1050)];
+      const m = inout(at(t, cur.t - 0.95, 0.8)), bow = Math.sin(Math.PI * m) * 50;
+      const down = at(t, cur.t - 0.08, 0.08) * (1 - at(t, cur.t + 0.04, 0.14));
+      put(cursor, { x: mix(a[0], cur.p[0], m) + bow - 14, y: mix(a[1], cur.p[1], m) - 8, s: 1 - 0.2 * down, o: at(t, cur.t - 1.15, 0.2) * (1 - at(t, cur.t + 0.25, 0.2)) });
+    }
+    $("#ripples").innerHTML = all.filter((x) => t >= x.t && t < x.t + 0.5).map((x) => { const q = at(t, x.t, 0.5); return `<div class="ripple" style="left:${x.p[0]}px;top:${x.p[1]}px;transform:scale(${mix(0.25, 1.25, out(q))});opacity:${1 - q}"></div>`; }).join("");
+
+
+    /* L'avancement */
+    const starts = [S1, S2, S3, S4, S5, S6];
+    put($("#steps"), { o: at(t, S1 + 1.1, 0.4) * (1 - at(t, S6 - 0.3, 0.3)) });
+    document.querySelectorAll("#steps i").forEach((el, q) => el.style.setProperty("--w", `${100 * at(t, starts[q], starts[q + 1] - starts[q])}%`));
+
+    /* La fin */
+    put($("#end"), { o: t >= S6 ? 1 : 0 });
+    if (t >= S6) {
+      const h = at(t, S6, 0.5);
+      Object.assign($("#end h1").style, { opacity: h, transform: `translateY(${50 * (1 - out(h))}px)` });
+      document.querySelectorAll("#end li").forEach((li, q) => { const a = at(t, S6 + 0.5 + q * (BAR / 4), 0.45); Object.assign(li.style, { opacity: Math.min(1, a * 2), transform: `translateX(${-90 * (1 - back(a))}px)` }); });
+      const e = at(t, S6 + 3.5, 0.5);
+      Object.assign($("#end footer").style, { opacity: e, transform: `translateY(${40 * (1 - out(e))}px)` });
+    }
+  };
+  window.ready = Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode())]);
+</script>
