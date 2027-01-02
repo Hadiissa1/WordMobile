@@ -5,6 +5,7 @@ import type { GeneratedProject } from "../codegen";
 import { FolderError } from "../codegen/folder";
 import { withPhotos } from "../photos/export";
 import { GitHubError, parseRepo, sendToGitHub, TOKEN_PAGE, type Repo, type Sent } from "../codegen/github";
+import { HowTo } from "./HowTo";
 import { LINK_PAGE, type GitHubLink } from "./useGitHubLink";
 
 export const REPO_KEY = "wordmobile.github";
@@ -97,6 +98,7 @@ export function GitHubSend({ title = "2. GitHub", link = null, ...props }: SendP
         </button>
       )}
       {byToken ? <TokenSend {...props} /> : null}
+      {link && !link.login ? <HowTo video="github" title="Voir en vidéo" time="1:00" /> : null}
     </section>
   );
 }

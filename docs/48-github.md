@@ -1,6 +1,6 @@
 # Relier Claude ou ChatGPT, WordMobile et GitHub
 
-> État : ✅ construit le 24 décembre 2026, à la demande de Hadi. Essayé dans l'éditeur publié contre un faux GitHub ; **pas encore sur un vrai dépôt**.
+> État : ✅ construit le 24 décembre 2026, à la demande de Hadi. Essayé contre un faux GitHub, puis avec le vrai par Hadi le 2 janvier 2027.
 
 ```mermaid
 flowchart LR
@@ -17,7 +17,7 @@ WordMobile ne demande de payer aucune de ces liaisons : pas de clé d'API d'IA, 
 
 ## Relier GitHub une fois
 
-> État : 🔜 construit le 1er janvier 2027, **fermé tant que la GitHub App n'est pas réglée** ([docs/16](16-mise-en-ligne.md#6-github)). Essayé contre un faux GitHub, pas encore avec le vrai.
+> État : ✅ ouvert le 2 janvier 2027 et essayé par Hadi avec son compte GitHub. Sur un autre serveur, il reste fermé tant que la GitHub App n'est pas réglée ([docs/16](16-mise-en-ligne.md#6-github)). En vidéo dans les connecteurs et dans *Exporter* ([docs/54](54-page-d-accueil.md#envoyer-le-code-sur-github)).
 
 1. Page **Exporter**, partie **2. GitHub**, ou **Mon espace**, **Connecteurs** : **Relier GitHub**. GitHub s'ouvre dans un autre onglet.
 2. Accepter, puis choisir ses dépôts (« Only select repositories »).

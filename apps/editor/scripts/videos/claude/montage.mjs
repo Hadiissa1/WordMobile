@@ -1,5 +1,6 @@
-// Monte la vidéo « Travailler avec Claude » : film.html, image par image, puis le son.
+// Monte une vidéo dessinée par un film.html, image par image, puis le son.
 //   node montage.mjs <dossier des prises> <vidéo.mp4> [instant...]
+// Le film est celui d'à côté (« Travailler avec Claude »), ou FILM=../github/film.html.
 // Avec des instants (en secondes), ne rend que ces images, pour vérifier.
 import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -24,7 +25,7 @@ async function stage() {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1200 } });
   page.on("pageerror", (e) => { throw e; });
   await page.addInitScript(([b, d]) => Object.assign(window, { PRISES: b, DOSSIER: d }), [boxes, pathToFileURL(takes).href]);
-  await page.goto(pathToFileURL(path.join(here, "film.html")).href);
+  await page.goto(pathToFileURL(path.resolve(process.env.FILM ?? path.join(here, "film.html"))).href);
   await page.evaluate(() => window.ready);
   return page;
 }
