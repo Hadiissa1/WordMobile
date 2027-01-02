@@ -14,6 +14,7 @@ import { DRAFT_KEY } from "../model/draft";
 import { forgetInvitation, takeInvitation } from "../model/invitation";
 import { upgradeDesign } from "../model/motion";
 import type { Design } from "../model/types";
+import { Explain } from "./Explain";
 import { AppearanceSwitch } from "./AppearanceSwitch";
 import { HomeLink, UiIcon, type UiIconName } from "./Brand";
 import { SignIn } from "./SignIn";
@@ -297,6 +298,7 @@ function Space({ auth, api, session, me, onMe, section, example, say, invitation
         {invitation ? <InvitationCard api={api} token={invitation} onJoined={joined} onClose={onInvitationEnd} onSignOut={() => void auth.signOut()} /> : null}
         <div className="space-head">
           <h1>{section === "projets" ? "Mes projets" : SECTIONS.find((s) => s.id === section)!.label}</h1>
+          {section === "projets" ? <Explain id="espace" /> : section === "equipe" ? <Explain id="equipe" /> : null}
         </div>
         {body()}
       </main>

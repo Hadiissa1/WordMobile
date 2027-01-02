@@ -71,6 +71,7 @@ Les documents sont rangés du plus important au plus détaillé.
 | 58 | [L'espace client](58-espace-client.md) | Ses projets, ses connecteurs, l'activité, son compte, et le mode nuit de WordMobile |
 | 59 | [Travailler à plusieurs](59-travailler-a-plusieurs.md) | Partager un seul projet par un lien, choisir les droits, répondre à une invitation |
 | 60 | [Les photos d'exemple](60-photos-d-exemple.md) | De vraies photos libres de droits à la place de celles que le design n'a pas encore, partout et dans le code |
+| 61 | [« Pas à pas »](61-pas-a-pas.md) | La page des vidéos d'explication, et le bouton vidéo de chaque étape (✅) |
 
 ## En une phrase
 

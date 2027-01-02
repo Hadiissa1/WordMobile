@@ -1,4 +1,5 @@
 /** L'éditeur WordMobile : canevas mobile, palette, calques, propriétés, tokens. */
+import { Explain } from "./Explain";
 import { LibraryPanel } from "./LibraryPanel";
 import { PhotosPanel } from "./PhotosPanel";
 import { usePhotoPlacing } from "./usePhotoPlacing";
@@ -90,6 +91,7 @@ import { useCode, VIEWS } from "./useCode";
 import { Coach, GuidePage } from "./Guide";
 import { GUIDE_SCREEN, guideDesign, guideStep, styleForGuide } from "../model/guide";
 import { fileName } from "../model/brief";
+import type { Video } from "../model/videos";
 import type { Services } from "../model/services";
 import { findTarget } from "../model/targets";
 import { StartPage, type StartStep } from "./StartPage";
@@ -190,6 +192,9 @@ const LEFT: { id: LeftTab; label: string; icon: UiIconName }[] = [
   { id: "library", label: "Idées", icon: "spark" },
   { id: "layers", label: "Contenu", icon: "layers" },
 ];
+
+/** Les parties de gauche qui ont leur vidéo ; « Contenu » est simple, il n'en a pas. */
+const EXPLAINED: Partial<Record<LeftTab, Video["id"]>> = { pages: "modifier", add: "ajouter", photos: "photos", library: "idees" };
 
 /** Sur un téléphone : une partie du studio à la fois. */
 type Pane = "stage" | "parts" | "tools";
@@ -1326,6 +1331,7 @@ export function App({ apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1
             ))}
           </div>
           <div className="left-panel">
+          {EXPLAINED[leftTab] ? <Explain key={leftTab} id={EXPLAINED[leftTab]} /> : null}
           {leftTab === "pages" ? (
             <PagesPanel
               label={inPictures ? "Écrans" : "Pages en images"}

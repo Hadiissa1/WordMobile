@@ -7,6 +7,7 @@ import { CODE_TARGETS, type CodeFile, type GeneratedProject } from "../codegen";
 import { diff } from "../codegen/diff";
 import { newLines, pieces } from "../codegen/lines";
 import type { Design } from "../model/types";
+import { Explain } from "./Explain";
 import type { CodeState } from "./useCode";
 import { UiIcon } from "./Brand";
 
@@ -228,6 +229,7 @@ export function CodePane({ code, design, screenId, rootId, selected, onSelect, o
     <section className="code-pane" aria-label="Code de l'application">
       <header>
         <h3>Code{name ? <span className="muted"> {name}</span> : null}</h3>
+        <Explain id="code" />
         {file && project ? (
           <>
             <select aria-label="Fichier" value={file.path} onChange={(e) => choose(e.target.value)}>

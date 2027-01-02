@@ -6,6 +6,7 @@ import { databaseOf, hostingOf } from "../model/services";
 import { findTarget } from "../model/targets";
 import { CODE_TARGETS } from "../codegen";
 import type { Design, Screen } from "../model/types";
+import { Explain } from "./Explain";
 import { Brand } from "./Brand";
 import type { CloudLink } from "./CloudPanel";
 import type { CodeState } from "./useCode";
@@ -63,6 +64,7 @@ export function ExportPage({ design, screen, link, dirty, problems, apiUrl, code
           {problems ? `${problems} problème${problems > 1 ? "s" : ""} à corriger` : "Format validé"} · {target}
           {server} · JSON {design.version} · {design.screens.length} écran{design.screens.length > 1 ? "s" : ""}
         </p>
+        <Explain id="code" from={10.3} />
         <div className="page-split">
           <div className="page-card">
             <span className={`pill${problems ? " bad" : ""}`}>{problems ? "Attention requise" : "Prêt pour Claude Code"}</span>
