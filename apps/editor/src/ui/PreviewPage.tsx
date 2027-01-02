@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { missingLinks } from "../model/pages";
 import type { Theme } from "../model/tokens";
 import { DEVICES, type Design, type DeviceId, type Screen } from "../model/types";
+import { Explain } from "./Explain";
 import { Brand, UiIcon } from "./Brand";
 import { FlowLayers } from "./FlowLayers";
 import { useFlow } from "./useFlow";
@@ -61,6 +62,7 @@ export function PreviewPage({ design, screen, theme, onTheme, onVisit, onCreateP
           <Brand />
           <h1>{design.project}</h1>
           <p>Essayez l'application : touchez les boutons, tapez dans la recherche, choisissez un filtre.</p>
+          <Explain id="tester" />
           <div className="row-fields">
             <button type="button" className="night" disabled={state.flow.stack.length < 2} onClick={() => state.follow(null, {})}>
               ← Écran précédent

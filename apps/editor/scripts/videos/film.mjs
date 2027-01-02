@@ -309,6 +309,68 @@ Object.assign(SCENES, {
   },
 });
 
+Object.assign(SCENES, {
+  async parcours(t, page) {
+    await open(page);
+    const flow = page.locator(".flow-phone");
+    await t.tap("Ouvrez « Parcours »", page.getByRole("tab", { name: "Parcours" }));
+    await flow.waitFor();
+    await t.see("Ici, les pages sont reliées comme dans l'application", 2.6, flow, 1.2);
+    await t.tap("WordMobile a écrit le chemin d'un client", page.getByLabel("Étapes du scénario").getByRole("button").first(), { seconds: 2.6 });
+    await t.tap("Touchez « Jouer le scénario »", button(page, "▶ Jouer le scénario").or(button(page, "▶ Reprendre")).first());
+    for (let i = 0; i < 7; i++) {
+      await t.shot({ caption: "Il avance tout seul, page après page", seconds: 0.8, look: null, zoom: 1, cut: true });
+      await page.waitForTimeout(1100);
+    }
+    await button(page, "⏸ Pause").click({ timeout: 800 }).catch(() => undefined);
+    await t.tap("Un clic sur une étape y mène directement", page.getByLabel("Étapes du scénario").getByRole("button").last(), { seconds: 2.4 });
+    await t.see("Vous voyez ce que verra votre client", 3, flow, 1.2);
+  },
+  // Un bouton trop petit est mis dans le design, pour avoir quelque chose à corriger.
+  async verifier(t, page) {
+    await open(page);
+    await page.waitForTimeout(700);
+    await page.evaluate(() => {
+      const draft = JSON.parse(localStorage.getItem("wordmobile.draft.v1"));
+      const find = (el) => (el.id === "voir-les-offres" ? el : el.children?.map(find).find(Boolean));
+      const el = find(draft.design.screens[0].root);
+      el.style = { ...el.style, height: 30 };
+      window.addEventListener("pagehide", () => localStorage.setItem("wordmobile.draft.v1", JSON.stringify(draft)));
+    });
+    await page.goto(url);
+    await page.locator(".badge").first().waitFor();
+    await t.tap("Ouvrez « Vérifier »", page.getByRole("tab", { name: "Vérifier" }));
+    await page.waitForFunction(() => document.querySelector(".check-panel") && !document.querySelector(".check-panel").textContent.includes("en cours"), undefined, { timeout: 15_000 });
+    await t.see("Votre écran, sur cinq téléphones à la fois", 3);
+    await t.see("WordMobile vous dit ce qui ne va pas", 2.8, page.locator(".check-item").first(), 1.5);
+    const fix = page.locator(".check-panel").getByRole("button", { name: /^(Régler|Agrandir|Suivre|Faire défiler|Créer)/ }).first();
+    await t.tap("Et le corrige d'un clic", fix, { seconds: 2.2 });
+    await page.waitForTimeout(1500);
+    await t.see("C'est réglé", 2.2, page.locator(".check-panel [role=status]"), 1.5);
+    await t.tap("Regardez aussi la nuit", button(page, "Clair et sombre"));
+    await t.see("De jour comme de nuit, tout reste lisible", 3);
+  },
+  // Rien n'est créé chez Supabase ni chez Render : seules les étapes sont montrées.
+  async ligne(t, page) {
+    await open(page);
+    await t.tap("Votre application est prête ? Touchez « Exporter »", button(page, "Exporter"), { seconds: 2.4 });
+    await t.tap("Puis « Commencer pas à pas »", button(page, "Commencer pas à pas"));
+    await t.tap("Choisissez où vivront vos données et votre serveur", button(page, "Choisir Supabase et Render"), { seconds: 2.6 });
+    const done = button(page, "C'est fait");
+    await done.waitFor();
+    await t.see("Une étape à la fois, avec les bons liens", 3, page.locator(".launch > li").first(), 1.3);
+    await t.tap("Étape finie ? Touchez « C'est fait »", done);
+    await done.click();
+    await t.tap("Les textes à coller sont déjà écrits", button(page, "Copier les tables"), { seconds: 2.4 });
+    await done.click();
+    await t.see("Le mot de passe reste chez l'hébergeur", 2.6, page.locator(".launch-body .notice").first(), 1.4);
+    await done.click();
+    const field = page.getByLabel(/Adresse du serveur/);
+    await t.type("À la fin, collez l'adresse du serveur", field, "https://ma-boutique-api.onrender.com");
+    await t.see("WordMobile retient où vous en êtes", 3);
+  },
+});
+
 // L'espace client, filmé sur le compte d'exemple : aucun vrai compte n'est montré.
 Object.assign(SCENES, {
   async espace(t, page) {

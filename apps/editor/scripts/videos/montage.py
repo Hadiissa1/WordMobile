@@ -2,6 +2,9 @@
 """Monte les prises de film.mjs en vidéos pour la page d'accueil.
 
     python3 apps/editor/scripts/videos/montage.py <dossier des prises> <dossier de sortie> [sujet...]
+    python3 apps/editor/scripts/videos/montage.py <dossier des prises> --etapes [sujet...]
+
+La seconde forme ne refait que les étapes écrites de la page « Pas à pas ».
 
 Il faut ffmpeg, Pillow, NumPy et la police Inter. La vidéo « visite » reprend des
 étapes des autres sujets, avec un titre pour chacun. La musique vient de son.py.
@@ -18,9 +21,11 @@ from son import soundtrack
 
 W, H, FPS = 1280, 800, 30
 MOVE = 0.55  # durée d'un mouvement de caméra, en secondes
+CARD = 1.3  # durée d'un titre de la visite
 FADE = 5  # images de fondu entre deux étapes
 FONT = "/usr/share/fonts/opentype/inter/Inter-%s.otf"
 PINK = "#ff4d8d"
+STEPS = Path(__file__).resolve().parents[2] / "src/model/videoSteps.json"
 
 # La visite : un titre, puis des étapes (numéros) prises dans un sujet.
 TOUR = [
@@ -33,7 +38,7 @@ TOUR = [
 ]
 
 # L'image fixe avant la lecture : la dernière, sauf si une autre montre mieux le sujet.
-POSTER = {"ajouter": 8}
+POSTER = {"ajouter": 8, "ligne": 5, "code": 1, "photos": 12, "idees": 34, "connexion": 3}
 
 
 def font(weight, size):
@@ -98,6 +103,50 @@ def dot(frame, at, t):
     frame.paste(Image.blend(patch, over.resize((120, 120), Image.LANCZOS), 0.85 * (1 - 0.5 * q)), box[:2])
 
 
+def length(step, start, end):
+    """Les images du mouvement de caméra, puis celles de toute l'étape."""
+    moves = 0 if step.get("cut") and start == end else FADE + int(MOVE * FPS)
+    return moves, max(int(step["seconds"] * FPS), moves)
+
+
+def moments(steps):
+    """Les étapes écrites de la page « Pas à pas » : [seconde, légende], et la durée."""
+    frames, cam, found = 0, (W / 2, H / 2, 1), []
+    for step in steps:
+        if isinstance(step, str):
+            # Un titre de la visite (Film.card).
+            found.append([round(frames / FPS, 1), step])
+            frames, cam = frames + int(CARD * FPS) + (8 if frames else 0), (W / 2, H / 2, 1)
+            continue
+        if not found or found[-1][1] != step["caption"]:
+            found.append([round(frames / FPS, 1), step["caption"]])
+        end = camera(step)
+        frames += length(step, cam, end)[1]
+        cam = end
+    return {"seconds": round(frames / FPS), "steps": found}
+
+
+def write_moments(takes, only):
+    """Met à jour src/model/videoSteps.json ; les vidéos d'un autre montage y restent."""
+    everything = json.loads(STEPS.read_text()) if STEPS.exists() else {}
+    for take in sorted(takes.glob("*/etapes.json")):
+        name = take.parent.name
+        if not only or name in only:
+            everything[name] = moments(json.loads(take.read_text()))
+    if not only or "visite" in only:
+        tour = []
+        for text, take, numbers in TOUR:
+            steps = json.loads((takes / take / "etapes.json").read_text())
+            tour += [text.split(". ", 1)[1]] + [steps[n] for n in numbers]
+        found = moments(tour)
+        titles = [text.split(". ", 1)[1] for text, _, _ in TOUR]
+        found["steps"] = [s for s in found["steps"] if s[1] in titles]
+        found["seconds"] += 2  # Le titre de fin.
+        everything["visite"] = found
+    lines = [f"  {json.dumps(k)}: {json.dumps(v, ensure_ascii=False)}" for k, v in sorted(everything.items())]
+    STEPS.write_text("{\n" + ",\n".join(lines) + "\n}\n")
+
+
 class Film:
     def __init__(self, path):
         self.path, self.taps = path, []
@@ -114,7 +163,7 @@ class Film:
         self.frames += count
         self.last = frame
 
-    def card(self, text, seconds=1.3):
+    def card(self, text, seconds=CARD):
         card = title(text)
         if self.last:
             before = self.last
@@ -130,8 +179,7 @@ class Film:
         # En bas, sauf si c'est là qu'il faut regarder.
         low = step["look"] and (step["look"][1] - end[1]) * end[2] > H * 0.22
         where = (left, 26 if low else H - pill.height - 26)
-        moves = 0 if step.get("cut") and start == end else FADE + int(MOVE * FPS)
-        total = max(int(step["seconds"] * FPS), moves)
+        moves, total = length(step, start, end)
         still = None
         for i in range(total):
             if i < moves and start != end:
@@ -171,8 +219,10 @@ class Film:
 
 def main():
     takes, out, only = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3:]
+    if sys.argv[2] == "--etapes":
+        return write_moments(takes, only)
     out.mkdir(parents=True, exist_ok=True)
-    for name in ["creer", "modifier", "ajouter", "ia", "tester", "code", "idees", "photos", "photos-ia", "a-jour", "espace", "equipe", "connexion", "visite"]:
+    for name in ["creer", "modifier", "ajouter", "ia", "tester", "code", "idees", "photos", "photos-ia", "a-jour", "parcours", "verifier", "ligne", "espace", "equipe", "connexion", "visite"]:
         if only and name not in only:
             continue
         film = Film(out / f"{name}.mp4")

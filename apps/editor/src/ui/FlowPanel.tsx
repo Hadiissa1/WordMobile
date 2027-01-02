@@ -6,6 +6,7 @@
 import { flowIssues, iconOf, screenLinks, TRANSITIONS, type Link } from "../model/links";
 import type { Theme } from "../model/tokens";
 import { DEVICES, type Design } from "../model/types";
+import { Explain } from "./Explain";
 import { FlowLayers } from "./FlowLayers";
 import { typeName } from "./Inspector";
 import type { FlowState } from "./useFlow";
@@ -49,6 +50,7 @@ export function FlowPanel({ state, scenario, design, onCreatePages, onEdit, onSc
         <strong>Parcours</strong>
         <span className="term">navigation simulée</span>
       </header>
+      <Explain id="parcours" />
       <div className="row-fields">
         <button type="button" disabled={flow.stack.length < 2} onClick={() => state.follow(null, {})}>
           ← Écran précédent

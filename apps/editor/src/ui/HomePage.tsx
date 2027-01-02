@@ -8,41 +8,33 @@ import { ApiClient } from "../api/client";
 import { Auth, readAuthConfig, type SessionInfo } from "../auth/session";
 import { draftName } from "../model/draft";
 import { TEMPLATES } from "../model/templates";
-import { Brand, UiIcon as Icon } from "./Brand";
+import { CHAPTERS, timeOf, TOUR, type Video } from "../model/videos";
+import { Brand, UiIcon as Icon, type UiIconName } from "./Brand";
 import { CloudPanel } from "./CloudPanel";
+import { Film, Watch } from "./Film";
 import { FirstExample } from "./FirstExample";
 import { ModelArt } from "./ModelArt";
 import { SHOWN, Thumb } from "./StartPage";
 import "./home.css";
 
-/** Une vidéo : son fichier dans public/videos, sa durée en secondes. */
-export const VIDEOS = [
-  { id: "visite", title: "Tout voir en une minute", detail: "De l'idée à l'application.", seconds: 59 },
-  { id: "creer", title: "Créer son application", detail: "Le langage, le modèle, et c'est parti.", seconds: 17 },
-  { id: "modifier", title: "Changer une page", detail: "Les textes et les couleurs, directement.", seconds: 21 },
-  { id: "ajouter", title: "Ajouter ce qui manque", detail: "Un graphique, un bouton, une page.", seconds: 16 },
-  { id: "photos", title: "Mettre ses propres photos", detail: "Importez-les, puis choisissez où va chacune.", seconds: 33 },
-  { id: "idees", title: "Animer et changer de style", detail: "Un clic dans « Idées », et c'est fait.", seconds: 33 },
-  { id: "ia", title: "Demander à Claude ou ChatGPT", detail: "Avec l'abonnement que vous avez déjà.", seconds: 21 },
-  { id: "claude", title: "Travailler avec Claude", detail: "De l'exemple choisi à l'écran qui change.", seconds: 74 },
-  { id: "tester", title: "Essayer l'application", detail: "Comme sur un vrai téléphone.", seconds: 16 },
-  { id: "code", title: "Récupérer le code", detail: "Le projet complet, puis la mise en ligne.", seconds: 21 },
+/** Une vidéo à proposer à cet endroit. */
+interface Shown {
+  id: Video["id"];
+  label: string;
+}
+
+const GAINS: { icon: UiIconName; title: string; text: string; video: Shown }[] = [
+  { icon: "spark", title: "Vous dessinez, le code s'écrit", text: "Chaque bouton posé sur l'écran est ajouté au même moment dans le code de l'application.", video: { id: "code", label: "Voir le code s'écrire" } },
+  { icon: "phone", title: "iPhone et Android", text: "Le projet complet en React Native, Flutter, SwiftUI ou Jetpack Compose. Il est à vous.", video: { id: "creer", label: "Voir par où commencer" } },
+  { icon: "flow", title: "Des pages qui marchent", text: "Le panier, la recherche, les filtres et les formulaires s'essaient avant d'écrire la moindre ligne.", video: { id: "tester", label: "Voir l'essai" } },
+  { icon: "project", title: "Une vraie base de données", text: "Articles, comptes et commandes : WordMobile prépare le serveur et vous guide pour la mise en ligne.", video: { id: "ligne", label: "Voir la mise en ligne" } },
 ];
 
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-
-const GAINS = [
-  { icon: "spark", title: "Vous dessinez, le code s'écrit", text: "Chaque bouton posé sur l'écran est ajouté au même moment dans le code de l'application." },
-  { icon: "phone", title: "iPhone et Android", text: "Le projet complet en React Native, Flutter, SwiftUI ou Jetpack Compose. Il est à vous." },
-  { icon: "flow", title: "Des pages qui marchent", text: "Le panier, la recherche, les filtres et les formulaires s'essaient avant d'écrire la moindre ligne." },
-  { icon: "project", title: "Une vraie base de données", text: "Articles, comptes et commandes : WordMobile prépare le serveur et vous guide pour la mise en ligne." },
-] as const;
-
-const QUESTIONS = [
-  { q: "Faut-il savoir programmer ?", a: "Non. Vous choisissez un modèle, puis vous changez les textes, les couleurs et les pages à l'écran. Pour publier sur l'App Store ou Google Play, les étapes sont plus techniques : la page Exporter vous aide." },
-  { q: "Quel langage choisir ?", a: "Si vous hésitez, touchez « Je ne sais pas ». Vous pourrez changer plus tard, votre dessin reste le même." },
-  { q: "Comment marche l'intelligence artificielle ?", a: "Vous reliez WordMobile à votre compte Claude ou ChatGPT, une seule fois. Vous écrivez votre demande là-bas, et vos écrans changent ici. Votre abonnement doit accepter les connecteurs." },
-  { q: "Où est gardé mon travail ?", a: "Dans ce navigateur, sans compte. Connectez-vous pour le garder en ligne et le retrouver sur vos autres appareils." },
+const QUESTIONS: { q: string; a: string; video: Shown }[] = [
+  { q: "Faut-il savoir programmer ?", a: "Non. Vous choisissez un modèle, puis vous changez les textes, les couleurs et les pages à l'écran. Pour publier sur l'App Store ou Google Play, les étapes sont plus techniques : la page Exporter vous aide.", video: { id: "modifier", label: "Voir comment on change une page" } },
+  { q: "Quel langage choisir ?", a: "Si vous hésitez, touchez « Je ne sais pas ». Vous pourrez changer plus tard, votre dessin reste le même.", video: { id: "creer", label: "Voir le choix du langage" } },
+  { q: "Comment marche l'intelligence artificielle ?", a: "Vous reliez WordMobile à votre compte Claude ou ChatGPT, une seule fois. Vous écrivez votre demande là-bas, et vos écrans changent ici. Votre abonnement doit accepter les connecteurs.", video: { id: "claude", label: "Voir comment relier Claude" } },
+  { q: "Où est gardé mon travail ?", a: "Dans ce navigateur, sans compte. Connectez-vous pour le garder en ligne et le retrouver sur vos autres appareils.", video: { id: "connexion", label: "Voir la connexion" } },
 ];
 
 export function HomePage({ auth: authProp, apiUrl = import.meta.env.VITE_API_URL || "http://127.0.0.1:8080" }: { auth?: Auth; apiUrl?: string }) {
@@ -51,6 +43,8 @@ export function HomePage({ auth: authProp, apiUrl = import.meta.env.VITE_API_URL
   const [session, setSession] = useState<SessionInfo | null>(auth.session);
   const [signingIn, setSigningIn] = useState(false);
   const draft = useMemo(draftName, []);
+  const [film, setFilm] = useState<Video["id"] | null>(null);
+  const watch = (v: Shown) => <Watch id={v.id} label={v.label} onWatch={() => setFilm(v.id)} />;
 
   useEffect(() => {
     document.title = "WordMobile, créez votre application mobile";
@@ -82,7 +76,7 @@ export function HomePage({ auth: authProp, apiUrl = import.meta.env.VITE_API_URL
           <Brand />
         </a>
         <nav aria-label="Sur cette page">
-          <a href="#videos">Vidéos</a>
+          <a href="/pas-a-pas">Pas à pas</a>
           <a href="#modeles">Modèles</a>
           <a href="#questions">Questions</a>
         </nav>
@@ -128,6 +122,7 @@ export function HomePage({ auth: authProp, apiUrl = import.meta.env.VITE_API_URL
                 </span>
                 <h3>{g.title}</h3>
                 <p>{g.text}</p>
+                {watch(g.video)}
               </li>
             ))}
           </ul>
@@ -136,6 +131,7 @@ export function HomePage({ auth: authProp, apiUrl = import.meta.env.VITE_API_URL
         <section className="home-part" id="modeles" aria-labelledby="titre-modeles">
           <h2 id="titre-modeles">{TEMPLATES.length} modèles pour partir vite</h2>
           <p className="home-lead">Toutes leurs pages sont déjà dessinées et reliées entre elles. Vous pouvez aussi partir d'une page blanche.</p>
+          {watch({ id: "creer", label: "Voir comment choisir un modèle" })}
           <ul className="home-models">
             {TEMPLATES.map((t) => (
               <li key={t.id}>
@@ -164,10 +160,11 @@ export function HomePage({ auth: authProp, apiUrl = import.meta.env.VITE_API_URL
         <section className="home-part" id="questions" aria-labelledby="titre-questions">
           <h2 id="titre-questions">Vos questions</h2>
           <div className="home-questions">
-            {QUESTIONS.map(({ q, a }) => (
+            {QUESTIONS.map(({ q, a, video }) => (
               <details key={q}>
                 <summary>{q}</summary>
                 <p>{a}</p>
+                {watch(video)}
               </details>
             ))}
           </div>
@@ -179,29 +176,48 @@ export function HomePage({ auth: authProp, apiUrl = import.meta.env.VITE_API_URL
         </section>
       </main>
       <footer className="home-foot">
+        <a href="/pas-a-pas">Pas à pas, en vidéo</a>
         <a href="/confidentialite">Confidentialité</a>
       </footer>
 
+      {film ? <Film id={film} onChange={setFilm} onClose={() => setFilm(null)} /> : null}
       {signingIn && !session ? <CloudPanel auth={auth} api={api} session={null} link={null} returnTo={`${window.location.origin}/espace`} onOpen={() => undefined} onClose={() => setSigningIn(false)} /> : null}
     </div>
   );
 }
 
-/** Un lecteur et la liste des sujets ; rien ne se télécharge avant de choisir. */
+/** Un bouton par partie, ses vidéos à côté du lecteur ; rien ne se télécharge avant de choisir. */
 function Videos() {
-  const [at, setAt] = useState(0);
+  const [part, setPart] = useState(CHAPTERS[0]);
+  const [video, setVideo] = useState<Video>(TOUR);
   const [playing, setPlaying] = useState(false);
   const player = useRef<HTMLDivElement>(null);
-  const video = VIDEOS[at];
-  const play = (i: number) => {
-    setAt(i);
+  const play = (v: Video) => {
+    setVideo(v);
     setPlaying(true);
     player.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
   };
+  const videos = part === CHAPTERS[0] ? [TOUR, ...part.videos] : part.videos;
   return (
     <section className="home-part" id="videos" aria-labelledby="titre-videos">
       <h2 id="titre-videos">Voyez comment ça marche</h2>
-      <p className="home-lead">Des vidéos courtes, une par sujet. Une petite musique les accompagne.</p>
+      <p className="home-lead">Choisissez une partie, puis une vidéo. Elles sont courtes, avec une petite musique.</p>
+      <div className="home-parts" role="group" aria-label="Les parties">
+        {CHAPTERS.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            aria-pressed={c === part}
+            onClick={() => {
+              setPart(c);
+              // Une vidéo en cours continue ; sinon, l'image montre la partie choisie.
+              if (!playing) setVideo(c === CHAPTERS[0] ? TOUR : c.videos[0]);
+            }}
+          >
+            {c.name}
+          </button>
+        ))}
+      </div>
       <div className="home-videos">
         <div className="home-player" ref={player}>
           {playing ? (
@@ -215,19 +231,24 @@ function Videos() {
             </button>
           )}
         </div>
-        <ol className="home-topics">
-          {VIDEOS.map((v, i) => (
-            <li key={v.id}>
-              <button type="button" aria-current={i === at ? "true" : undefined} onClick={() => play(i)}>
-                <span>
-                  <strong>{v.title}</strong>
-                  <span>{v.detail}</span>
-                </span>
-                <span className="home-time">{clock(v.seconds)}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
+        <div className="home-side">
+          <ul className="home-topics">
+            {videos.map((v) => (
+              <li key={v.id}>
+                <button type="button" aria-current={v === video ? "true" : undefined} onClick={() => play(v)}>
+                  <span>
+                    <strong>{v.title}</strong>
+                    <span>{v.detail}</span>
+                  </span>
+                  <span className="home-time">{timeOf(v.id)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <a className="home-all" href="/pas-a-pas">
+            Toutes les vidéos, avec les étapes écrites
+          </a>
+        </div>
       </div>
     </section>
   );

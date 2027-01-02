@@ -12,6 +12,7 @@ import { findTarget, TARGETS } from "../model/targets";
 import { TEMPLATES } from "../model/templates";
 import { DEVICES, type Design, type DeviceId, type Screen } from "../model/types";
 import { ScreenView } from "../render/Renderer";
+import { Explain } from "./Explain";
 import { HomeLink } from "./Brand";
 import { ModelArt } from "./ModelArt";
 
@@ -193,6 +194,7 @@ export function StartPage({
             Quel langage pour votre application ?
           </h1>
           <p className="start-lead">Vous pourrez en changer plus tard, votre dessin restera le même.</p>
+          <Explain id="creer" />
           <div className="start-languages">
             {language(null, "Je ne sais pas", "Choisissez pour moi", "Conseillé pour commencer")}
             {TARGETS.map((t) => language(t.id, t.language, t.name, `${t.platforms} · ${codeTargetOf(t.id) ? "code complet" : "guide"}`))}
@@ -214,6 +216,7 @@ export function StartPage({
             Choisissez votre point de départ
           </h1>
           <p className="start-lead">{TEMPLATES.length} modèles complets, à vous : changez les textes, les couleurs et les écrans.</p>
+          <Explain id="creer" from={4.6} />
           <fieldset>
             <legend className="sr-only">Le point de départ</legend>
             <div className="start-models">

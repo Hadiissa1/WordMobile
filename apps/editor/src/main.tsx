@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { showAppearance } from "./model/appearance";
 import { draftName } from "./model/draft";
 
-// Sept pages. Chacune ne charge que son code : le téléphone n'a besoin ni
+// Huit pages. Chacune ne charge que son code : le téléphone n'a besoin ni
 // de l'éditeur ni du validateur WebAssembly.
 /**
  * `/` mène à la page d'accueil tant que rien n'est commencé. Un retour de
@@ -49,6 +49,11 @@ async function page(): Promise<ReactNode> {
     case "/confidentialite": {
       const { PrivacyPage } = await import("./ui/PrivacyPage");
       return <PrivacyPage />;
+    }
+    // Toutes les vidéos d'explication, rangées par parties (docs/61).
+    case "/pas-a-pas": {
+      const { StepsPage } = await import("./ui/StepsPage");
+      return <StepsPage />;
     }
     case "/accueil":
       return home();

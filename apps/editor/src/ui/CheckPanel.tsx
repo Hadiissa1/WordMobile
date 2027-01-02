@@ -8,6 +8,7 @@ import { enlarged, SIZES, themesOf, visibleIn, type Finding, type Fix, type Setu
 import type { Theme } from "../model/tokens";
 import type { Design, Screen, Tokens } from "../model/types";
 import { ScreenView } from "../render/Renderer";
+import { Explain } from "./Explain";
 import type { CheckState } from "./useCheck";
 import { useRowScale } from "./useRowScale";
 
@@ -138,6 +139,7 @@ export function CheckPanel({ state, design, screenIndex, selected, onPick, onFix
         <strong>Vérifier</strong>
         <span className="term">{screen.name}</span>
       </header>
+      <Explain id="verifier" />
       <p className="notice" role="status">
         {!findings ? "Vérification en cours…" : bad.length ? `${plural(bad.length, "problème", "problèmes")} à corriger sur cet écran.` : "Rien à corriger sur cet écran."}
       </p>

@@ -5,7 +5,7 @@
 | Partie | Contenu |
 |---|---|
 | En haut | Ce que fait WordMobile, « Créer mon application » (`/langage`) ou « Reprendre … », « Se connecter » |
-| Vidéos | Un lecteur et dix sujets ; rien n'est téléchargé avant de choisir |
+| Vidéos | Un lecteur, un bouton par partie ; rien n'est téléchargé avant de choisir. Toutes les vidéos sont sur [« Pas à pas »](61-pas-a-pas.md) |
 | Suite | Ce qu'on obtient, les modèles, « Première visite ? » (l'exemple qui était sous le choix du langage), les questions |
 
 Le code est dans `src/ui/HomePage.tsx` et `src/ui/home.css`. La page ne charge ni le validateur ni, sans connexion passée, le client Supabase.
@@ -20,7 +20,7 @@ node apps/editor/scripts/videos/film.mjs http://localhost:4173 /tmp/prises
 python3 apps/editor/scripts/videos/montage.py /tmp/prises apps/editor/public/videos
 ```
 
-`film.mjs` joue les gestes et prend une image par étape ; `montage.py` ajoute les mouvements, les légendes, le rond rose et le son (ffmpeg, Pillow, NumPy et la police Inter). La musique est écrite note par note dans `son.py` : elle est à nous, sans droits à payer. Un sujet en dernier argument ne refait que lui. Les durées affichées sont dans `VIDEOS` (`HomePage.tsx`).
+`film.mjs` joue les gestes et prend une image par étape ; `montage.py` ajoute les mouvements, les légendes, le rond rose et le son (ffmpeg, Pillow, NumPy et la police Inter). La musique est écrite note par note dans `son.py` : elle est à nous, sans droits à payer. Un sujet en dernier argument ne refait que lui. Les durées et les étapes affichées sont dans `src/model/videoSteps.json` ([docs/61](61-pas-a-pas.md)).
 
 ### « Travailler avec Claude »
 

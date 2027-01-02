@@ -20,6 +20,7 @@ test("choisir Flutter et le modèle e-commerce, le parcourir, l'enregistrer", { 
 
     // La première visite s'ouvre sur l'accueil : les vidéos, l'exemple, puis « Créer ».
     await p.goto(EDITOR);
+    await p.getByRole("button", { name: "Dessiner", exact: true }).click();
     await p.getByRole("button", { name: /^Changer une page/ }).click();
     await p.waitForFunction(() => document.querySelector("video")?.currentTime > 0.3);
     const visit = p.getByRole("region", { name: "Première visite ?" });

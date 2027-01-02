@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { launchSteps, serverAddress } from "../model/launch";
 import { databaseOf, hostingOf, type Services } from "../model/services";
 import type { Design } from "../model/types";
+import { Explain } from "./Explain";
 import { Brand } from "./Brand";
 import { GitHubSend } from "./GitHubSend";
 import { ServicesField } from "./ServicesField";
@@ -83,6 +84,7 @@ export function LaunchPage({ design, code, github, onServices, onClose }: { desi
           Mettre {design.project} en ligne
         </h1>
         <p className="page-lead">{services ? `${databaseOf(services.database).name} et ${hostingOf(services.hosting).name}. Une étape à la fois ; WordMobile retient où vous en êtes.` : "Une vraie application a besoin d'une base, pour ses articles et ses commandes, et d'un serveur."}</p>
+        <Explain id="ligne" />
         <div className="page-card">
           {services ? null : (
             <section className="page-row">
